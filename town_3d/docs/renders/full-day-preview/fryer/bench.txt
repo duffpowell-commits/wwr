@@ -1,0 +1,12 @@
+390x844 kitchen_at_fryer mean=31.4951 median=31.583 p95=36.28 draws=48.0 primitives=60973.0
+390x844 fryer_open_frying mean=33.7667083333333 median=33.486 p95=41.1 draws=85.0 primitives=61842.0
+390x844 kitchen_at_grill mean=28.5615166666667 median=28.248 p95=33.051 draws=47.0 primitives=60939.0
+390x844 grill_open_cooking mean=33.271625 median=32.791 p95=40.622 draws=71.0 primitives=61331.0
+390x844 kitchen_at_sink mean=30.3398166666667 median=30.178 p95=37.445 draws=47.0 primitives=60953.0
+390x844 sink_open_rinsing mean=32.6373333333333 median=32.574 p95=38.737 draws=61.0 primitives=61855.0
+844x390 kitchen_at_fryer mean=32.9425666666667 median=32.366 p95=39.257 draws=60.0 primitives=65007.0
+844x390 fryer_open_frying mean=36.2959083333333 median=36.359 p95=42.121 draws=97.0 primitives=65890.0
+844x390 kitchen_at_grill mean=32.5667833333333 median=32.457 p95=37.722 draws=60.0 primitives=65007.0
+844x390 grill_open_cooking mean=35.278525 median=35.197 p95=40.72 draws=84.0 primitives=65401.0
+844x390 kitchen_at_sink mean=33.2735833333333 median=33.27 p95=39.855 draws=60.0 primitives=65021.0
+844x390 sink_open_rinsing mean=37.004775 median=36.629 p95=45.967 draws=74.0 primitives=66343.0

@@ -1,0 +1,7 @@
+BENCH window (390, 844) renderer gl_compatibility adapter llvmpipe (LLVM 20.1.2, 256 bits)
+BENCH start static_mem_mb 128.8
+BENCH home mean_ms 18.25 fps 54.8 draws 42 primitives 28453 static_mem_mb 129.2 video_mem_mb 33.5
+BENCH street mean_ms 17.13 fps 58.4 draws 38 primitives 25665 static_mem_mb 131.2 video_mem_mb 37.1
+BENCH grocery mean_ms 16.62 fps 60.2 draws 52 primitives 36589 static_mem_mb 133.0 video_mem_mb 38.4
+BENCH cafe mean_ms 16.99 fps 58.9 draws 43 primitives 22269 static_mem_mb 134.0 video_mem_mb 39.2
+BENCH club mean_ms 15.25 fps 65.6 draws 42 primitives 20385 static_mem_mb 134.5 video_mem_mb 39.2

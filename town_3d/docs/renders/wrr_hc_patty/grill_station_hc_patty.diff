@@ -1,0 +1,72 @@
+--- a/tools/after_work/full_day/grill_station.gd
++++ b/tools/after_work/full_day/grill_station.gd
+@@ -380,6 +380,11 @@
+ 	if not _idx.is_empty(): RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _idx, _pts, _cols)
+ 	_pts.clear(); _cols.clear(); _idx.clear()
+ 
++## High contrast keeps the food's own colour, pushed brighter and stronger on the black panel (it used to go grey,
++## so raw and cooked looked the same: Blitzo, 3b65145). The shape cues below carry it for colour-blind players.
++static func hc_food(c: Color) -> Color:
++	return Color.from_hsv(c.h, minf(1.0, c.s * 1.3), clampf(c.v * 1.2, .35, 1.0), c.a)
++
+ ## Doneness colour of a face: raw pink -> browned patty -> char.
+ static func doneness(t: float) -> Color:
+ 	# Maillard ramp from the palette: raw pink -> golden brown (toast) -> deep brown (patty) -> char.
+@@ -483,7 +488,8 @@
+ 		tquad(PackedVector2Array([mi, mj, rim[j], rim[i]]), PackedVector2Array([uv0 + dirs[i] * uvr * inner, uv0 + dirs[j] * uvr * inner, uv0 + dirs[j] * uvr, uv0 + dirs[i] * uvr]), PackedColorArray([face, face, edge, edge]))
+ 	tflush(P.ground_beef())
+ 	if marks > 0.0: sear_marks(c, r, squash, marks, seed, hc)
+-	if crust > .2 and not hc:
++	if hc and marks == 0.0: raw_sheen(c, r, squash, seed) # raw face up: tray, side 1, and the old face mid-flip
++	if crust > .2:
+ 		# Char flecks where the crust has set.
+ 		var fr := RandomNumberGenerator.new(); fr.seed = int(seed * 1000.0)
+ 		for i in int(6 + 10 * crust):
+@@ -491,11 +497,19 @@
+ 			bcircle(c + Vector2(cos(a) * squash.x, sin(a) * squash.y) * r * d * lumpy(a, seed), r * fr.randf_range(.025, .05), Color(P.CHAR, .55), 5)
+ 		flush()
+ 
++## High contrast, raw only: a wet shine (white gloss arc and glints). Cooked meat never has it; it gets black grill
++## bars and char flecks instead, so raw vs cooked reads without colour.
++func raw_sheen(c: Vector2, r: float, squash: Vector2, seed: float) -> void:
++	draw_arc(c + Vector2(-r * .12, -r * .1 * squash.y), r * .55, PI * 1.05, PI * 1.45, 12, Color(1, 1, 1, .85), maxf(3.0, r * .07))
++	for i in 3:
++		var a := 3.6 + i * .5 + sin(seed) * .1
++		draw_circle(c + Vector2(cos(a) * squash.x, sin(a) * squash.y) * r * .38, maxf(2.0, r * .045), Color(1, 1, 1, .85))
++
+ ## Natural grill marks: tapered, slightly wavy strokes along the bars' direction, broken where the
+ ## patty didn't touch, darker with a longer sear.
+ func sear_marks(c: Vector2, r: float, squash: Vector2, strength: float, seed: float, hc: bool) -> void:
+ 	var ang := .1 + .06 * sin(seed); var along := Vector2(cos(ang), sin(ang)); var across := Vector2(-along.y, along.x)
+-	var col := Color.WHITE if hc else P.CHAR.darkened(.2).lerp(P.PATTY, .3 - .3 * strength)
++	var col := P.hc(P.CHAR, true, "dark") if hc else P.CHAR.darkened(.2).lerp(P.PATTY, .3 - .3 * strength)
+ 	var mr := RandomNumberGenerator.new(); mr.seed = int(seed * 77.0)
+ 	for m in 4:
+ 		var o := (m - 1.5) * r * .42 + mr.randf_range(-.04, .04) * r
+@@ -578,7 +592,7 @@
+ 	# Not yet taken: everything but the plated ones and the one in play.
+ 	for i in maxi(0, PATTIES - plated - 1):
+ 		var at := t.get_center() + Vector2(radius * .3 * (i + 1), radius * .15 * (i + 1))
+-		var raw := P.RAW_MEAT if not hc else Color(.55, .55, .55)
++		var raw := P.RAW_MEAT if not hc else hc_food(P.RAW_MEAT)
+ 		patty_shape(at, minf(radius * .8, t.size.y * .42 / .8), Vector2(1, .8), raw.lightened(.12), raw.darkened(.08), 0.0, 3.0 + plated + i, 0.0, hc)
+ 	draw_string(UI.body, Vector2(t.position.x + 8, t.end.y - 8), "RAW", HORIZONTAL_ALIGNMENT_LEFT, -1, 15 + (4 if large else 0), Color.WHITE if hc else P.STEEL_DARK)
+ 
+@@ -604,7 +618,7 @@
+ 			var a := TAU * i / 14.0 + .2
+ 			bdisc(c + Vector2(cos(a), sin(a) * .9) * r * .55, r * .14, P.GREEN.lightened(.15), Color(P.GREEN.darkened(.2), .9), 8, Vector2(1.2, .8))
+ 		flush()
+-	var face := doneness(BAND.x + .12) if not hc else Color(.75, .75, .75)
++	var face := doneness(BAND.x + .12) if not hc else hc_food(doneness(BAND.x + .12))
+ 	patty_shape(c + Vector2(0, -r * .04), r * .5, Vector2(1, .86), face.lightened(.05), face.darkened(.25), .85, 11.0 + plated, .9, hc)
+ 	if not hc: draw_arc(c + Vector2(-r * .1, -r * .14), r * .28, PI * 1.05, PI * 1.5, 8, Color(1, .95, .85, .3), 2.0)
+ 
+@@ -632,7 +646,7 @@
+ 	if stage == Stage.DONE: face = doneness(sear).lightened(.15); edge = doneness(BAND.x); crust = 1.0; marks = clampf(sear, .4, 1.0)
+ 	if old_face:
+ 		face = P.RAW_MEAT.lightened(.12).lerp(P.TOAST, sear * .18); crust = sear; marks = 0.0
+-	if hc: face = Color(face.v, face.v, face.v); edge = Color(edge.v, edge.v, edge.v)
++	if hc: face = hc_food(face); edge = hc_food(edge)
+ 	if lift > 0.0:
+ 		# Shadow stays on the grate and tightens as the patty rises.
+ 		bdisc(c + Vector2(0, r * .2), r * (1.0 - lift / r * .35), Color(0, 0, 0, .35), Color(0, 0, 0, 0), 18, Vector2(1, .6)); flush()

@@ -1,0 +1,8 @@
+b1455-r1-2-after-link.png Text: standard 5.99 0.0
+b1455-r2-2-after-link.png Text: standard 5.99 0.0
+b1455-r3-2-after-link.png Text: standard 5.99 0.0
+c985-r1-2-after-link.png Text: large 0.0 5.99
+c985-r2-2-after-link.png Text: large 0.0 5.99
+c985-r3-2-after-link.png Text: large 0.0 5.99
+
+[exited with code 0]

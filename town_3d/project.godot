@@ -1,0 +1,24 @@
+config_version=5
+[application]
+config/name="WRR After Work 3D Preview"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/WRR After Work 3D Preview"
+run/main_scene="res://apartment_preview.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+[display]
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/size/window_width_override=960
+window/size/window_height_override=540
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+[input_devices]
+pointing/emulate_mouse_from_touch=true
+pointing/emulate_touch_from_mouse=false
+[physics]
+3d/physics_engine="Jolt Physics"
