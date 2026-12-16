@@ -245,9 +245,46 @@ func checkout() -> void:
 	save()
 	to_city()
 
+var loan_payment := 0
+
+func show_ledger() -> void:
+	stage_title.text = "The Debt · Payment slip"
+	hud.text = "Cash $%d · Owed $%d · College money stays put" % [c.s.wallet,c.s.debt]
+	var first := int(c.s.progress.get("debt",0)) == 0
+	var keep := mini(c.payment_limit(),maxi(0,int(c.s.wallet)-90))
+	var left := int(c.s.wallet)-loan_payment
+	text.text = ("First installment: up to $30." if first else "Close the account or make another payment.")
+	text.text += "\nBills in %d days: up to $90. Cash after: $%d." % [7-int(c.s.day)%7,left]
+	work.text = "No money due today if you come back later."
+	if loan_payment > 0:
+		work.text = "Balance after: $%d. " % (c.s.debt-loan_payment)
+		work.text += "Short $%d for bills." % (90-left) if left < 90 else "Bills covered."
+	var history: Array = c.s.get("debt_book",[])
+	if not history.is_empty():
+		var last: Dictionary = history.back()
+		text.text += "\nLast receipt: $%d on day %d." % [last.amount,last.day+1]
+	var a := pair()
+	btn(a,"installment","Up to $30",func(): loan_payment=mini(30,c.payment_limit()); render()).disabled = c.payment_limit()==0
+	btn(a,"reserve","Leave $90",func(): loan_payment=keep; render()).disabled = keep==0
+	if not first:
+		btn(rows,"balance","Pay remaining $%d" % c.s.debt,func(): loan_payment=c.s.debt; render()).disabled = c.payment_limit()<c.s.debt
+	btn(rows,"pay","Pay $%d · One slot" % loan_payment,confirm_payment).disabled = loan_payment <= 0
+	btn(rows,"later","Come back later",to_city)
+
+func confirm_payment() -> void:
+	if mode != "ledger" or not c.resolve_quest(quest,choice,"errand",true,loan_payment): return
+	save()
+	to_city()
+
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if quest.id == "debt" and c.quest_stage(quest).objective == "errand":
+		loan_payment = c.payment_limit()
+		if option == 1: loan_payment = mini(loan_payment,maxi(0,int(c.s.wallet)-90))
+		mode = "ledger"
+		render()
+		return
 	if quest.id == "gig_night":
 		start_delivery()
 		return
@@ -625,6 +662,7 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"ledger": show_ledger()
 		"dispatch": delivery_controls()
 		"receipts": grocery_ledger()
 		"trip_map":
@@ -744,7 +782,9 @@ func render() -> void:
 			for q in c.quests:
 				if not c.quest_available(q): continue
 				btn(rows,q.id,q.title+"  %d/%d" % [int(c.s.progress.get(q.id,0))+1,q.stages.size()],func(): quest=q; mode="story"; render())
-			if buttons.is_empty(): work.text = "No new stories at this stop right now. Try another district or the college fund."
+			if c.s.district == "river" and c.s.progress.get("debt",0) in [1,2] and not buttons.has("debt"):
+				work.text = "Next collector: day %d. No new fees." % (c.s.monthly.get("debt",0)+4)
+			elif buttons.is_empty(): work.text = "No new stories at this stop right now. Try another district or the college fund."
 			btn(rows,"back","Back",to_city)
 		"story":
 			var stage := c.quest_stage(quest)

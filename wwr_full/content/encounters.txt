@@ -5,6 +5,7 @@ big_idea|1|relay|Take the three breakfast slips to their marked trays before the
 coupon_wars|1|guard|Hold the cleared aisle long enough for the shoppers to pass.|The manager opens the other aisle. Clear that route instead.
 daycare|1|rounds|The director wants a clean second round. Keep away from the block table.|The trial day starts with a shorter warmup. Clear both rounds.
 inspector|2|guard|Keep the inspection counter clear while the cooks lay out the receipts.|Give the bakery crew room at the other counter.
+debt|1|guard|Hold the receipt desk while the clerk checks the seal.|Hold the other end of the counter while the clerk cancels the extra fee.
 debt|2|relay|Take the papers to the three stops before the last bus.|Start across the road. The collector is already at the first stop.
 gentrified|3|rounds|The walk-in gets two waves: chain security, then the CEO's corner.|Clear both waves without drawing the neighbors onto the floor.
 rival|3|guard|Keep the scorers' end clear long enough to get them out of the crowd.|The rival opens another exit. Hold that lane.

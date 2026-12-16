@@ -42,3 +42,7 @@ Gig Night adds a six-stop route card. Three authored runs cover meal delivery, a
 ## The borrowed tin
 
 The Riverside church sale has three clues and a lid deduction, saved independently from Inspector notes. Grandma’s test batches, the rival cook-off and opening night now use composed tickets with multiple timed stations, including the family specials on regular shifts after the arc. The rail shows when each step is ready. Check both paths using tests/check_specials.gd, tests/check_tin.gd and the campaign playthrough. Work remains on debt collectors, recurring services and later-life content.
+
+## Riverside • The Debt
+
+The velvet envelope now opens a payment slip. Preview what remains after an installment, protect the weekly $90 or settle in full after the two collectors. Payment uses one slot, leaving costs nothing. The magician's receipt counter requires holding a clear area, the bus papers require a relay. Neither brawl pays a cent or costs time. Check tests/check_debt.gd and the campaign playthrough. The ledger and three-day story calendar carry across Continue. Remaining work includes later household visits, Uptown and a measured first run.

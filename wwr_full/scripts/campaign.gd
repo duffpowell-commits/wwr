@@ -201,11 +201,17 @@ func quest_stage(q: Dictionary) -> Dictionary:
 	var step := int(s.progress.get(q.id,0))
 	return q.stages[step] if step < q.stages.size() else {}
 
-func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool) -> bool:
+func payment_limit() -> int:
+	var due := mini(int(s.debt),int(s.wallet))
+	return mini(due,30) if int(s.progress.get("debt",0)) == 0 else due
+
+func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool, payment := 0) -> bool:
 	if not success or not quest_available(q): return false
 	var stage := quest_stage(q)
 	if stage.objective != purpose or option not in [0,1]: return false
 	var i := int(s.progress.get(q.id,0))
+	if q.id == "debt" and purpose == "errand":
+		if payment <= 0 or payment > payment_limit(): return false
 	s.choices[q.id + ":" + str(i)] = option
 	s.progress[q.id] = i+1
 	s.note = stage.after_a if option == 0 else stage.after_b
@@ -222,14 +228,15 @@ func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool) -
 		s.wallet += reward
 		if option == 0: deposit(reward)
 		s.note = last_note + (" $%d into the fund." % reward if option == 0 else " Cash +$%d." % reward)
-	if q.id == "debt" and purpose != "fight":
-		var repayment := mini(int(s.wallet), int(s.debt) if i+1 == q.stages.size() else 30)
-		s.wallet -= repayment
-		s.debt -= repayment
-		s.note += " Debt remaining: $%d." % s.debt
-	if q.id == "debt" and i+1 == q.stages.size() and s.debt > 0:
-		s.progress[q.id] = i
-		s.note += " Return for the final payment."
+	if q.id == "debt" and purpose == "errand":
+		s.wallet -= payment
+		s.debt -= payment
+		if not s.has("debt_book"): s.debt_book = []
+		s.debt_book.append({"amount":payment,"day":s.day,"balance":s.debt})
+		if i+1 == q.stages.size() and s.debt > 0:
+			s.progress[q.id] = i
+			s.note = "The collector folds your receipt into a swan. You unfold it to check the math."
+		s.note += " Paid $%d. Balance: $%d." % [payment,s.debt]
 	if purpose in ["family","errand","train","cook"]:
 		if purpose == "family":
 			s.relation += 1
