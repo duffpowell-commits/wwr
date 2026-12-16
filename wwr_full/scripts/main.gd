@@ -104,7 +104,7 @@ func _ready() -> void:
 	work = make_label(15)
 	work.modulate = Color("#b7d4e0")
 	controls.add_child(work)
-	var scroll := ScrollContainer.new()
+	var scroll := preload("res://scripts/menu_scroll.gd").new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size.y = 215
 	controls.add_child(scroll)
@@ -1242,6 +1242,7 @@ func render() -> void:
 		rows.remove_child(old)
 		old.queue_free()
 	buttons.clear()
+	rows.get_parent().cancel_swipe()
 	rows.get_parent().scroll_vertical = 0
 	arena.walk_target = null
 	arena.move = Vector2.ZERO

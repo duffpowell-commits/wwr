@@ -43,12 +43,17 @@ func tap(id: String) -> void:
 	var p:=b.get_global_rect().get_center()
 	for n in 18:
 		if bounds.has_point(p): break
-		var e:=InputEventMouseButton.new()
-		e.position=bounds.get_center()
-		e.button_index=MOUSE_BUTTON_WHEEL_DOWN if p.y>bounds.end.y else MOUSE_BUTTON_WHEEL_UP
-		e.pressed=true
-		Input.parse_input_event(e)
-		Input.flush_buffered_events()
+		var sign_y:=1 if p.y>bounds.end.y else -1
+		var start:=bounds.get_center()+Vector2(-36,75*sign_y)
+		touch(start,true)
+		for i in range(1,7):
+			var e:=InputEventScreenDrag.new()
+			e.position=start-Vector2(0,25*i*sign_y)
+			e.relative=Vector2(0,-25*sign_y)
+			Input.parse_input_event(e)
+			Input.flush_buffered_events()
+		touch(start-Vector2(0,150*sign_y),false)
+		require(is_instance_valid(b) and b.is_inside_tree(),"Swipe triggered an action")
 		await process_frame
 		p=b.get_global_rect().get_center()
 	require(bounds.has_point(p) and Rect2(0,0,450,800).has_point(p),"Unreachable "+id+" "+str(p))

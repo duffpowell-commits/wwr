@@ -41,15 +41,16 @@ Brittany has five meetings starting on days 3, 10, 21, 37 and 56, at most one pe
 
 ## Input verification
 
-From wwr_full run the following with Godot 4.8 and isolated user data. Use the exact order. The second launch reads a paused first ticket saved by the first process. It uses touch events, wheel input for scrolling and fixed frames. It reads rail state to plan taps. It never calls gameplay buttons directly or writes campaign progress. Measurements are disabled for the automation. The separate playthrough.gd run covers every story via button signals.
+From wwr_full run the following with Godot 4.8 and isolated user data. Use the exact order. The second launch reads a paused first ticket saved by the first process. It uses touch presses and finger drags with fixed frames. An earlier run used a wheel, which missed a Web problem scrolling directly over buttons. Test both drag directions in Chromium as well as in the engine. It reads rail state to plan taps. It never calls gameplay buttons directly or writes campaign progress. Measurements are disabled for the automation. The separate playthrough.gd run covers every story via button signals.
 
 ```sh
+godot --headless --script tests/check_swipe.gd
 godot --headless --script tests/check_two_thumbs.gd
 godot --headless --fixed-fps 10 --script tests/touch_route.gd -- new
 godot --headless --fixed-fps 10 --script tests/touch_route.gd -- continue
 ```
 
-A route alternating ordinary lunches and local bookings reached day 79 after 228 seatings across 78 shifts. It used 56 sides at dinner and saw 27 breakfasts with a family special on ticket three. The test logs the first funded day, repeated menu titles and voluntary Pass time selections so the next session can compare routes. The controller takes predictable paths through family time and rest. It makes no attempt to measure how long a person spends discovering recipes or learning a fight.
+At f8bea9c a route alternating ordinary lunches and local bookings reached day 79 after 228 seatings across 78 shifts. That route first hit $1,000 on day 12, selected Pass time 128 times, and took Sunday supper 38 times and Double shift 37 times. Players can skip any of those selections. It used 56 sides at dinner and saw 27 breakfasts with a family special on ticket three. The test logs the first funded day, repeated menu titles and voluntary Pass time selections so the next session can compare routes. The controller takes predictable paths through family time and rest. It makes no attempt to measure how long a person spends discovering recipes or learning a fight.
 
 ## Reopening after an inspection
 
