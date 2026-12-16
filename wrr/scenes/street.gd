@@ -77,7 +77,7 @@ func _build_street() -> void:
 		var w := Look.box(self, Vector3(2.6, 1.4, .1), Vector3(x, 1.6, -5.05), Color(1, .85, .45))
 		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
 		Look.box(self, Vector3(4.4, .3, .5), Vector3(x, 3.0, -5.0), Color(.15, .15, .18))
-	var sign_lbl := Look.label(self, "FIGHT NIGHT EVERY NIGHT", Vector3(0, 4.6, -5.0), 80, Ui.RED.lightened(.2))
+	var sign_lbl := Look.label(self, "FIGHT NIGHT EVERY NIGHT", Vector3(0, 4.05, -5.0), 70, Ui.RED.lightened(.2))
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	# street lamps
 	for x in [-6.0, 0.0, 6.0]:

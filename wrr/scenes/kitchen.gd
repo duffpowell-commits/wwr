@@ -41,9 +41,9 @@ func _ready() -> void:
 	Look.skin(duff)
 	cam = Camera3D.new()
 	cam.fov = 44
-	cam.position = Vector3(0, 9.4, 7.4)
+	cam.position = Vector3(0, 8.6, 8.0)
 	add_child(cam)
-	cam.look_at(Vector3(0, 0, .5))
+	cam.look_at(Vector3(0, 0, -.2))
 	_build_ui()
 	Game.music("mus_edm_kitchen")
 	Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS.",
@@ -95,7 +95,7 @@ func _build_set() -> void:
 				var demo := _item(s.gives)
 				demo.position = Vector3(0, h + .05, 0)
 				root.add_child(demo)
-		var name_lbl := Look.label(root, STATION_NAMES[id], Vector3(0, h + .75, 0), 40, Color.WHITE)
+		var name_lbl := Look.label(root, STATION_NAMES[id], Vector3(0, h + .75, 0), 56, Color.WHITE)
 		name_lbl.name = "Name"
 		var bg := Look.box(root, Vector3(.9, .08, .02), Vector3(0, h + 1.1, 0), Color(.1, .1, .1), false)
 		var bar := Look.box(root, Vector3(.86, .06, .03), Vector3(0, h + 1.1, .01), Ui.GREEN, false)
