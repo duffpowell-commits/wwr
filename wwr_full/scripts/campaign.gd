@@ -23,7 +23,7 @@ func _init() -> void:
 			current.stages.append({"title":a[0],"objective":a[1],"dialogue":a[2],"a":a[3],"b":a[4],"after_a":a[5],"after_b":a[6]})
 
 func new_game(seed: int, moves: Array = [], plus := 0) -> void:
-	s = {"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
+	s = {"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
 
 func day_key(salt: int) -> int:
 	return int((int(s.seed) % 65521 + int(s.day)*3571 + salt*991) * 16933) % 65521
@@ -89,6 +89,20 @@ func family() -> void:
 	s.note = ["You hold Octavia until her hand opens in her sleep.", "Octavia makes Madison a hat from a colander.", "Octavia helps you reread your own second-grade report card.", "Octavia checks bus times for her college visit.", "The fridge is quieter without Octavia checking what’s left."][age()]
 	if s.relation in [3,8,16]: s.note += " Madison asks you to keep this night free next week. You write it down."
 	advance()
+
+func daycare_action(action: String, option: int) -> bool:
+	var packet: Dictionary = s.daycare
+	if not packet.admission.is_empty(): return false
+	match action:
+		"notice", "contact":
+			if packet[action]: return false
+			packet[action] = true
+			return true
+		"submit":
+			if not packet.notice or not packet.contact or option not in [0,1]: return false
+			packet.admission = "full-day" if option == 0 else "trial"
+			return true
+	return false
 
 func train() -> void:
 	s.xp += 8
@@ -178,7 +192,10 @@ func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool) -
 		s.progress[q.id] = i
 		s.note += " Return for the final payment."
 	if purpose in ["family","errand","train","cook"]:
-		if purpose == "family": s.relation += 1
+		if purpose == "family":
+			s.relation += 1
+			if q.id == "daycare":
+				s.note += " " + ("The director penciled in one trial morning." if s.daycare.admission == "trial" else "Madison sticks the full-day pickup times to the fridge.")
 		if purpose == "cook" and s.slot == 1:
 			# The scene settles the shift and advances the same slot after noting the outcome.
 			return true
@@ -229,7 +246,7 @@ func load_game(path := SLOT) -> bool:
 		if not value.has(field): return false
 	if not value.day is int or value.day < 0 or not value.slot is int or value.slot < 0 or value.slot >= SLOTS.size(): return false
 	if not value.districts is Array or not value.moves is Array or not value.progress is Dictionary or not value.choices is Dictionary: return false
-	for key in {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{}}:
-		if not value.has(key): value[key] = {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{}}[key]
+	for key in {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""}}:
+		if not value.has(key): value[key] = {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""}}[key]
 	s = value
 	return true

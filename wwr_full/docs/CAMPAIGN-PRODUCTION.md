@@ -17,5 +17,5 @@ Do not make these numbers hard time locks, repeated busywork or quotas. Prototyp
 - The League's porch can require a clear zone and the birthday match spawns a second wave.
 - Coupon Wars now has a real basket, changing prices, offer policy and receipt. The aisle fight has a separate space-holding objective. This is not yet a full supermarket navigation route.
 - Brittany's portable service needs sanitation, has different capacities and ticket rates, and pays sales rather than the restaurant wage. The pancake scene sends the player through distinct pickup markers; full refund/split branches remain to author.
-- Daycare's interview has multiple rounds. Timed paperwork, child care independent of spar completion, and full coaching drills are still to build.
+- Daycare's interview has multiple rounds. The household form now controls admission independently of the optional spar. A physical timed collection route and full coaching drills are still to build.
 - Other encounter configurations are first-pass objective variation, not finished bespoke sets. No age-duration or studio review claim.

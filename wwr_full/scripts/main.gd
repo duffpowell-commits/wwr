@@ -219,6 +219,10 @@ func checkout() -> void:
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if quest.id == "daycare" and int(c.s.progress.get(quest.id,0)) == 0:
+		mode = "paperwork"
+		render()
+		return
 	if quest.id == "coupon_wars" and int(c.s.progress.get(quest.id,0)) == 0:
 		open_market(true)
 		return
@@ -230,6 +234,24 @@ func stage_choice(option: int) -> void:
 			c.resolve_quest(quest,choice,kind,true)
 			save()
 			to_city()
+
+func daycare_form(action_id: String) -> void:
+	if action_id == "submit":
+		if c.daycare_action(action_id,choice) and c.resolve_quest(quest,choice,"errand",true):
+			notice = "Placement recorded. The director offers an optional spar; it does not decide admission."
+			save()
+			to_city()
+	else:
+		c.daycare_action(action_id,choice)
+		save()
+		render()
+
+func daycare_skip_spar(option: int) -> void:
+	if quest.get("id","") != "daycare" or int(c.s.progress.get("daycare",0)) != 1 or c.s.daycare.admission.is_empty(): return
+	c.resolve_quest(quest,option,"fight",true)
+	c.s.note = "The director puts away the gloves. Your placement still stands."
+	save()
+	to_city()
 
 func settlement() -> void:
 	if mode == "fight":
@@ -409,7 +431,18 @@ func render() -> void:
 			text.text = stage.dialogue
 			btn(rows,"a",stage.a,func(): stage_choice(0))
 			btn(rows,"b",stage.b,func(): stage_choice(1))
+			if quest.id == "daycare" and int(c.s.progress.get("daycare",0)) == 1:
+				btn(rows,"skip_spar","Keep the spot without sparring",func(): daycare_skip_spar(0))
 			btn(rows,"back","Not now",func(): mode = "quests"; render())
+		"paperwork":
+			stage_title.text = "Number Forty-Seven"
+			hud.text = "DAYCARE PLACEMENT · "+("FULL DAY" if choice == 0 else "TRIAL DAY")
+			text.text = "Madison: “They close at five. Everybody keeps saying that like five is a place I can get to.”"
+			work.text = ("Pickup plan attached. " if c.s.daycare.notice else "Missing pickup plan. ") + ("Reference attached." if c.s.daycare.contact else "Missing reference.")
+			btn(rows,"form_notice","Write down who covers pickup",func(): daycare_form("notice")).disabled = c.s.daycare.notice
+			btn(rows,"form_contact","Attach the emergency contact",func(): daycare_form("contact")).disabled = c.s.daycare.contact
+			btn(rows,"form_submit","Submit placement packet",func(): daycare_form("submit")).disabled = not (c.s.daycare.notice and c.s.daycare.contact)
+			btn(rows,"back","Set it aside",to_city)
 		"fight":
 			stage_title.text = quest.title if not quest.is_empty() else "Street fight"
 			var b := pair()

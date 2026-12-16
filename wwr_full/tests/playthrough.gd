@@ -136,6 +136,8 @@ func run() -> void:
 			elif ui.mode == "market":
 				for idx in [0,2,4]: press("grocery_"+str(idx))
 				press("checkout")
+			elif ui.mode == "paperwork":
+				for id in ["form_notice","form_contact","form_submit"]: press(id)
 			if ui.mode != "city": break
 		if ui.c.quest_done(q.id): complete += 1
 	press("bus")
