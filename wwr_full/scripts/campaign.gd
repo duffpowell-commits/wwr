@@ -9,6 +9,13 @@ const DAYS := [0, 12, 30, 54, 78]
 const FUND := [100, 500, 1000, 2500, 5000]
 const PERKS := ["counter","sweep","rush","uppercut","second_wind"]
 const DISTRICT_NAMES := {"home":"Ninth Ward","market":"Market Rows","river":"Riverside","uptown":"Uptown"}
+const TIP_BY_GRADE := {"A":14,"B":10,"C":6,"D":0}
+# Introductions come from household actions only. A street result never buys a bus pass.
+const INTRODUCTIONS := {
+	"market":["big_idea",1,"Run Brittany’s stall","The market baker offers the crew a ride."],
+	"river":["coupon_wars",1,"Check out in Coupon Wars","The grocer marks the Riverside wholesale stop."],
+	"uptown":["grandmas_recipe",3,"Finish Grandma’s Recipe","Grandma’s old crew puts you on the Uptown bus list."]
+}
 const EVENTS := ["The bus driver knows your order now.", "Somebody stapled a complaint to the complaint box.", "The sidewalk smells like rain and fryer oil.", "Half-price day. Somehow the line is twice as long.", "The city repainted the crosswalk over a puddle.", "Brittany has a plan. She has not included a budget.", "Octavia is collecting things smaller than a dime."]
 var s: Dictionary = {}
 var quests: Array = []
@@ -53,10 +60,10 @@ func rest() -> void:
 	advance()
 
 func cook_result(served: int, total: int) -> bool:
-	if s.slot != 1 or total < 1: return false
-	var tips := clampi(roundi(14.0 * served / total),0,14)
-	s.wallet += 72 + tips
+	if s.slot!=1 or total<1 or served<0 or served>total: return false
 	var grade := "A" if served == total else ("B" if served*4 >= total*3 else ("C" if served*2 >= total else "D"))
+	var tips: int=TIP_BY_GRADE[grade]
+	s.wallet += 72 + tips
 	s.note = "Shift grade %s. Pay $72, tips $%d." % [grade,tips]
 	advance()
 	return true
@@ -88,11 +95,23 @@ func deposit_cents(cents: int) -> bool:
 			if i < 3:
 				var d: String = ["market","river","uptown"][i]
 				if not d in s.districts: s.districts.append(d)
-			s.note += "\nFridge photo: %s. New move or perk: %s. %s" % [photo_caption(i),PERKS[i].capitalize(),["Market Rows bus opens.","Riverside bus opens.","Uptown bus opens.","Sonny invites you to the late card.","College planning opens."][i]]
+			s.note += "\nFridge photo: %s. New move or perk: %s. %s" % [photo_caption(i),PERKS[i].capitalize(),["Market Rows pass and a family table.","Riverside pass and a family table.","Uptown pass and a family table.","Sonny invites you to the late card.","College planning opens."][i]]
 	return true
 
 func photo_caption(i: int) -> String:
 	return ["Octavia tries to pull the tape off the jar","Madison and Octavia both blink at the same time","A bus ticket folded into Octavia’s crown","An acceptance envelope under a tomato magnet","Octavia holds up her college key"][i]
+
+func route_hint(block: String) -> String:
+	if block in s.districts: return ""
+	var fare: String={"market":"100","river":"500","uptown":"1,000"}[block]
+	return INTRODUCTIONS[block][2]+" or save $"+fare+"."
+
+func check_introductions(announce: bool) -> void:
+	for block in INTRODUCTIONS:
+		var route: Array=INTRODUCTIONS[block]
+		if block not in s.districts and s.progress.get(route[0],0)>=route[1]:
+			s.districts.append(block)
+			if announce: s.note+="\n"+route[3]+" "+DISTRICT_NAMES[block]+" open."
 
 func bus(district: String) -> bool:
 	if district not in s.districts: return false
@@ -200,7 +219,7 @@ func story_gate(q: Dictionary) -> String:
 	var step:=int(s.progress.get(q.id,0))
 	if step>=q.stages.size(): return "Finished. Your last choice is recorded above."
 	if q.district not in s.districts:
-		return "Save $%s in the college fund to open this bus route." % {"market":"100","river":"500","uptown":"1,000"}.get(q.district,"0")
+		return route_hint(q.district)
 	if q.id=="rival" and step>=2 and not quest_done("grandmas_recipe"):
 		return "Finish Grandma’s Recipe in Riverside before the cook-off."
 	if q.id in ["gentrified","landlord"] and s.fund<500: return "Save $500 before taking on the block."
@@ -266,6 +285,7 @@ func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool, p
 			s.note = "The collector folds your receipt into a swan. You unfold it to check the math."
 		s.note += " Paid $%d. Balance: $%d." % [payment,s.debt]
 	if purpose in ["family","errand","train","cook"]:
+		check_introductions(true)
 		if purpose == "family":
 			s.relation += 1
 			if q.id == "daycare":
@@ -323,4 +343,5 @@ func load_game(path := SLOT) -> bool:
 	for key in {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"home_episodes":{},"home_tasks":{}}:
 		if not value.has(key): value[key] = {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"home_episodes":{},"home_tasks":{}}[key]
 	s = value
+	check_introductions(false)
 	return true

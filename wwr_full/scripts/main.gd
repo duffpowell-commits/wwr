@@ -1,6 +1,7 @@
 extends Node
 
 const BusBook = preload("res://scripts/bus_book.gd")
+const Table = preload("res://scripts/family_table.gd")
 const Radio = preload("res://scripts/kitchen_radio.gd")
 const Partners = preload("res://scripts/partners.gd")
 const Neighborhood = preload("res://scripts/neighborhood.gd")
@@ -234,6 +235,10 @@ func resume() -> void:
 			render()
 			return
 		if recover_line(): return
+		if c.s.has("seating") and Table.pending(c.s)==c.s.seating.id:
+			mode="seating"
+			render()
+			return
 		if c.s.has("sketch") and BusBook.next(c)==c.s.sketch.id:
 			mode="mapbook"
 			render()
@@ -415,6 +420,7 @@ func open_kitchen(authored: bool) -> void:
 	line={"day":c.s.day,"slot":c.s.slot,"quest":quest.get("id",""),"option":choice,"rounds":3 if (quest.is_empty() and c.s.day>=3) or (quest.get("id","")=="rival" and c.s.progress.get("rival",0)==2) else 1,"index":0,"served":0,"total":0,"mistakes":0}
 	if quest.is_empty():
 		Radio.request(c.s,line,kitchen)
+		Table.request(c.s,kitchen)
 		if Partners.role(c.s)==1:
 			kitchen.aid="runner"
 			kitchen.message+=" Brittany preps #2."
@@ -708,6 +714,7 @@ func settlement() -> void:
 	elif mode == "cook":
 		if not kitchen.finished: return
 		if not kitchen.local.is_empty(): line.booking=kitchen.local
+		if not kitchen.family.is_empty(): line.table=kitchen.family
 		line.served+=kitchen.served
 		line.total+=kitchen.total
 		line.mistakes+=kitchen.mistakes
@@ -723,6 +730,7 @@ func settlement() -> void:
 			c.cook_result(line.served,line.total)
 			Regulars.settle(c.s,line)
 			Radio.settle(c.s,line)
+			Table.settle_shift(c.s,line)
 			Rounds.settle(c.s,line,kitchen)
 			if line.has("booking"): Neighborhood.record(c.s,line.booking)
 		else:
@@ -1225,6 +1233,7 @@ func render() -> void:
 		"shelf": look_at_shelf()
 		"till": till_controls()
 		"followup": Rounds.controls(self)
+		"seating": Table.controls(self)
 		"pages": BusBook.pages(self)
 		"mapbook": BusBook.controls(self)
 		"radio": Radio.controls(self)
@@ -1288,7 +1297,7 @@ func render() -> void:
 			if c.s.day==0 and c.s.slot==0:
 				work.text="Morning: spend one slot to open Work shift. Family time counts. Browsing is free."
 			elif c.s.slot==1:
-				work.text="Work shift pays $72 plus tips. Another slot activity skips that pay."
+				work.text="Work shift pays $72. Tips: A $14 / B $10 / C $6 / D $0. Other activities skip pay."
 			elif c.s.day==0 and c.s.slot==2 and c.s.fund==0 and c.s.wallet>=100:
 				work.text="College fund: deposit $100 to open the first bus route. Saving is free."
 			if c.can_finish(): btn(rows,"college","Octavia’s first day of college",func(): city_action("college"))
@@ -1303,6 +1312,9 @@ func render() -> void:
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
 			btn(d,"family","Family · Skip shift" if c.s.slot==1 else "Family time · 1 slot",func(): city_action("family"))
+			var open_table:=Table.pending(c.s)
+			if c.s.slot!=1 and open_table>=0:
+				btn(rows,"table","Family table · "+Table.TABLES[open_table].title,func(): Table.begin(self))
 			if BusBook.next(c)>=0:
 				btn(rows,"mapbook","Octavia’s bus book · plan a ride",func(): BusBook.begin(self))
 			if Rounds.available(c.s):
@@ -1364,8 +1376,11 @@ func render() -> void:
 		"bus":
 			stage_title.text = "Night & Day Bus"
 			text.text = "Travel does not use a time slot."
+			var leads: PackedStringArray=[]
 			for key: String in Campaign.DISTRICT_NAMES:
+				if key not in c.s.districts: leads.append(Campaign.DISTRICT_NAMES[key]+" · "+c.route_hint(key))
 				btn(rows,"bus_"+key,Campaign.DISTRICT_NAMES[key],func(): c.bus(key); save(); to_city()).disabled = key not in c.s.districts
+			work.text="\n".join(leads)
 			btn(rows,"back","Back",to_city)
 		"album":
 			stage_title.text = "Our walks"
@@ -1808,6 +1823,8 @@ func line_controls() -> void:
 		stage_title.text = "Rail paused"
 		hud.text = "SEATING %d/%d  ·  %d served" % [line.index+1,line.rounds,line.served+kitchen.served]
 		text.text = "Tickets and station timers are saved. Nothing cooks until you’re back."
+		if line.quest=="":
+			work.text="Tips for the whole shift · All $14 / 75% $10 / 50% $6 / below half $0."
 		btn(rows,"return_line","Back on the line",func(): mode="cook"; render())
 		btn(rows,"leave","Abandon service without pay",abandon_service)
 		return
@@ -2341,6 +2358,10 @@ func album_controls() -> void:
 	stage_title.text="A photograph · $%d" % Campaign.FUND[i]
 	hud.text="Octavia · "+Campaign.AGES[age] if i in c.s.get("photo_ages",{}) else "Earlier album · age not recorded"
 	text.text=c.photo_caption(i)+"."
+	if i in c.s.get("tables",{}):
+		var record: Dictionary=c.s.tables[i]
+		text.text+="\n"+Table.TABLES[i].reply[Table.side(i,record.order)]
+		if record.served: text.text+=" The crew kept "+Table.dish(i,record.order)+"."
 	if i in c.s.get("inscriptions",{}):
 		work.text="On the back: ‘"+c.s.inscriptions[i]+"’"
 	else:

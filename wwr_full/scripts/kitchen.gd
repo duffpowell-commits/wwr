@@ -3,6 +3,7 @@ extends RefCounted
 const Neighborhood = preload("res://scripts/neighborhood.gd")
 const Rounds = preload("res://scripts/inspection_rounds.gd")
 var contract: Dictionary = {}
+var family: Dictionary = {}
 var local: Dictionary = {}
 var aid := ""
 
@@ -87,6 +88,7 @@ func service(key: int, tickets: int, menu: String, option: int) -> void:
 	message = "Specials need several stations. Switch tickets while the timer runs."
 
 func recipe_for(id: int) -> Dictionary:
+	if id==1 and not family.is_empty(): return family.recipe
 	if not contract.is_empty(): return Rounds.dish(contract,id,seed)
 	if not local.is_empty(): return Neighborhood.dish(local,id,seed)
 	if weekday_index >= 0: return weekly_dish(id)
@@ -133,6 +135,7 @@ func needs_clean() -> bool:
 
 func setup(key: int, tickets: int) -> void:
 	contract={}
+	family={}
 	local={}
 	aid=""
 	weekday_index = -1
@@ -213,6 +216,7 @@ func use(station: String) -> bool:
 		elif t.step > 2: t.ready = clock + wait_for(station)
 		if t.step == t.recipe.steps.size():
 			served += 1
+			if t.id==1 and not family.is_empty(): family.served=true
 			if not local.is_empty(): Neighborhood.plated(self,t)
 			orders.remove_at(i)
 			active = -1 if orders.is_empty() else orders[0].id
@@ -226,7 +230,7 @@ func use(station: String) -> bool:
 const FIELDS := ["service_name","weekday_index","shared_board","specials","variation","orders","total","served","mistakes","next_order","clock","active","finished","message","ticket_delay","seed","portable","walk_up","dirty_board","cleans"]
 
 func snapshot() -> Dictionary:
-	var v := {"local":local,"aid":aid,"contract":contract}
+	var v := {"local":local,"aid":aid,"contract":contract,"family":family}
 	for key in FIELDS: v[key] = get(key)
 	return v.duplicate(true)
 
@@ -241,6 +245,8 @@ func restore(v: Dictionary) -> bool:
 		if order.step<0 or order.step>=order.recipe.steps.size(): return false
 	if not v.get("local",{}) is Dictionary or not v.get("aid","") is String: return false
 	if not v.get("contract",{}) is Dictionary: return false
+	if not v.get("family",{}) is Dictionary: return false
+	family=v.get("family",{})
 	contract=v.get("contract",{})
 	local=v.get("local",{})
 	aid=v.get("aid","")
