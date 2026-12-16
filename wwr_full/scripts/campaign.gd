@@ -80,6 +80,8 @@ func deposit_cents(cents: int) -> bool:
 	for i in range(FUND.size()):
 		if s.fund >= FUND[i] and not FUND[i] in s.photos:
 			s.photos.append(FUND[i])
+			if not s.has("photo_ages"): s.photo_ages={}
+			s.photo_ages[i]=age()
 			if not PERKS[i] in s.moves:
 				s.moves.append(PERKS[i])
 			if i == 3: s.bus_pass = true

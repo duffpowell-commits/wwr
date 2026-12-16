@@ -630,3 +630,34 @@ func tag_move() -> String:
 		if e.hp>0 and actor.position.distance_to(e.node.position)<=2.55:
 			return "Cover" if hp<=35 else "Check"
 	return "Wait"
+
+func family_print(index: int, age: int) -> void:
+	stage_story("no_sleep",0)
+	actor.position.x=-.88
+	speaker.position.x=.88
+	actor.rotation.y=.2
+	speaker.rotation.y=-.2
+	var colors:=["#ecae5e","#f08269","#9d81c7","#327f83","#b0577c"]
+	var person:=Art.model("octavia_"+str(age),Color(colors[age]),Vector3(.55,1.55,.42),true)
+	person.name="Octavia"
+	backdrop.add_child(person)
+	var size: float=[.4,.52,.69,.88,.96][age]
+	person.scale=Vector3.ONE*size
+	person.position=Vector3(0,.0,3.27)
+	if age<3:
+		var stool:=Art.model("fridge_bench",Color("#af7259"),Vector3(.72,1-size,.62))
+		backdrop.add_child(stool)
+		stool.position=person.position
+		person.position.y=1-size
+	person.rotation.z=.04 if index%2==0 else -.04
+	var prop:=Art.model(["memory_tape","memory_camera","memory_ticket","memory_envelope","memory_key"][index],Color(["#d5a343","#445578","#ee8875","#fde2ae","#f9d76c"][index]),Vector3(.19,.11,.04))
+	backdrop.add_child(prop)
+	prop.position=Vector3(.055,person.position.y+.79*size,3.27+.24*size)
+	if index==1: Art.box(prop,Vector3(.024,.05,.025),Vector3(.066,.066,.015),Color("#d5e6ed"))
+	if index==4:
+		Art.box(prop,Vector3(-.05,.055,.03),Vector3(.045,.05,.022),Color("#b0577c"))
+		Art.box(prop,Vector3(.076,.0,.0),Vector3(.035,.08,.04),Color("#f9d76c"))
+	camera.position=Vector3(0,1.34,8.65)
+	camera.look_at(Vector3(0,.35,3))
+	# A photo stays still, including the idle poses.
+	ended=true

@@ -1101,6 +1101,7 @@ func render() -> void:
 		"monitor": monitor_card()
 		"pickup": pickup_card()
 		"journal","story_page": notebook()
+		"fridge","snapshot": album_controls()
 		"call","callback","archive": phone_messages()
 		"rota": roster_card()
 		"brunch","meeting": brittany_card()
@@ -1223,6 +1224,8 @@ func render() -> void:
 			text.text = "No photos yet. Start at $100." if captions.is_empty() else "\n".join(captions)
 			var b := pair()
 			for a in [10,50,100]: btn(b,"deposit_"+str(a),"+$%d" % a,func(): c.deposit(a); save(); render()).disabled = c.s.wallet < a
+			if not c.s.photos.is_empty():
+				btn(rows,"fridge","Look at the family photos",func(): mode="fridge"; render())
 			if not c.s.get("album",{}).is_empty():
 				btn(rows,"album","Read the walking scrapbook",func(): mode="album"; render())
 			btn(rows,"all","Deposit all",func(): c.deposit_cents(c.available_cents()); save(); render()).disabled = c.available_cents() <= 0
@@ -1416,7 +1419,9 @@ func departure_controls() -> void:
 					save()
 					render())
 		4:
+			arena.family_print(trip.photo,c.s.get("photo_ages",{}).get(trip.photo,trip.photo))
 			text.text = "On the wall: "+c.photo_caption(trip.photo)+"."
+			if trip.photo in c.s.get("inscriptions",{}): text.text+="\n‘"+c.s.inscriptions[trip.photo]+"’"
 			for item in trip.packed: text.text += "\n"+Evenings.FOLLOW[item]
 			var dates: int = c.s.get("evenings",[]).size()
 			if c.s.has("future"): text.text += "\n"+FUTURE[c.s.future.back()][2]
@@ -2013,3 +2018,39 @@ func phone_messages() -> void:
 					save()
 					to_city())
 	btn(rows,"back","Back",to_city)
+
+var selected_print:=0
+const NOTES := [
+	["First hundred. Second roll of tape.","One day we’ll laugh at this budget."],
+	["We both blinked. Keep this one.","The timer works. We don’t."],
+	["Three transfers to a paper crown.","Our first thousand rode the bus."],
+	["We opened it together.","Nobody tell her I cried first."],
+	["One key is hers. One stays here.","Leave the porch light on."]]
+
+func album_controls() -> void:
+	if mode=="fridge":
+		stage_title.text="The fridge"
+		hud.text="Family photos · choose one"
+		text.text="Madison keeps a pen by the magnets. You can leave one note on each picture for Octavia."
+		for i in 5:
+			if Campaign.FUND[i] in c.s.photos:
+				btn(rows,"picture_"+str(i),"$%d · %s" % [Campaign.FUND[i],"Signed" if i in c.s.get("inscriptions",{}) else "Write a note"],func(): selected_print=i; mode="snapshot"; render())
+		btn(rows,"back","Back to the jar",func(): mode="bank"; render())
+		return
+	var i:=selected_print
+	var age: int=c.s.get("photo_ages",{}).get(i,i)
+	arena.family_print(i,age)
+	stage_title.text="A photograph · $%d" % Campaign.FUND[i]
+	hud.text="Octavia · "+Campaign.AGES[age] if i in c.s.get("photo_ages",{}) else "Earlier album · age not recorded"
+	text.text=c.photo_caption(i)+"."
+	if i in c.s.get("inscriptions",{}):
+		work.text="On the back: ‘"+c.s.inscriptions[i]+"’"
+	else:
+		work.text="Choose one permanent note. No slot or money required."
+		for j in 2:
+			btn(rows,"caption_"+str(j),NOTES[i][j],func():
+				if not c.s.has("inscriptions"): c.s.inscriptions={}
+				if not c.s.inscriptions.has(i): c.s.inscriptions[i]=NOTES[i][j]
+				save()
+				render())
+	btn(rows,"pictures","Back to the photos",func(): mode="fridge"; render())

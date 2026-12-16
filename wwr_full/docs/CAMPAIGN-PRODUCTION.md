@@ -127,3 +127,6 @@ Twelve seeded invitations mix across days, never during work. One reply takes on
 
 ## Madison · contextual tag
 The tag lights up in range. Check is her crowd hit; at 35 HP or less Cover trades damage for a brief escape window, never healing or changing the household. Her entrance now tracks the nearest target rather than always running up-screen. Tag and finisher no longer consume held prop charges. One assist per encounter. No Madison player control.
+
+## Fridge prints and Room 204
+Each deposit threshold records Octavia’s actual age for a three-character family picture. Older saves without ages are explicitly marked as such and use the picture index for the fallback figure. Photos and mementos are replaceable art slots. Pick one of two permanent, optional notes on the back of each print. The selected picture and its note reappear in the dorm room. No payment, time or special ending is tied to signing.
