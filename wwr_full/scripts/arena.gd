@@ -64,6 +64,9 @@ func _ready() -> void:
 	camera.fov = 56.0
 
 func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Array, madison: bool, prop_set := "", setup: Dictionary = {}) -> void:
+	speaker=null
+	speaker_id=""
+	camera.fov=56
 	showcase = setup.get("showcase",false)
 	walk_target = null
 	district = key
@@ -335,6 +338,15 @@ func step(dt: float) -> void:
 			ally_visual.queue_free()
 			ally_visual = null
 	if not is_instance_valid(actor) or ended or not visible: return
+	if is_instance_valid(speaker):
+		phase_time+=dt
+		var first:=smoothstep(.0,.56,phase_time)*(1.0-smoothstep(.8,1.55,phase_time))
+		var answer:=smoothstep(1.12,1.48,phase_time)*(1.0-smoothstep(1.6,2.1,phase_time))
+		speaker.rotation.z=-.034*first
+		actor.rotation.z=.031*answer
+		Art.pose(speaker,.02*sin(phase_time*1.5),.54*first)
+		Art.pose(actor,.02*cos(phase_time*1.5),.22*answer)
+		return
 	if indoors:
 		if not line_spots.is_empty():
 			actor.position = actor.position.move_toward(station_target,dt*10)
@@ -555,3 +567,41 @@ func open_case_room(entry: Dictionary) -> void:
 
 func walk_to_site(point: Vector2) -> void:
 	walk_target = point+Vector2(0,.48)
+
+var speaker: Node3D
+var speaker_id: String=""
+const STORY_CAST := {
+	"league":["brittany","sonny_dutton","brittany","madison"],
+	"big_idea":["brittany"],"coupon_wars":["brittany","couponer","madison"],
+	"daycare":["registrar","director","madison"],"gentrified":["sonny_dutton","manager","sonny_dutton","executive"],
+	"inspector":["sonny_dutton","baker","inspector"],"debt":["madison","magician","collector","clerk"],
+	"rival":["nell","sonny_dutton","rival"],"no_sleep":["madison","neighbor","madison"],
+	"landlord":["tenant","superintendent","landlord"],"garage_sale":["madison","buyer","brittany"],
+	"gig_night":["dispatcher","driver","passenger"],"pageant":["madison","parent","madison"],
+	"grandmas_recipe":["relative","sonny_dutton","madison"]
+}
+
+func stage_story(id: String, index: int) -> void:
+	var cast_list: Array=STORY_CAST[id]
+	start_world(district,false,0,0,[],false)
+	speaker_id=cast_list[mini(index,cast_list.size()-1)]
+	var colors: Dictionary={"madison":"#a85f86","brittany":"#257e78","sonny_dutton":"#78424e","inspector":"#58aa99","rival":"#dd805c","executive":"#d5b255","director":"#747ac4"}
+	var ink:=Color(colors.get(speaker_id,["#94644f","#8662a1","#466e88","#89404a"][posmod(speaker_id.hash(),4)]))
+	speaker=Art.model(speaker_id,ink,Vector3(.57,1.55,.45),true)
+	backdrop.add_child(speaker)
+	speaker.position=Vector3(.56,0,2.96)
+	speaker.rotation.y=-.65
+	actor.position=Vector3(-.56,0,3)
+	actor.rotation.y=.66
+	var wall:=Art.model("story_wall_"+id,ink.darkened(.57),Vector3(6,3.8,.12))
+	backdrop.add_child(wall)
+	wall.position=Vector3(0,0,.4)
+	var light:=Art.model("story_window_"+id,ink.lightened(.18),Vector3(3.75,1.6,.08))
+	backdrop.add_child(light)
+	light.position=Vector3(0,.89,.51)
+	for i in [-1.25,0.0,1.25]:
+		Art.box(backdrop,Vector3(i,1.68,.6),Vector3(.055,1.6,.09),ink.darkened(.38))
+	Art.box(backdrop,Vector3(0,.86,.64),Vector3(4,.085,.28),Color("#d29a63"))
+	camera.fov=52
+	camera.position=Vector3(0,1.31,7.36)
+	camera.look_at(Vector3(0,.46,3))

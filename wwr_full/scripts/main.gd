@@ -1252,6 +1252,7 @@ func render() -> void:
 			elif buttons.is_empty(): work.text = "No new stories at this stop right now. Try another district or the college fund."
 			btn(rows,"back","Back",to_city)
 		"story":
+			arena.stage_story(quest.id,c.s.progress.get(quest.id,0))
 			var stage := c.quest_stage(quest)
 			stage_title.text = quest.title
 			hud.text = stage.title+"   /   "+stage.objective.capitalize()

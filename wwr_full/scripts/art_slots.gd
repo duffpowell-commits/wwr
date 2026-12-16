@@ -65,6 +65,18 @@ static func figure(actor: Node3D, id: String, shirt: Color) -> void:
 	if foe: skin = Color(["#be745b","#d88c72","#9d6248","#edae81"][variant])
 	var hair := ink if duff else Color(["#6e353d","#e39557","#301d31","#4a3138"][variant])
 	if id == "sonny_dutton": hair = Color("#e9d4ae")
+	if id=="brittany": hair=Color("#a84330")
+	if id=="madison": hair=Color("#47243d")
+	if id in ["brittany","madison","nell"]:
+		box(actor,Vector3(0,1.23,-.24),Vector3(.54,.56,.11),hair)
+		if id=="brittany":
+			box(actor,Vector3(.13,1.6,-.16),Vector3(.23,.22,.23),hair)
+			box(actor,Vector3(0,1.51,.02),Vector3(.51,.06,.45),gold)
+		else:
+			box(actor,Vector3(-.22,1.28,.03),Vector3(.09,.45,.34),hair)
+	if id=="sonny_dutton":
+		box(actor,Vector3(0,1.25,.213),Vector3(.23,.045,.026),hair)
+		box(actor,Vector3(0,.75,.23),Vector3(.45,.53,.05),Color("#ebe2c9"))
 	box(actor,Vector3(0,.79,0),Vector3(.56,.57,.39),ink)
 	box(actor,Vector3(0,.82,0),Vector3(.54,.5,.415),shirt)
 	box(actor,Vector3(0,1.07,0),Vector3(.32,.14,.27),skin)

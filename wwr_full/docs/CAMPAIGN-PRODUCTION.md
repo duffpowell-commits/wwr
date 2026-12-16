@@ -115,3 +115,6 @@ Train with Sonny → Choose another lesson opens three courses. Each has three p
 
 ## The Rival · crew call and three judged rounds
 A day job offer changes the opening roster. Give Nell a morning-only place or cover with Sonny. Assign one person each to open, lunch and close; undo a conflict or Continue later. The schedule carries into the cook-off. Course one uses the rival menu, the second uses the recipe tin and the finale returns to the rivals. Lou needs a shared board. Pip spaces the opening orders. Menus are playable, pause-safe and scored in aggregate; only one shift paycheck, never one per course. Saves from before the roster use a default crew.
+
+## Story staging
+Every quest stage now frames a data-selected guest with Duff instead of showing his idle portrait alone. A brief gesture and delayed listener response leave choices available immediately. Individual actor, backdrop and window slots can be replaced in art/. Distinct silhouettes for Brittany, Madison and Sonny are still placeholder block art, not finished portraits. Head and waist framing are checked against the portrait phone controls.
