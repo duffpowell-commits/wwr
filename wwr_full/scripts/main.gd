@@ -218,6 +218,15 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if c.s.has("bags"):
+			visit_block()
+			if c.s.bags.at>=0:
+				arena.walk_target=null
+				var pos:Vector2=Street.BLOCKS[c.s.district][c.s.bags.at][2]
+				arena.actor.position=Vector3(pos.x,arena.actor.position.y,pos.y)
+				mode="handoff"
+				render()
+			return
 		if Pageant.recover(self): return
 		if c.s.has("hearing") and c.s.progress.get("gentrified",0)==0:
 			for q in c.quests:
@@ -325,7 +334,11 @@ func city_action(id: String) -> void:
 		"train":
 			open_drill(false)
 			return
-		"gig": c.errand()
+		"gig":
+			Dispatch.collect_job(self)
+			save()
+			visit_block()
+			return
 		"groceries":
 			open_market(false)
 			return
@@ -1051,6 +1064,7 @@ func walk_controls() -> void:
 		hud.text = "OUTING   /   Stop %d of 2   /   One slot to finish" % (p.step+1)
 		text.text = Outings.TRAILS[p.block][p.age][2*p.step+1]
 		work.text = "Walk to the matching place and check the mat."
+	if c.s.has("bags"): Dispatch.docket(self)
 	if c.s.has("pickup"): tick_pickup(0)
 	var hand := pair()
 	stick = Stick.new()
@@ -1069,6 +1083,9 @@ func walk_controls() -> void:
 	btn(actions,"enter","Enter",func():
 		var at := Street.near(c.s.district,arena.actor.position)
 		if at < 0: return
+		if c.s.has("bags"):
+			Dispatch.at_door(self,at)
+			return
 		if c.s.has("outing"):
 			if not Outings.stop(c,at):
 				work.text = "Not here. Try another mat. No time lost."
@@ -1082,10 +1099,14 @@ func walk_controls() -> void:
 			return
 		mode = "bus" if at==3 else "venue"
 		render())
-	btn(actions,"back","Pause route" if c.s.has("pickup") else ("End walk" if c.s.has("outing") else "City menu"),func():
+	btn(actions,"back","Cancel job" if c.s.has("bags") else "Pause route" if c.s.has("pickup") else ("End walk" if c.s.has("outing") else "City menu"),func():
 		if c.s.has("pickup"):
 			pause_pickup()
 			return
+		if c.s.has("bags"):
+			c.s.erase("bags")
+			c.s.note="Delivery returned. No tip or time spent."
+			save()
 		if c.s.has("outing"):
 			c.s.erase("outing")
 			save()
@@ -1155,6 +1176,7 @@ func render() -> void:
 		"departure": departure_controls()
 		"ledger": show_ledger()
 		"dispatch": delivery_controls()
+		"handoff": Dispatch.handoff(self)
 		"receipts": grocery_ledger()
 		"trip_map":
 			stage_title.text = "River route card"
@@ -1217,7 +1239,7 @@ func render() -> void:
 			btn(e,"train","Train with Sonny",func(): city_action("train"))
 			btn(e,"rest","Skip shift" if c.s.slot==1 else "Pass time · 1 slot",func(): city_action("rest"))
 			var f := pair()
-			btn(f,"gig","Delivery · 1 slot",func(): city_action("gig"))
+			btn(f,"gig","Delivery · Skip shift" if c.s.slot==1 else "Delivery · 1 slot",func(): city_action("gig"))
 			btn(f,"groceries","Shop for groceries",func(): city_action("groceries"))
 			if c.s.bus_pass and c.s.district=="home":
 				btn(rows,"late_card","Sonny’s late card",func(): mode="late_card";render())

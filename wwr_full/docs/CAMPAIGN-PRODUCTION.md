@@ -145,3 +145,6 @@ The first morning explains spending a slot to open Work shift. Family time names
 
 ### Brittany’s first service · independent Web play follow-up
 Both choices preview ticket counts, price per plate, story threshold and slot cost. Cold and Plate keep their places. Leaving without pay keeps the slot and clears the old paycheck; finishing below threshold pays only sales, consumes time and leaves the story available. Check with `tests/check_guest.gd`.
+
+### Neighborhood delivery
+Ordinary delivery now takes place on foot. Collect two bags from a local kitchen and choose a route. Listen at each stop and hand over the right order. Twelve local customers, daily shuffling, no real-time limit. Same one-slot tip paid only on second drop. Parked Gig Night fares remain separate. Run `tests/check_bags.gd`.
