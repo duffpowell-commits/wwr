@@ -140,7 +140,59 @@ func pair() -> HBoxContainer:
 func save() -> void:
 	if not c.save_game(save_path): notice = "Could not save. Keep the game open."
 
+const CARDS := [
+	["Two shifts · Clear both crews","rounds",3,"The night crew asked for a rematch. The morning crew came early."],
+	["Corner duty · Hold the lane","guard",4,"Keep Sonny’s corner clear until the towel is through."],
+	["Roadwork · Run the circuit","relay",5,"Five hecklers. Three bells. You don't have to beat the hecklers."]
+]
+const FUTURE := {
+	"meals":["Meal plan",1450,"Octavia circles the dining hall with the late breakfast."],
+	"books":["Books & supplies",850,"She writes her name in the new lab book."],
+	"bus":["Transit pass",510,"She tapes a spare ticket inside the cover of her phone."],
+	"housing":["Housing deposit",2630,"She asks where they keep the forms for next year."]
+}
+var proposed: Array = []
+var challenge := -1
+
+func late_card() -> void:
+	stage_title.text = "Sonny’s late card"
+	text.text = "‘Hope you saved room for overtime.’ Extra rounds, no calendar cost or cash prizes."
+	hud.text = "NINTH ROUND · Win a card to mark it"
+	for i in range(CARDS.size()):
+		var stamp := "✓ " if i in c.s.get("cards_won",[]) else ""
+		btn(rows,"bout_"+str(i),stamp+CARDS[i][0],func():
+			challenge = i
+			var card: Array = CARDS[i]
+			mode = "fight"
+			arena.start_world("home",true,card[2],c.s.plus+1,c.s.moves,c.s.relation>=2,"",{"mode":card[1],"cue":card[3]})
+			render())
+	btn(rows,"street","Back to the block",to_city)
+
+func plan_college() -> void:
+	stage_title.text = "Three envelopes"
+	hud.text = "OCTAVIA · A plan, not a payment"
+	var left := 5000
+	for item in proposed: left -= FUTURE[item][1]
+	text.text = "‘What if we plan for the first week instead of four years?’ Pick three priorities for the first $5,000. The rest stays in reserve."
+	work.text = "%d of 3 envelopes · $%d in reserve" % [proposed.size(),left]
+	for item in FUTURE:
+		var cost: int = FUTURE[item][1]
+		var active: bool = item in proposed
+		btn(rows,"plan_"+item,"%s%s · $%d" % ["✓ " if active else "",FUTURE[item][0],cost],func():
+			if active: proposed.erase(item)
+			elif cost <= left and proposed.size()<3: proposed.append(item)
+			render()).disabled = not active and (cost > left or proposed.size()>=3)
+	btn(rows,"sign","Write the plan · One slot",func():
+		if mode != "planning" or proposed.size()!=3 or c.s.has("future"): return
+		c.s.future = proposed.duplicate()
+		c.s.note = FUTURE[proposed[0]][2]+" Madison keeps the envelopes in the jar."
+		c.advance()
+		save()
+		to_city()).disabled = proposed.size()!=3
+	btn(rows,"street","Keep thinking",to_city)
+
 func to_city() -> void:
+	challenge = -1
 	mode = "city"
 	quest = {}
 	arena.start_world(c.s.district,false,0,0,[],false)
@@ -432,6 +484,9 @@ func settlement() -> void:
 		if at_stairs():
 			finish_floor()
 			return
+		if challenge >= 0 and arena.won:
+			if not c.s.has("cards_won"): c.s.cards_won = []
+			if challenge not in c.s.cards_won: c.s.cards_won.append(challenge)
 		var was_quest := not quest.is_empty()
 		if arena.won and was_quest:
 			var q := quest
@@ -749,6 +804,8 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"planning": plan_college()
+		"late_card": late_card()
 		"landing": landing_card()
 		"evening": evening_controls()
 		"departure": departure_controls()
@@ -800,6 +857,10 @@ func render() -> void:
 			var f := pair()
 			btn(f,"gig","Small delivery",func(): city_action("gig"))
 			btn(f,"groceries","Shop for groceries",func(): city_action("groceries"))
+			if c.s.bus_pass and c.s.district=="home":
+				btn(rows,"late_card","Sonny’s late card",func(): mode="late_card";render())
+			if c.s.fund>=5000 and c.s.slot!=1 and not c.s.has("future") and not c.s.credits:
+				btn(rows,"plan_college","Plan the first week",func(): proposed.clear(); mode="planning";render())
 			if c.can_finish(): btn(rows,"college","Octavia’s first day of college",func(): city_action("college"))
 			if c.s.credits: btn(rows,"plus","New Game+",func(): city_action("plus"))
 			var roam := pair()
@@ -1020,6 +1081,7 @@ func departure_controls() -> void:
 			text.text = "On the wall: "+c.photo_caption(trip.photo)+"."
 			for item in trip.packed: text.text += "\n"+Evenings.FOLLOW[item]
 			var dates: int = c.s.get("evenings",[]).size()
+			if c.s.has("future"): text.text += "\n"+FUTURE[c.s.future.back()][2]
 			if dates > 0: work.text = "Madison has tucked a note inside: ‘Ask your dad about "+Evenings.NIGHTS[dates-1].memory+".’"
 			btn(rows,"goodbye_0","Offer to stay for lunch",func(): finish_departure(0))
 			btn(rows,"goodbye_1","Let her unpack on her own",func(): finish_departure(1))

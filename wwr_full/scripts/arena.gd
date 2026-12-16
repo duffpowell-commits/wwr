@@ -20,6 +20,7 @@ var face := Vector3.BACK
 var combat := false
 var ended := false
 var won := false
+var second_wind := false
 var hp := 100
 var hits := 0
 var flow := 0
@@ -73,6 +74,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	dash = 0
 	cooldown = 0
 	moves = unlocked
+	second_wind = moves.has("second_wind")
 	weapon = ""
 	weapon_uses = 0
 	phase_time = 0
@@ -325,7 +327,7 @@ func step(dt: float) -> void:
 		else: move = route.normalized()*minf(1.0,route.length()/maxf(.001,dt*3.4))
 	var input := Vector3(move.x,0,move.y)
 	if input.length_squared() > .03: face = input.normalized()
-	var vel := face * 9 if dash > 0 else input * (4.6 if combat else 3.4)
+	var vel := face * (11.5 if "rush" in moves else 9.0) if dash > 0 else input * (4.6 if combat else 3.4)
 	actor.position += vel*dt
 	actor.position.x = clampf(actor.position.x,-8.6,8.6)
 	actor.position.z = clampf(actor.position.z,-7.2,8.6)
@@ -369,7 +371,12 @@ func step(dt: float) -> void:
 				e.timer = (.9 if e.rival and birthday_alt else .74) if e.rival else .62-float(e.role)*.08
 			else:
 				e.node.position += delta.normalized()*(1.47+float(e.role)*.23)*dt
-	if hp <= 0:
+	if hp <= 0 and second_wind:
+		second_wind = false
+		hp = 27
+		protection = 1.3
+		message = "Second wind! One recovery per bout."
+	elif hp <= 0:
 		hp = 0
 		ended = true
 		won = false

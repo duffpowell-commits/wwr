@@ -62,3 +62,7 @@ The landlord's middle stage now has four individual playable landings. Hold the 
 ## Jar audit
 
 Coupon Wars now transfers the actual till savings into the jar, in cents, instead of creating a flat $14 reward later. The combined charge is disclosed before checkout. Both pageant choices deposit the prize. Existing integer balances remain compatible. Check check_savings, receipt controls, and the edge where change crosses a photo boundary.
+
+## Later fund milestones
+
+Rush extends a dodge. At $2,500 the Ninth Ward offers Sonny’s three harder cards and records independent wins. At $5,000 Second Wind gives one recovery per bout, and a player can earmark a three-envelope college plan without spending the jar twice. The final priority returns in the dorm. Check check_fund and a real late-card victory. No realistic first-play duration proven.
