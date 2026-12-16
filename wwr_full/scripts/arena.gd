@@ -89,6 +89,7 @@ func _ready() -> void:
 func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Array, madison: bool, prop_set := "", setup: Dictionary = {}) -> void:
 	speaker=null
 	speaker_id=""
+	camera.keep_aspect=Camera3D.KEEP_HEIGHT
 	camera.fov=56
 	showcase = setup.get("showcase",false)
 	walk_target = null
@@ -168,6 +169,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	backdrop.add_child(actor)
 	actor.position = Vector3(0,0,3.0)
 	if battle:
+		Art.bake(backdrop)
 		var props := ["Pan","Chair","Baby monitor"]
 		if birthday_card: props = []
 		if prop_set == "kitchen": props = ["Pan","Chair","Prep tray"]
@@ -184,6 +186,9 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 			move_marker()
 		message = str(setup.get("cue","Move with the stick. Dodge when a fighter winds up."))
 	update_camera()
+
+# Fan out around the player. Keep each warning anchored once a windup starts.
+const APPROACH := [[],[0],[-70,70],[-84,0,84],[-129,-43,43,129],[-144,-72,0,72,144]]
 
 func spawn_wave(count: int) -> void:
 	if not leaders.is_empty(): lead=leaders[mini(int(objective.progress),leaders.size()-1)]
@@ -215,7 +220,8 @@ func spawn_wave(count: int) -> void:
 			sign.outline_size = 12
 			sign.modulate = Color("#ffe0ac")
 			foe.add_child(sign)
-		enemies.append({"boss":boss,"beat":0,"node":foe,"hp":life,"timer":0.0,"state":"seek","role":role,"rival":rival,"caller":identity})
+		var angle := deg_to_rad(float(APPROACH[count][i]))
+		enemies.append({"lane":Vector3(sin(angle),0,-cos(angle)),"boss":boss,"beat":0,"node":foe,"hp":life,"timer":0.0,"state":"seek","role":role,"rival":rival,"caller":identity})
 		if rival: foe.scale.x = 1.16
 
 func move_marker() -> void:
@@ -331,6 +337,7 @@ func build_line() -> void:
 		Art.box(backdrop,Vector3(0,.02,y),Vector3(11,.02,.025),floor_color.lightened(.18))
 	for x in range(-5,6):
 		Art.box(backdrop,Vector3(x,.03,0),Vector3(.025,.02,12),floor_color.lightened(.18))
+	Art.bake(backdrop)
 	var wall := Art.galley("kitchen_wall",Color("#c2ae90"),Vector3(15,5,.28))
 	backdrop.add_child(wall)
 	wall.position = Vector3(0,0,-5.6)
@@ -357,6 +364,9 @@ func build_line() -> void:
 	actor.position = Vector3(0,0,-.6)
 	station_target = actor.position
 	actor.rotation.y = PI
+	# Hold horizontal framing across tall phones without moving the HUD.
+	camera.keep_aspect=Camera3D.KEEP_WIDTH
+	camera.fov=33.5
 	camera.position = Vector3(0,9.4,11.6)
 	camera.look_at(Vector3(0,-.52,1.28))
 
@@ -473,7 +483,15 @@ func step(dt: float) -> void:
 					if lead == "gentrified" and e.hp < 55: e.timer = .54
 					if lead == "daycare" and e.beat%2==1: e.timer = .51
 			else:
-				e.node.position += delta.normalized()*(1.47+float(e.role)*.23)*dt
+				var lane: Vector3 = e.lane
+				# Round the flank instead of cutting through the cook to get behind him.
+				var inbound := -delta.normalized()
+				var turn := clampf(inbound.signed_angle_to(lane,Vector3.UP),-.72,.72)
+				var radius := 1.48 if absf(turn)>.32 else 1.06
+				var target := actor.position+inbound.rotated(Vector3.UP,turn)*radius
+				target.x=clampf(target.x,-9.4,9.4)
+				target.z=clampf(target.z,-8.2,9.6)
+				e.node.position=e.node.position.move_toward(target,(1.47+float(e.role)*.23)*dt)
 	if hp <= 0 and second_wind:
 		second_wind = false
 		hp = 27
@@ -489,7 +507,7 @@ func update_camera() -> void:
 		camera.position = Vector3(1.55,1.52,5.73)
 		camera.look_at(Vector3(0,.445,3.0))
 		return
-	camera.position = actor.position + Vector3(0,5.8,8.0)
+	camera.position = actor.position + (Vector3(0,8.1,6.35) if combat else Vector3(0,5.8,8.0))
 	# Reserve the lower phone panel for actions; keep feet and nearby props visible.
 	camera.look_at(actor.position + (Vector3(0,-1.16,.35) if combat else Vector3(0,-.95,0)))
 
