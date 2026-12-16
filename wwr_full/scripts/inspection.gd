@@ -33,12 +33,29 @@ const CASES := [
 	}
 ]
 
+const TIN := {
+	"room":"Riverside · church sale","color":"#766643",
+	"sites":["Pie stand","Tag box","Lost tins"],
+	"points":[Vector2(-3,-3),Vector2(3,-1),Vector2(-2,1)],
+	"notes":["A note on the pie plate: Don't keep the paper near the stove. I stuck it to the lid.","Lot 84: blue cake tin, no handle. The tag has a greasy thumbprint and the word PEPPER.","A quiet blue tin with a handle. A green one full of buttons. A handleless blue one that ticks like a watch."],
+	"question":"Which lid has Grandma’s handwritten instructions?",
+	"claims":["Green sewing tin","Blue tin with a handle","Rattling blue tin"],
+	"why":["A button rolls under the pew. Someone shouts bingo.","That's the raffle money. Put it back before a deacon sees.","A card and a loose teaspoon. The card says ‘Salt to taste.’"],
+	"answer":2
+}
+
 static func current(state: Dictionary) -> Dictionary:
+	if state.casework.get("story","inspector") == "grandmas_recipe": return TIN
 	return CASES[int(state.progress.get("inspector",0))]
 
-static func begin(state: Dictionary, option: int) -> void:
-	var index := int(state.progress.get("inspector",0))
+static func begin(state: Dictionary, option: int, story: String) -> void:
+	var index := int(state.progress.get(story,0))
+	if not state.has("case_archive"): state.case_archive = {}
+	if state.has("casework") and state.casework.get("story","inspector") != story:
+		state.case_archive[state.casework.get("story","inspector")] = state.casework.duplicate(true)
+		state.casework = state.case_archive.get(story,{}).duplicate(true)
 	if state.get("casework",{}).get("index",-1) != index:
 		state.casework = {"index":index,"read":[],"at":-1,"solved":false}
+	state.casework.story = story
 	state.casework.active = true
 	state.casework.option = option

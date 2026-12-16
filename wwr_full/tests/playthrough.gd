@@ -33,11 +33,11 @@ func cook() -> void:
 		if cook_sim.finished: break
 		for i in range(cook_sim.orders.size()):
 			var item: Dictionary = cook_sim.orders[i]
-			if item.step == 2 and item.ready > cook_sim.clock: continue
+			if item.ready > cook_sim.clock: continue
 			press("ticket"+str(i))
 			if cook_sim.needs_clean(): press("Sanitize")
 			press(item.recipe.steps[item.step])
-			if item.step == 3: seen += 1
+			if item.step == item.recipe.steps.size(): seen += 1
 			break
 	check(cook_sim.finished and cook_sim.served == cook_sim.total and seen == cook_sim.total,"Real station buttons did not fill all tickets")
 	timed_total += cook_sim.clock
@@ -155,7 +155,7 @@ func run() -> void:
 					press("inspect_here")
 				press("case_book")
 				press("file_claim")
-				press("theory_"+str([1,0,2][k]))
+				press("theory_2" if q.id == "grandmas_recipe" else "theory_"+str([1,0,2][k]))
 			if objective == "cook" and ui.mode == "cook": cook()
 			elif objective == "fight" and ui.mode == "fight": fight()
 			elif ui.mode == "drill": practice()

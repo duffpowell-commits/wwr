@@ -160,7 +160,7 @@ func resume() -> void:
 					return
 		if c.s.get("casework",{}).get("active",false):
 			for q in c.quests:
-				if q.id == "inspector" and c.quest_available(q):
+				if q.id == c.s.casework.get("story","inspector") and c.quest_available(q):
 					quest = q
 					choice = c.s.casework.option
 					begin_case()
@@ -206,6 +206,12 @@ func open_kitchen(authored: bool) -> void:
 	var count := clampi(7+c.age()*2+int(c.s.plus),7,18)
 	if quest.get("id","") == "big_idea" and int(c.s.progress.get("big_idea",0)) == 0:
 		kitchen.setup_stall(c.day_key(4),choice == 1)
+	elif quest.get("id","") in ["grandmas_recipe","rival","gentrified"]:
+		var menu: String = quest.id
+		if menu == "rival" and int(c.s.progress.get("rival",0)) == 1: menu = "grandmas_recipe"
+		kitchen.service(c.day_key(4),count,menu,choice)
+	elif quest.is_empty() and c.quest_done("grandmas_recipe") and c.s.day % 3 == 0:
+		kitchen.service(c.day_key(4),count,"family_special",c.s.choices.get("grandmas_recipe:2",0))
 	else:
 		kitchen.setup(c.day_key(4),count)
 	arena.build_line()
@@ -245,7 +251,7 @@ func stage_choice(option: int) -> void:
 	if quest.id == "gig_night":
 		start_delivery()
 		return
-	if quest.id == "inspector":
+	if quest.id == "inspector" or (quest.id == "grandmas_recipe" and int(c.s.progress.get(quest.id,0)) == 0):
 		begin_case()
 		return
 	if quest.id == "daycare" and int(c.s.progress.get(quest.id,0)) == 0:
@@ -377,6 +383,7 @@ func update_live() -> void:
 		var lines: PackedStringArray = []
 		for t in kitchen.orders:
 			var step: String = t.recipe.steps[t.step]
+			if t.ready > kitchen.clock: step = "%.1fs → %s" % [t.ready-kitchen.clock,step]
 			var time := maxi(0,ceili(t.deadline-kitchen.clock))
 			var marker := "▶ " if t.id == kitchen.active else "   "
 			lines.append("%s%d  %s · %s · %ds" % [marker,int(t.id)+1,t.recipe.name,step,time])
@@ -524,7 +531,7 @@ func grocery_ledger() -> void:
 	btn(rows,"back","Back to the aisle",func(): mode="market"; render())
 
 func begin_case() -> void:
-	Inspection.begin(c.s,choice)
+	Inspection.begin(c.s,choice,quest.id)
 	var info := Inspection.current(c.s)
 	arena.open_case_room(info)
 	var at: int = c.s.casework.at
@@ -555,7 +562,7 @@ func case_controls() -> void:
 	var entry := Inspection.current(c.s)
 	var casework: Dictionary = c.s.casework
 	stage_title.text = entry.room
-	hud.text = "The Inspector · %d/3 clues · %s" % [casework.read.size(),quest.stages[casework.index].title]
+	hud.text = quest.title+" · %d/3 clues · %s" % [casework.read.size(),quest.stages[casework.index].title]
 	if mode == "case_book":
 		text.text = "Case notes"
 		for i in casework.read: text.text += "\n%s: %s" % [entry.sites[i],entry.notes[i]]
@@ -586,7 +593,7 @@ func show_case_status() -> void:
 	var at := near_site()
 	buttons.inspect_here.disabled = at == -1
 	buttons.inspect_here.text = "Move closer" if at == -1 else "Read: "+Inspection.current(c.s).sites[at]
-	work.text = "Open Case notes to make your case." if c.s.casework.read.size() == 3 else "Look for mismatched details."
+	work.text = "Open Case notes to make your case." if c.s.casework.read.size() == 3 else "Look for the missing recipe." if quest.id == "grandmas_recipe" else "Look for mismatched details."
 
 func make_case(i: int) -> void:
 	var info := Inspection.current(c.s)

@@ -7,6 +7,41 @@ const RECIPES := [
 	{"name":"Fish basket","steps":["Prep","Fryer","Plate"],"wait":3.1},
 	{"name":"Griddled onion melt","steps":["Prep","Grill","Plate"],"wait":3.5}
 ]
+const SPECIALS := {
+	"grandmas_recipe":[
+		{"name":"Jammy onions","steps":["Prep","Grill","Cold","Plate"],"wait":2.1},
+		{"name":"Pepper relish","steps":["Prep","Cold","Grill","Cold","Plate"],"wait":1.4}],
+	"rival":[
+		{"name":"Tin lid melt","steps":["Prep","Grill","Cold","Grill","Plate"],"wait":1.9},
+		{"name":"Pepper stack","steps":["Prep","Fryer","Grill","Cold","Plate"],"wait":2.1}],
+	"gentrified":[
+		{"name":"Night bus hash","steps":["Prep","Fryer","Grill","Plate"],"wait":2.0},
+		{"name":"Opening platter","steps":["Prep","Grill","Fryer","Cold","Plate"],"wait":2.3}],
+	"family_special":[
+		{"name":"Sunday melt","steps":["Prep","Grill","Cold","Grill","Plate"],"wait":1.85},
+		{"name":"Relish fries","steps":["Prep","Fryer","Cold","Plate"],"wait":2.3}]
+}
+var specials := ""
+var variation := 0
+
+func service(key: int, tickets: int, menu: String, option: int) -> void:
+	setup(key,tickets)
+	if not SPECIALS.has(menu): return
+	specials = menu
+	variation = option
+	orders[0].recipe = recipe_for(0)
+	ticket_delay = 2.7
+	message = "Specials need several stations. Switch tickets while the timer runs."
+
+func recipe_for(id: int) -> Dictionary:
+	if specials != "" and id % 3 != 2:
+		return SPECIALS[specials][posmod(id+variation,2)]
+	return RECIPES[posmod(seed + id*3, RECIPES.size())]
+
+func wait_for(station: String) -> float:
+	if station in ["Prep","Plate"]: return 0.0
+	return .75 if station == "Cold" else 1.65
+
 var orders: Array = []
 var total := 0
 var served := 0
@@ -41,6 +76,8 @@ func needs_clean() -> bool:
 	return false
 
 func setup(key: int, tickets: int) -> void:
+	specials = ""
+	variation = 0
 	seed = key
 	portable = false
 	walk_up = false
@@ -63,14 +100,15 @@ func tick(dt: float) -> void:
 	clock += dt
 	ticket_delay -= dt
 	if next_order < total and ticket_delay <= 0.0 and orders.size() < station_capacity():
-		var recipe: Dictionary = RECIPES[posmod(seed + next_order*3, RECIPES.size())]
+		var recipe: Dictionary = recipe_for(next_order)
 		orders.append({"id":next_order,"recipe":recipe,"step":0,"ready":0.0,"deadline":clock+32.0})
 		if active == -1: active = next_order
 		next_order += 1
 		ticket_delay = (3.8 if next_order % 3 == 0 else 5.8) if portable and walk_up else (6.2 if portable else 5.5)
+		if specials != "": ticket_delay = 2.7 if next_order%3 else 5.2
 	for i in range(orders.size()-1,-1,-1):
 		var t: Dictionary = orders[i]
-		if t.deadline <= clock or (t.step == 2 and clock > t.ready+8.0 and t.recipe.steps[1] != "Cold"):
+		if t.deadline <= clock or (t.step >= 2 and clock > t.ready+8.0 and t.recipe.steps[t.step-1] != "Cold"):
 			message = t.recipe.name + (" burned." if t.deadline > clock else " timed out.")
 			if t.id == active: active = -1
 			orders.remove_at(i)
@@ -94,13 +132,14 @@ func use(station: String) -> bool:
 			mistakes += 1
 			message = t.recipe.name + " needs " + t.recipe.steps[t.step] + " first."
 			return false
-		if t.step == 2 and clock < t.ready:
+		if clock < t.ready:
 			message = "Not ready yet. Check another ticket."
 			return false
 		if portable and station == "Prep" and t.recipe.steps[1] == "Grill": dirty_board = true
 		t.step += 1
 		if t.step == 2: t.ready = clock + t.recipe.wait
-		if t.step == 3:
+		elif t.step > 2: t.ready = clock + wait_for(station)
+		if t.step == t.recipe.steps.size():
 			served += 1
 			orders.remove_at(i)
 			active = -1 if orders.is_empty() else orders[0].id

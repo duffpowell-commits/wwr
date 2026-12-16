@@ -38,3 +38,7 @@ Run tests/check_inspection.gd and tests/playthrough.gd. Review touch controls on
 The fridge now compares this week's checkouts with last week's, including spending, trips and discounts. The last three-category basket can be repriced without paying or using a slot. Current and prior week totals use cents and the same calendar as bills.
 
 Gig Night adds a six-stop route card. Three authored runs cover meal delivery, a fare that starts a separate brawl and a soup run carrying a marked college tip. Detours can cost a punctuality bonus but never the base fare. No real waiting. A parked route survives and an active one cold-loads at the same stop. Tests: check_routes, check_dispatch_scene and the full playthrough. More Riverside production needed: Grandma's scavenger trail and recurring debt collector situations. No new Android or duration claim.
+
+## The borrowed tin
+
+The Riverside church sale has three clues and a lid deduction, saved independently from Inspector notes. Grandma’s test batches, the rival cook-off and opening night now use composed tickets with multiple timed stations, including the family specials on regular shifts after the arc. The rail shows when each step is ready. Check both paths using tests/check_specials.gd, tests/check_tin.gd and the campaign playthrough. Work remains on debt collectors, recurring services and later-life content.
