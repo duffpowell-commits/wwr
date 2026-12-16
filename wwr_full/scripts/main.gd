@@ -303,7 +303,10 @@ func checkout() -> void:
 	var names: Array = []
 	for idx: int in market.basket: names.append(market.products[idx].name)
 	if not c.buy_groceries(market.total(),market.shelf_total(),names,not quest.is_empty()): return
-	if not quest.is_empty(): c.resolve_quest(quest,choice,"errand",true)
+	if not quest.is_empty():
+		var deposit_note: String = c.s.note
+		c.resolve_quest(quest,choice,"errand",true)
+		c.s.note += "\n"+deposit_note
 	notice = "%s at checkout · %s saved." % [market.dollars(market.total()),market.dollars(market.shelf_total()-market.total())]
 	save()
 	to_city()
@@ -839,13 +842,13 @@ func render() -> void:
 			btn(rows,"back","Back",to_city)
 		"bank":
 			stage_title.text = "Octavia’s college fund"
-			hud.text = "Wallet $%d  •  Saved $%d   |   Fridge photos %d/5" % [c.s.wallet,c.s.fund,c.s.photos.size()]
+			hud.text = "Wallet %s  •  Saved %s   |   Fridge photos %d/5" % [market.dollars(c.available_cents()),market.dollars(c.saved_cents()),c.s.photos.size()]
 			var captions: PackedStringArray = []
 			for amount in c.s.photos: captions.append("$%d  %s" % [amount,c.photo_caption(Campaign.FUND.find(amount))])
 			text.text = "No photos yet. Start at $100." if captions.is_empty() else "\n".join(captions)
 			var b := pair()
 			for a in [10,50,100]: btn(b,"deposit_"+str(a),"+$%d" % a,func(): c.deposit(a); save(); render()).disabled = c.s.wallet < a
-			btn(rows,"all","Deposit all",func(): c.deposit(c.s.wallet); save(); render()).disabled = c.s.wallet <= 0
+			btn(rows,"all","Deposit all",func(): c.deposit_cents(c.available_cents()); save(); render()).disabled = c.available_cents() <= 0
 			btn(rows,"back","Back",to_city)
 		"market":
 			stage_title.text = "Market Rows · Grocery aisle"
@@ -860,7 +863,13 @@ func render() -> void:
 					var label := "%s%s %s" % [ticked,item.name,market.dollars(item.cents)]
 					if item.saving > 0: label += " (offer)"
 					btn(pos,"grocery_"+str(j),label,func(): market.toggle(j); render())
-			btn(rows,"checkout","Checkout",checkout).disabled = not market.valid()
+			var saving := market.shelf_total()-market.total()
+			var story := not quest.is_empty()
+			if story:
+				if saving == 0: work.text = "Include a marked offer so the jar gets the savings."
+				elif market.shelf_total()>market.cash_cents: work.text = "Choose cheaper items to afford groceries plus savings."
+				else: work.text = "Pay %s at the till + %s into the college jar." % [market.dollars(market.total()),market.dollars(saving)]
+			btn(rows,"checkout","Checkout",checkout).disabled = not market.valid() or (story and (saving==0 or market.shelf_total()>market.cash_cents))
 			btn(rows,"receipts","Compare grocery receipts",func(): mode="receipts"; render())
 			btn(rows,"back","Leave basket",to_city)
 		"quests":

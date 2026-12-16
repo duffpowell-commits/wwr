@@ -63,9 +63,20 @@ func cook_result(served: int, total: int) -> bool:
 
 func deposit(amount: int) -> bool:
 	if amount <= 0 or amount > s.wallet: return false
-	s.wallet -= amount
-	s.fund += amount
-	s.note = "Put $%d in Octavia’s college fund." % amount
+	return deposit_cents(amount*100)
+
+func saved_cents() -> int:
+	return int(s.fund)*100+int(s.get("fund_change",0))
+
+func deposit_cents(cents: int) -> bool:
+	if cents <= 0 or cents > available_cents(): return false
+	var total := saved_cents()+cents
+	var cash := available_cents()-cents
+	s.wallet = floori(cash/100.0)
+	s.wallet_change = posmod(cash,100)
+	s.fund = floori(total/100.0)
+	s.fund_change = posmod(total,100)
+	s.note = "Put $%.2f in Octavia’s college fund." % (cents/100.0)
 	for i in range(FUND.size()):
 		if s.fund >= FUND[i] and not FUND[i] in s.photos:
 			s.photos.append(FUND[i])
@@ -155,6 +166,7 @@ func available_cents() -> int:
 
 func buy_groceries(cents: int, shelf: int, items: Array, story: bool) -> bool:
 	if cents <= 0 or cents > available_cents() or shelf < cents or items.size() != 3: return false
+	if story and (shelf == cents or shelf > available_cents()): return false
 	var remaining := available_cents()-cents
 	s.wallet = floori(remaining/100.0)
 	s.wallet_change = posmod(remaining,100)
@@ -162,7 +174,9 @@ func buy_groceries(cents: int, shelf: int, items: Array, story: bool) -> bool:
 	s.last_receipt = {"day":s.day,"total":cents,"savings":shelf-cents,"items":items.duplicate()}
 	s.receipts.append(s.last_receipt.duplicate(true))
 	while s.receipts[0].day < (int(s.day/7)-1)*7: s.receipts.pop_front()
-	if not story:
+	if story:
+		deposit_cents(shelf-cents)
+	else:
 		s.relation += 1
 		s.note = "Madison puts away the groceries. The receipt goes on the fridge."
 		advance()
@@ -222,12 +236,14 @@ func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool, p
 		var earnings := (12 if option == 0 else 8) + day_key(18)%8
 		s.wallet += earnings
 		s.note += " Cash +$%d." % earnings
-	if purpose == "family" and i+1 == q.stages.size() and q.id in ["pageant","coupon_wars","garage_sale"]:
+	if purpose == "family" and i+1 == q.stages.size() and q.id in ["pageant","garage_sale"]:
 		var last_note: String = s.note
 		var reward := 30 if q.id == "pageant" else 14
 		s.wallet += reward
-		if option == 0: deposit(reward)
-		s.note = last_note + (" $%d into the fund." % reward if option == 0 else " Cash +$%d." % reward)
+		if q.id == "pageant" or option == 0:
+			deposit(reward)
+			s.note = last_note+" "+s.note
+		else: s.note = last_note+" Cash +$%d." % reward
 	if q.id == "debt" and purpose == "errand":
 		s.wallet -= payment
 		s.debt -= payment

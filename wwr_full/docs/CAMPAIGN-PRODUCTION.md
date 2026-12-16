@@ -58,3 +58,7 @@ After the basic first shift, the regular rail rotates seven services with 14 dis
 ## Uptown • Walk-up
 
 The landlord's middle stage now has four individual playable landings. Hold the fire door, retrieve the lease copies, clear the laundry queue and handle two management shifts. Retry the same floor without life penalties, or come back from the street with the same route choice, then go to the mint garden. Check check_climb for saved-state boundaries and playthrough for all four real bouts. The roof and corporate cooler use separate swappable props.
+
+## Jar audit
+
+Coupon Wars now transfers the actual till savings into the jar, in cents, instead of creating a flat $14 reward later. The combined charge is disclosed before checkout. Both pageant choices deposit the prize. Existing integer balances remain compatible. Check check_savings, receipt controls, and the edge where change crosses a photo boundary.
