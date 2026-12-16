@@ -21,6 +21,53 @@ const SPECIALS := {
 		{"name":"Sunday melt","steps":["Prep","Grill","Cold","Grill","Plate"],"wait":1.85},
 		{"name":"Relish fries","steps":["Prep","Fryer","Cold","Plate"],"wait":2.3}]
 }
+## Service identity changes actual orders, pace, board policy, and station capacity.
+const WEEK := [
+	["Blue-plate Monday",["Skillet eggs","Reuben","Tomato toast"],3.4,false],
+	["Fish fry",["River basket","Lemon rings","Pickle roll"],2.8,true],
+	["Market day",["Pear slaw","Roast squash","Tomato toast"],3.1,true],
+	["Graveyard breakfast",["Night stack","Skillet eggs","Hot hash"],2.6,false],
+	["Payday rush",["Double stack","Chili fries","Reuben"],2.4,false],
+	["Block party",["Lemon rings","Charred corn","Hot hash"],2.8,true],
+	["Sunday tables",["Sunday plate","Pickle roll","Pear slaw"],3.3,true]
+]
+const ROUTES := {
+	"Skillet eggs":["GCG",1.6], "Reuben":["CGG",1.2], "Tomato toast":["GC",1.9],
+	"River basket":["FFC",3.6], "Lemon rings":["FC",2.2], "Pickle roll":["CGC",1.1],
+	"Pear slaw":["CC",1.2], "Roast squash":["GGC",3.3], "Night stack":["GGF",2.2],
+	"Hot hash":["FGG",2.4], "Double stack":["GCGC",3.1], "Chili fries":["FGC",2.8],
+	"Charred corn":["GFC",1.8], "Sunday plate":["CFGC",1.4]
+}
+var service_name := ""
+var weekday_index := -1
+var shared_board := false
+
+func weekday(key: int, tickets: int, day: int) -> void:
+	setup(key,tickets)
+	weekday_index = posmod(day,7)
+	var service: Array = WEEK[weekday_index]
+	service_name = service[0]
+	shared_board = service[3]
+	orders[0].recipe = recipe_for(0)
+	ticket_delay = service[2]
+	message = "One basket, one grill. Switch tickets while they cook."
+	if shared_board: message += " Sanitize before cold prep."
+
+func busy(station: String) -> bool:
+	if weekday_index < 0 or station not in ["Grill","Fryer"]: return false
+	for t in orders:
+		if t.ready > clock and t.step > 1 and t.recipe.steps[t.step-1] == station: return true
+	return false
+
+func weekly_dish(id: int) -> Dictionary:
+	var items: Array = WEEK[weekday_index][1]
+	var name: String = items[posmod(seed+id+int(id/4),3)]
+	var steps := ["Prep"]
+	for symbol in ROUTES[name][0]:
+		steps.append({"F":"Fryer","G":"Grill","C":"Cold"}[symbol])
+	steps.append("Plate")
+	return {"name":name,"steps":steps,"wait":ROUTES[name][1]}
+
 var specials := ""
 var variation := 0
 
@@ -34,6 +81,7 @@ func service(key: int, tickets: int, menu: String, option: int) -> void:
 	message = "Specials need several stations. Switch tickets while the timer runs."
 
 func recipe_for(id: int) -> Dictionary:
+	if weekday_index >= 0: return weekly_dish(id)
 	if specials != "" and id % 3 != 2:
 		return SPECIALS[specials][posmod(id+variation,2)]
 	return RECIPES[posmod(seed + id*3, RECIPES.size())]
@@ -69,13 +117,16 @@ func station_capacity() -> int:
 	return 1 if portable and walk_up else (2 if portable else 3)
 
 func needs_clean() -> bool:
-	if not portable or not dirty_board: return false
+	if not (portable or shared_board) or not dirty_board: return false
 	for t: Dictionary in orders:
 		if t.id == active and t.step == 0:
 			return t.recipe.steps[1] == "Cold"
 	return false
 
 func setup(key: int, tickets: int) -> void:
+	weekday_index = -1
+	service_name = ""
+	shared_board = false
 	specials = ""
 	variation = 0
 	seed = key
@@ -105,6 +156,7 @@ func tick(dt: float) -> void:
 		if active == -1: active = next_order
 		next_order += 1
 		ticket_delay = (3.8 if next_order % 3 == 0 else 5.8) if portable and walk_up else (6.2 if portable else 5.5)
+		if weekday_index >= 0: ticket_delay = WEEK[weekday_index][2] + (1.5 if next_order%4==0 else 0.0)
 		if specials != "": ticket_delay = 2.7 if next_order%3 else 5.2
 	for i in range(orders.size()-1,-1,-1):
 		var t: Dictionary = orders[i]
@@ -117,7 +169,7 @@ func tick(dt: float) -> void:
 
 func use(station: String) -> bool:
 	if station == "Sanitize":
-		if not portable or not dirty_board: return false
+		if not (portable or shared_board) or not dirty_board: return false
 		dirty_board = false
 		cleans += 1
 		message = "Board clean. Cold prep is clear."
@@ -135,7 +187,10 @@ func use(station: String) -> bool:
 		if clock < t.ready:
 			message = "Not ready yet. Check another ticket."
 			return false
-		if portable and station == "Prep" and t.recipe.steps[1] == "Grill": dirty_board = true
+		if busy(station):
+			message = station+" in use. Try the other station or prep another ticket."
+			return false
+		if (portable or shared_board) and station == "Prep" and t.recipe.steps[1] in ["Grill","Fryer"]: dirty_board = true
 		t.step += 1
 		if t.step == 2: t.ready = clock + t.recipe.wait
 		elif t.step > 2: t.ready = clock + wait_for(station)

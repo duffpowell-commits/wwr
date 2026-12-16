@@ -33,7 +33,7 @@ func cook() -> void:
 		if cook_sim.finished: break
 		for i in range(cook_sim.orders.size()):
 			var item: Dictionary = cook_sim.orders[i]
-			if item.ready > cook_sim.clock: continue
+			if item.ready > cook_sim.clock or cook_sim.busy(item.recipe.steps[item.step]): continue
 			press("ticket"+str(i))
 			if cook_sim.needs_clean(): press("Sanitize")
 			press(item.recipe.steps[item.step])

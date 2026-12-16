@@ -50,3 +50,7 @@ The velvet envelope now opens a payment slip. Preview what remains after an inst
 ## Madison and first day
 
 On evenings in the Ninth Ward, relationship 3/8/16 opens three two-part events in order. Each saves the first answer before commitment and uses a single evening on completion. On move-in day choose an earned photo, pack two objects, follow Octavia’s route clues, and say goodbye. The room reflects the box contents and evenings. Credits, endless play and NG+ remain separate; test check_evening and playthrough. This is not yet a measured twenty-hour campaign.
+
+## The working week
+
+After the basic first shift, the regular rail rotates seven services with 14 dishes, shared board days, one fryer basket and one grill. Alternating prep with active cooking matters. Family specials still take priority when available. Station actions move Duff and place swappable trays over the counters. Check check_weekday plus playthrough. Phone legibility, pacing and first-run duration remain open.

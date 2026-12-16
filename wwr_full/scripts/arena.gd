@@ -222,7 +222,29 @@ func build_sonny_corner() -> Node3D:
 	camera.look_at(Vector3(0,1,-.55))
 	return sonny
 
+var line_spots := {}
+var trays := {}
+var station_target := Vector3.ZERO
+
+func work_at(station: String) -> void:
+	if not indoors or not line_spots.has(station): return
+	station_target = line_spots[station]
+
+func rail_state(tickets: Array, now: float) -> void:
+	if not indoors: return
+	for tray in trays.values(): tray.visible = false
+	for t in tickets:
+		if t.step == 0: continue
+		var step: String = t.recipe.steps[t.step-1]
+		if not trays.has(step): continue
+		var dish: Node3D = trays[step]
+		dish.visible = true
+		dish.position.y = 1.01 if t.ready>now else 1.12
+		dish.rotation.y = sin(now*7.0)*.09 if t.ready<=now else 0.0
+
 func build_line() -> void:
+	line_spots.clear()
+	trays.clear()
 	start_world("home",false,0,0,[],false)
 	indoors = true
 	for child in backdrop.get_children():
@@ -242,6 +264,11 @@ func build_line() -> void:
 		backdrop.add_child(counter)
 		counter.position = Vector3((i-2)*1.75,0,-2.6 if i%2==0 else -3.6)
 		Art.box(counter,Vector3(0,.93,0),Vector3(1.62,.08,1.47),Color("#d7d1b6"))
+		line_spots[labels[i]] = counter.position+Vector3(0,0,1.32)
+		var tray := Art.model("dish_"+labels[i].to_lower(),Color("#f1a357"),Vector3(.65,.16,.5))
+		counter.add_child(tray)
+		tray.visible = false
+		trays[labels[i]] = tray
 		var card := Label3D.new()
 		card.text = labels[i]
 		card.font_size = 48
@@ -251,7 +278,8 @@ func build_line() -> void:
 		card.position = counter.position+Vector3(0,1.47,0)
 	actor = Art.model("duff",Color("#365377"),Vector3(.58,1.55,.45),true)
 	backdrop.add_child(actor)
-	actor.position = Vector3(0,0,1.4)
+	actor.position = Vector3(0,0,-.6)
+	station_target = actor.position
 	actor.rotation.y = PI
 	camera.position = Vector3(0,7.9,8.8)
 	camera.look_at(Vector3(0,.35,-1.2))
@@ -266,7 +294,11 @@ func step(dt: float) -> void:
 		if ally_timer <= 0:
 			ally_visual.queue_free()
 			ally_visual = null
-	if not is_instance_valid(actor) or ended or not visible or indoors: return
+	if not is_instance_valid(actor) or ended or not visible: return
+	if indoors:
+		if not line_spots.is_empty():
+			actor.position = actor.position.move_toward(station_target,dt*10)
+		return
 	cooldown = maxf(0,cooldown-dt)
 	protection = maxf(0,protection-dt)
 	dash = maxf(0,dash-dt)

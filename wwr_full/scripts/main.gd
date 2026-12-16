@@ -224,7 +224,8 @@ func open_kitchen(authored: bool) -> void:
 	elif quest.is_empty() and c.quest_done("grandmas_recipe") and c.s.day % 3 == 0:
 		kitchen.service(c.day_key(4),count,"family_special",c.s.choices.get("grandmas_recipe:2",0))
 	else:
-		kitchen.setup(c.day_key(4),count)
+		if quest.is_empty() and c.s.day > 0: kitchen.weekday(c.day_key(4),count,c.s.day)
+		else: kitchen.setup(c.day_key(4),count)
 	arena.build_line()
 	render()
 
@@ -418,6 +419,11 @@ func action(kind: String) -> void:
 	arena.strike(kind)
 	update_live()
 
+func station_tap(station: String) -> void:
+	if mode != "cook": return
+	if kitchen.use(station): arena.work_at(station)
+	update_live()
+
 func update_live() -> void:
 	if mode == "fight":
 		hud.text = "DUFF  %d HP    •    %d left    •    %d momentum" % [arena.hp,arena.remaining(),arena.flow]
@@ -427,6 +433,10 @@ func update_live() -> void:
 		if not goal.is_empty(): work.text += "\n"+goal
 	elif mode == "cook":
 		text.text = kitchen.message
+		for station in ["Grill","Fryer"]:
+			if buttons.has(station):
+				buttons[station].text = station+" • busy" if kitchen.busy(station) else station
+		arena.rail_state(kitchen.orders,kitchen.clock)
 		hud.text = "LINE  %d/%d served    •    %ds" % [kitchen.served,kitchen.total,int(kitchen.clock)]
 		var lines: PackedStringArray = []
 		for t in kitchen.orders:
@@ -436,7 +446,7 @@ func update_live() -> void:
 			var marker := "▶ " if t.id == kitchen.active else "   "
 			lines.append("%s%d  %s · %s · %ds" % [marker,int(t.id)+1,t.recipe.name,step,time])
 		work.text = "\n".join(lines) if not lines.is_empty() else "Rail is clear for now."
-		if kitchen.portable:
+		if kitchen.portable or kitchen.shared_board:
 			work.text += "\nBoard: " + ("needs sanitation before cold prep." if kitchen.dirty_board else "clean.")
 		for i in range(3):
 			var b: Button = buttons.get("ticket"+str(i))
@@ -854,16 +864,17 @@ func render() -> void:
 			update_live()
 		"cook":
 			stage_title.text = "The Ninth Round" if quest.is_empty() else quest.title
+			if kitchen.service_name != "": stage_title.text = kitchen.service_name
 			var t := pair()
 			for i in range(3):
 				btn(t,"ticket"+str(i),"—",func():
 					if i < kitchen.orders.size(): kitchen.active = kitchen.orders[i].id
 					update_live())
 			var b := pair()
-			for station in ["Prep","Grill","Fryer"]: btn(b,station,station,func(): kitchen.use(station); update_live())
+			for station in ["Prep","Grill","Fryer"]: btn(b,station,station,func(): station_tap(station))
 			var e := pair()
-			for station in ["Cold","Plate"]: btn(e,station,station,func(): kitchen.use(station); update_live())
-			if kitchen.portable:
+			for station in ["Cold","Plate"]: btn(e,station,station,func(): station_tap(station))
+			if kitchen.portable or kitchen.shared_board:
 				btn(e,"Sanitize","Sanitize",func(): kitchen.use("Sanitize"); update_live())
 			btn(rows,"leave","Leave without pay",to_city)
 			update_live()
