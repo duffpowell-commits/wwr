@@ -1,0 +1,76 @@
+extends RefCounted
+
+const RECIPES := [
+	{"name":"Diner burger","steps":["Prep","Grill","Plate"],"wait":2.4},
+	{"name":"Crisp potatoes","steps":["Prep","Fryer","Plate"],"wait":2.0},
+	{"name":"Market salad","steps":["Prep","Cold","Plate"],"wait":0.8},
+	{"name":"Fish basket","steps":["Prep","Fryer","Plate"],"wait":3.1},
+	{"name":"Griddled onion melt","steps":["Prep","Grill","Plate"],"wait":3.5}
+]
+var orders: Array = []
+var total := 0
+var served := 0
+var mistakes := 0
+var next_order := 0
+var clock := 0.0
+var active := -1
+var finished := false
+var message := ""
+var ticket_delay := 0.0
+var seed := 0
+
+func setup(key: int, tickets: int) -> void:
+	seed = key
+	total = tickets
+	served = 0
+	mistakes = 0
+	next_order = 0
+	active = -1
+	clock = 0.0
+	orders = []
+	finished = false
+	ticket_delay = 0.0
+	message = "Choose a ticket. Prep, fire at its station, then Plate when ready."
+	tick(0)
+
+func tick(dt: float) -> void:
+	if finished: return
+	clock += dt
+	ticket_delay -= dt
+	if next_order < total and ticket_delay <= 0.0 and orders.size() < 3:
+		var recipe: Dictionary = RECIPES[posmod(seed + next_order*3, RECIPES.size())]
+		orders.append({"id":next_order,"recipe":recipe,"step":0,"ready":0.0,"deadline":clock+32.0})
+		if active == -1: active = next_order
+		next_order += 1
+		ticket_delay = 5.5
+	for i in range(orders.size()-1,-1,-1):
+		var t: Dictionary = orders[i]
+		if t.deadline <= clock or (t.step == 2 and clock > t.ready+8.0 and t.recipe.steps[1] != "Cold"):
+			message = t.recipe.name + (" burned." if t.deadline > clock else " timed out.")
+			if t.id == active: active = -1
+			orders.remove_at(i)
+	if active == -1 and not orders.is_empty(): active = orders[0].id
+	finished = next_order == total and orders.is_empty()
+
+func use(station: String) -> bool:
+	for i in range(orders.size()):
+		var t: Dictionary = orders[i]
+		if t.id != active: continue
+		if t.recipe.steps[t.step] != station:
+			mistakes += 1
+			message = t.recipe.name + " needs " + t.recipe.steps[t.step] + " first."
+			return false
+		if t.step == 2 and clock < t.ready:
+			message = "Not ready yet. Check another ticket."
+			return false
+		t.step += 1
+		if t.step == 2: t.ready = clock + t.recipe.wait
+		if t.step == 3:
+			served += 1
+			orders.remove_at(i)
+			active = -1 if orders.is_empty() else orders[0].id
+			message = t.recipe.name + " served."
+			if next_order == total and orders.is_empty(): finished = true
+		else: message = t.recipe.name + " → " + t.recipe.steps[t.step]
+		return true
+	return false

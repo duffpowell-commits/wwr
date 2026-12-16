@@ -1,0 +1,164 @@
+extends SceneTree
+## Plays the same button and station entry points as a player. Time is stepped
+## deterministically: this is not a first-run duration, render, or device test.
+var ui: Node
+var issues := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		issues += 1
+		push_error(what)
+
+func press(id: String) -> bool:
+	var b: Button = ui.buttons.get(id)
+	if not is_instance_valid(b) or b.disabled:
+		check(false,"Missing or locked "+id+" in "+ui.mode)
+		return false
+	b.pressed.emit()
+	return true
+
+func cook() -> void:
+	var cook_sim: RefCounted = ui.kitchen
+	if ui.mode != "cook": return
+	var seen := 0
+	for j in range(5000):
+		cook_sim.tick(.13)
+		ui.update_live()
+		if cook_sim.finished: break
+		for i in range(cook_sim.orders.size()):
+			var item: Dictionary = cook_sim.orders[i]
+			if item.step == 2 and item.ready > cook_sim.clock: continue
+			press("ticket"+str(i))
+			press(item.recipe.steps[item.step])
+			if item.step == 3: seen += 1
+			break
+	check(cook_sim.finished and cook_sim.served == cook_sim.total and seen == cook_sim.total,"Real station buttons did not fill all tickets")
+	ui.settlement()
+
+func fight() -> void:
+	var arena: Node3D = ui.arena
+	for i in range(1500):
+		if arena.ended: break
+		var e: Dictionary = {}
+		var best := INF
+		for t in arena.enemies:
+			if t.hp <= 0: continue
+			var delta: Vector3 = t.node.position-arena.actor.position
+			if delta.length() < best:
+				best = delta.length()
+				e = t
+		if e.is_empty(): break
+		var delta: Vector3 = e.node.position-arena.actor.position
+		var toward := Vector2(delta.x,delta.z).normalized()
+		arena.move = toward if best > 1.52 else Vector2.ZERO
+		arena.step(.06)
+		if arena.flow >= 75: press("finish")
+		elif arena.assist and arena.remaining() > 2 and best < 2.1: press("tag")
+		else: press("heavy")
+	check(arena.ended and arena.won,"Combat AI path couldn't finish")
+	ui.settlement()
+
+func navigate() -> void:
+	press("bus")
+	press("bus_"+ui.c.s.district)
+
+func run() -> void:
+	ui = load("res://scenes/main.tscn").instantiate()
+	ui.save_path = "user://wr-playthrough-test.save"
+	ui.autoplay = true
+	Engine.max_fps = 0
+	root.add_child(ui)
+	press("new")
+	check(ui.mode == "city","New Game did not begin")
+	check(ui.c.quests.size() == 14, "Missing a quest arc")
+	var stages := 0
+	for q in ui.c.quests: stages += q.stages.size()
+	check(stages >= 44, "Missing authored stages")
+	press("rest")
+	press("cook")
+	cook()
+	check(ui.c.s.wallet == 114,"Wage loop")
+	press("deposit")
+	press("deposit_100")
+	press("back")
+	press("family")
+	press("train")
+	press("fight")
+	fight()
+	check(ui.c.s.wins > 0,"Fight reward missing")
+	for day in range(20):
+		while ui.c.s.slot > 0: press("rest")
+		press("rest")
+		press("cook")
+		cook()
+	press("deposit")
+	for _i in range(11):
+		if ui.c.s.wallet >= 250: press("deposit_100")
+	press("back")
+	check(ui.c.s.districts.size() == 4,"Fund did not open all districts")
+	var complete := 0
+	for q in ui.c.quests:
+		if q.id == "rival": continue
+		press("bus")
+		press("bus_"+q.district)
+		for k in range(q.stages.size()):
+			for _available in range(20):
+				if ui.c.quest_available(q): break
+				if ui.c.s.slot == 1:
+					press("cook")
+					cook()
+				else: press("rest")
+			press("quest_board")
+			if not press(q.id): break
+			var objective: String = ui.c.quest_stage(q).objective
+			press("a" if k%2 == 0 else "b")
+			if objective == "cook" and ui.mode == "cook": cook()
+			elif objective == "fight" and ui.mode == "fight": fight()
+			if ui.mode != "city": break
+		if ui.c.quest_done(q.id): complete += 1
+	press("bus")
+	press("bus_uptown")
+	while not ui.c.quest_done("rival") and issues == 0:
+		press("quest_board")
+		if not press("rival"): break
+		var q = ui.quest
+		var objective: String = ui.c.quest_stage(q).objective
+		press("b")
+		if objective == "cook" and ui.mode == "cook": cook()
+		elif objective == "fight" and ui.mode == "fight": fight()
+	if ui.c.quest_done("rival"): complete += 1
+	var missing: PackedStringArray = []
+	for q in ui.c.quests:
+		if not ui.c.quest_done(q.id): missing.append(q.id)
+	check(complete == 14,"Not all quest arcs complete: "+", ".join(missing))
+	for i in range(600):
+		if ui.c.can_finish(): break
+		if ui.c.s.slot == 1:
+			press("cook")
+			cook()
+			if ui.c.s.wallet >= 100:
+				press("deposit")
+				press("deposit_100")
+				press("back")
+		elif ui.c.s.slot == 2:
+			press("family")
+		else: press("rest")
+	check(ui.c.can_finish(),"College gate not reached by the calendar")
+	var expected: Dictionary = ui.c.s.duplicate(true)
+	press("title")
+	press("continue")
+	check(ui.c.s == expected,"Continue changed state")
+	press("college")
+	check(ui.mode == "credits" and ui.c.s.credits,"Credits not reached")
+	var moves: Array = ui.c.s.moves.duplicate()
+	press("endless")
+	press("rest")
+	check(ui.c.s.credits, "Endless play lost completed story")
+	press("plus")
+	check(ui.c.s.plus == 1 and ui.c.s.moves == moves and ui.c.s.day == 0,"NG+ carry-over failed")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ui.save_path))
+	if issues == 0: print("PASS: actual buttons, timed ticket operations, street combat, 14 arcs, cold Continue, credits, endless, and NG+")
+	quit(1 if issues else 0)

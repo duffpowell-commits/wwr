@@ -1,0 +1,229 @@
+extends RefCounted
+
+const SLOT := "user://wash-rinse-regret-codex-v1.save"
+const SLOTS := ["Morning","Shift","Evening","Night"]
+const AGES := ["Baby","Toddler","Kid","Teen","College"]
+const DAYS := [0, 12, 30, 54, 78]
+const FUND := [100, 500, 1000, 2500, 5000]
+const PERKS := ["counter","sweep","rush","uppercut","second_wind"]
+const DISTRICT_NAMES := {"home":"Ninth Ward","market":"Market Rows","river":"Riverside","uptown":"Uptown"}
+const EVENTS := ["The bus driver knows your order now.", "Somebody stapled a complaint to the complaint box.", "The sidewalk smells like rain and fryer oil.", "Half-price day. Somehow the line is twice as long.", "The city repainted the crosswalk over a puddle.", "Brittany has a plan. She has not included a budget.", "Octavia is collecting things smaller than a dime."]
+var s: Dictionary = {}
+var quests: Array = []
+
+func _init() -> void:
+	var file := FileAccess.get_file_as_string("res://content/quests.txt")
+	var current: Dictionary = {}
+	for line in file.split("\n", false):
+		var a := line.split("|")
+		if a.size() == 3 and line.begins_with("@"):
+			current = {"id":a[0].substr(1),"title":a[1],"district":a[2],"stages":[]}
+			quests.append(current)
+		elif a.size() == 7 and not current.is_empty():
+			current.stages.append({"title":a[0],"objective":a[1],"dialogue":a[2],"a":a[3],"b":a[4],"after_a":a[5],"after_b":a[6]})
+
+func new_game(seed: int, moves: Array = [], plus := 0) -> void:
+	s = {"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
+
+func day_key(salt: int) -> int:
+	return int((int(s.seed) % 65521 + int(s.day)*3571 + salt*991) * 16933) % 65521
+
+func age() -> int:
+	for i in range(DAYS.size()-1,-1,-1):
+		if s.day >= DAYS[i]: return i
+	return 0
+
+func advance() -> void:
+	s.slot += 1
+	if s.slot < 4: return
+	s.slot = 0
+	s.day += 1
+	if s.day % 7 == 0:
+		var due := mini(90,int(s.wallet))
+		s.wallet -= due
+		s.bills += due
+		s.note += "\nBills paid: $%d." % due
+	if s.day in DAYS.slice(1):
+		s.note += "\nOctavia: %s. New things to do together." % AGES[age()]
+
+func rest() -> void:
+	s.note = "You take the hours back. For once nobody calls it a productivity problem."
+	advance()
+
+func cook_result(served: int, total: int) -> bool:
+	if s.slot != 1 or total < 1: return false
+	var tips := clampi(roundi(14.0 * served / total),0,14)
+	s.wallet += 72 + tips
+	var grade := "A" if served == total else ("B" if served*4 >= total*3 else ("C" if served*2 >= total else "D"))
+	s.note = "Shift grade %s. Pay $72, tips $%d." % [grade,tips]
+	advance()
+	return true
+
+func deposit(amount: int) -> bool:
+	if amount <= 0 or amount > s.wallet: return false
+	s.wallet -= amount
+	s.fund += amount
+	s.note = "Put $%d in Octavia’s college fund." % amount
+	for i in range(FUND.size()):
+		if s.fund >= FUND[i] and not FUND[i] in s.photos:
+			s.photos.append(FUND[i])
+			if not PERKS[i] in s.moves:
+				s.moves.append(PERKS[i])
+			if i == 3: s.bus_pass = true
+			if i < 3:
+				var d: String = ["market","river","uptown"][i]
+				if not d in s.districts: s.districts.append(d)
+			s.note += "\nFridge photo: %s. New move or perk: %s. %s" % [photo_caption(i),PERKS[i].capitalize(),["Market Rows bus opens.","Riverside bus opens.","Uptown bus opens.","Sonny invites you to the late card.","College planning opens."][i]]
+	return true
+
+func photo_caption(i: int) -> String:
+	return ["Octavia tries to pull the tape off the jar","Madison and Octavia both blink at the same time","A bus ticket folded into Octavia’s crown","An acceptance envelope under a tomato magnet","Octavia holds up her college key"][i]
+
+func bus(district: String) -> bool:
+	if district not in s.districts: return false
+	s.district = district
+	return true
+
+func family() -> void:
+	s.relation += 1
+	s.note = ["You hold Octavia until her hand opens in her sleep.", "Octavia makes Madison a hat from a colander.", "Octavia helps you reread your own second-grade report card.", "Octavia checks bus times for her college visit.", "The fridge is quieter without Octavia checking what’s left."][age()]
+	if s.relation in [3,8,16]: s.note += " Madison asks you to keep this night free next week. You write it down."
+	advance()
+
+func train() -> void:
+	s.xp += 8
+	if not "counter" in s.moves: s.moves.append("counter")
+	s.note = "Sonny Dutton: ‘A break between rounds is not a character flaw.’ Counter practice completed."
+	advance()
+
+func errand() -> void:
+	var amount := 6+day_key(2)%11
+	s.wallet += amount
+	s.note = "You picked up a small delivery. The tip was $%d." % amount
+	advance()
+
+func groceries() -> bool:
+	var price := 4+day_key(9)%11
+	if s.wallet < price: return false
+	s.wallet -= price
+	s.relation += 1
+	s.note = "Dinner supplies, $%d. Madison has the rest of the list memorized." % price
+	advance()
+	return true
+
+func fight_result(won: bool, hits: int) -> void:
+	if not won:
+		s.note = "You lost the round. The city doesn’t put that on your rent bill."
+		return
+	s.wins += 1
+	s.xp += 25 + clampi(hits,0,15)
+	if s.xp >= 85 and not "sweep" in s.moves: s.moves.append("sweep")
+	if s.xp >= 180 and not "rush" in s.moves: s.moves.append("rush")
+	s.note = "Round won. Experience and moves, not grocery money."
+
+func quest_available(q: Dictionary) -> bool:
+	if q.district != s.district or int(s.progress.get(q.id,0)) >= q.stages.size(): return false
+	if q.id == "rival" and int(s.progress.get(q.id,0)) >= 2 and not quest_done("grandmas_recipe"): return false
+	if q.id in ["gentrified","landlord"] and s.fund < 500: return false
+	var stage := quest_stage(q)
+	if stage.objective == "family" and s.slot == 1: return false
+	if q.id in ["big_idea","debt"] and not s.credits:
+		var step := int(s.progress.get(q.id,0))
+		if step in [1,2] and s.day < int(s.monthly.get(q.id,0)) + 3:
+			return false
+	return true
+
+func quest_done(id: String) -> bool:
+	for q in quests:
+		if q.id == id: return int(s.progress.get(id,0)) >= q.stages.size()
+	return false
+
+func quest_stage(q: Dictionary) -> Dictionary:
+	var step := int(s.progress.get(q.id,0))
+	return q.stages[step] if step < q.stages.size() else {}
+
+func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool) -> bool:
+	if not success or not quest_available(q): return false
+	var stage := quest_stage(q)
+	if stage.objective != purpose or option not in [0,1]: return false
+	var i := int(s.progress.get(q.id,0))
+	s.choices[q.id + ":" + str(i)] = option
+	s.progress[q.id] = i+1
+	s.note = stage.after_a if option == 0 else stage.after_b
+	if q.id in ["big_idea","debt"]: s.monthly[q.id] = s.day
+	if q.id in ["landlord","gentrified","inspector","rival"] and option == 1: s.community_score += 1
+	if q.id in ["no_sleep","league","daycare","grandmas_recipe"] and option == 0: s.household_score += 1
+	if purpose == "errand" and q.id in ["gig_night","big_idea","garage_sale","coupon_wars"]:
+		var earnings := (12 if option == 0 else 8) + day_key(18)%8
+		s.wallet += earnings
+		s.note += " Cash +$%d." % earnings
+	if purpose == "family" and i+1 == q.stages.size() and q.id in ["pageant","coupon_wars","garage_sale"]:
+		var last_note: String = s.note
+		var reward := 30 if q.id == "pageant" else 14
+		s.wallet += reward
+		if option == 0: deposit(reward)
+		s.note = last_note + (" $%d into the fund." % reward if option == 0 else " Cash +$%d." % reward)
+	if q.id == "debt" and purpose != "fight":
+		var repayment := mini(int(s.wallet), int(s.debt) if i+1 == q.stages.size() else 30)
+		s.wallet -= repayment
+		s.debt -= repayment
+		s.note += " Debt remaining: $%d." % s.debt
+	if q.id == "debt" and i+1 == q.stages.size() and s.debt > 0:
+		s.progress[q.id] = i
+		s.note += " Return for the final payment."
+	if purpose in ["family","errand","train","cook"]:
+		if purpose == "family": s.relation += 1
+		if purpose == "cook" and s.slot == 1:
+			# The scene settles the shift and advances the same slot after noting the outcome.
+			return true
+		if purpose == "train":
+			s.xp += 12
+			if not "counter" in s.moves: s.moves.append("counter")
+		advance()
+	return true
+
+func can_finish() -> bool:
+	return not s.credits and age() == 4 and s.fund >= 1000
+
+func college_day() -> bool:
+	if not can_finish(): return false
+	var paths := 0
+	for c in s.choices.values(): paths += 1 if c == 0 else -1
+	s.ending = "The block shows up" if s.community_score >= 4 else ("On your own terms" if paths <= -5 else "A table for everybody")
+	var detail := ""
+	match s.ending:
+		"The block shows up": detail = "People you met on the late bus carry boxes upstairs. Brittany has already negotiated for the good parking spot."
+		"On your own terms": detail = "You and Madison carry the last box yourselves. Sonny texted a photograph of a shift rota with your name crossed out for the day."
+		_: detail = "Madison puts napkins under a cake that lists to one side. Octavia invites her new roommate to have the first piece."
+	if s.household_score >= 3: detail += " Octavia gives you a duplicate key, just in case you want to learn the bus route too."
+	s.credits = true
+	s.note = "%s\n\n%s\n\nOctavia leans out of the dorm doorway. ‘I know where the bus stops, Dad.’ She steps inside." % [s.ending, detail]
+	return true
+
+func new_game_plus() -> bool:
+	if not s.credits: return false
+	new_game(int(s.seed)+10991,s.moves.duplicate(),int(s.plus)+1)
+	return true
+
+func save_game(path := SLOT) -> bool:
+	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if file == null: return false
+	file.store_var(s)
+	file.flush()
+	var err := file.get_error()
+	file.close()
+	return err == OK and DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".tmp"),ProjectSettings.globalize_path(path)) == OK
+
+func load_game(path := SLOT) -> bool:
+	var file := FileAccess.open(path,FileAccess.READ)
+	if file == null: return false
+	var value: Variant = file.get_var(false)
+	if not value is Dictionary or value.get("version") != 1: return false
+	for field in ["seed","day","slot","wallet","fund","bills","debt","relation","xp","wins","moves","districts","district","photos","choices","progress","plus","ending","credits","note"]:
+		if not value.has(field): return false
+	if not value.day is int or value.day < 0 or not value.slot is int or value.slot < 0 or value.slot >= SLOTS.size(): return false
+	if not value.districts is Array or not value.moves is Array or not value.progress is Dictionary or not value.choices is Dictionary: return false
+	for key in {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[]}:
+		if not value.has(key): value[key] = {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[]}[key]
+	s = value
+	return true
