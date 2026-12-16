@@ -449,7 +449,9 @@ func open_fight(authored: bool) -> void:
 	elif qid == "gentrified" and int(c.s.progress.get(qid,0))==3:
 		if c.s.get("tabled",2)!=2: count=4
 		setup.location = "Walk-in · Opening night"
-	if qid == "league" and int(c.s.progress.get(qid,0)) == 2: setup.birthday = true
+	if qid == "league" and int(c.s.progress.get(qid,0)) == 2:
+		setup.birthday=true
+		setup.corner=c.s.get("title_corner","") if corner_ready(c.s.get("title_corner","")) else ""
 	var final_bouts := {"gentrified":3,"landlord":2,"inspector":2,"rival":3,"no_sleep":1,"daycare":1}
 	if final_bouts.has(qid) and c.s.progress.get(qid,0)==final_bouts[qid]: setup.boss=qid
 	arena.start_world(c.s.district,true,count,int(c.s.plus),c.s.moves,c.s.relation >= 2,"kitchen" if qid in ["rival","inspector","gentrified"] else "",setup)
@@ -1194,6 +1196,7 @@ func render() -> void:
 		"supper","cookbook": Evenings.table(self)
 		"departure": departure_controls()
 		"ledger": show_ledger()
+		"scout": show_scouts()
 		"dispatch": delivery_controls()
 		"handoff": Dispatch.handoff(self)
 		"receipts": grocery_ledger()
@@ -1377,6 +1380,8 @@ func render() -> void:
 				work.text="Next service: 1 slot · Serve half to advance. Sales only." + (" Replaces your $72 shift." if c.s.slot==1 else " No shift pay.")
 			btn(rows,"a","Cook 10 preorders · $2 each" if stall else stage.a,func(): stage_choice(0))
 			btn(rows,"b","Cook 13 walk-ups · $3 each" if stall else stage.b,func(): stage_choice(1))
+			if quest.id=="league" and c.s.progress.get("league",0)==2:
+				btn(rows,"scout","Brittany’s corner notes",func(): mode="scout"; render())
 			if quest.id == "daycare" and int(c.s.progress.get("daycare",0)) == 1:
 				btn(rows,"skip_spar","Keep the spot without sparring",func(): daycare_skip_spar(0))
 			btn(rows,"back","Not now",func(): mode = "quests"; render())
@@ -1857,6 +1862,33 @@ const LADDER := {
 		["Last bus home","rounds",5,"Two rounds. The CEO comes out late and speeds up under pressure.","gentrified"]]
 }
 var card_index := -1
+const SCOUTS := [
+	["home","Watch the shoulder","Brittany: His shoulder goes up twice. On the second one, move.","The champion’s first two tells last 0.30s longer.",2],
+	["market","Room at the rail","Brittany: We learned this on the loading bay. Don’t stop at the rope.","Start the second round with three seconds of cover.",1],
+	["river","Stay on your feet","Brittany: The ferry queue had worse footing. Go back in on both feet.","Recover another 12 HP between rounds, up to full.",1],
+	["uptown","Take the room back","Brittany: Remember how you found the exit? The whole room saw it.","Start the second round with +42 momentum (max 100).",1]
+]
+
+func corner_ready(key:String) -> bool:
+	for card in SCOUTS:
+		if card[0]==key: return int(c.s.get("rankings",{}).get(key,0))>=card[4]
+	return false
+
+func show_scouts() -> void:
+	stage_title.text="Brittany’s corner notes"
+	hud.text="BIRTHDAY CARD · ONE NOTE · OPTIONAL"
+	var current:String=c.s.get("title_corner","")
+	text.text="You can box tonight without a note. The cards around the city teach us something useful."
+	for row in SCOUTS:
+		if current==row[0]:
+			text.text=row[2]
+			work.text=row[3]
+	for row in SCOUTS:
+		var key:String=row[0]
+		var win:bool=corner_ready(key)
+		btn(rows,"corner_"+key,("+ " if current==key else "")+row[1] if win else "%s · Win %d" % [Campaign.DISTRICT_NAMES[key],row[4]],func(): c.s.title_corner=key; save(); render()).disabled=not win
+	btn(rows,"unpick","No note",func(): c.s.erase("title_corner"); save(); render()).disabled=current==""
+	btn(rows,"title_round","Back to birthday card",func(): mode="story"; render())
 
 func ladder_controls() -> void:
 	var block: String = c.s.district
@@ -1865,7 +1897,7 @@ func ladder_controls() -> void:
 	stage_title.text=Campaign.DISTRICT_NAMES[block]+" · League"
 	hud.text="Rank %d/3   /   City %d/12" % [reached,all_wins]
 	text.text="Brittany: ‘Win a card to move up here. Nobody’s touching the jar. I’ve seen your budget.’"
-	work.text="3 cards: longer dodge cover. 8: extra momentum from jabs."
+	work.text="3 cards: longer dodge cover. 8: extra momentum from jabs. District wins unlock Brittany’s birthday corner notes."
 	for i in 3:
 		var row: Array=LADDER[block][i]
 		var title := ("Rematch · " if i<reached else "") + str(row[0])

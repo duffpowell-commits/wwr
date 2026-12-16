@@ -4,7 +4,7 @@ Scope: owner interview + brief, rechecked against playthrough and focused scenes
 
 ## M4 returning routes
 
-* Ninth Ward League: porch hold → Sonny’s practice → birthday bout with Brittany's corner → home for cake. Twelve extra district rankings are optional, not a hidden prerequisite.
+* Ninth Ward League: porch hold → Sonny’s practice → birthday bout with Brittany's corner → home for cake. Twelve citywide ranked bouts stay optional. Wins in all four districts give Brittany a choice of distinct corner plans for the birthday title: readable tells, second-round cover, extra recovery or momentum. A clean no-card run is valid.
 * Brittany: choose and cook one portable menu → settle three pancake claims and run the relay → read the recruitment agreement, bank the remaining stall proceeds, then face the people blocking the refund desk. Losing or leaving cannot reverse the deposit.
 * Market Rows coupons: match three departments → open the aisle → share savings. Checkout moves eligible discounts in cents; the fight cannot change money.
 * Daycare: application and pickup plan → director’s interview → cubby. The interview has a fight; a placement does not depend on winning it.

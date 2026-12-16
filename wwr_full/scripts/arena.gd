@@ -74,6 +74,8 @@ static func street_card(block:String, key:int) -> Dictionary:
 var lead := ""
 var birthday_card := false
 var birthday_alt := false
+var birthday_corner := ""
+var scout_tells := 0
 var ally_visual: Node3D
 var ally_timer := 0.0
 var cue_burst := 0.0
@@ -101,6 +103,8 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	lead = setup.get("boss","")
 	birthday_card = setup.get("birthday",false)
 	birthday_alt = setup.get("alternate",false)
+	birthday_corner = setup.get("corner","") if birthday_card else ""
+	scout_tells=0
 	wave_count = clampi(count,2,5)
 	break_time = 0.0
 	goal_marker = null
@@ -426,6 +430,8 @@ func step(dt: float) -> void:
 		break_time = maxf(0,break_time-dt)
 		if break_time == 0:
 			spawn_wave((3 if birthday_alt else 2) if birthday_card else maxi(2,wave_count-1))
+			if birthday_corner=="market": protection=maxf(protection,3.0)
+			if birthday_corner=="uptown": flow=mini(100,flow+42)
 			message = "The seconds step in. Clear the card and go home for cake." if birthday_card else LESSON.get(lead,"Second round. Keep your space.")
 		return
 	if objective.kind in ["guard","relay"]:
@@ -478,6 +484,9 @@ func step(dt: float) -> void:
 			if distance <= (float(LEADS[lead][5])-.34 if e.boss else 1.12):
 				e.state = "tell"
 				e.timer = (.9 if e.rival and birthday_alt else .74) if e.rival else .62-float(e.role)*.08
+				if e.rival and birthday_corner=="home" and scout_tells<2:
+					e.timer+=.30
+					scout_tells+=1
 				if e.boss:
 					e.timer = LEADS[lead][3]
 					if lead == "gentrified" and e.hp < 55: e.timer = .54
@@ -591,6 +600,7 @@ func strike(kind: String) -> bool:
 		elif objective.kind == "rounds":
 			break_time = 1.2
 			var returned := (36 if not birthday_alt else 18) if birthday_card else 24
+			if birthday_corner=="river": returned+=12
 			hp = mini(100,hp+returned)
 			message = "Brittany checks the time. +%d HP for the last round." % returned if birthday_card else "Corner break. Twenty-four HP back for the next round."
 	return true
