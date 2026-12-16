@@ -216,6 +216,14 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if c.s.get("watch",{}).get("active",false):
+			for q in c.quests:
+				if q.id=="no_sleep" and c.quest_available(q) and c.s.progress.get("no_sleep",0)==1:
+					quest=q
+					choice=c.s.watch.option
+					mode="monitor"
+					render()
+					return
 		if c.s.has("cart"):
 			for q in c.quests:
 				if q.id=="coupon_wars" and c.quest_available(q) and c.s.progress.get(q.id,0)==0:
@@ -433,6 +441,15 @@ func confirm_payment() -> void:
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if quest.id=="no_sleep" and c.s.progress.get("no_sleep",0)==1:
+		if not c.s.has("watch"):
+			c.s.watch={"stage":0,"option":choice,"retry":false,"active":true}
+		c.s.watch.active=true
+		choice=c.s.watch.option
+		mode="monitor"
+		save()
+		render()
+		return
 	if at_stairs():
 		if not c.s.has("climb"):
 			c.s.climb = {"floor":0,"option":choice,"active":true,"retry":false}
@@ -525,6 +542,9 @@ func daycare_skip_spar(option: int) -> void:
 
 func settlement() -> void:
 	if mode == "fight":
+		if quest.get("id","")=="no_sleep" and c.s.has("watch"):
+			finish_watch()
+			return
 		if at_stairs():
 			finish_floor()
 			return
@@ -1009,6 +1029,7 @@ func render() -> void:
 		"sale": sale_controls()
 		"planning": plan_college()
 		"late_card": late_card()
+		"monitor": monitor_card()
 		"landing": landing_card()
 		"evening": evening_controls()
 		"departure": departure_controls()
@@ -1193,6 +1214,7 @@ func render() -> void:
 			show_drill_status()
 		"fight":
 			stage_title.text = quest.title if not quest.is_empty() else "Street fight"
+			if quest.get("id","")=="no_sleep": stage_title.text=WATCH[c.s.watch.stage][0]
 			if at_stairs(): stage_title.text = LANDINGS[c.s.climb.floor].title
 			if card_index>=0: stage_title.text=LADDER[c.s.district][card_index][0]
 			var b := pair()
@@ -1214,7 +1236,7 @@ func render() -> void:
 			rack.add_child(bar3)
 			btn(bar3,"tag","Tag",func(): action("tag"))
 			btn(bar3,"finish","Finisher",func(): action("finish"))
-			btn(rows,"leave","Leave the fight",to_city)
+			btn(rows,"leave","Leave the fight",leave_watch if quest.get("id","")=="no_sleep" else to_city)
 			update_live()
 		"cook":
 			stage_title.text = "The Ninth Round" if quest.is_empty() else quest.title
@@ -1608,3 +1630,53 @@ func finish_card() -> void:
 	if total>=8 and not "rhythm" in c.s.moves:
 		c.s.moves.append("rhythm")
 		notice+=" Rhythm: extra momentum from jabs."
+
+# The monitor only plays captions; no audio or memorized sound cues required.
+const WATCH := [
+	["1:14 · Somebody upstairs","The monitor crackles. A shoe drops. A long pause. Another shoe. Madison points at the ceiling. ‘Third floor’s still got feet.’",["Lift motor","Two footsteps","Kettle"],1,"guard","Keep the patch of quiet clear for five seconds.","upstairs"],
+	["2:14 · No third floor","The stairwell sign says two floors. The carriage bell rings three times and the sound moves down the hall. Yesterday this was a closet.",["Kitchen timer","Footsteps","Elevator bell"],2,"relay","Follow the three lights before the hall folds back.","bell"],
+	["3:14 · You’re on the clock","A strip of paper curls out of the monitor. Table six wants breakfast. The copy reads ‘TABLE SIX WANTS BREAKFAST.’ You quit that place in March.",["Ticket printer","Door chain","Rain"],0,"rounds","Clear two crews. The night manager clocks in late.","no_sleep"]
+]
+
+func leave_watch() -> void:
+	if c.s.has("watch"): c.s.watch.active=false
+	save()
+	to_city()
+
+func monitor_card() -> void:
+	var scene: Array=WATCH[c.s.watch.stage]
+	stage_title.text=scene[0]
+	hud.text="NO SLEEP · Listen %d/3" % (c.s.watch.stage+1)
+	text.text=scene[1]
+	work.text=("Brittany: ‘I hear it too.’ " if choice==0 else "Seventh tile. Still here. ")+scene[5]
+	if c.s.watch.retry:
+		btn(rows,"dream_retry","Try this dream again",func(): enter_dream(scene[3]))
+	else:
+		for i in 3: btn(rows,"sound_"+str(i),scene[2][i],func(): enter_dream(i))
+	btn(rows,"street","Step outside · keep this watch",leave_watch)
+
+func enter_dream(sound: int) -> void:
+	if mode!="monitor": return
+	var n: int=c.s.watch.stage
+	var scene: Array=WATCH[n]
+	if sound!=scene[3]:
+		work.text=["Listen for a pair, not a hum.","Whatever it is, it changes floors.","What at work spits out a second copy?"][n]
+		return
+	mode="fight"
+	arena.start_world("home",true,2+n,int(c.s.plus),c.s.moves,c.s.relation>=2,"",{"mode":scene[4],"boss":scene[6],"alternate":choice==1,"location":scene[0]})
+	render()
+
+func finish_watch() -> void:
+	if not arena.ended: return
+	c.fight_result(arena.won,arena.hits)
+	c.s.watch.retry=not arena.won
+	if arena.won: c.s.watch.stage+=1
+	if c.s.watch.stage==WATCH.size():
+		c.resolve_quest(quest,choice,"fight",true)
+		c.s.erase("watch")
+		save()
+		to_city()
+		return
+	mode="monitor"
+	save()
+	render()

@@ -100,3 +100,6 @@ Use Family Calendar from the city menu or the credits card. This is local save d
 
 ### District rankings
 Brittany keeps a three-card ladder per neighborhood after the first porch win. Twelve optional bouts carry their own crews and conditions; the third and eighth wins unlock longer dodge coverage and extra jab momentum. No money, time or household stakes. Replay any completed card without changing rank. Test check_ladder for state isolation and playthrough for actual combat.
+
+## No Sleep · monitor watches
+The hall fight now unfolds through three captioned sound clues and three rooms (guard, relay, two rounds). Each has a distinct lead and a progressively stranger distortion. A wrong guess adds a clue; a failed watch retries that dream rather than restarting the story. Leave/Continue preserves the watch and the chosen corner. Household state is unaffected by combat. No extra slot on a retry. The Empty Monitor still closes the story.

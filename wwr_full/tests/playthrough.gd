@@ -154,6 +154,11 @@ func run() -> void:
 			if ui.mode == "sale":
 				for buyer in range(5): press("offer")
 				press("close_sale")
+			if ui.mode=="monitor":
+				for sound in [1,2,0]:
+					press("sound_"+str(sound))
+					fight()
+				check(ui.mode=="city","Monitor did not clear")
 			if ui.mode == "landing":
 				for landing in range(4):
 					press("climb")

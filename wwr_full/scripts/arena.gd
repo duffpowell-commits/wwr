@@ -43,6 +43,8 @@ const LEADS := {
 	"landlord":["Landlord","#bc8eae",105,.84,1.0,1.8,21],
 	"inspector":["Inspector","#58aa99",93,.62,.95,1.7,13],
 	"rival":["Runner-up","#dd805c",95,.48,.77,1.45,15],
+	"upstairs":["Third-floor neighbor","#998888",76,.88,1.1,1.66,13],
+	"bell":["Lift operator","#6075a8",81,.68,.84,1.6,13],
 	"no_sleep":["Night manager","#795397",88,.94,.87,1.7,16],
 	"daycare":["Director","#747ac4",102,.72,.69,1.65,16]
 }
@@ -100,6 +102,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	enemies.clear()
 	items.clear()
 	var theme: Color = PALETTE[["home","market","river","uptown"].find(key)]
+	if lead in ["upstairs","bell","no_sleep"]: theme=Color({"upstairs":"#856b68","bell":"#465c9b","no_sleep":"#67268c"}[lead])
 	Art.box(backdrop,Vector3(0,-.14,0),Vector3(20,.24,21),theme.darkened(.66))
 	for i in range(-5,6):
 		Art.box(backdrop,Vector3(i*1.8,-.011,0),Vector3(.035,.015,19),theme.darkened(.26))
@@ -380,6 +383,7 @@ func step(dt: float) -> void:
 		Art.pose(e.node,.42*sin(phase_time*9) if e.state=="seek" else .0,1.08 if e.state=="tell" else .0)
 		if e.boss:
 			e.node.get_node("Nameplate").visible = e.state != "tell"
+			if lead=="bell": e.node.scale=Vector3(1.0,1.2+.20*cos(phase_time*3),1.0)
 			if lead=="no_sleep":
 				e.node.scale = Vector3(1.0+.25*sin(phase_time*4),1.09+.26*cos(phase_time*4),1.0)
 		if e.state == "tell":
