@@ -7,7 +7,7 @@ Start at the Ninth Ward. One household activity per calendar slot; travel and is
 All fourteen story lines have authored stages and tracked decisions. Their core activities are shared systems: timed kitchen stations, 3D arenas, family scenes or life errands. Story choices feed the college day scene, and the endless calendar and New Game+ continue independently. The 20-hour first-run target has **not** been measured. The 78-day calendar and quest cadence are tuning defaults, not duration evidence. Art replacements are documented in [ART.md](docs/ART.md).
 
 ## Reviewer priorities
-1. Open the signed debug APK in portrait on Android; test simultaneous stick and attack taps, a loss, and resume.
+1. Use only an authorized studio-signed WRR Private build in portrait on Android; test simultaneous stick and attack taps, a loss, and resume.
 2. Complete a normal shift with a missed ticket and another without misses. Confirm base pay once and that tips change.
 3. Move between districts, reach a college-fund milestone, test one later quest and a life activity after credits. Check pacing for repetition and inspect placeholder readability.
 4. Verify the web export on a physical Android browser and Safari. Run duration and touch performance still need hands-on evidence.
@@ -19,4 +19,4 @@ godot --headless --editor --import --quit
 godot --headless --script res://tests/check_milestones.gd
 godot --headless --script res://tests/playthrough.gd
 ```
-The automated playthrough drives connected UI button signals and clocks, not a touchscreen or a human session. Android uses an isolated debug signer, not any old game’s production key.
+The automated playthrough drives connected UI button signals and clocks, not a touchscreen or a human session. For Android use only the opt-in [private profile](docs/PRIVATE-ANDROID.md) with the existing authorized studio signer. See the [continuation notes](docs/DEPTH.md) for limits on the evidence.

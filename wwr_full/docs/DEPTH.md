@@ -1,0 +1,16 @@
+# Blind continuation • PR #3 on hold
+
+Base 141e28a6f9db6ffaf9b617a66db2e56d26e3cec9 matched both the branch and PR. Only the private install preset and its accompanying Android notes came from 52eb5c53a7cc00356fb29f8920015f9bc7453f4f. The profile is opt-in. Do not use the default Android export or generate a signing identity.
+
+## Provisional audit at that checkpoint
+
+The linked brief and interview were inaccessible from this environment. This audit uses PLAN, SCENE-LEDGER, CAMPAIGN-PRODUCTION, the game code and a fresh run of tests/playthrough.gd. Verify against the originals before review. Duff’s answers take precedence.
+
+* M1. Slots, one paycheck and a free street loop work. After day three most ordinary workdays offer identical lunch and dinner forks regardless of bus stop. Changing the order of two courses rarely changes the next shift.
+* M2. The controller wins nearly every ordinary bout with heavy attacks and a finisher. Named leaders and ring objectives add some variation. Check defensive play and actual multitouch on hardware before tuning difficulty.
+* M3. Regulars remember a dish. Groceries lead to supper. In contrast, repeated Family time taps within an age yield one line and a generic relationship point. Outings mainly leave captions. Brittany’s ledger and the title corner do little for her life outside those stories.
+* M4. All four early arcs are traversable. Retain the separate stall, deposit and family rules. Carry what happened at brunch into a later decision with Brittany.
+* M5. The ten other arcs and all buses are reachable. Three Inspector deductions lead to records and combat but resolving the case leaves the lunch rail unaffected. Give each neighborhood work of its own and let the evidence change how the cooks handle a later inspection.
+* M6. The ending, endless and NG+ work via signals. The baseline test called Continue in the same scene, walked a predetermined route and skipped quiet slots. Its 8,276.4 seconds sum simulated kitchens and combat only (78 shifts and 37 fights). This is neither a measured run nor evidence of 20 hours. Use separate processes and actual input for the route check. Keep an unassisted human run and Galaxy checks outstanding.
+
+Keep the 78-day age curve, optional side stories and $1,000 threshold intact. A full workweek of duplicated selections or an idle clock cannot close the gap.
