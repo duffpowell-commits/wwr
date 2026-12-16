@@ -1,5 +1,6 @@
 extends Node
 
+const BusBook = preload("res://scripts/bus_book.gd")
 const Radio = preload("res://scripts/kitchen_radio.gd")
 const Partners = preload("res://scripts/partners.gd")
 const Neighborhood = preload("res://scripts/neighborhood.gd")
@@ -43,6 +44,7 @@ var text: Label
 var work: Label
 var rows: VBoxContainer
 var footer: PanelContainer
+var map_sheet := BusBook.new()
 var ui_layer: CanvasLayer
 var buttons: Dictionary = {}
 var stick: Control
@@ -62,6 +64,13 @@ func _ready() -> void:
 	arena.start_world("home",false,0,0,[],false,"",{"showcase":true})
 	ui_layer = CanvasLayer.new()
 	add_child(ui_layer)
+	ui_layer.add_child(map_sheet)
+	map_sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	map_sheet.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	map_sheet.offset_left=18
+	map_sheet.offset_right=-18
+	map_sheet.offset_top=115
+	map_sheet.offset_bottom=388
 	var shell := VBoxContainer.new()
 	ui_layer.add_child(shell)
 	shell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -228,6 +237,10 @@ func resume() -> void:
 			render()
 			return
 		if recover_line(): return
+		if c.s.has("sketch") and BusBook.next(c)==c.s.sketch.id:
+			mode="mapbook"
+			render()
+			return
 		if c.s.get("following",false) and Rounds.available(c.s):
 			Rounds.open(self)
 			return
@@ -1196,6 +1209,7 @@ func venue_controls() -> void:
 	btn(rows,"back","City menu",to_city)
 
 func render() -> void:
+	map_sheet.hide()
 	for old in rows.get_children():
 		rows.remove_child(old)
 		old.queue_free()
@@ -1214,6 +1228,8 @@ func render() -> void:
 		"shelf": look_at_shelf()
 		"till": till_controls()
 		"followup": Rounds.controls(self)
+		"pages": BusBook.pages(self)
+		"mapbook": BusBook.controls(self)
 		"radio": Radio.controls(self)
 		"partners": Partners.controls(self)
 		"slip": slip_controls()
@@ -1290,6 +1306,8 @@ func render() -> void:
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
 			btn(d,"family","Family · Skip shift" if c.s.slot==1 else "Family time · 1 slot",func(): city_action("family"))
+			if BusBook.next(c)>=0:
+				btn(rows,"mapbook","Octavia’s bus book · plan a ride",func(): BusBook.begin(self))
 			if Rounds.available(c.s):
 				btn(rows,"followup","Inspection · "+Rounds.FILES[c.s.district].title,func(): Rounds.open(self))
 			if Radio.available(c):
@@ -1372,6 +1390,7 @@ func render() -> void:
 				btn(rows,"fridge","Look at the family photos",func(): mode="fridge"; render())
 			if not c.s.get("album",{}).is_empty():
 				btn(rows,"album","Read the walking scrapbook",func(): mode="album"; render())
+			if c.s.has("bus_book"): btn(rows,"pages","Octavia’s bus book",func(): mode="pages"; render())
 			if c.s.has("recipes"): btn(rows,"cookbook","Read the family cookbook",func(): mode="cookbook"; render())
 			btn(rows,"all","Deposit all",func(): c.deposit_cents(c.available_cents()); save(); render()).disabled = c.available_cents() <= 0
 			btn(rows,"back","Back",to_city)
@@ -1581,10 +1600,18 @@ func departure_controls() -> void:
 		2,3:
 			text.text = "Octavia traces the route: ‘Change buses where they sell those rolls. Get off where I’ll be returning overdue books.’"
 			work.text = "Pick the transfer stop." if trip.step == 2 else "At the bakery. Pick the campus stop."
+			var rehearsed: Dictionary=c.s.get("bus_book",{}).get(11,{})
+			var via_library: bool=rehearsed.get("pick",0)==1
+			if via_library:
+				text.text="She opens the bus book to the route she drew. ‘Start with the book return. Then the boat. Remember?’"
+				work.text="Pick the first stop." if trip.step==2 else "At the library. Where does she change?"
+			elif not rehearsed.is_empty():
+				text.text="‘You get the window, remember?’ She points at the bakery on her map, then the campus library."
 			if trip.detours > 0: work.text += " The driver points back at the map. No extra fare."
 			for i in range(Evenings.STOPS.size()):
-				btn(rows,"route_"+str(i),Evenings.STOPS[i],func():
-					if i == (0 if trip.step == 2 else 2):
+				var stops: Array=["Library","Ferry","School"] if via_library else Evenings.STOPS
+				btn(rows,"route_"+str(i),stops[i],func():
+					if i == (0 if trip.step == 2 else (1 if via_library else 2)):
 						trip.step += 1
 						trip.detours = 0
 					else: trip.detours += 1

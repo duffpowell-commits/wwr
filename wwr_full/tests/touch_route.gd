@@ -8,6 +8,8 @@ var taps := 0
 var shifts := 0
 var seats := 0
 var perfect := 0
+const RIDES := [[3,4],[0,1,2],[7,4,1],[4,1,0],[8,5,2],[3,6],
+	[5,8,7],[7,8,5],[4,7,8],[4,5,8],[3,6,7,8,5],[3,6,7,8]]
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -142,6 +144,10 @@ func run() -> void:
 			await tap("job_0")
 			await tap("job_1")
 			await tap("agree")
+		elif ui.buttons.has("mapbook"):
+			await tap("mapbook")
+			for hop in RIDES[ui.c.s.sketch.id]: await tap("hop_"+str(hop))
+			await tap("keep_stop_1")
 		elif ui.buttons.has("callback"):
 			await tap("callback")
 			await tap("archive")
@@ -150,10 +156,10 @@ func run() -> void:
 			await tap("reply_"+str(s.day%2))
 		else: await tap("family" if s.slot==2 else "rest")
 		if ui.c.s.day%10==0 and ui.c.s.slot==0 and not ui.buttons.has("callback"): print("Day ",ui.c.s.day," shifts ",shifts)
-	require(ui.c.can_finish() and ui.c.s.bookings.size()==4,"College and districts")
+	require(ui.c.can_finish() and ui.c.s.bookings.size()==4 and ui.c.s.bus_book.size()==12,"College and districts")
 	print("At college day ",ui.c.s.day+1," fund ",ui.c.s.fund," shifts ",shifts," perfect seatings ",perfect,"/",seats)
 	var moves: Array=ui.c.s.moves.duplicate()
-	for key in ["college","photo_0","pack_0","pack_1","seal_box","route_0","route_2","postcard","goodbye_0"]: await tap(key)
+	for key in ["college","photo_0","pack_0","pack_1","seal_box","route_0","route_1","postcard","goodbye_0"]: await tap(key)
 	require(ui.mode=="epilogue" and ui.c.s.timecard.is_empty(),"Arrival or automated clock")
 	await tap("roll_credits")
 	require(ui.mode=="credits" and ui.c.s.credits,"Credits")

@@ -40,3 +40,7 @@ The working-parent route served 228 seatings over 78 shifts, saved $6,600 and re
 ## Reopening after an inspection
 
 The first solved Inspector stage opens a Market Rows follow-up. The enforcer stage adds the Ninth Ward and Riverside. The final case adds Uptown. Off shift, trace a bad lot, fault, delivery or misprint to its destination. Park the evidence freely. Choose one of two ways to reopen, using one slot. Each route gets a different neighborhood dinner with paired tickets. Existing regulars keep their tables on booking nights. Half the dinner served is enough to get the crew to switch sides on later visits. Test both suppliers in all four districts with tests/check_reopening.gd.
+
+## Octavia’s bus book
+
+Look for a paper map in the city menu from day 31, then another page every four days of the kid and teen years. A player can take either detour, undo moves freely or choose quiet family time. Mark costs are distances on paper. No waits, money or mandatory trips. Read finished pages under College fund. Her last rehearsal determines whether the move-in transfer uses the bakery or the library and ferry. Without a rehearsal the original route remains available. tests/check_bus_book.gd covers 24 routes. The GUI run now takes the second detour on all twelve pages.
