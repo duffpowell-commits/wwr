@@ -36,11 +36,13 @@ var _cam_focus := Vector3.ZERO
 func _ready() -> void:
 	enc = Encounters.get_fight(data.get("enc", "bus_stop"))
 	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
-		enc.madison, Game.fight_power())
+		enc.madison, Game.fight_power(), Game.perks)
 	_build_set(enc.set)
 	duff = Art.actor(self, "duff", 3.0)
 	for spec in enc.foes:
 		var a := Art.actor(self, spec.model, 3.0)
+		if spec.get("boss", false):
+			a.scale = Vector3.ONE * Tune.BOSS_SCALE
 		foe_actors.append(a)
 		var torus := TorusMesh.new()
 		torus.inner_radius = .5
@@ -81,6 +83,22 @@ func _build_set(kind: String) -> void:
 			Look.world(self, Color(.35, .2, .4), Color(.62, .55, .7), .6)
 			Look.sun(self, -45, 40, Color(1, .7, .5), .6)
 			_doorstep()
+		"pit":
+			Look.world(self, Color(.04, .04, .06), Color(.45, .42, .5), .6)
+			Look.sun(self, -70, 10, Color(.9, .9, 1), .35)
+			_pit()
+		"grocery":
+			Look.world(self, Color(.85, .9, .9), Color(.75, .78, .75), .42)
+			Look.sun(self, -60, 20, Color(1, 1, .95), .55)
+			_grocery()
+		"daycare":
+			Look.world(self, Color(.95, .85, .9), Color(.8, .75, .8), .42)
+			Look.sun(self, -50, -20, Color(1, .95, .9), .55)
+			_daycare()
+		"garage":
+			Look.world(self, Color(.08, .06, .1), Color(.5, .45, .55), .65)
+			Look.sun(self, -60, 30, Color(.7, .7, 1), .4)
+			_garage()
 		_:
 			Look.world(self, Color(.05, .05, .12), Color(.35, .38, .62), .7)
 			Look.sun(self, -55, 30, Color(.55, .62, 1.0), .45)
@@ -169,6 +187,83 @@ func _doorstep() -> void:
 	for x in [-3.65, -3.15]:
 		var wheel := Look.cyl(self, .12, .05, Vector3(x, .14, -2.35), Color(.15, .15, .15))
 		wheel.rotation_degrees.x = 90
+
+## The Pit: a parking garage with a ring in it, under one hard light, crowd in the dark.
+func _pit() -> void:
+	_ground(Color(.32, .32, .34))
+	for x in range(-9, 10, 3):
+		Look.box(self, Vector3(.12, .01, 2.6), Vector3(x, .005, -2.2), Color(.85, .8, .3), false)
+	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -5.0), Color(.35, .35, .38))
+	for x in [-6.0, 0.0, 6.0]:
+		Look.box(self, Vector3(.8, 6, .8), Vector3(x, 3, -4.4), Color(.45, .45, .48))
+	var sign_lbl := Look.label(self, "THE PIT · LEVEL B2", Vector3(0, 4.2, -4.75), 70, Ui.RED.lightened(.2))
+	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	Look.lamp(self, Vector3(0, 4.5, 0), Color(1, .95, .8), 3.0, 9.0)
+	for i in 14:  # the crowd: shapes in the dark at the back
+		var x := -8.5 + i * 1.3
+		var p := Look.cyl(self, .3, 1.6, Vector3(x, .8, -3.9 + (i % 2) * .4), Color(.12, .1, .14), false)
+		p.scale = Vector3(1, .9 + (i % 3) * .1, 1)
+		Look.ball(self, .2, Vector3(x, 1.75 + (i % 3) * .1, -3.9 + (i % 2) * .4), Color(.15, .12, .17), false)
+	for x in [-7.5, 7.5]:  # corner posts and rope
+		Look.cyl(self, .08, 1.4, Vector3(x, .7, -3.2), Color(.9, .9, .92))
+	var rope := Look.cyl(self, .03, 15, Vector3(0, 1.0, -3.2), Ui.RED, false)
+	rope.rotation_degrees.z = 90
+
+## Price Pharaoh grocery: aisles of colourful boxes, a sale banner, shopping carts.
+func _grocery() -> void:
+	_ground(Color(.62, .64, .6))
+	for x in range(-10, 11, 2):
+		for z in range(-1, 5, 2):
+			Look.box(self, Vector3(1, .01, 1), Vector3(x, .005, z - 1), Color(.5, .54, .5), false)
+	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.85, .8, .62))
+	var shelf_cols := [Ui.RED, Ui.YELLOW, Ui.TEAL, Ui.GREEN, Ui.PLUM, Color(.95, .6, .2)]
+	for x in [-6.5, -2.0, 2.5, 7.0]:
+		Look.box(self, Vector3(3.6, 2.0, .8), Vector3(x, 1.0, -4.2), Color(.7, .72, .76))
+		for row in 3:
+			for i in 6:
+				Look.box(self, Vector3(.45, .35, .3), Vector3(x - 1.4 + i * .56, .45 + row * .6, -3.8), shelf_cols[(i + row + int(x)) % 6], false)
+	var banner := Look.label(self, "PRICE PHARAOH · DOUBLE COUPONS", Vector3(0, 3.6, -4.75), 70, Ui.RED)
+	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	for x in [6.2, 6.9]:  # carts
+		Look.box(self, Vector3(.6, .45, .9), Vector3(x, .6, 1.8), Color(.75, .78, .82))
+
+## Little Lambs Academy: a bright playroom with blocks, a rug and tiny chairs.
+func _daycare() -> void:
+	_ground(Color(.78, .6, .45))
+	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.55, .72, .9))
+	Look.box(self, Vector3(6, .02, 3), Vector3(0, .02, -1.0), Color(.98, .7, .8), false)
+	var letters := ["A", "B", "C", "1", "2", "3"]
+	for i in 6:
+		Look.box(self, Vector3(.45, .45, .45), Vector3(-7.5 + i * .55, .22, -3.6), [Ui.RED, Ui.YELLOW, Ui.TEAL][i % 3])
+		Look.label(self, letters[i], Vector3(-7.5 + i * .55, .3, -3.35), 40, Color.WHITE)
+	for x in [4.5, 5.3, 6.1]:
+		Look.box(self, Vector3(.4, .35, .4), Vector3(x, .18, -3.6), [Ui.GREEN, Ui.PLUM, Color(.95, .6, .2)][int(x) % 3])
+	var banner := Look.label(self, "LITTLE LAMBS ACADEMY · WAITLIST: 2 YEARS", Vector3(0, 3.5, -4.75), 64, Ui.PLUM)
+	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	for i in 5:
+		var art := Look.box(self, Vector3(.8, .6, .05), Vector3(-6 + i * 3, 2.2, -4.78), [Ui.RED, Ui.YELLOW, Ui.TEAL, Ui.GREEN, Ui.PLUM][i])
+		art.rotation_degrees.z = -5 + i * 3
+
+## Brittany's garage: the door rolled up, a food truck, string lights.
+func _garage() -> void:
+	_ground(Color(.3, .3, .32))
+	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.5, .42, .38))
+	Look.box(self, Vector3(4.5, 3.0, .2), Vector3(-3.0, 1.5, -4.75), Color(.15, .15, .18))
+	Look.box(self, Vector3(4.6, .5, .25), Vector3(-3.0, 3.2, -4.7), Color(.75, .75, .78))
+	var truck := Node3D.new()
+	truck.position = Vector3(4.0, 0, -3.6)
+	add_child(truck)
+	Look.box(truck, Vector3(3.4, 1.9, 1.6), Vector3(0, 1.25, 0), Color(.98, .8, .25))
+	Look.box(truck, Vector3(1.6, .8, .05), Vector3(-.3, 1.5, .82), Color(.15, .15, .18))
+	for x in [-1.1, 1.1]:
+		var wheel := Look.cyl(truck, .35, .25, Vector3(x, .35, .8), Color(.1, .1, .1))
+		wheel.rotation_degrees.x = 90
+	var name_lbl := Look.label(truck, "BRITT'S BITES", Vector3(0, 2.4, .85), 56, Ui.RED)
+	name_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	Look.lamp(self, Vector3(-3, 3.2, -3.5), Color(1, .8, .55), 2.0, 7.0)
+	for i in 12:
+		var b := Look.ball(self, .07, Vector3(-8 + i * 1.45, 3.9 - sin(i * .9) * .15, -4.2), Color(1, .9, .5), false)
+		(b.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:

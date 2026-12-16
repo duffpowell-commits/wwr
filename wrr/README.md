@@ -49,6 +49,21 @@ One full in-game day, start to finish, then day 2:
 - Random days (`data/days.json`): from day 3 a twist a day drawn from the run's seed (big tippers,
   sales, rent hikes, rushes, dead nights, critics, a full moon with an extra fight).
 
+## Milestone 4: quests, batch 1, and Eastside
+
+- Evenings: the door says GO OUT once a quest is open and leads to the city map (`scenes/city.gd`).
+  Picking a quest step spends the evening; Eastside is a bus ride.
+- Quests are data (`data/quests.json`), run by `scripts/quests.gd` and `scenes/quest.gd`: pages, a
+  choice (some cost money, some roll an outcome), a fight, rewards (cash, jar, Strength, perks, flags,
+  districts). A lost quest fight can be retried the next day; it never costs money.
+- Brittany's Big Idea (from $100, downtown): four schemes, food truck to the "honest scam".
+- $500 opens Eastside: The League (ranks 10, 7, 3, then the title fight only on Octavia's birthday,
+  Brittany in your corner), Coupon Wars (two grocery fights and the Coupon Queen), Daycare Waitlist
+  (before kindergarten: the tour, the other parents, Ms. Prim's interview; daycare = Madison's shift
+  pay each morning, a little more in the bills).
+- Bosses don't get knocked down by everything; perks: Sonny's wraps ($500), good shoes ($1,000), the
+  belt, the Coupon Queen's binder, daycare.
+
 ## Controls
 
 Landscape (a brawler needs two thumbs). Left thumb: stick. Right thumb: USE (home, kitchen) or

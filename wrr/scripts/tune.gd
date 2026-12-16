@@ -119,3 +119,16 @@ const DRILL_COUNT := 12
 const DRILL_WINDOW := 1.05        ## seconds to hit each call
 const DRILL_GAP := 0.3
 const DRILL_PASS := 8             ## hits out of DRILL_COUNT to learn a move
+
+# --- M4: perks from milestones and quests ---
+const PERK_NAMES := {
+	"bus_pass": "Monthly bus pass", "hand_wraps": "Sonny's old hand wraps", "good_shoes": "Good shoes",
+	"champ_belt": "The League belt", "coupon_binder": "The Coupon Queen's binder", "daycare": "Little Lambs daycare",
+}
+const HAND_WRAPS_DMG := 2.0
+const GOOD_SHOES_IFRAME := 0.1
+const CHAMP_BELT_DMG := 3.0
+const DAYCARE_BILL := 5.0         ## Little Lambs isn't free
+const DAYCARE_INCOME := 20.0      ## but Madison can pick up shifts
+const COUPON_SAVINGS := 3.0
+const BOSS_SCALE := 1.18

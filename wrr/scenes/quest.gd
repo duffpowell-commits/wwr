@@ -1,0 +1,114 @@
+extends Control
+## One step of a quest: its pages, a choice if it has one, a fight if it has one, then the reward.
+## data: {id, phase: "start" (default) | "after_fight", outcome (after a choice's fight)}
+
+var main: Node
+var data := {}
+var root: Control
+var q: Dictionary
+var step: Dictionary
+
+func _ready() -> void:
+	q = Quests.get_quest(data.id)
+	step = Game.quest_step(data.id)
+	var back := Ui.layer(self, 0)
+	var bg := ColorRect.new()
+	var c: Array = Quests.district(q.district).color
+	bg.color = Color(c[0], c[1], c[2]).darkened(.55)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.add_child(bg)
+	root = Ui.layer(self)
+	Game.music("mus_edm_neighborhood")
+	await get_tree().process_frame
+	if data.get("phase", "start") == "after_fight":
+		_after_fight()
+	else:
+		_pages(_clean(step.get("pages", [])), _after_pages)
+
+func _clean(pages: Array) -> Array:
+	var out := []
+	for p in pages:
+		out.append({"title": p.get("title", ""), "body": str(p.get("body", "")).replace(" [needs Duff's OK]", "")})
+	return out
+
+func _pages(pages: Array, then: Callable, i := 0) -> void:
+	if i >= pages.size():
+		then.call()
+		return
+	var p: Dictionary = pages[i]
+	Ui.card(root, p.title, p.body, [["NEXT", func(): _pages(pages, then, i + 1)]], Ui.RED)
+
+func _after_pages() -> void:
+	if step.has("choice"):
+		var buttons := []
+		for o in step.choice.options:
+			var cost := float(o.get("cost", 0.0))
+			buttons.append([o.label, _choose.bind(o), Ui.GREEN if cost > 0 else Ui.YELLOW])
+		var card := Ui.card(root, q.name, step.choice.prompt + "\n(Cash %s)" % Economy.money(Game.cash), buttons, Ui.PLUM)
+		for b in card.find_children("*", "Button", true, false):
+			for o in step.choice.options:
+				if b.text == o.label and float(o.get("cost", 0.0)) > Game.cash:
+					b.disabled = true
+	elif step.has("fight"):
+		_fight(step.fight, {})
+	else:
+		_finish(step.get("reward", {}), [])
+
+func _choose(o: Dictionary) -> void:
+	var cost := float(o.get("cost", 0.0))
+	Game.cash -= cost
+	if cost > 0:
+		Game.note("Put in %s." % Economy.money(cost))
+	var out := Quests.outcome(o, Game.run_seed * 31 + Game.day * 7 + hash(data.id))
+	var reward: Dictionary = out.get("reward", {}).duplicate()
+	if o.has("flag"):
+		reward["flag"] = o.flag
+	_pages(_clean(out.get("pages", [])), func():
+		if out.has("fight"):
+			_fight(out.fight, reward)  # a choice's fight ends the step win or lose
+		else:
+			_finish(reward, []))
+
+func _fight(enc_id: String, choice_reward: Dictionary) -> void:
+	main.run([
+		{"scene": "street", "data": {"enc": enc_id}},
+		{"scene": "quest", "data": {"id": data.id, "phase": "after_fight", "choice_reward": choice_reward,
+			"from_choice": step.has("choice")}},
+	])
+
+func _after_fight() -> void:
+	if data.get("from_choice", false):
+		_finish(data.get("choice_reward", {}), [])
+		return
+	if Game.last_fight_won:
+		var w: Dictionary = step.get("win", {})
+		_pages(_clean(w.get("pages", [])), func(): _finish(w.get("reward", {}), []))
+	else:
+		var l: Dictionary = step.get("lose", {})
+		_pages(_clean(l.get("pages", [])), func():
+			var lines := Game.give(l.get("reward", {}))
+			var st: Dictionary = Game.quest_state.get(data.id, {"step": 0, "next_day": 0})
+			st.next_day = Game.day + 1
+			Game.quest_state[data.id] = st
+			Game.note("Quest %s: lost the fight, try again." % data.id)
+			Game.save_game()
+			_home(lines))
+
+func _finish(reward: Dictionary, _lines: Array) -> void:
+	var lines := Game.finish_step(data.id, reward)
+	if Quests.done(Game, data.id):
+		lines.append("QUEST COMPLETE: " + q.name)
+	_home(lines)
+
+func _home(lines: Array) -> void:
+	Game.sfx("achievement" if not lines.is_empty() else "whoosh")
+	var body := "\n".join(lines) if not lines.is_empty() else "Nothing gained tonight but the story."
+	Ui.card(root, "HEADING HOME", body, [["HOME", _go_home, Ui.TEAL]], Ui.TEAL)
+
+func _go_home() -> void:
+	Game.set_slot("night")
+	if not Game.pending_milestones.is_empty():
+		var m: int = Game.pending_milestones.pop_front()
+		main.goto("milestone", {"m": m})
+	else:
+		main.goto("home")

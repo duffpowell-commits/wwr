@@ -1,0 +1,73 @@
+extends Control
+## The city map (evening): pick where to spend the evening. Each open quest shows its next step;
+## Eastside is a bus ride away once it opens. Picking one spends the evening's activity.
+
+var main: Node
+var data := {}
+var root: Control
+
+func _ready() -> void:
+	var back := Ui.layer(self, 0)
+	var bg := ColorRect.new()
+	bg.color = Color(.93, .88, .75)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.add_child(bg)
+	var streets := Control.new()
+	streets.set_anchors_preset(Control.PRESET_FULL_RECT)
+	streets.draw.connect(func():
+		var s := streets.size
+		for i in 9:
+			streets.draw_line(Vector2(0, s.y * i / 8.0), Vector2(s.x, s.y * i / 8.0 + 40), Color(0, 0, 0, .08), 10)
+			streets.draw_line(Vector2(s.x * i / 8.0, 0), Vector2(s.x * i / 8.0 - 60, s.y), Color(0, 0, 0, .08), 10))
+	bg.add_child(streets)
+	root = Ui.layer(self)
+	var title := Ui.label(root, "WHERE TONIGHT?", 40, Ui.RED, 10)
+	title.position = Vector2(20, 10)
+	var top := Ui.top_bar(root)
+	top.get_parent().position = Vector2(340, 14)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(20, 70)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 16)
+	scroll.add_child(cols)
+	var board := Quests.board(Game)
+	for did in Quests.data().districts:
+		var dist := Quests.district(did)
+		var col := VBoxContainer.new()
+		col.custom_minimum_size = Vector2(430, 0)
+		col.add_theme_constant_override("separation", 8)
+		cols.add_child(col)
+		var head := PanelContainer.new()
+		var c: Array = dist.color
+		head.add_theme_stylebox_override("panel", Ui.box_style(Color(c[0], c[1], c[2]), 5, 12, 6))
+		col.add_child(head)
+		var hl := Ui.label(head, dist.name + ("" if Game.districts.has(did) else "  (CLOSED)"), 30, Color.WHITE, 8)
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var blurb := Ui.label(col, dist.blurb if Game.districts.has(did) else "Opens when the jar hits a bigger milestone.", 18, Ui.INK, 0)
+		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		blurb.custom_minimum_size = Vector2(420, 0)
+		for entry in board:
+			if entry.quest.district != did:
+				continue
+			var label: String = "%s\n%s" % [entry.quest.name, entry.step.title]
+			if entry.blocked != "":
+				label += "\n(" + entry.blocked + ")"
+			var b := Ui.button(col, label, _go.bind(entry.quest.id), Ui.YELLOW if entry.blocked == "" else Color(.7, .68, .64), 20)
+			b.disabled = entry.blocked != ""
+			b.custom_minimum_size = Vector2(420, 84)
+	var home := Ui.button(root, "STAY HOME", func(): main.goto("home", {"quiet": true}), Ui.PLUM, 24)
+	home.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	await get_tree().process_frame
+	scroll.size = Vector2(root.size.x - 40, root.size.y - 150)
+	Game.music("mus_edm_neighborhood")
+
+func _go(id: String) -> void:
+	var q := Quests.get_quest(id)
+	Game.activity_done = true
+	var fare := 0.0
+	if q.district != "downtown":
+		fare = Game.pay_bus()
+	Game.note("Evening out: %s (%s)." % [q.name, Game.quest_step(id).title])
+	main.goto("quest", {"id": id, "fare": fare})

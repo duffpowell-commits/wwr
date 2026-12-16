@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -50,6 +50,10 @@ func new_game() -> void:
 	events_seen = []
 	twist_day = 0
 	event_day = 0
+	quest_state = {}
+	flags = []
+	districts = ["downtown"]
+	wage_bonus = 0.0
 	run_seed = randi() % 1000000 + 1
 	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
 
@@ -103,7 +107,79 @@ func today() -> Dictionary:
 	return Family.today(day, run_seed)
 
 func bills_total() -> float:
-	return Economy.bills_total(day, today())
+	return Economy.bills_total(day, today()) + (Tune.DAYCARE_BILL if perks.has("daycare") else 0.0) \
+		- (Tune.COUPON_SAVINGS if perks.has("coupon_binder") else 0.0)
+
+# ---------------------------------------------------------------- quests (M4)
+func quest_step(id: String) -> Dictionary:
+	var q := Quests.get_quest(id)
+	var i := int(quest_state.get(id, {"step": 0}).step)
+	return q.steps[i] if i < q.steps.size() else {}
+
+## Applies a reward dict (cash, fund, strength, family, bond, perk, flag, district, wage, quest).
+func give(r: Dictionary) -> Array:
+	var lines := []
+	for k in r:
+		var v = r[k]
+		match k:
+			"cash":
+				cash += float(v)
+				lines.append("+%s cash" % Economy.money(float(v)))
+			"fund":
+				var crossed := deposit_gift(float(v))
+				lines.append("+%s in the jar" % Economy.money(float(v)))
+				pending_milestones += crossed
+			"strength":
+				strength += int(v)
+				lines.append("+%d Strength" % int(v))
+			"family":
+				family += int(v)
+			"bond":
+				bond += int(v)
+			"perk":
+				if not perks.has(v):
+					perks.append(v)
+					lines.append("PERK: " + Tune.PERK_NAMES.get(v, v))
+			"flag":
+				if not flags.has(v):
+					flags.append(v)
+			"district":
+				if not districts.has(v):
+					districts.append(v)
+					lines.append("NEW DISTRICT: " + Quests.district(v).name)
+			"wage":
+				wage_bonus += float(v)
+				lines.append("+%s an hour" % Economy.money(float(v)))
+			"quest":
+				if not quests.has(v):
+					quests.append(v)
+					lines.append("NEW QUEST: " + Quests.get_quest(v).get("name", v))
+	return lines
+
+var pending_milestones: Array = []  ## milestones a quest reward crossed (shown when you get home)
+
+## Money a quest pays straight into the jar (milestones still count).
+func deposit_gift(amount: float) -> Array:
+	var before := fund
+	fund += amount
+	var crossed := Economy.milestones_crossed(before, fund)
+	for m in crossed:
+		_apply_milestone(m)
+	return crossed
+
+## Finish the current step of a quest: rewards, then the next step's wait.
+func finish_step(id: String, r: Dictionary) -> Array:
+	var st: Dictionary = quest_state.get(id, {"step": 0, "next_day": 0})
+	var step := quest_step(id)
+	st.step = int(st.step) + 1
+	st.next_day = day + int(step.get("gap", 1))
+	quest_state[id] = st
+	var lines := give(r)
+	note("Quest %s step %d done. %s" % [id, int(st.step), ", ".join(lines)])
+	if Quests.done(self, id):
+		note("Quest %s complete." % id)
+	save_game()
+	return lines
 
 ## Morning: today's twist. Pays any cash twist once. Returns the twist.
 func start_day() -> Dictionary:
@@ -113,12 +189,20 @@ func start_day() -> Dictionary:
 		var c := Family.mod(t, "cash", 0.0)
 		if c != 0:
 			cash += c
+		if perks.has("daycare"):
+			cash += Tune.DAYCARE_INCOME
+			note("Madison's shift pay: %s." % Economy.money(Tune.DAYCARE_INCOME))
 		if t.id != "normal" or day > 2:
 			note("Today: %s." % t.title)
 		save_game()
 	return t
 
 var event_day := 0            ## one family event a day at most
+var quest_state := {}         ## quest id -> {"step", "next_day"} (M4)
+var flags: Array = []         ## story choices that steer the endings
+var districts: Array = ["downtown"]
+var wage_bonus := 0.0
+var last_fight_won := false
 
 func family_event() -> Dictionary:
 	if event_day == day:
@@ -143,7 +227,8 @@ func choose_family(e: Dictionary, i: int) -> Dictionary:
 	return c
 
 func get_paid(grade: String) -> Dictionary:
-	var p := Economy.pay(grade, Family.mod(today(), "tips", 1.0))
+	var tips := Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0)
+	var p := Economy.pay(grade, tips, wage_bonus)
 	cash += p.total
 	last_grade = grade
 	last_tips = p.tips
@@ -151,6 +236,7 @@ func get_paid(grade: String) -> Dictionary:
 	return p
 
 func fight_over(won: bool) -> void:
+	last_fight_won = won
 	if won:
 		fights_won += 1
 		strength += 1
@@ -171,15 +257,22 @@ func deposit(amount: float) -> Array:
 	var crossed := Economy.milestones_crossed(before, fund)
 	note("Deposit %s. Fund %s." % [Economy.money(amount), Economy.money(fund)])
 	for m in crossed:
-		milestones.append(m)
-		var r := Economy.reward(m)
-		if r.perk != "" and not perks.has(r.perk):
-			perks.append(r.perk)
-		if r.quest != "" and not quests.has(r.quest):
-			quests.append(r.quest)
-		note("MILESTONE %s: perk %s, quest %s." % [Economy.money(m), r.perk, r.quest])
+		_apply_milestone(m)
 	save_game()
 	return crossed
+
+func _apply_milestone(m: int) -> void:
+	milestones.append(m)
+	var r := Economy.reward(m)
+	if r.perk != "" and not perks.has(r.perk):
+		perks.append(r.perk)
+	if r.quest != "":
+		for qid in r.quest.split(","):
+			if not quests.has(qid):
+				quests.append(qid)
+	if r.get("district", "") != "" and not districts.has(r.district):
+		districts.append(r.district)
+	note("MILESTONE %s: perk %s, quest %s." % [Economy.money(m), r.perk, r.quest])
 
 ## Night: pay the bills, move the calendar on a day. Returns the summary for the card.
 func end_day() -> Dictionary:
@@ -202,7 +295,8 @@ func to_dict() -> Dictionary:
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
-		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day}
+		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day,
+		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus}
 
 func from_dict(d: Dictionary) -> void:
 	day = int(d.get("day", 1))
@@ -229,6 +323,13 @@ func from_dict(d: Dictionary) -> void:
 	events_seen = Array(d.get("events_seen", []))
 	twist_day = int(d.get("twist_day", 0))
 	event_day = int(d.get("event_day", 0))
+	quest_state = {}
+	var qs: Dictionary = d.get("quest_state", {})
+	for k in qs:
+		quest_state[k] = {"step": int(qs[k].get("step", 0)), "next_day": int(qs[k].get("next_day", 0))}
+	flags = Array(d.get("flags", []))
+	districts = Array(d.get("districts", ["downtown"]))
+	wage_bonus = float(d.get("wage_bonus", 0.0))
 
 func save_game() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)

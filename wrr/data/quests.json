@@ -1,0 +1,117 @@
+{
+  "_note": "Quests (M4 batch 1, M5 batch 2). Placeholder writing by Claude; lines marked [needs Duff's OK] involve Madison. Step keys: title, pages [{title, body}], need {birthday, age_lt, age_ge, bond, flag, strength}, gap (days before the next step), fight (encounter id) + win/lose {pages, reward}, choice {prompt, options [{label, cost, flag, pages, reward, fight, outcomes [{weight, pages, reward, fight}]}]}, reward. Reward keys: cash, fund, strength, family, bond, perk, flag, district, wage.",
+  "districts": {
+    "downtown": {"name": "DOWNTOWN", "blurb": "Home, The Ninth Round, Brittany's garage.", "color": [0.91, 0.25, 0.17]},
+    "eastside": {"name": "EASTSIDE", "blurb": "The Pit, Price Pharaoh grocery, Little Lambs daycare.", "color": [0.13, 0.68, 0.66]}
+  },
+  "quests": [
+    {
+      "id": "brittanys_big_idea", "name": "BRITTANY'S BIG IDEA", "district": "downtown", "place": "Brittany's garage",
+      "about": "Every month Brittany has a business plan. Every month it's 'mostly legal'.",
+      "steps": [
+        {"title": "THE FOOD TRUCK", "gap": 4,
+         "pages": [{"title": "BRITTANY'S BIG IDEA", "body": "BRITTANY: A food truck. You cook, I drive, we park outside the fight club. They come out hungry. It's science."}],
+         "choice": {"prompt": "Put money in?", "options": [
+           {"label": "IN FOR $30", "cost": 30, "outcomes": [
+             {"weight": 1, "pages": [{"title": "IT WORKED?!", "body": "Twelve burgers, nine fights, one very good night. Your cut goes straight in the jar."}], "reward": {"fund": 70, "flag": "truck_paid"}},
+             {"weight": 2, "pages": [{"title": "IT DID NOT WORK", "body": "The fight club came out hungry AND angry. Somebody wanted extra pickles."}], "fight": "scheme_brawl"}
+           ]},
+           {"label": "PASS", "pages": [{"title": "PASS", "body": "BRITTANY: Your loss. (It was your loss. She sold the truck for a profit.)"}]}
+         ]}},
+        {"title": "THE CRYPTO COIN", "gap": 5,
+         "pages": [{"title": "BRITTANY'S BIG IDEA", "body": "BRITTANY: FistCoin. Every punch thrown in this city mints a coin. We'd be billionaires by Thursday."}],
+         "choice": {"prompt": "Put money in?", "options": [
+           {"label": "IN FOR $20", "cost": 20, "outcomes": [
+             {"weight": 1, "pages": [{"title": "TO THE MOON", "body": "FistCoin hits two cents. You sell at the top like a genius."}], "reward": {"fund": 60}},
+             {"weight": 3, "pages": [{"title": "TO THE CURB", "body": "FistCoin is now worth one punch. The other investors would like theirs."}], "fight": "scheme_brawl"}
+           ]},
+           {"label": "PASS", "pages": [{"title": "PASS", "body": "BRITTANY: Fine. When I'm rich I'm buying Octavia a pony and not you."}]}
+         ]}},
+        {"title": "THE ESSENTIAL OILS", "gap": 5,
+         "pages": [{"title": "BRITTANY'S BIG IDEA", "body": "BRITTANY: It's not a pyramid. It's a triangle of opportunity. You'd be under me. Way under me."}],
+         "choice": {"prompt": "Join the triangle?", "options": [
+           {"label": "JOIN ($25)", "cost": 25, "outcomes": [
+             {"weight": 3, "pages": [{"title": "DOWNLINE", "body": "Your downline is Madison. She is not buying. [needs Duff's OK]"}], "fight": "scheme_brawl"},
+             {"weight": 1, "pages": [{"title": "UPLINE", "body": "You sell a case to Sonny. He uses it as fryer oil. You get paid anyway."}], "reward": {"fund": 55}}
+           ]},
+           {"label": "PASS", "pages": [{"title": "PASS", "body": "You pass. Brittany unfriends you for six hours."}]}
+         ]}},
+        {"title": "THE BIG ONE", "gap": 1,
+         "pages": [{"title": "BRITTANY'S BIG IDEA", "body": "BRITTANY: Last one, I swear. A college fund... for other people's kids. We charge a fee. It's the only honest scam in town."}],
+         "choice": {"prompt": "Last chance:", "options": [
+           {"label": "BACK HER", "flag": "backed_brittany", "pages": [{"title": "PARTNERS", "body": "It actually works. Brittany puts the first check in Octavia's jar herself. Don't tell anybody."}], "reward": {"fund": 150, "flag": "backed_brittany"}},
+           {"label": "TALK HER OUT OF IT", "pages": [{"title": "FRIENDS", "body": "You talk her into a real job. She hates it. She's great at it. She buys you lunch for a year."}], "reward": {"cash": 60, "flag": "real_job_brittany"}}
+         ]}}
+      ]
+    },
+    {
+      "id": "the_league", "name": "THE LEAGUE", "district": "eastside", "place": "The Pit",
+      "about": "The city's underground ranking. Brittany's your corner. Win the belt on Octavia's birthday and make it home for cake.",
+      "steps": [
+        {"title": "RANK 10: THE TRYOUT", "gap": 2,
+         "pages": [{"title": "THE LEAGUE", "body": "The Pit. A parking garage with a ring in it. BRITTANY: I'm your corner. I brought a stool and a juice box. Win and you're ranked."}],
+         "fight": "league_10",
+         "win": {"pages": [{"title": "RANKED", "body": "You're number 10 in the city. Brittany drinks the juice box in celebration."}], "reward": {"fund": 40, "strength": 1}},
+         "lose": {"pages": [{"title": "UNRANKED", "body": "BRITTANY: Shake it off. They'll let you try again. They let everybody try again. It's a business."}]}},
+        {"title": "RANK 7: THE TWINS", "gap": 3,
+         "pages": [{"title": "THE LEAGUE", "body": "Rank 7 is a set of twins and their cousin. BRITTANY: They tag in. You can't. Hit them before they hug."}],
+         "fight": "league_7",
+         "win": {"pages": [{"title": "RANK 7", "body": "Number 7. People in the Pit know your name now. They spell it wrong."}], "reward": {"fund": 60, "strength": 1}},
+         "lose": {"pages": [{"title": "NOT YET", "body": "BRITTANY: Next month. I'll bring two juice boxes."}]}},
+        {"title": "RANK 3: THE GAUNTLET", "gap": 3,
+         "pages": [{"title": "THE LEAGUE", "body": "Rank 3 is four guys and a referee who's also fighting. BRITTANY: That's illegal. Also everything here is illegal."}],
+         "fight": "league_3",
+         "win": {"pages": [{"title": "RANK 3", "body": "Number 3. The Champ sends a note: 'See you on the big day.' Brittany checks the calendar. It's Octavia's birthday."}], "reward": {"fund": 90, "strength": 1}},
+         "lose": {"pages": [{"title": "NOT YET", "body": "You'll get them. BRITTANY: I believe in you. I also bet against you. Hedging."}]}},
+        {"title": "TITLE FIGHT", "gap": 1, "need": {"birthday": true},
+         "pages": [{"title": "TITLE FIGHT", "body": "Octavia's birthday. The cake's at home. The Champ is in the ring. BRITTANY: Win fast. The candles are already lit."}],
+         "fight": "league_title",
+         "win": {"pages": [{"title": "CHAMPION", "body": "You win the belt and make it home before the candles burn down. Octavia blows them out. The belt goes on the fridge next to the photos."}], "reward": {"fund": 300, "strength": 2, "perk": "champ_belt", "flag": "league_champ"}},
+         "lose": {"pages": [{"title": "NEXT YEAR", "body": "You lose, but you make it home for cake. Octavia doesn't care about belts. Next birthday, the Champ gets another shot at you."}], "reward": {"family": 1}}}
+      ]
+    },
+    {
+      "id": "coupon_wars", "name": "COUPON WARS", "district": "eastside", "place": "Price Pharaoh grocery",
+      "about": "Grocery runs at Price Pharaoh turn into aisle fights with extreme couponers. Savings go in the jar.",
+      "steps": [
+        {"title": "AISLE 4", "gap": 2,
+         "pages": [{"title": "COUPON WARS", "body": "Formula is buy-one-get-one. There's one left. Three couponers have binders. Big binders."}],
+         "fight": "coupon_aisle",
+         "win": {"pages": [{"title": "SAVED", "body": "You got the formula AND the coupon. Savings in the jar."}], "reward": {"fund": 40}},
+         "lose": {"pages": [{"title": "CLIPPED", "body": "They took the last one. You pay full price like an animal."}]}},
+        {"title": "DOUBLE COUPON DAY", "gap": 3,
+         "pages": [{"title": "COUPON WARS", "body": "Double coupon day. The parking lot is a war zone. Somebody brought a shopping cart with spikes on it."}],
+         "fight": "coupon_lot",
+         "win": {"pages": [{"title": "DOUBLED", "body": "Double savings. The cashier gives you a nod. She's seen things."}], "reward": {"fund": 70}},
+         "lose": {"pages": [{"title": "HALVED", "body": "You get home with half the list and a sticker that says 'I SAVED'."}]}},
+        {"title": "THE COUPON QUEEN", "gap": 1,
+         "pages": [{"title": "COUPON WARS", "body": "The Coupon Queen holds every coupon in the city. She's never paid full price for anything. Including fights."}],
+         "fight": "coupon_queen",
+         "win": {"pages": [{"title": "DETHRONED", "body": "The Queen hands over her binder. A lifetime of savings. You give half of it back. You're not a monster."}], "reward": {"fund": 150, "perk": "coupon_binder", "flag": "coupon_king"}},
+         "lose": {"pages": [{"title": "LONG LIVE THE QUEEN", "body": "She clips you. Literally. Try again next month."}]}}
+      ]
+    },
+    {
+      "id": "daycare_waitlist", "name": "DAYCARE WAITLIST", "district": "eastside", "place": "Little Lambs Academy",
+      "about": "Little Lambs is the good daycare. The waitlist is two years long. The director's interview is a fight.",
+      "steps": [
+        {"title": "THE TOUR", "gap": 2, "need": {"age_lt": 60},
+         "pages": [{"title": "DAYCARE WAITLIST", "body": "Little Lambs Academy. Organic snacks, a French teacher, a waitlist longer than Duff's rap sheet. The tour guide is armed with a clipboard."}],
+         "choice": {"prompt": "How do you get on the list?", "options": [
+           {"label": "BE CHARMING", "flag": "daycare_charm", "pages": [{"title": "CHARMED", "body": "You compliment the finger paintings. All of them. You're on the list. At number 212."}], "reward": {"family": 1}},
+           {"label": "VOLUNTEER", "flag": "daycare_volunteer", "pages": [{"title": "VOLUNTEERED", "body": "You sign up to cook the Friday snacks. The kids love you. The list moves up to 40."}], "reward": {"family": 1}}
+         ]}},
+        {"title": "THE OTHER PARENTS", "gap": 2, "need": {"age_lt": 60},
+         "pages": [{"title": "DAYCARE WAITLIST", "body": "Three parents ahead of you on the list meet you in the parking lot. They brought their own snacks."}],
+         "fight": "daycare_parents",
+         "win": {"pages": [{"title": "MOVING UP", "body": "Number 3 on the list. The other parents choose a different daycare. Quickly."}], "reward": {"family": 1}},
+         "lose": {"pages": [{"title": "STILL WAITING", "body": "They hold their spots. You hold an ice pack."}]}},
+        {"title": "THE INTERVIEW", "gap": 1, "need": {"age_lt": 60},
+         "pages": [{"title": "DAYCARE WAITLIST", "body": "The director, Ms. Prim, conducts every interview personally. With her fists. 'Show me you can protect a child.'"}],
+         "fight": "daycare_director",
+         "win": {"pages": [{"title": "ACCEPTED", "body": "Octavia's in. Madison can pick up shifts now. More money every day, and a little more in the bills. [needs Duff's OK]"}], "reward": {"perk": "daycare", "flag": "little_lambs"}},
+         "lose": {"pages": [{"title": "REJECTED", "body": "Ms. Prim: 'Reapply next month.' She stamps your hand. It's a skull."}]}}
+      ]
+    }
+  ]
+}

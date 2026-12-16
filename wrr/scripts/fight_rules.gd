@@ -20,9 +20,11 @@ var foe_power := 1.0      ## New Game+ and harder days scale foe damage and heal
 var rng := RandomNumberGenerator.new()
 var result := ""  ## "", "win" or "lose"
 var last_finisher := ""
+var perks: Array = []
 
 func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value := 1, known_moves: Array = [],
-		madison := false, power := 1.0) -> void:
+		madison := false, power := 1.0, perk_list: Array = []) -> void:
+	perks = perk_list.duplicate()
 	rng.seed = seed_value
 	strength = strength_value
 	moves = known_moves.duplicate()
@@ -37,7 +39,8 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 		var hp: float = f.hp * power
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,
 			"state": "approach", "t": 0.0, "cool": rng.randf_range(0.3, 1.5), "strafe": 1.0 if rng.randf() < .5 else -1.0,
-			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * power, "speed": f.get("speed", Tune.FOE_SPEED)})
+			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * power, "speed": f.get("speed", Tune.FOE_SPEED),
+			"boss": f.get("boss", false)})
 	for w in weapon_list:
 		var spec: Dictionary = Tune.WEAPONS.get(w.kind, Tune.WEAPONS.lid)
 		weapons.append({"kind": w.kind, "name": spec.name, "pos": w.pos, "uses": spec.uses, "held": false})
@@ -103,7 +106,7 @@ func dodge(dir: Vector2) -> bool:
 		dir = -duff.face
 	duff["roll"] = dir.normalized()
 	_start("dodge", Tune.DODGE_TIME)
-	duff.iframe = Tune.DODGE_IFRAME
+	duff.iframe = Tune.DODGE_IFRAME + (Tune.GOOD_SHOES_IFRAME if perks.has("good_shoes") else 0.0)
 	events.append("dodge")
 	return true
 
@@ -321,7 +324,7 @@ func _swing() -> void:
 			dmg = Tune.SWEEP_DMG
 			hit_kind = "knockdown"
 			all_round = true
-	dmg += strength * Tune.STRENGTH_DMG
+	dmg += strength * Tune.STRENGTH_DMG + _perk_dmg()
 	var armed: bool = not duff.weapon.is_empty()
 	var spec: Dictionary = Tune.WEAPONS.get(duff.weapon.get("kind", ""), {})
 	if armed:
@@ -358,6 +361,9 @@ func _swing() -> void:
 			events.append("weapon_break:" + duff.weapon.kind)
 			duff.weapon = {}
 
+func _perk_dmg() -> float:
+	return (Tune.HAND_WRAPS_DMG if perks.has("hand_wraps") else 0.0) + (Tune.CHAMP_BELT_DMG if perks.has("champ_belt") else 0.0)
+
 func _damage(i: int, dmg: float, kind: String) -> void:
 	var f: Dictionary = foes[i]
 	if f.state == "ko":
@@ -373,6 +379,8 @@ func _damage(i: int, dmg: float, kind: String) -> void:
 
 func _hurt_foe(i: int, kind: String) -> void:
 	var f: Dictionary = foes[i]
+	if f.get("boss", false) and kind == "knockdown":
+		kind = "hurt"  # bosses only go down to launches and finishers
 	if kind == "knockdown" or kind == "fly":
 		f.state = "down"
 		f.t = Tune.FOE_DOWN * (1.4 if kind == "fly" else 1.0)

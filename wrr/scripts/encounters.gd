@@ -40,8 +40,96 @@ const LIST := {
 		],
 		"weapons": [{"kind": "monitor", "pos": Vector2(-2.4, -1.5)}, {"kind": "chair", "pos": Vector2(-0.4, 2.0)}],
 	},
+	# ---- M4: quest fights
+	"scheme_brawl": {
+		"set": "garage", "title": "BAD INVESTMENT", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "ANGRY INVESTOR", "model": "sendback", "pos": Vector2(3.0, 0.3), "hp": 50.0},
+			{"name": "ANGRIER INVESTOR", "model": "camper", "pos": Vector2(4.4, -1.5), "hp": 50.0},
+			{"name": "HIS LAWYER", "model": "allergy", "pos": Vector2(4.8, 1.5), "hp": 40.0},
+		],
+		"weapons": [{"kind": "pan", "pos": Vector2(-2.6, -1.4)}],
+	},
+	"league_10": {
+		"set": "pit", "title": "RANK 10", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "PORCH SCRAPPER", "model": "pirate", "pos": Vector2(2.8, 0.4), "hp": 55.0},
+			{"name": "THE UNDERCARD", "model": "camper", "pos": Vector2(4.2, -1.2), "hp": 55.0},
+		],
+		"weapons": [{"kind": "chair", "pos": Vector2(-2.4, -1.6)}],
+	},
+	"league_7": {
+		"set": "pit", "title": "RANK 7", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "TWIN ONE", "model": "coupon", "pos": Vector2(2.8, 0.8), "hp": 60.0, "dmg": 10.0},
+			{"name": "TWIN TWO", "model": "coupon", "pos": Vector2(3.2, -1.0), "hp": 60.0, "dmg": 10.0},
+			{"name": "THE COUSIN", "model": "mike", "pos": Vector2(4.8, 0.2), "hp": 60.0},
+		],
+		"weapons": [{"kind": "chair", "pos": Vector2(-2.4, -1.6)}],
+	},
+	"league_3": {
+		"set": "pit", "title": "RANK 3", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "THE BOUNCER", "model": "mike", "pos": Vector2(2.6, 0.0), "hp": 65.0, "dmg": 11.0},
+			{"name": "THE BOOKIE", "model": "sendback", "pos": Vector2(3.6, 1.8), "hp": 55.0},
+			{"name": "THE REF", "model": "allergy", "pos": Vector2(4.4, -1.8), "hp": 55.0},
+			{"name": "THE CUTMAN", "model": "camper", "pos": Vector2(5.4, 0.6), "hp": 55.0},
+		],
+		"weapons": [{"kind": "chair", "pos": Vector2(-2.4, -1.6)}, {"kind": "lid", "pos": Vector2(0.4, 2.2)}],
+	},
+	"league_title": {
+		"set": "pit", "title": "TITLE FIGHT", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "THE CHAMP", "model": "mike", "pos": Vector2(3.0, 0.0), "hp": 170.0, "dmg": 14.0, "boss": true},
+			{"name": "HIS HYPE MAN", "model": "pirate", "pos": Vector2(4.8, 1.6), "hp": 50.0},
+		],
+		"weapons": [{"kind": "chair", "pos": Vector2(-2.4, -1.6)}],
+	},
+	"coupon_aisle": {
+		"set": "grocery", "title": "AISLE 4", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "BINDER BARB", "model": "coupon", "pos": Vector2(2.8, 0.4), "hp": 45.0},
+			{"name": "CLIPPER CARL", "model": "sendback", "pos": Vector2(4.0, -1.4), "hp": 45.0},
+			{"name": "RAIN-CHECK RON", "model": "camper", "pos": Vector2(4.6, 1.5), "hp": 45.0},
+		],
+		"weapons": [{"kind": "pan", "pos": Vector2(-2.4, -1.6)}],
+	},
+	"coupon_lot": {
+		"set": "grocery", "title": "DOUBLE COUPON DAY", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "BINDER BARB", "model": "coupon", "pos": Vector2(2.6, 0.4), "hp": 50.0},
+			{"name": "CART KNIGHT", "model": "mike", "pos": Vector2(3.6, -1.6), "hp": 55.0, "dmg": 11.0},
+			{"name": "CLIPPER CARL", "model": "sendback", "pos": Vector2(4.2, 1.6), "hp": 50.0},
+			{"name": "THE SAMPLE LADY", "model": "allergy", "pos": Vector2(5.4, 0.0), "hp": 45.0},
+		],
+		"weapons": [{"kind": "pan", "pos": Vector2(-2.4, -1.6)}, {"kind": "lid", "pos": Vector2(0.4, 2.2)}],
+	},
+	"coupon_queen": {
+		"set": "grocery", "title": "THE COUPON QUEEN", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "THE COUPON QUEEN", "model": "coupon", "pos": Vector2(3.0, 0.0), "hp": 150.0, "dmg": 13.0, "boss": true},
+			{"name": "HER BAGGER", "model": "camper", "pos": Vector2(4.6, -1.6), "hp": 50.0},
+			{"name": "HER OTHER BAGGER", "model": "sendback", "pos": Vector2(4.6, 1.6), "hp": 50.0},
+		],
+		"weapons": [{"kind": "pan", "pos": Vector2(-2.4, -1.6)}],
+	},
+	"daycare_parents": {
+		"set": "daycare", "title": "THE OTHER PARENTS", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "SOCCER MOM", "model": "allergy", "pos": Vector2(2.8, 0.4), "hp": 50.0},
+			{"name": "CROSSFIT DAD", "model": "mike", "pos": Vector2(4.0, -1.4), "hp": 60.0, "dmg": 10.0},
+			{"name": "LAWYER DAD", "model": "sendback", "pos": Vector2(4.6, 1.5), "hp": 45.0},
+		],
+		"weapons": [{"kind": "monitor", "pos": Vector2(-2.4, -1.6)}],
+	},
+	"daycare_director": {
+		"set": "daycare", "title": "THE INTERVIEW", "when": "quest", "madison": false,
+		"foes": [
+			{"name": "MS. PRIM, DIRECTOR", "model": "allergy", "pos": Vector2(3.0, 0.0), "hp": 140.0, "dmg": 13.0, "boss": true},
+		],
+		"weapons": [{"kind": "monitor", "pos": Vector2(-2.4, -1.6)}, {"kind": "chair", "pos": Vector2(0.4, 2.2)}],
+	},
 }
-
 static func get_fight(id: String) -> Dictionary:
 	return LIST.get(id, LIST.bus_stop)
 

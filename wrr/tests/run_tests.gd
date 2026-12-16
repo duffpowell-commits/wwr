@@ -37,6 +37,7 @@ func _init() -> void:
 	test_m2_moves_and_plan()
 	test_art_slots()
 	test_m3_family()
+	test_m4_quests()
 	test_names_guard()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
@@ -435,6 +436,95 @@ func test_m3_family() -> void:
 	g.delete_save()
 	g.free()
 	h.free()
+
+func _fresh(path: String):
+	var g = load("res://scripts/game.gd").new()
+	g.save_path = path
+	g.new_game()
+	return g
+
+func test_m4_quests() -> void:
+	var g = _fresh("user://test_save4.json")
+	check(Quests.board(g).is_empty(), "no quests on the board before the jar's first milestone")
+	g.cash = 100.0
+	g.deposit(50)
+	var b := Quests.board(g)
+	check(b.size() == 1 and b[0].quest.id == "brittanys_big_idea" and b[0].blocked == "", "$100 opens Brittany's Big Idea downtown")
+	var lines: Array = g.finish_step("brittanys_big_idea", {"fund": 70})
+	check(int(g.quest_state.brittanys_big_idea.step) == 1 and g.fund == 182.0, "finishing a step pays out and moves the quest on")
+	check(Quests.board(g)[0].blocked.begins_with("back in"), "the next scheme waits a few days")
+	g.cash = 400.0
+	g.deposit(350)
+	check(g.districts.has("eastside") and g.quests.has("the_league") and g.quests.has("coupon_wars") and g.quests.has("daycare_waitlist"),
+		"$500 opens Eastside and its three quests")
+	check(g.perks.has("hand_wraps"), "$500 also hands over Sonny's wraps")
+	var o := {"outcomes": [{"weight": 1, "reward": {"fund": 1}}, {"weight": 1, "fight": "scheme_brawl"}]}
+	check(Quests.outcome(o, 9) == Quests.outcome(o, 9), "a scheme's outcome repeats for the same run")
+	var hits := {}
+	for i in 40:
+		hits[Quests.outcome(o, i).has("fight")] = true
+	check(hits.size() == 2, "schemes sometimes pay and sometimes end in a brawl")
+	g.quest_state["the_league"] = {"step": 3, "next_day": 0}
+	g.debug_jump(8)
+	var title: Dictionary = Quests.board(g).filter(func(e): return e.quest.id == "the_league")[0]
+	check(title.blocked == "only on Octavia's birthday", "the title fight waits for Octavia's birthday")
+	g.debug_jump(19)
+	title = Quests.board(g).filter(func(e): return e.quest.id == "the_league")[0]
+	check(title.blocked == "", "on her birthday the title fight is on")
+	g.debug_jump(60)
+	var dc: Dictionary = Quests.board(g).filter(func(e): return e.quest.id == "daycare_waitlist")[0]
+	check(dc.blocked.begins_with("too late"), "the daycare waitlist closes once she starts school")
+	var before: float = g.fund
+	var crossed: Array = g.deposit_gift(1000.0)
+	check(crossed.has(1000) and g.perks.has("good_shoes"), "a quest payout can cross a milestone too")
+	g.perks.append("daycare")
+	var cash: float = g.cash
+	g.debug_jump(61)
+	g.start_day()
+	check(g.cash == cash + Tune.DAYCARE_INCOME and g.bills_total() == Economy.bills_total(61, g.today()) + Tune.DAYCARE_BILL,
+		"daycare: Madison's pay each morning, a little more in the bills")
+	var plain := FightRules.new(_one(), [], 0, 1)
+	var wrapped := FightRules.new(_one(), [], 0, 1, [], false, 1.0, ["hand_wraps"])
+	for f in [plain, wrapped]:
+		f.foes[0].cool = 99.0
+		f.light()
+		_swing_once(f)
+	check(300.0 - wrapped.foes[0].hp > 300.0 - plain.foes[0].hp, "Sonny's wraps add damage")
+	var h = load("res://scripts/game.gd").new()
+	h.save_path = "user://test_save4.json"
+	check(h.load_game() and h.quest_state == g.quest_state and h.districts == g.districts and h.flags == g.flags,
+		"the save keeps quests, districts and flags")
+	g.delete_save()
+	g.free()
+	h.free()
+	var won := {}
+	for enc in ["league_title", "coupon_queen", "daycare_director", "league_3", "coupon_lot"]:
+		var w := 0
+		for sd in range(1, 9):
+			var e := Encounters.get_fight(enc)
+			var f := FightRules.new(e.foes, e.weapons, 5, sd, ["counter", "haymaker", "sweep"], e.madison, 1.0, ["hand_wraps"])
+			while f.result == "" and f.time < 240:
+				_act(f, Bots.fight(f))
+			if f.result == "win":
+				w += 1
+		won[enc] = w
+	print("  quest fight wins /8: ", won)
+	check(won.values().all(func(x): return x >= 5), "quest bosses are beatable at Strength 5 with the moves")
+	var missing := []
+	for q in Quests.data().quests:
+		for st in q.steps:
+			for enc in [st.get("fight", "")] + _choice_fights(st):
+				if enc != "" and not Encounters.LIST.has(enc):
+					missing.append(enc)
+	check(missing.is_empty(), "every quest fight exists %s" % [missing])
+
+func _choice_fights(st: Dictionary) -> Array:
+	var out := []
+	for o in st.get("choice", {}).get("options", []):
+		for oc in o.get("outcomes", []):
+			out.append(oc.get("fight", ""))
+		out.append(o.get("fight", ""))
+	return out
 
 func test_art_slots() -> void:
 	var missing := []

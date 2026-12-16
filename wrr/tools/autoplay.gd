@@ -163,7 +163,7 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
-var segments := ["day", "family"]
+var segments := ["day", "family", "quests"]
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -248,6 +248,128 @@ func seg_family() -> void:
 	await press("WAKE UP")
 	await wait_scene("Home")
 	await shot("m3_teen_morning")
+
+func press_prefix(prefix: String) -> bool:
+	for b in main.find_children("*", "Button", true, false):
+		var btn := b as Button
+		if btn.is_visible_in_tree() and not btn.disabled and btn.text.begins_with(prefix):
+			btn.pressed.emit()
+			await wait(.3)
+			return true
+	return false
+
+## Clicks through quest pages, choices and fights until Duff is home again.
+func drive_until_home(tag: String, choice := "") -> Dictionary:
+	var seen := {"fight": false, "won": false}
+	var shots := 0
+	for i in 200:
+		var cur: Node = main.current
+		if cur.name == "Home":
+			break
+		if cur.name == "Street":
+			var r: Dictionary = await play_fight_here(tag)
+			seen.fight = true
+			seen.won = r.won
+			continue
+		if shots < 3 and cur.name in ["Quest", "City"]:
+			await shot("%s_%s" % [tag, cur.name.to_lower()])
+			shots += 1
+		if choice != "" and await press_prefix(choice):
+			choice = ""
+			continue
+		var pressed := false
+		for t in ["NEXT", "FIGHT", "HOME", "NICE", "PUT 'EM UP"]:
+			if Ui.press(main, t):
+				pressed = true
+				await wait(.3)
+				break
+		if not pressed:
+			await wait(.3)
+	await wait(.6)
+	return seen
+
+func play_fight_here(tag: String) -> Dictionary:
+	var street: Node = main.current
+	await press("PUT 'EM UP")
+	street.bot_driven = true
+	Engine.time_scale = 1.5
+	var shot_done := false
+	while not street.over:
+		var inp := Bots.fight(street.f)
+		street.bot_move = inp.move
+		if inp.action != "":
+			street.press(inp.action)
+		if not shot_done and street.f.time > 2.5:
+			shot_done = true
+			Engine.time_scale = 1.0
+			await shot(tag + "_fight")
+			Engine.time_scale = 1.5
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	var won: bool = street.f.result == "win"
+	await wait(2.0)
+	await press("CONTINUE")
+	return {"won": won}
+
+## Evening out: from home, through the door to the city map, into a quest.
+func quest_evening(to_day: int, qid: String, tag: String, choice := "") -> Dictionary:
+	Game.debug_jump(to_day)
+	Game.set_slot("evening")
+	Game.event_day = to_day  # skip family events here; M3 covers them
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.door.at)
+	check(home.near == "door" and home.action("door")[1] == "out", "%s: the door says GO OUT in the evening" % tag)
+	home.use()
+	await wait_scene("City")
+	await shot(tag + "_map")
+	var q := Quests.get_quest(qid)
+	var ok: bool = await press_prefix(q.name)
+	check(ok, "%s: %s is on the map" % [tag, q.name])
+	var r := await drive_until_home(tag, choice)
+	return r
+
+## M4: quests and Eastside.
+func seg_quests() -> void:
+	Game.new_game()
+	Game.cash = 600.0
+	Game.strength = 5
+	Game.moves = ["counter", "haymaker", "sweep"]
+	Game.debug_jump(5)
+	Game.set_slot("evening")
+	Game.event_day = 5
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.jar.at, 10.0)
+	home.use()
+	await wait(.5)
+	await press("+$25")
+	await press("ALL")
+	for i in 2:
+		await wait_scene("Milestone")
+		await wait(5.0)
+		await shot("m4_milestone_%d" % i)
+		for j in 4:
+			if not Ui.press(main, "NEXT"):
+				break
+			await wait(.4)
+	await wait_scene("Home")
+	check(Game.districts.has("eastside") and Game.milestones.has(500), "the jar's $500 milestone opens Eastside")
+	var r := await quest_evening(6, "the_league", "m4_league")
+	check(r.fight and r.won and int(Game.quest_state.the_league.step) == 1, "The League: win the rank 10 tryout at The Pit")
+	check(Game.slot == "night", "a quest spends the evening")
+	r = await quest_evening(9, "coupon_wars", "m4_coupon")
+	check(r.won and int(Game.quest_state.coupon_wars.step) == 1, "Coupon Wars: win aisle 4 at Price Pharaoh")
+	Game.quest_state["daycare_waitlist"] = {"step": 2, "next_day": 0}
+	r = await quest_evening(12, "daycare_waitlist", "m4_daycare")
+	check(r.won and Game.perks.has("daycare"), "Daycare Waitlist: beat Ms. Prim, Octavia gets in")
+	Game.cash += 60.0
+	r = await quest_evening(13, "brittanys_big_idea", "m4_brittany", "IN FOR")
+	check(int(Game.quest_state.get("brittanys_big_idea", {"step": 0}).step) == 1, "Brittany's Big Idea: the food truck scheme plays out (%s)" % ("brawl" if r.fight else "paid"))
+	Game.quest_state["the_league"] = {"step": 3, "next_day": 0}
+	r = await quest_evening(19, "the_league", "m4_title")
+	check(r.won and Game.perks.has("champ_belt") and Game.flags.has("league_champ"), "Octavia's birthday: win the title fight, take the belt")
+	await shot("m4_home_after_title")
 
 func seg_day() -> void:
 	await wait(1.0)

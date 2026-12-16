@@ -241,6 +241,7 @@ func action(id: String) -> Array:
 		[_, "jar"]: return ["COLLEGE\nFUND", "jar", ""]
 		["morning", "door"]: return ["GO TO\nWORK", "leave", ""]
 		["morning", "gym"]: return ["SONNY'S\nGYM", "spent" if spent else "train", ""]
+		["evening", "door"]: return ["GO\nOUT", "out", ""] if not Game.quests.is_empty() else ["", "", ""]
 		["morning", "crib"]: return [_kid_label("morning"), "spent" if spent else "act", "family"]
 		["morning", "bag"]: return ["SHADOW\nBOX", "spent" if spent else "act", "strength"]
 		["morning", "couch"]: return ["COFFEE", "spent" if spent else "act", "bond"]
@@ -316,7 +317,7 @@ func _hint_text() -> String:
 		"morning":
 			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the gym bag = train with Sonny), then head out the door."
 		"evening":
-			return "Pick ONE thing to do tonight. The jar on the fridge is always open."
+			return "Pick ONE thing tonight%s. The jar on the fridge is always open." % (" (the door = quests around town)" if not Game.quests.is_empty() else "")
 		"night":
 			return "One last thing, or straight to bed."
 	return ""
@@ -336,6 +337,8 @@ func use() -> void:
 		"train":
 			Game.note("Leaves early to train with Sonny.")
 			main.leave_for_work(true)
+		"out":
+			main.goto("city")
 		"spent":
 			Ui.toast(ui, Game.line("morning_spent"), Color.WHITE, 2.0)
 		"act":
@@ -442,6 +445,7 @@ func _deposit(amount: float) -> void:
 		_jar_info()
 		return
 	close_jar()
+	Game.pending_milestones += crossed.slice(1)
 	main.goto("milestone", {"m": crossed[0]})
 
 func close_jar() -> void:

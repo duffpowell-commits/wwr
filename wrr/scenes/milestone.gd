@@ -82,7 +82,10 @@ func _run(m: int, key: String) -> void:
 
 func _show(pages: Array, i: int) -> void:
 	if i >= pages.size():
-		main.goto("home", {"quiet": true, "at": Vector2(3.0, -1.6)})
+		if not Game.pending_milestones.is_empty():
+			main.goto("milestone", {"m": Game.pending_milestones.pop_front()})
+		else:
+			main.goto("home", {"quiet": true, "at": Vector2(3.0, -1.6)})
 		return
 	var p: Dictionary = pages[i]
 	var card := Ui.card(ui, p.title, p.body, [["NEXT", func(): _show(pages, i + 1)]], p.color)

@@ -11,6 +11,20 @@ const MILESTONE_REWARDS := {
 		"quest_text": "Brittany has a business plan. She says it's 'mostly legal'.",
 		"caption": "First $100. Octavia slept through the whole photo.",
 	},
+	500: {
+		"perk": "hand_wraps", "perk_name": "Sonny's old hand wraps",
+		"perk_text": "Sonny hands you his old wraps. 'Don't wash them. They're load-bearing.' Every punch hits a little harder.",
+		"quest": "the_league,coupon_wars,daycare_waitlist", "quest_name": "Eastside opens up",
+		"quest_text": "The bus goes to Eastside now: The Pit (The League), Price Pharaoh (Coupon Wars) and Little Lambs (Daycare Waitlist).",
+		"district": "eastside",
+		"caption": "$500. Octavia has opinions about the photo now.",
+	},
+	1000: {
+		"perk": "good_shoes", "perk_name": "Good shoes",
+		"perk_text": "Real shoes. Not from the gas station. Your dodge rolls are a little safer.",
+		"quest": "", "quest_name": "", "quest_text": "",
+		"caption": "$1,000. Four digits. Madison framed the receipt.",
+	},
 }
 
 static func pay(grade: String, tips_mult := 1.0, wage_bonus := 0.0) -> Dictionary:
