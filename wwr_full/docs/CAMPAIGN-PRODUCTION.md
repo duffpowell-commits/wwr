@@ -66,3 +66,7 @@ Coupon Wars now transfers the actual till savings into the jar, in cents, instea
 ## Later fund milestones
 
 Rush extends a dodge. At $2,500 the Ninth Ward offers Sonny’s three harder cards and records independent wins. At $5,000 Second Wind gives one recovery per bout, and a player can earmark a three-envelope college plan without spending the jar twice. The final priority returns in the dorm. Check check_fund and a real late-card victory. No realistic first-play duration proven.
+
+## Streets
+
+Walk the block now connects all fourteen stories via twelve neighborhood venues plus four bus stops. Use the stick or the destination shortcuts; doors require physically reaching the marked mats. The city shortcuts remain for quick replay. Check check_doors, then check sign occlusion and station text on phone.

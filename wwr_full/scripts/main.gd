@@ -1,5 +1,6 @@
 extends Node
 
+const Street = preload("res://scripts/street.gd")
 const Evenings = preload("res://scripts/evenings.gd")
 const Inspection = preload("res://scripts/inspection.gd")
 const Dispatch = preload("res://scripts/dispatch.gd")
@@ -522,6 +523,7 @@ func _process(dt: float) -> void:
 	if mode in ["city","fight","walk","apartment"]:
 		var key := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		if is_instance_valid(stick): arena.move = stick.vector if key.is_zero_approx() else key.normalized()
+	if mode == "walk": nearby_door()
 	if mode == "apartment": show_apartment_status()
 	if mode == "inquiry": show_case_status()
 	if mode == "drill":
@@ -792,6 +794,68 @@ func make_case(i: int) -> void:
 		open_fight(true)
 		arena.message = info.why[i]+" "+arena.message
 
+func visit_block() -> void:
+	arena.start_world(c.s.district,false,0,0,[],false)
+	Street.place(arena)
+	mode = "walk"
+	render()
+
+func nearby_door() -> void:
+	var at := Street.near(c.s.district,arena.actor.position)
+	buttons.enter.disabled = at < 0
+	buttons.enter.text = "Enter" if at<0 else "Open · "+Street.BLOCKS[c.s.district][at][0]
+
+func walk_controls() -> void:
+	stage_title.text = Campaign.DISTRICT_NAMES[c.s.district]
+	text.text = "Move with the stick, or tap a destination to walk. Open it when you reach the mat."
+	var hand := pair()
+	stick = Stick.new()
+	hand.add_child(stick)
+	stick.moved.connect(func(v: Vector2): arena.walk_target=null; arena.move=v)
+	var directions := VBoxContainer.new()
+	directions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hand.add_child(directions)
+	for i in range(0,4,2):
+		var line := HBoxContainer.new()
+		directions.add_child(line)
+		for j in [i,i+1]:
+			var dest: Array = Street.BLOCKS[c.s.district][j]
+			btn(line,"door_"+str(j),dest[0],func(): arena.walk_to_site(dest[2]))
+	var actions := pair()
+	btn(actions,"enter","Enter",func():
+		var at := Street.near(c.s.district,arena.actor.position)
+		if at < 0: return
+		mode = "bus" if at==3 else "venue"
+		render())
+	btn(actions,"back","City menu",to_city)
+	nearby_door()
+
+func venue_controls() -> void:
+	var at := Street.near(c.s.district,arena.actor.position)
+	if at<0:
+		to_city()
+		return
+	var place: Array = Street.BLOCKS[c.s.district][at]
+	stage_title.text = place[0]
+	hud.text = Campaign.DISTRICT_NAMES[c.s.district]
+	match place[1]:
+		"ninth":
+			btn(rows,"work","Work the shift",func(): city_action("cook")).disabled = c.s.slot!=1
+			btn(rows,"practice","Train with Sonny",func(): city_action("train"))
+		"stoop":
+			btn(rows,"family","Family time",func(): city_action("family"))
+			if c.can_start_home_episode(): btn(rows,"visit","Go upstairs",enter_apartment)
+		"grocer": btn(rows,"shop","Shop for groceries",func(): city_action("groceries"))
+		"dispatch": btn(rows,"job","Take a delivery",func(): city_action("gig"))
+	for q in c.quests:
+		if q.id not in place[3]: continue
+		if c.quest_done(q.id):
+			work.text += "✓ "+q.title+"  "
+		else:
+			btn(rows,"place_"+q.id,q.title+" · "+c.quest_stage(q).title,func(): quest=q; mode="story"; render()).disabled = not c.quest_available(q)
+	btn(rows,"outside","Step outside",func(): mode="walk"; render())
+	btn(rows,"back","City menu",to_city)
+
 func render() -> void:
 	for old in rows.get_children():
 		rows.remove_child(old)
@@ -864,7 +928,7 @@ func render() -> void:
 			if c.can_finish(): btn(rows,"college","Octavia’s first day of college",func(): city_action("college"))
 			if c.s.credits: btn(rows,"plus","New Game+",func(): city_action("plus"))
 			var roam := pair()
-			btn(roam,"walk","Walk the block",func(): mode = "walk"; render())
+			btn(roam,"walk","Walk the block",visit_block)
 			btn(roam,"title","Save and title",func(): city_action("title"))
 		"apartment":
 			stage_title.text = "Apartment"
@@ -888,13 +952,8 @@ func render() -> void:
 			btn(rows,"home_a",episode.choices[0],func(): apartment_decide(0))
 			btn(rows,"home_b",episode.choices[1],func(): apartment_decide(1))
 			btn(rows,"back","Not yet",func(): mode="apartment"; render())
-		"walk":
-			stage_title.text = "Around "+Campaign.DISTRICT_NAMES[c.s.district]
-			text.text = "Take a look around. The bus and stories are always on the city menu."
-			stick = Stick.new()
-			rows.add_child(stick)
-			stick.moved.connect(func(v: Vector2): arena.move=v)
-			btn(rows,"back","City menu",to_city)
+		"walk": walk_controls()
+		"venue": venue_controls()
 		"bus":
 			stage_title.text = "Night & Day Bus"
 			text.text = "Travel does not use a time slot."
