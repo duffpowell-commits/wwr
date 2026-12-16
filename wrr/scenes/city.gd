@@ -29,14 +29,16 @@ func _ready() -> void:
 	scroll.position = Vector2(20, 70)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 16)
+	var cols := GridContainer.new()
+	cols.columns = 3
+	cols.add_theme_constant_override("h_separation", 14)
+	cols.add_theme_constant_override("v_separation", 18)
 	scroll.add_child(cols)
 	var board := Quests.board(Game)
 	for did in Quests.data().districts:
 		var dist := Quests.district(did)
 		var col := VBoxContainer.new()
-		col.custom_minimum_size = Vector2(430, 0)
+		col.custom_minimum_size = Vector2(340, 0)
 		col.add_theme_constant_override("separation", 8)
 		cols.add_child(col)
 		var head := PanelContainer.new()
@@ -47,7 +49,7 @@ func _ready() -> void:
 		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var blurb := Ui.label(col, dist.blurb if Game.districts.has(did) else "Opens when the jar hits a bigger milestone.", 18, Ui.INK, 0)
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		blurb.custom_minimum_size = Vector2(420, 0)
+		blurb.custom_minimum_size = Vector2(330, 0)
 		for entry in board:
 			if entry.quest.district != did:
 				continue
@@ -56,11 +58,12 @@ func _ready() -> void:
 				label += "\n(" + entry.blocked + ")"
 			var b := Ui.button(col, label, _go.bind(entry.quest.id), Ui.YELLOW if entry.blocked == "" else Color(.7, .68, .64), 20)
 			b.disabled = entry.blocked != ""
-			b.custom_minimum_size = Vector2(420, 84)
+			b.custom_minimum_size = Vector2(330, 84)
 	var home := Ui.button(root, "STAY HOME", func(): main.goto("home", {"quiet": true}), Ui.PLUM, 24)
 	home.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	await get_tree().process_frame
 	scroll.size = Vector2(root.size.x - 40, root.size.y - 150)
+	cols.columns = maxi(1, int((root.size.x - 40) / 356))
 	Game.music("mus_edm_neighborhood")
 
 func _go(id: String) -> void:

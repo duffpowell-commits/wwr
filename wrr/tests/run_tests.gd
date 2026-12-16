@@ -38,6 +38,7 @@ func _init() -> void:
 	test_art_slots()
 	test_m3_family()
 	test_m4_quests()
+	test_m5()
 	test_names_guard()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
@@ -514,9 +515,73 @@ func test_m4_quests() -> void:
 	for q in Quests.data().quests:
 		for st in q.steps:
 			for enc in [st.get("fight", "")] + _choice_fights(st):
-				if enc != "" and not Encounters.LIST.has(enc):
+				if enc != "" and not Encounters.exists(enc):
 					missing.append(enc)
 	check(missing.is_empty(), "every quest fight exists %s" % [missing])
+
+func test_m5() -> void:
+	check(Quests.data().quests.size() == 14, "all 14 quests are in (%d)" % Quests.data().quests.size())
+	var g = _fresh("user://test_save5.json")
+	g.debug_jump(2)
+	g.start_day()
+	check(g.quests.has("no_sleep"), "No Sleep opens on day 2 while Octavia's little")
+	g.debug_jump(12)
+	g.start_day()
+	check(g.quests.has("the_debt"), "The Debt opens on day 12")
+	g.owed = 40.0
+	g.give({"clear_owed": 1})
+	check(g.owed == 0.0, "beating a debt collector clears what's owed")
+	g.cash = 6000.0
+	g.deposit(5000)
+	for dist in ["eastside", "uptown", "oldtown", "strip"]:
+		check(g.districts.has(dist), "the jar's milestones open %s" % dist)
+	for qid in ["gentrified", "cutest_baby_pageant", "the_rival", "the_landlord", "garage_sale_gauntlet", "the_inspector", "gig_night"]:
+		check(g.quests.has(qid), "%s is open by $5,000" % qid)
+	var bills: float = g.bills_total()
+	g.perks.append("no_rent")
+	check(g.bills_total() == bills - Tune.BILLS[0].amount, "owning your building ends rent")
+	check(Endings.pick(["kept_block", "rival_partner", "league_champ"]).id == "ninth_round_ours", "keep the block + partner with Vic = The Ninth Round is ours")
+	check(Endings.pick(["league_champ"]).id == "champion_dad", "the belt alone = Champion Dad")
+	check(Endings.pick(["sold_out"]).id == "sold_out" and Endings.pick([]).id == "just_dad", "selling out and the default ending")
+	check(Endings.fund_tier(30000)[1] == "A FULL RIDE" and Endings.fund_tier(100)[1].begins_with("SHE GOT"), "the jar's tier at the credits")
+	check(Economy.bump_grade("B", true) == "A" and Economy.bump_grade("A+", true) == "A+" and Economy.bump_grade("C", false) == "C",
+		"Grandma's recipe bumps the cook-off a grade")
+	check(Economy.grade_at_least("A", "B") and not Economy.grade_at_least("C", "B"), "cook-off needs a B")
+	var endings_reachable := {}
+	for q in Quests.data().quests:
+		for st in q.steps:
+			for o in st.get("choice", {}).get("options", []):
+				var f = o.get("reward", {}).get("flag", o.get("flag", ""))
+				if f != "":
+					endings_reachable[f] = true
+			for k in ["win", "reward"]:
+				var r = st.get(k, {})
+				if typeof(r) == TYPE_DICTIONARY:
+					var f2 = r.get("reward", r).get("flag", "")
+					if f2 != "":
+						endings_reachable[f2] = true
+	var unreachable := []
+	for e in Endings.data().endings:
+		for f in e.flags:
+			if not endings_reachable.has(f):
+				unreachable.append(f)
+	check(unreachable.is_empty(), "every ending's flags can be earned in a quest %s" % [unreachable])
+	check(Cal.college_day() == 211 and Cal.stage(211) == "college", "the credits day is Octavia's first day of college")
+	var won := {}
+	for enc in ["nosleep_boss", "rival_cookoff", "inspector_boss", "debt_boss", "gent_ceo", "landlord_boss", "gig_boss", "pageant_finals"]:
+		var w := 0
+		for sd in range(1, 7):
+			var e := Encounters.get_fight(enc)
+			var f := FightRules.new(e.foes, e.weapons, 10, sd, ["counter", "haymaker", "sweep"], e.madison, 1.0, ["hand_wraps"])
+			while f.result == "" and f.time < 240:
+				_act(f, Bots.fight(f))
+			if f.result == "win":
+				w += 1
+		won[enc] = w
+	print("  M5 boss wins /6: ", won)
+	check(won.values().all(func(x): return x >= 4), "the M5 bosses are beatable at Strength 10")
+	g.delete_save()
+	g.free()
 
 func _choice_fights(st: Dictionary) -> Array:
 	var out := []

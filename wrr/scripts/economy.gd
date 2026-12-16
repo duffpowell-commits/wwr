@@ -22,8 +22,34 @@ const MILESTONE_REWARDS := {
 	1000: {
 		"perk": "good_shoes", "perk_name": "Good shoes",
 		"perk_text": "Real shoes. Not from the gas station. Your dodge rolls are a little safer.",
-		"quest": "", "quest_name": "", "quest_text": "",
+		"quest": "gentrified,cutest_baby_pageant,the_rival", "quest_name": "Uptown opens up",
+		"quest_text": "The bus runs Uptown now: Flambé Nation is buying the block (Gentrified) and the civic center has a baby pageant. And across the street, Vic Vargas just opened a rival restaurant.",
+		"district": "uptown",
 		"caption": "$1,000. Four digits. Madison framed the receipt.",
+	},
+	2500: {
+		"perk": "", "perk_name": "", "perk_text": "",
+		"quest": "the_landlord,garage_sale_gauntlet,the_inspector", "quest_name": "Old Town opens up",
+		"quest_text": "Old Town: the Landlord's tower and the weekend garage sales. And a crooked inspector just walked into The Ninth Round.",
+		"district": "oldtown",
+		"caption": "$2,500. Octavia counted it. Twice. She's a natural.",
+	},
+	5000: {
+		"perk": "", "perk_name": "", "perk_text": "",
+		"quest": "gig_night", "quest_name": "The Strip opens up",
+		"quest_text": "The Strip: delivery and rideshare nights where the customers rate you in person.",
+		"district": "strip",
+		"caption": "$5,000. A real number. Real college has real numbers.",
+	},
+	10000: {
+		"perk": "", "perk_name": "", "perk_text": "",
+		"quest": "", "quest_name": "", "quest_text": "",
+		"caption": "$10,000. Madison cried. You didn't. (You did.)",
+	},
+	25000: {
+		"perk": "", "perk_name": "", "perk_text": "",
+		"quest": "", "quest_name": "", "quest_text": "",
+		"caption": "$25,000. A full ride's worth of regret, washed and rinsed.",
 	},
 }
 
@@ -66,6 +92,15 @@ static func reward(milestone: int) -> Dictionary:
 		"perk": "", "perk_name": "", "perk_text": "", "quest": "", "quest_name": "", "quest_text": "",
 		"caption": "$%d in the fund." % milestone,
 	})
+
+const GRADES := ["F", "D", "C", "B", "A", "A+"]
+
+static func grade_at_least(g: String, need: String) -> bool:
+	return GRADES.find(g) >= GRADES.find(need)
+
+## Grandma's recipe: the judges score you one grade higher.
+static func bump_grade(g: String, bump: bool) -> String:
+	return GRADES[mini(GRADES.find(g) + (1 if bump else 0), GRADES.size() - 1)]
 
 static func money(v: float) -> String:
 	if is_equal_approx(v, roundf(v)):

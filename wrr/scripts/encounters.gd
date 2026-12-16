@@ -130,8 +130,62 @@ const LIST := {
 		"weapons": [{"kind": "monitor", "pos": Vector2(-2.4, -1.6)}, {"kind": "chair", "pos": Vector2(0.4, 2.2)}],
 	},
 }
+## M5 quest fights, written short: [title, set, foes [[name, model, hp, dmg, boss]], weapons [[kind, x, y]], madison]
+const M5 := {
+	"nosleep_1": ["NIGHT ONE", "nightmare", [["HALLWAY SHADOW", "pirate", 50], ["CLOSET SHADOW", "camper", 50]], [["monitor", -2.4, -1.6]], true],
+	"nosleep_2": ["NIGHT NINE", "nightmare", [["THE CEILING FAN", "mike", 60, 11], ["GIANT MOBILE SHEEP", "coupon", 60], ["SLEEP DEBT", "allergy", 50]], [["monitor", -2.4, -1.6]], true],
+	"nosleep_boss": ["THE SANDMAN", "nightmare", [["THE SANDMAN", "mike", 170, 14, true], ["A YAWN", "allergy", 45]], [["monitor", -2.4, -1.6], ["chair", 0.4, 2.2]], true],
+	"rival_crew": ["GRAND OPENING", "street_day", [["THE POACHED DISHWASHER", "camper", 55], ["THE POACHED SERVER", "allergy", 50], ["THE OTHER POACHED SERVER", "coupon", 50]], [["pan", -2.4, -1.6]], false],
+	"rival_cookoff": ["THE COOK-OFF BRAWL", "street_day", [["VIC VARGAS", "sendback", 150, 13, true], ["HIS SOUS CHEF", "camper", 55]], [["pan", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
+	"cousins": ["THE ATTIC", "doorstep", [["COUSIN DALE", "camper", 55], ["COUSIN DALE'S WIFE", "allergy", 50], ["THE OTHER COUSIN DALE", "sendback", 55]], [["chair", -2.4, -1.6]], false],
+	"inspector_goons": ["BY THE DUMPSTER", "alley", [["GOON IN A HAIRNET", "mike", 55], ["GOON WITH A CLIPBOARD", "sendback", 50]], [["lid", -2.4, -1.6]], false],
+	"inspector_enforcers": ["THE ENFORCERS", "alley", [["THE HAIRNET", "mike", 70, 12], ["THE THERMOMETER", "pirate", 55], ["THE SANITIZER", "allergy", 55], ["THE FINE PRINT", "sendback", 55]], [["pan", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
+	"inspector_boss": ["MID-INSPECTION", "walkin", [["INSPECTOR GRIMES", "sendback", 175, 14, true], ["HIS NOTARY", "coupon", 50]], [["pan", -2.4, -1.6]], false],
+	"debt_1": ["COLLECTOR #1", "doorstep", [["THE VELVET TRACKSUIT", "mike", 60, 11], ["HIS DRIVER", "camper", 50]], [["monitor", -2.4, -1.6]], true],
+	"debt_2": ["COLLECTOR #2", "doorstep", [["BOFFO THE CLOWN", "coupon", 70, 12], ["BOFFO'S BALLOON GUY", "allergy", 50], ["BOFFO'S MOM", "sendback", 50]], [["chair", -2.4, -1.6]], true],
+	"debt_boss": ["MR. SILK", "doorstep", [["MR. SILK", "pirate", 180, 15, true], ["SILK'S ACCOUNTANT", "allergy", 55]], [["chair", -2.4, -1.6], ["monitor", 0.4, 2.2]], true],
+	"gent_hr": ["HUMAN RESOURCES", "office", [["HR KAREN", "allergy", 55], ["HR KEVIN", "sendback", 55], ["THE INTERN", "camper", 45]], [["chair", -2.4, -1.6]], false],
+	"gent_managers": ["MIDDLE MANAGEMENT", "office", [["REGIONAL MANAGER", "mike", 65, 12], ["ASSISTANT TO THE REGIONAL", "sendback", 55], ["SYNERGY CONSULTANT", "coupon", 55], ["THE LANYARD", "allergy", 50]], [["chair", -2.4, -1.6], ["lid", 0.4, 2.2]], false],
+	"gent_ceo": ["THE WALK-IN", "walkin", [["BLAZE BELLAMY", "mike", 200, 15, true], ["HIS PUBLICIST", "allergy", 55]], [["pan", -2.4, -1.6]], false],
+	"pageant_prelims": ["THE PRELIMS", "stage", [["STAGE MOM", "allergy", 55], ["STAGE DAD", "camper", 55], ["THE CHOREOGRAPHER", "coupon", 50]], [["chair", -2.4, -1.6]], true],
+	"pageant_finals": ["THE FINALS", "stage", [["STAGE GRANDPA", "mike", 70, 12], ["REIGNING CHAMP'S MOM", "allergy", 60], ["SPRAY TAN GUY", "sendback", 55], ["THE MC", "pirate", 55]], [["chair", -2.4, -1.6], ["monitor", 0.4, 2.2]], true],
+	"landlord_lobby": ["THE LOBBY", "office", [["THE DOORMAN", "mike", 70, 12], ["THE CONCIERGE", "sendback", 55]], [["lid", -2.4, -1.6]], false],
+	"landlord_lawyers": ["FLOOR 20", "office", [["SENIOR PARTNER", "pirate", 65, 12], ["JUNIOR PARTNER", "sendback", 55], ["PARALEGAL", "allergy", 50], ["NOTARY", "coupon", 50]], [["chair", -2.4, -1.6]], false],
+	"landlord_boss": ["THE ROOF", "roof", [["THE LANDLORD", "mike", 210, 15, true], ["HIS SUPER", "camper", 60]], [["chair", -2.4, -1.6], ["lid", 0.4, 2.2]], false],
+	"garage_1": ["THE BABY CLOTHES", "doorstep", [["HAGGLER HANK", "camper", 50], ["HAGGLER HELEN", "allergy", 50], ["HAGGLER HANK JR.", "coupon", 45]], [["chair", -2.4, -1.6]], true],
+	"garage_2": ["THE OLD CRIB", "doorstep", [["THE COLLECTOR", "sendback", 65, 12], ["THE RESELLER", "mike", 60], ["THE FLIPPER", "pirate", 55], ["THE NEIGHBOR", "coupon", 50]], [["chair", -2.4, -1.6], ["lid", 0.4, 2.2]], true],
+	"gig_1": ["FIRST DELIVERY", "street_night", [["THE GROOM", "camper", 55], ["BEST MAN", "mike", 55], ["THE OTHER BEST MAN", "sendback", 50]], [["lid", -2.4, -1.6]], false],
+	"gig_2": ["SURGE PRICING", "street_night", [["ONE-STAR RIDER", "allergy", 55], ["BACKSEAT DRIVER", "coupon", 55], ["THE CHATTY ONE", "sendback", 55], ["THE QUIET ONE", "pirate", 60, 12]], [["lid", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
+	"gig_boss": ["THE BIG TIPPER", "street_night", [["BODYGUARD ONE", "mike", 120, 14, true], ["BODYGUARD TWO", "pirate", 90, 13], ["THE GOLD SUIT", "sendback", 50]], [["chair", -2.4, -1.6]], false],
+}
+const SLOTS_XY := [Vector2(2.8, 0.2), Vector2(4.0, -1.6), Vector2(4.4, 1.6), Vector2(5.4, -0.4), Vector2(5.8, 1.0)]
+
+static var _built := {}
+
 static func get_fight(id: String) -> Dictionary:
-	return LIST.get(id, LIST.bus_stop)
+	if LIST.has(id):
+		return LIST[id]
+	if M5.has(id):
+		if not _built.has(id):
+			var e: Array = M5[id]
+			var foes := []
+			for i in e[2].size():
+				var f: Array = e[2][i]
+				var d := {"name": f[0], "model": f[1], "pos": SLOTS_XY[i], "hp": float(f[2])}
+				if f.size() > 3:
+					d["dmg"] = float(f[3])
+				if f.size() > 4:
+					d["boss"] = f[4]
+				foes.append(d)
+			var weapons := []
+			for w in e[3]:
+				weapons.append({"kind": w[0], "pos": Vector2(w[1], w[2])})
+			_built[id] = {"set": e[1], "title": e[0], "when": "quest", "madison": e[4], "foes": foes, "weapons": weapons}
+		return _built[id]
+	return LIST.bus_stop
+
+static func exists(id: String) -> bool:
+	return LIST.has(id) or M5.has(id)
 
 ## Which fight (if any) each part of the day brings. Day 1 is always the bus stop; day 2 shows the
 ## morning, after-shift and doorstep fights; later days are drawn from the run's seed.

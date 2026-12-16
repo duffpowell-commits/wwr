@@ -54,6 +54,7 @@ func new_game() -> void:
 	flags = []
 	districts = ["downtown"]
 	wage_bonus = 0.0
+	credits_seen = false
 	run_seed = randi() % 1000000 + 1
 	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
 
@@ -108,7 +109,8 @@ func today() -> Dictionary:
 
 func bills_total() -> float:
 	return Economy.bills_total(day, today()) + (Tune.DAYCARE_BILL if perks.has("daycare") else 0.0) \
-		- (Tune.COUPON_SAVINGS if perks.has("coupon_binder") else 0.0)
+		- (Tune.COUPON_SAVINGS if perks.has("coupon_binder") else 0.0) \
+		- (Tune.BILLS[0].amount if perks.has("no_rent") else (Tune.TENANT_UNION_RENT if perks.has("tenant_union") else 0.0))
 
 # ---------------------------------------------------------------- quests (M4)
 func quest_step(id: String) -> Dictionary:
@@ -150,6 +152,10 @@ func give(r: Dictionary) -> Array:
 			"wage":
 				wage_bonus += float(v)
 				lines.append("+%s an hour" % Economy.money(float(v)))
+			"clear_owed":
+				if owed > 0:
+					lines.append("Debt cleared: %s" % Economy.money(owed))
+				owed = 0.0
 			"quest":
 				if not quests.has(v):
 					quests.append(v)
@@ -181,8 +187,19 @@ func finish_step(id: String, r: Dictionary) -> Array:
 	save_game()
 	return lines
 
+## Quests that open on a date (No Sleep, The Debt).
+func refresh_unlocks() -> void:
+	for q in Quests.data().quests:
+		var u: Dictionary = q.get("unlock", {})
+		if u.has("day") and day >= int(u.day) and not quests.has(q.id):
+			if q.id == "no_sleep" and Cal.octavia_months(day) >= 30:
+				continue
+			quests.append(q.id)
+			note("New quest: %s." % q.name)
+
 ## Morning: today's twist. Pays any cash twist once. Returns the twist.
 func start_day() -> Dictionary:
+	refresh_unlocks()
 	var t := today()
 	if twist_day != day:
 		twist_day = day
@@ -203,6 +220,8 @@ var flags: Array = []         ## story choices that steer the endings
 var districts: Array = ["downtown"]
 var wage_bonus := 0.0
 var last_fight_won := false
+var last_cook_grade := ""
+var credits_seen := false
 
 func family_event() -> Dictionary:
 	if event_day == day:
@@ -227,7 +246,8 @@ func choose_family(e: Dictionary, i: int) -> Dictionary:
 	return c
 
 func get_paid(grade: String) -> Dictionary:
-	var tips := Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0)
+	var tips := Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
+		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0)
 	var p := Economy.pay(grade, tips, wage_bonus)
 	cash += p.total
 	last_grade = grade
@@ -296,7 +316,8 @@ func to_dict() -> Dictionary:
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
 		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day,
-		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus}
+		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
+		"credits_seen": credits_seen}
 
 func from_dict(d: Dictionary) -> void:
 	day = int(d.get("day", 1))
@@ -330,6 +351,7 @@ func from_dict(d: Dictionary) -> void:
 	flags = Array(d.get("flags", []))
 	districts = Array(d.get("districts", ["downtown"]))
 	wage_bonus = float(d.get("wage_bonus", 0.0))
+	credits_seen = bool(d.get("credits_seen", false))
 
 func save_game() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)

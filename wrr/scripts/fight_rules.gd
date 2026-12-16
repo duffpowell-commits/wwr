@@ -35,6 +35,8 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 		"weapon": {}, "target": -1, "counter_t": 0.0, "swing": "", "tag": 0.0}
 	if madison:
 		duff.tag = Tune.TAG_START
+	if perks.has("full_night"):
+		duff.hp += Tune.FULL_NIGHT_HP
 	for f in foe_list:
 		var hp: float = f.hp * power
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,

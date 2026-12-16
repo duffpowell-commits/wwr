@@ -64,6 +64,17 @@ One full in-game day, start to finish, then day 2:
 - Bosses don't get knocked down by everything; perks: Sonny's wraps ($500), good shoes ($1,000), the
   belt, the Coupon Queen's binder, daycare.
 
+## Milestone 5: quests, batch 2, endings and credits
+
+- All 14 quests (`data/quests.json`): plus No Sleep (day 2, while she's little; the Sandman), The Rival (a
+  real kitchen cook-off judged by the neighborhood, then the brawl; Grandma's recipe bumps the grade),
+  Grandma's Recipe, The Inspector (pay or refuse), The Debt (opens day 12; clears what's owed), Gentrified
+  (up Flambé Nation's ladder to Blaze Bellamy in the walk-in; sell or keep the block), Cutest Baby Pageant,
+  The Landlord (lobby, floor 20, the roof; keep your building or give the town to the tenants), Garage Sale
+  Gauntlet, Gig Night. Districts: Uptown ($1,000), Old Town ($2,500), The Strip ($5,000).
+- Six endings from the choices (`data/endings.json`), plus what the jar covers, shown on Octavia's first
+  day of college (day 211). Then the credits, and the calendar keeps going.
+
 ## Controls
 
 Landscape (a brawler needs two thumbs). Left thumb: stick. Right thumb: USE (home, kitchen) or

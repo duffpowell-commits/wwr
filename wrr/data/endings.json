@@ -1,0 +1,23 @@
+{
+  "_note": "Endings (M5), shown at the credits on Octavia's first day of college. The first ending whose flags are all set wins; the last one has none (the default). Placeholder writing by Claude.",
+  "endings": [
+    {"id": "ninth_round_ours", "flags": ["kept_block", "rival_partner"], "title": "THE NINTH ROUND IS OURS",
+     "text": "Sonny makes Duff a partner. The block stayed. The rival became a friend. The sign out front gets a second name, misspelled, and nobody fixes it."},
+    {"id": "landlord_duff", "flags": ["own_building"], "title": "LANDLORD DUFF",
+     "text": "Duff owns his own building. No rent, ever. He's the nicest landlord in town. He still fights the tenants, but only when they ask."},
+    {"id": "tenant_hero", "flags": ["tenant_union"], "title": "THE PEOPLE'S CHAMP",
+     "text": "Duff gave the town back to the tenants. There's a mural of him on the laundromat. It's not a good likeness. It's a great one."},
+    {"id": "champion_dad", "flags": ["league_champ"], "title": "CHAMPION DAD",
+     "text": "The belt hangs on the fridge between nineteen years of photos. Octavia says it's embarrassing. She tells everyone at college."},
+    {"id": "sold_out", "flags": ["sold_out"], "title": "SOLD OUT, PAID UP",
+     "text": "Flambé Nation's check covered a lot. The Ninth Round moved two blocks over. Sonny still brings it up. Every. Single. Day."},
+    {"id": "just_dad", "flags": [], "title": "JUST A DAD",
+     "text": "No belt, no building, no empire. Just a line cook who showed up every day, swung when he had to, and filled a jar."}
+  ],
+  "fund_tiers": [
+    [25000, "A FULL RIDE", "The jar covers all of it. Every class, every book, every ramen."],
+    [10000, "MOST OF IT", "The jar covers most of it. She'll work a little. She's good at work. She gets that from somewhere."],
+    [2500, "A GOOD START", "The jar covers a start. Loans cover the rest. She says she'll pay you back. You say she already did."],
+    [0, "SHE GOT A SCHOLARSHIP ANYWAY", "The jar's light. Octavia got a scholarship. For an essay about her dad. You haven't read it. You can't yet."]
+  ]
+}

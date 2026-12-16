@@ -163,7 +163,7 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
-var segments := ["day", "family", "quests"]
+var segments := ["day", "family", "quests", "endgame"]
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -370,6 +370,93 @@ func seg_quests() -> void:
 	r = await quest_evening(19, "the_league", "m4_title")
 	check(r.won and Game.perks.has("champ_belt") and Game.flags.has("league_champ"), "Octavia's birthday: win the title fight, take the belt")
 	await shot("m4_home_after_title")
+
+## M5: the rest of the quests (a sample through every new place), the cook-off, endings, credits.
+func seg_endgame() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.strength = 10
+	Game.moves = ["counter", "haymaker", "sweep"]
+	Game.districts = ["downtown", "eastside", "uptown", "oldtown", "strip"]
+	Game.quests = ["no_sleep", "the_rival", "grandmas_recipe", "gentrified", "cutest_baby_pageant", "the_landlord",
+		"the_inspector", "the_debt", "gig_night", "garage_sale_gauntlet"]
+	Game.flags = ["grandmas_recipe"]
+	Game.quest_state = {"no_sleep": {"step": 2, "next_day": 0}, "the_rival": {"step": 1, "next_day": 0},
+		"gentrified": {"step": 2, "next_day": 0}, "the_landlord": {"step": 2, "next_day": 0},
+		"cutest_baby_pageant": {"step": 1, "next_day": 0}, "the_inspector": {"step": 2, "next_day": 0},
+		"the_debt": {"step": 2, "next_day": 0}, "gig_night": {"step": 2, "next_day": 0}}
+	var r := await quest_evening(20, "no_sleep", "m5_nosleep")
+	check(r.won and Game.flags.has("slept_through"), "No Sleep: beat the Sandman, Octavia sleeps through")
+	r = await quest_evening(21, "cutest_baby_pageant", "m5_pageant")
+	check(r.won and Game.flags.has("pageant_winner"), "Cutest Baby Pageant: win the finals")
+	# The Rival's cook-off: a kitchen round judged by the neighborhood, then the brawl
+	Game.debug_jump(30)
+	Game.set_slot("evening")
+	Game.event_day = 30
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.door.at)
+	home.use()
+	await wait_scene("City")
+	await press_prefix("THE RIVAL")
+	for i in 3:
+		await wait(.3)
+		Ui.press(main, "NEXT")
+	var kitchen: Node = await wait_scene("Kitchen", 10.0)
+	check(kitchen.name == "Kitchen" and kitchen.data.get("mode", "") == "cookoff", "The Rival: the cook-off is a real kitchen round")
+	await shot("m5_cookoff_intro")
+	await press("START SHIFT")
+	kitchen.bot_driven = true
+	Engine.time_scale = 4.0
+	var cool := 0.0
+	while not kitchen.finished:
+		var inp := Bots.kitchen(kitchen.k)
+		kitchen.bot_move = inp.move
+		cool -= get_process_delta_time()
+		if inp.use and cool <= 0:
+			kitchen.press_use()
+			cool = .12
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	await wait(1.2)
+	await shot("m5_cookoff_judges")
+	await press("CONTINUE")
+	r = await drive_until_home("m5_rival")
+	check(r.won and Game.flags.has("won_cookoff"), "The Rival: win the cook-off, then the brawl (judged %s)" % Game.last_cook_grade)
+	r = await quest_evening(33, "the_rival", "m5_rival_choice", "PARTNER UP")
+	check(Game.flags.has("rival_partner"), "The Rival: partner with Vic")
+	r = await quest_evening(36, "gentrified", "m5_gent")
+	check(r.won, "Gentrified: Blaze Bellamy in the walk-in")
+	r = await quest_evening(38, "gentrified", "m5_gent_choice", "KEEP THE BLOCK")
+	check(Game.flags.has("kept_block"), "Gentrified: keep the block")
+	r = await quest_evening(40, "the_landlord", "m5_landlord")
+	check(r.won, "The Landlord: the roof")
+	r = await quest_evening(42, "the_inspector", "m5_inspector")
+	check(r.won and Game.flags.has("inspector_exposed"), "The Inspector: caught mid-inspection")
+	r = await quest_evening(44, "the_debt", "m5_debt")
+	check(r.won and Game.flags.has("debt_free"), "The Debt: Mr. Silk tears up the ledger")
+	r = await quest_evening(46, "gig_night", "m5_gig")
+	check(r.won and Game.flags.has("gig_legend"), "Gig Night: the big tipper")
+	# the credits: Octavia's first day of college
+	Game.fund = 12000.0
+	Game.debug_jump(Cal.college_day())
+	main.goto("home")
+	var cr: Node = await wait_scene("Credits", 8.0)
+	check(cr.name == "Credits", "day 211: Octavia's first day of college rolls the credits")
+	await wait(1.0)
+	await shot("m5_credits_college")
+	await press("NEXT")
+	await shot("m5_credits_jar")
+	await press("NEXT")
+	await shot("m5_credits_ending")
+	check(Endings.pick(Game.flags).id == "ninth_round_ours", "keeping the block + partnering with Vic earns THE NINTH ROUND IS OURS")
+	await press("NEXT")
+	await wait(4.0)
+	await shot("m5_credits_roll")
+	await press("KEEP PLAYING")
+	home = await wait_scene("Home")
+	check(Game.credits_seen and Game.day == Cal.college_day(), "after the credits the calendar keeps going")
+	await shot("m5_after_credits")
 
 func seg_day() -> void:
 	await wait(1.0)

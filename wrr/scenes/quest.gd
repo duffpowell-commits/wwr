@@ -22,6 +22,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	if data.get("phase", "start") == "after_fight":
 		_after_fight()
+	elif data.get("phase", "start") == "after_cook":
+		_after_cook()
 	else:
 		_pages(_clean(step.get("pages", [])), _after_pages)
 
@@ -49,6 +51,11 @@ func _after_pages() -> void:
 			for o in step.choice.options:
 				if b.text == o.label and float(o.get("cost", 0.0)) > Game.cash:
 					b.disabled = true
+	elif step.has("cook"):
+		main.run([
+			{"scene": "kitchen", "data": {"mode": "cookoff"}},
+			{"scene": "quest", "data": {"id": data.id, "phase": "after_cook"}},
+		])
 	elif step.has("fight"):
 		_fight(step.fight, {})
 	else:
@@ -75,6 +82,14 @@ func _fight(enc_id: String, choice_reward: Dictionary) -> void:
 		{"scene": "quest", "data": {"id": data.id, "phase": "after_fight", "choice_reward": choice_reward,
 			"from_choice": step.has("choice")}},
 	])
+
+func _after_cook() -> void:
+	if Economy.grade_at_least(Game.last_cook_grade, step.cook.get("need", "B")):
+		Ui.card(root, "THE JUDGES PICK YOU", "Grade %s. Vic doesn't take it well." % Game.last_cook_grade,
+			[["FIGHT", func(): _fight(step.fight, {}), Ui.RED]], Ui.RED)
+	else:
+		Game.last_fight_won = false
+		_after_fight()
 
 func _after_fight() -> void:
 	if data.get("from_choice", false):

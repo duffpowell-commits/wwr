@@ -41,6 +41,9 @@ var bot_move := Vector2.ZERO  ## autoplay steers here instead of the thumb
 var jar_panel: Control
 
 func _ready() -> void:
+	if Game.slot == "morning" and Game.day >= Cal.college_day() and not Game.credits_seen:
+		main.goto.call_deferred("credits")
+		return
 	_build_room()
 	duff = Art.actor(self, "duff")
 	madison = Art.actor(self, "madison")
@@ -132,8 +135,9 @@ func _build_room() -> void:
 		Look.box(self, Vector3(1.6, .02, 1.2), Vector3(-3.6, .02, -2.6), Color(.45, .75, .95), false)  # play mat
 		for i in 3:
 			Look.box(self, Vector3(.2, .2, .2), Vector3(-4.0 + i * .3, .1, -2.3 + (i % 2) * .2), [Ui.RED, Ui.YELLOW, Ui.TEAL][i])
-		var kid := Look.kid(self, stage, Vector3(-3.6, 0, -2.6))
-		kid.rotation_degrees.y = 20
+		if stage != "college":  # in college she's away; the play corner stays as she left it
+			var kid := Look.kid(self, stage, Vector3(-3.6, 0, -2.6))
+			kid.rotation_degrees.y = 20
 	# couch
 	var couch := Node3D.new()
 	couch.position = Vector3(0.3, 0, -2.85)
@@ -266,7 +270,7 @@ func _kid_label(slot: String) -> String:
 	return KID_LABELS[Cal.stage(Game.day)][["morning", "evening", "night"].find(slot)]
 
 func _process(dt: float) -> void:
-	if not is_instance_valid(duff):
+	if duff == null or not is_instance_valid(duff):
 		return
 	var move: Vector2 = stick.value if bot_move == Vector2.ZERO else bot_move
 	if busy or jar_panel != null:

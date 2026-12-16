@@ -95,6 +95,26 @@ func _build_set(kind: String) -> void:
 			Look.world(self, Color(.95, .85, .9), Color(.8, .75, .8), .42)
 			Look.sun(self, -50, -20, Color(1, .95, .9), .55)
 			_daycare()
+		"nightmare":
+			Look.world(self, Color(.1, .04, .18), Color(.45, .3, .7), .6)
+			Look.sun(self, -50, 30, Color(.6, .4, 1.0), .5)
+			_nightmare()
+		"walkin":
+			Look.world(self, Color(.75, .88, .95), Color(.6, .75, .9), .5)
+			Look.sun(self, -70, 10, Color(.85, .95, 1), .6)
+			_walkin()
+		"office":
+			Look.world(self, Color(.8, .82, .85), Color(.7, .72, .75), .45)
+			Look.sun(self, -60, 20, Color(1, 1, .98), .6)
+			_office()
+		"stage":
+			Look.world(self, Color(.12, .05, .15), Color(.55, .4, .6), .5)
+			Look.sun(self, -45, 0, Color(1, .85, .7), .7)
+			_stage()
+		"roof":
+			Look.world(self, Color(.95, .6, .4), Color(.75, .6, .6), .55)
+			Look.sun(self, -25, 50, Color(1, .7, .45), .9)
+			_roof()
 		"garage":
 			Look.world(self, Color(.08, .06, .1), Color(.5, .45, .55), .65)
 			Look.sun(self, -60, 30, Color(.7, .7, 1), .4)
@@ -243,6 +263,68 @@ func _daycare() -> void:
 	for i in 5:
 		var art := Look.box(self, Vector3(.8, .6, .05), Vector3(-6 + i * 3, 2.2, -4.78), [Ui.RED, Ui.YELLOW, Ui.TEAL, Ui.GREEN, Ui.PLUM][i])
 		art.rotation_degrees.z = -5 + i * 3
+
+## No Sleep: Octavia's room at 3 AM, as Duff sees it after four days awake.
+func _nightmare() -> void:
+	_ground(Color(.25, .2, .35))
+	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -5.0), Color(.3, .2, .45))
+	for i in 7:
+		var star := Look.ball(self, .12 + (i % 3) * .05, Vector3(-8 + i * 2.6, 3.2 + sin(i) * .8, -4.6), Color(1, .95, .6), false)
+		(star.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
+	var moon := Look.ball(self, .7, Vector3(6, 4, -4.6), Color(1, .95, .75), false)
+	(moon.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
+	Look.box(self, Vector3(1.6, 1.0, .9), Vector3(-6.5, .5, -3.8), Color(.97, .95, .9))  # the crib, giant
+	for i in 5:  # mobile sheep, floating
+		Look.ball(self, .25, Vector3(-6.5 + (i - 2) * .4, 2.4 + (i % 2) * .2, -3.8), Color(.95, .95, .95))
+	var sign_lbl := Look.label(self, "3:07 AM", Vector3(0, 4.3, -4.7), 90, Color(1, .3, .3))
+	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+
+## The walk-in freezer: ice-blue shelves, hanging meat, frost.
+func _walkin() -> void:
+	_ground(Color(.65, .75, .82))
+	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.75, .85, .92))
+	for x in [-6.5, -2.0, 2.5, 7.0]:
+		Look.box(self, Vector3(3.4, 2.4, .7), Vector3(x, 1.2, -4.3), Color(.6, .65, .7))
+		for i in 4:
+			Look.box(self, Vector3(.6, .35, .5), Vector3(x - 1.1 + i * .7, .6 + (i % 2) * .9, -4.0), Color(.95, .95, .98))
+	for x in [-4.0, 0.0, 4.0]:
+		Look.cyl(self, .2, .8, Vector3(x, 3.3, -3.0), Color(.8, .35, .35))
+	var sign_lbl := Look.label(self, "WALK-IN · KEEP DOOR CLOSED", Vector3(0, 4.0, -4.75), 60, Ui.TEAL.darkened(.3))
+	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+
+## Glass-and-carpet offices: Flambé Nation HQ, the Landlord's lobby.
+func _office() -> void:
+	_ground(Color(.45, .5, .6))
+	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -5.0), Color(.85, .87, .9))
+	for x in [-7.0, -3.5, 0.0, 3.5, 7.0]:
+		var w := Look.box(self, Vector3(2.8, 2.6, .08), Vector3(x, 2.8, -4.76), Color(.6, .8, .95))
+		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
+	for x in [-6.0, 5.5]:
+		Look.box(self, Vector3(1.8, .75, .9), Vector3(x, .37, -3.6), Color(.55, .4, .3))
+		Look.cyl(self, .15, .3, Vector3(x + .4, .9, -3.6), Color(.3, .7, .3))
+	var sign_lbl := Look.label(self, "WE ARE A FAMILY™", Vector3(0, 4.6, -4.7), 70, Ui.PLUM)
+	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+
+## The civic center stage: curtains, spotlights, a banner.
+func _stage() -> void:
+	_ground(Color(.5, .32, .22))
+	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -5.0), Color(.6, .1, .15))
+	for x in range(-10, 11, 2):
+		Look.box(self, Vector3(.6, 6, .3), Vector3(x, 3, -4.75), Color(.72, .14, .18))
+	var sign_lbl := Look.label(self, "CUTEST BABY PAGEANT", Vector3(0, 4.3, -4.5), 90, Ui.YELLOW)
+	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	Look.lamp(self, Vector3(-3, 4, 0), Color(1, .9, .7), 2.0, 8)
+	Look.lamp(self, Vector3(3, 4, 0), Color(1, .7, .9), 2.0, 8)
+
+## The Landlord's roof at sunset: water tower, HVAC units, the whole town below.
+func _roof() -> void:
+	_ground(Color(.4, .38, .4))
+	Look.box(self, Vector3(22, .8, .4), Vector3(0, .4, -4.2), Color(.55, .5, .5))
+	for i in 8:
+		Look.box(self, Vector3(1.4, 2 + (i % 4) * 1.3, 1.4), Vector3(-9 + i * 2.6, 1 + (i % 4) * .65, -9), Color(.35, .3, .4))
+	Look.cyl(self, 1.0, 2.0, Vector3(6.5, 2.6, -3.4), Color(.55, .35, .2))
+	for x in [-6.0, -3.5]:
+		Look.box(self, Vector3(1.6, 1.2, 1.2), Vector3(x, .6, -3.4), Color(.7, .7, .72))
 
 ## Brittany's garage: the door rolled up, a food truck, string lights.
 func _garage() -> void:

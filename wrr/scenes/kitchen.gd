@@ -36,6 +36,8 @@ func _ready() -> void:
 	var t := Game.today()
 	k.patience_mult = Family.mod(t, "patience", 1.0)
 	k.every_mult = Family.mod(t, "every", 1.0)
+	if data.get("mode", "") == "cookoff":
+		k.length = Tune.COOKOFF_SECONDS
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
@@ -51,8 +53,13 @@ func _ready() -> void:
 	cam.look_at(Vector3(0, 0, -.2))
 	_build_ui()
 	Game.music("mus_edm_kitchen")
-	Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS.",
-		[["START SHIFT", _start, Ui.RED]], Ui.RED)
+	if data.get("mode", "") == "cookoff":
+		Ui.card(ui, "THE COOK-OFF", "VIC VARGAS: Same tickets, same clock, the neighborhood judges. Loser eats it.%s" % (
+			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
+			[["START SHIFT", _start, Ui.RED]], Ui.RED)
+	else:
+		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS.",
+			[["START SHIFT", _start, Ui.RED]], Ui.RED)
 
 func _start() -> void:
 	started = true
@@ -327,6 +334,16 @@ func _finish() -> void:
 	var g := k.grade()
 	Game.sfx("win" if g in ["A+", "A", "B"] else "sting_ko")
 	Game.note("Shift over: served %d, walked %d, burnt %d, grade %s." % [k.served, k.missed, k.burnt, g])
+	if data.get("mode", "") == "cookoff":
+		var judged := Economy.bump_grade(g, Game.flags.has("grandmas_recipe"))
+		Game.last_cook_grade = judged
+		Game.note("Cook-off: grade %s (judged %s)." % [g, judged])
+		await get_tree().create_timer(.8).timeout
+		if is_inside_tree():
+			Ui.card(ui, "JUDGES: " + judged, "Served %d · Walked %d · Burnt %d%s" % [k.served, k.missed, k.burnt,
+				"\nGrandma's recipe bumps you a grade." if Game.flags.has("grandmas_recipe") else ""],
+				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
+		return
 	var p := Game.get_paid(g)
 	var body := "%s\n\nServed %d · Walked out %d · Burnt %d\n\nWage %s + tips %s = %s" % [Game.line("grade/" + g),
 		k.served, k.missed, k.burnt, Economy.money(p.wage), Economy.money(p.tips), Economy.money(p.total)]
