@@ -19,3 +19,10 @@ Do not make these numbers hard time locks, repeated busywork or quotas. Prototyp
 - Brittany's portable service needs sanitation, has different capacities and ticket rates, and pays sales rather than the restaurant wage. The pancake scene sends the player through distinct pickup markers; full refund/split branches remain to author.
 - Daycare's interview has multiple rounds. The household form now controls admission independently of the optional spar. A physical timed collection route and full coaching drills are still to build.
 - Other encounter configurations are first-pass objective variation, not finished bespoke sets. No age-duration or studio review claim.
+
+## Ninth Ward production slice
+
+- Five distinct age-specific apartment episodes are staged in a walkable apartment. Walk to the two household tasks and then choose at the kitchen table. Partial tasks persist through Continue; committing spends one time slot and records the option exactly once. Fund milestone photos appear on the staged fridge.
+- Sonny's sparring corner teaches reacting to a tell, dodging, and countering in its open timing window. Pass three reads to finish. Practice versions and the qualifying story use the same controls. Errors restart the rep, never cost household money or time.
+- The title card is held until Octavia's birthday gate. The first round is one-on-one without props; the second adds the other fighters. Brittany’s two corner choices change recovery and opposition. Cake is still a separate family beat rather than a payout for combat.
+- Point the exact project at Game → apartment walk → partial save → reload → table choice → Sonny's timed controls and the birthday card. Swappable stand-ins mark the unpolished environment. This is the Ninth Ward expansion’s first slice, not a finished chapter duration claim or an export.

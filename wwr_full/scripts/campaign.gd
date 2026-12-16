@@ -1,5 +1,7 @@
 extends RefCounted
 
+const HomeLife = preload("res://scripts/home_life.gd")
+
 const SLOT := "user://wash-rinse-regret-codex-v1.save"
 const SLOTS := ["Morning","Shift","Evening","Night"]
 const AGES := ["Baby","Toddler","Kid","Teen","College"]
@@ -23,7 +25,7 @@ func _init() -> void:
 			current.stages.append({"title":a[0],"objective":a[1],"dialogue":a[2],"a":a[3],"b":a[4],"after_a":a[5],"after_b":a[6]})
 
 func new_game(seed: int, moves: Array = [], plus := 0) -> void:
-	s = {"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
+	s = {"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"home_episodes":{},"home_tasks":{},"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
 
 func day_key(salt: int) -> int:
 	return int((int(s.seed) % 65521 + int(s.day)*3571 + salt*991) * 16933) % 65521
@@ -104,6 +106,38 @@ func daycare_action(action: String, option: int) -> bool:
 			return true
 	return false
 
+func home_episode() -> Dictionary:
+	return HomeLife.for_age(age())
+
+func can_start_home_episode() -> bool:
+	return s.slot != 1 and not s.home_episodes.has(home_episode().id)
+
+func home_task_done(task: String) -> bool:
+	var key: String = str(home_episode().id) + ":" + task
+	return s.home_tasks.get(key,false)
+
+func remember_home_task(task: String) -> bool:
+	var entry := home_episode()
+	if not can_start_home_episode() or task not in entry.tasks or home_task_done(task): return false
+	s.home_tasks[str(entry.id)+":"+task] = true
+	return true
+
+func home_episode_ready() -> bool:
+	if not can_start_home_episode(): return false
+	for task: String in home_episode().tasks:
+		if not home_task_done(task): return false
+	return true
+
+func complete_home_episode(option: int) -> bool:
+	if not home_episode_ready() or option not in [0,1]: return false
+	var entry := home_episode()
+	s.home_episodes[entry.id] = {"choice":option,"day":s.day}
+	s.relation += 2 if option == 1 else 1
+	if option == 0: s.household_score += 1
+	s.note = entry.results[option]
+	advance()
+	return true
+
 func train() -> void:
 	s.xp += 8
 	if not "counter" in s.moves: s.moves.append("counter")
@@ -145,6 +179,8 @@ func quest_available(q: Dictionary) -> bool:
 	if q.district != s.district or int(s.progress.get(q.id,0)) >= q.stages.size(): return false
 	if q.id == "rival" and int(s.progress.get(q.id,0)) >= 2 and not quest_done("grandmas_recipe"): return false
 	if q.id in ["gentrified","landlord"] and s.fund < 500: return false
+	if q.id == "league" and int(s.progress.get(q.id,0)) == 2 and age() == 0:
+		return false
 	var stage := quest_stage(q)
 	if stage.objective == "family" and s.slot == 1: return false
 	if q.id in ["big_idea","debt"] and not s.credits:
@@ -246,7 +282,7 @@ func load_game(path := SLOT) -> bool:
 		if not value.has(field): return false
 	if not value.day is int or value.day < 0 or not value.slot is int or value.slot < 0 or value.slot >= SLOTS.size(): return false
 	if not value.districts is Array or not value.moves is Array or not value.progress is Dictionary or not value.choices is Dictionary: return false
-	for key in {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""}}:
-		if not value.has(key): value[key] = {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""}}[key]
+	for key in {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"home_episodes":{},"home_tasks":{}}:
+		if not value.has(key): value[key] = {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"home_episodes":{},"home_tasks":{}}[key]
 	s = value
 	return true

@@ -77,6 +77,13 @@ func fight() -> void:
 	fights += 1
 	ui.settlement()
 
+func practice() -> void:
+	for _i in range(3):
+		ui.drill.tick(.80)
+		press("drill_dodge")
+		press("drill_counter")
+	press("finish_drill")
+
 func navigate() -> void:
 	press("bus")
 	press("bus_"+ui.c.s.district)
@@ -102,6 +109,7 @@ func run() -> void:
 	press("back")
 	press("family")
 	press("train")
+	practice()
 	press("fight")
 	fight()
 	check(ui.c.s.wins > 0,"Fight reward missing")
@@ -133,6 +141,7 @@ func run() -> void:
 			press("a" if k%2 == 0 else "b")
 			if objective == "cook" and ui.mode == "cook": cook()
 			elif objective == "fight" and ui.mode == "fight": fight()
+			elif ui.mode == "drill": practice()
 			elif ui.mode == "market":
 				for idx in [0,2,4]: press("grocery_"+str(idx))
 				press("checkout")

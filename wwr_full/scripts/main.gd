@@ -1,6 +1,8 @@
 extends Node
 
 const Campaign = preload("res://scripts/campaign.gd")
+const Drill = preload("res://scripts/sonny_drill.gd")
+const HomeLife = preload("res://scripts/home_life.gd")
 const Market = preload("res://scripts/market.gd")
 const Kitchen = preload("res://scripts/kitchen.gd")
 const Arena = preload("res://scripts/arena.gd")
@@ -14,6 +16,8 @@ const ORANGE := Color("#ed9a62")
 var c := Campaign.new()
 var kitchen := Kitchen.new()
 var market := Market.new()
+var drill := Drill.new()
+var sonny: Node3D
 var arena := Arena.new()
 var mode := "title"
 var return_mode := "city"
@@ -32,6 +36,7 @@ var buttons: Dictionary = {}
 var stick: Control
 var notice := ""
 var encounter_specs: Dictionary = {}
+var apartment_note := ""
 var save_path := Campaign.SLOT
 var autoplay := false
 
@@ -161,7 +166,9 @@ func city_action(id: String) -> void:
 			return
 		"rest": c.rest()
 		"family": c.family()
-		"train": c.train()
+		"train":
+			open_drill(false)
+			return
 		"gig": c.errand()
 		"groceries":
 			open_market(false)
@@ -197,6 +204,7 @@ func open_fight(authored: bool) -> void:
 	var qid: String = quest.get("id","")
 	var raw: Dictionary = encounter_specs.get(qid+":"+str(c.s.progress.get(qid,0)),{})
 	var setup := {} if raw.is_empty() else {"mode":raw.mode,"alternate":choice == 1,"cue":raw.b if choice == 1 else raw.a}
+	if qid == "league" and int(c.s.progress.get(qid,0)) == 2: setup.birthday = true
 	arena.start_world(c.s.district,true,count,int(c.s.plus),c.s.moves,c.s.relation >= 2,"kitchen" if qid in ["rival","inspector","gentrified"] else "",setup)
 	render()
 
@@ -230,10 +238,37 @@ func stage_choice(option: int) -> void:
 	match kind:
 		"fight": open_fight(true)
 		"cook": open_kitchen(true)
+		"train": open_drill(true)
 		_:
 			c.resolve_quest(quest,choice,kind,true)
 			save()
 			to_city()
+
+func open_drill(authored: bool) -> void:
+	if not authored: quest = {}
+	drill.begin(authored and choice == 1)
+	sonny = arena.build_sonny_corner()
+	mode = "drill"
+	render()
+
+func show_drill_status() -> void:
+	text.text = drill.cue()
+	work.text = "%d/3 clean reads  ·  %d reset%s" % [drill.progress,drill.missed,"" if drill.missed == 1 else "s"]
+	if is_instance_valid(sonny):
+		sonny.rotation.z = -.19 if drill.phase == "tell" else (.13 if drill.phase == "open" else 0.0)
+		sonny.position.z = -.05 if drill.phase == "tell" else -.35
+	if buttons.has("finish_drill"): buttons.finish_drill.disabled = not drill.passed()
+
+func drill_react(action_id: String) -> void:
+	drill.react(action_id)
+	show_drill_status()
+
+func finish_drill() -> void:
+	if not drill.passed(): return
+	if quest.is_empty(): c.train()
+	else: c.resolve_quest(quest,choice,"train",true)
+	save()
+	to_city()
 
 func daycare_form(action_id: String) -> void:
 	if action_id == "submit":
@@ -287,9 +322,13 @@ func settlement() -> void:
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(work) or autoplay: return
-	if mode in ["city","fight","walk"]:
+	if mode in ["city","fight","walk","apartment"]:
 		var key := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		if is_instance_valid(stick): arena.move = stick.vector if key.is_zero_approx() else key.normalized()
+	if mode == "apartment": show_apartment_status()
+	if mode == "drill":
+		drill.tick(dt)
+		show_drill_status()
 	if mode == "cook": kitchen.tick(dt)
 	if mode not in ["cook","fight"]: return
 	update_gate += dt
@@ -327,6 +366,60 @@ func update_live() -> void:
 			if b:
 				b.disabled = i >= kitchen.orders.size()
 				b.text = "Ticket %d" % (int(kitchen.orders[i].id)+1) if not b.disabled else "—"
+
+func enter_apartment() -> void:
+	quest = {}
+	mode = "apartment"
+	var data := c.home_episode()
+	var locations: Array = HomeLife.LOCATIONS.duplicate()
+	locations.append(HomeLife.TABLE)
+	var tags: Array = data.labels.duplicate()
+	tags.append("Kitchen table")
+	arena.build_apartment(locations,tags,c.s.photos.size())
+	apartment_note = "Walk to a task and tap Interact. The window and the fridge don’t cost a time slot."
+	render()
+
+func apartment_near() -> int:
+	if not is_instance_valid(arena.actor): return -1
+	var where := Vector2(arena.actor.position.x,arena.actor.position.z)
+	for i in range(HomeLife.LOCATIONS.size()):
+		if where.distance_to(HomeLife.LOCATIONS[i]) <= 1.23: return i
+	if where.distance_to(HomeLife.TABLE) <= 1.38: return 2
+	return -1
+
+func show_apartment_status() -> void:
+	if not buttons.has("home_interact"): return
+	var index := apartment_near()
+	var data := c.home_episode()
+	var b: Button = buttons.home_interact
+	b.disabled = index < 0
+	b.text = "Interact" if index < 0 else ("Kitchen table" if index == 2 else data.labels[index])
+	var count := 0
+	for task: String in data.tasks:
+		if c.home_task_done(task): count += 1
+	work.text = "%d/2 tasks  ·  %d fridge photos  ·  Octavia: %s" % [count,c.s.photos.size(),Campaign.AGES[c.age()]]
+
+func apartment_interact() -> void:
+	var index := apartment_near()
+	if index < 0: return
+	if index == 2:
+		if c.home_episode_ready():
+			mode = "home_choice"
+			render()
+		else:
+			apartment_note = "Madison is at the table. You can come back after both tasks, or leave for the city."
+			text.text = apartment_note
+		return
+	var data := c.home_episode()
+	if c.remember_home_task(data.tasks[index]): save()
+	apartment_note = data.task_notes[index]
+	text.text = apartment_note
+	show_apartment_status()
+
+func apartment_decide(option: int) -> void:
+	if not c.complete_home_episode(option): return
+	save()
+	to_city()
 
 func render() -> void:
 	for old in rows.get_children():
@@ -367,6 +460,8 @@ func render() -> void:
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
 			btn(d,"family","Family time",func(): city_action("family"))
+			if c.s.district == "home" and c.can_start_home_episode():
+				btn(rows,"apartment","Apartment: "+c.home_episode().title,enter_apartment)
 			var e := pair()
 			btn(e,"train","Train with Sonny",func(): city_action("train"))
 			btn(e,"rest","Pass time",func(): city_action("rest"))
@@ -378,6 +473,28 @@ func render() -> void:
 			var roam := pair()
 			btn(roam,"walk","Walk the block",func(): mode = "walk"; render())
 			btn(roam,"title","Save and title",func(): city_action("title"))
+		"apartment":
+			stage_title.text = "Apartment"
+			hud.text = c.home_episode().title
+			text.text = apartment_note
+			var hand := pair()
+			stick = Stick.new()
+			hand.add_child(stick)
+			stick.moved.connect(func(v: Vector2): arena.move=v)
+			var controls := VBoxContainer.new()
+			controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hand.add_child(controls)
+			btn(controls,"home_interact","Interact",apartment_interact)
+			btn(controls,"home_exit","Leave",to_city)
+			show_apartment_status()
+		"home_choice":
+			var episode := c.home_episode()
+			stage_title.text = episode.title
+			hud.text = "Kitchen table · This choice uses one time slot"
+			text.text = episode.decision
+			btn(rows,"home_a",episode.choices[0],func(): apartment_decide(0))
+			btn(rows,"home_b",episode.choices[1],func(): apartment_decide(1))
+			btn(rows,"back","Not yet",func(): mode="apartment"; render())
 		"walk":
 			stage_title.text = "Around "+Campaign.DISTRICT_NAMES[c.s.district]
 			text.text = "Take a look around. The bus and stories are always on the city menu."
@@ -419,6 +536,8 @@ func render() -> void:
 		"quests":
 			stage_title.text = "City stories"
 			text.text = "Stories in %s. Other districts have their own." % Campaign.DISTRICT_NAMES[c.s.district]
+			if c.s.district == "home" and int(c.s.progress.get("league",0)) == 2 and c.age() == 0:
+				text.text += "\nBrittany has reserved the title match for Octavia’s birthday."
 			for q in c.quests:
 				if not c.quest_available(q): continue
 				btn(rows,q.id,q.title+"  %d/%d" % [int(c.s.progress.get(q.id,0))+1,q.stages.size()],func(): quest=q; mode="story"; render())
@@ -443,6 +562,15 @@ func render() -> void:
 			btn(rows,"form_contact","Attach the emergency contact",func(): daycare_form("contact")).disabled = c.s.daycare.contact
 			btn(rows,"form_submit","Submit placement packet",func(): daycare_form("submit")).disabled = not (c.s.daycare.notice and c.s.daycare.contact)
 			btn(rows,"back","Set it aside",to_city)
+		"drill":
+			stage_title.text = "Sonny’s corner"
+			hud.text = "LEAGUE QUALIFIER" if not quest.is_empty() else "DEFENSE PRACTICE"
+			var r := pair()
+			btn(r,"drill_dodge","Dodge",func(): drill_react("dodge"))
+			btn(r,"drill_counter","Counter",func(): drill_react("counter"))
+			btn(rows,"finish_drill","Finish practice",finish_drill)
+			btn(rows,"back","Leave practice",to_city)
+			show_drill_status()
 		"fight":
 			stage_title.text = quest.title if not quest.is_empty() else "Street fight"
 			var b := pair()

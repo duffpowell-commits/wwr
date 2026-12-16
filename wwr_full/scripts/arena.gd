@@ -33,6 +33,9 @@ var moves: Array = []
 var phase_time := 0.0
 var district := "home"
 var indoors := false
+var home_room := false
+var birthday_card := false
+var birthday_alt := false
 var ally_visual: Node3D
 var ally_timer := 0.0
 var cue_burst := 0.0
@@ -49,10 +52,13 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	district = key
 	objective.configure(setup.get("mode","clear"),setup.get("alternate",false))
 	enemy_rank = rank
+	birthday_card = setup.get("birthday",false)
+	birthday_alt = setup.get("alternate",false)
 	wave_count = clampi(count,2,5)
 	break_time = 0.0
 	goal_marker = null
 	indoors = false
+	home_room = false
 	ally_visual = null
 	cue_burst = 0.0
 	combat = battle
@@ -106,6 +112,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	Art.box(actor,Vector3(0,1.02,.13),Vector3(.13,.11,.015),Color("#5f4b7e"))
 	if battle:
 		var props := ["Pan","Chair","Baby monitor"]
+		if birthday_card: props = []
 		if prop_set == "kitchen": props = ["Pan","Chair","Prep tray"]
 		for index in range(props.size()):
 			var name_text: String = props[index]
@@ -113,7 +120,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 			backdrop.add_child(prop)
 			prop.position = Vector3((index-1)*2.2,0,2.2)
 			items.append({"node":prop,"name":name_text})
-		spawn_wave(wave_count)
+		spawn_wave(1 if birthday_card else wave_count)
 		if objective.kind in ["guard","relay"]:
 			goal_marker = Art.model("objective_marker",goal_color,Vector3(1.8,.035,1.8))
 			backdrop.add_child(goal_marker)
@@ -129,7 +136,10 @@ func spawn_wave(count: int) -> void:
 		var foe := Art.model("street_opponent_%d" % i,Color("#bf6264").darkened(float(i%3)*.14),Vector3(.55,1.45,.46),true)
 		backdrop.add_child(foe)
 		foe.position = Vector3(float(i-(count-1)/2.0)*2.05,0,-3.0-float(i%2) if objective.progress > 0 else -1.8-float(i%2))
-		enemies.append({"node":foe,"hp":45+8*(i%3)+10*enemy_rank,"timer":0.0,"state":"seek","role":i%3})
+		var rival := birthday_card and objective.progress == 0
+		var life := (88 if rival else 45+8*(i%3))+10*enemy_rank
+		enemies.append({"node":foe,"hp":life,"timer":0.0,"state":"seek","role":i%3,"rival":rival})
+		if rival: foe.scale.x = 1.16
 
 func move_marker() -> void:
 	if is_instance_valid(goal_marker):
@@ -147,6 +157,68 @@ func check_objective(dt: float) -> void:
 	if objective.won() or objective.failed():
 		ended = true
 		won = objective.won()
+
+func build_apartment(locations: Array, labels: Array, photos: int) -> void:
+	start_world("home",false,0,0,[],false)
+	home_room = true
+	for child in backdrop.get_children():
+		backdrop.remove_child(child)
+		child.queue_free()
+	Art.box(backdrop,Vector3(0,-.12,0),Vector3(10,.24,10),Color("#76524a"))
+	for plank in range(-10,11):
+		Art.box(backdrop,Vector3(plank*.45,.01,0),Vector3(.025,.01,9.8),Color("#623e3c"))
+	Art.box(backdrop,Vector3(0,1.2,-4.96),Vector3(10,2.4,.16),Color("#b89a83"))
+	Art.box(backdrop,Vector3(-4.9,1.2,0),Vector3(.16,2.4,10),Color("#a57f76"))
+	var fridge := Art.model("apartment_fridge",Color("#8ca5ae"),Vector3(.96,1.85,.82))
+	backdrop.add_child(fridge)
+	fridge.position = Vector3(-3.6,0,-4.17)
+	for i in range(photos):
+		Art.box(fridge,Vector3(-.28+.16*float(i%4),1.36-.21*float(i/4.0),.425),Vector3(.13,.16,.03),Color("#f4d58a"))
+	var furniture := ["apartment_counter","apartment_shelf","apartment_table"]
+	var colors := [Color("#c49e69"),Color("#7a7da8"),Color("#794d45")]
+	for i in range(locations.size()):
+		var at: Vector2 = locations[i]
+		var piece := Art.model(furniture[i],colors[i],Vector3(.92,.74,.58))
+		backdrop.add_child(piece)
+		piece.position = Vector3(at.x,0,at.y)
+		var pin := Label3D.new()
+		pin.text = labels[i]
+		pin.font_size = 40
+		pin.outline_size = 8
+		pin.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		backdrop.add_child(pin)
+		pin.position = Vector3(at.x,1.22,at.y)
+	var rug := Art.model("apartment_rug",Color("#42635e"),Vector3(2.6,.035,2.35))
+	backdrop.add_child(rug)
+	rug.position = Vector3(0,0,1.52)
+	var madison := Art.model("madison",Color("#a85f86"),Vector3(.55,1.5,.43),true)
+	backdrop.add_child(madison)
+	madison.position = Vector3(-1.1,0,-3.4)
+	actor = Art.model("duff",Color("#365377"),Vector3(.58,1.55,.45),true)
+	backdrop.add_child(actor)
+	actor.position = Vector3(0,0,3)
+	face = Vector3.FORWARD
+	update_camera()
+
+func build_sonny_corner() -> Node3D:
+	build_line()
+	for child in backdrop.get_children():
+		if child == actor: continue
+		backdrop.remove_child(child)
+		child.queue_free()
+	Art.box(backdrop,Vector3(0,-.12,0),Vector3(11,.22,11),Color("#584948"))
+	Art.box(backdrop,Vector3(0,-.02,0),Vector3(6.5,.12,6.5),Color("#647e81"))
+	for side in [-1.0,1.0]:
+		Art.box(backdrop,Vector3(side*3.1,.005,0),Vector3(.10,.025,6.2),Color("#e6be8b"))
+		Art.box(backdrop,Vector3(0,.005,side*3.1),Vector3(6.2,.025,.10),Color("#e6be8b"))
+	var sonny := Art.model("sonny_dutton",Color("#78424e"),Vector3(.63,1.56,.5),true)
+	backdrop.add_child(sonny)
+	sonny.position = Vector3(0,0,-.35)
+	sonny.rotation.y = 0
+	actor.position = Vector3(0,0,1.9)
+	camera.position = Vector3(0,4.2,6.4)
+	camera.look_at(Vector3(0,1,-.55))
+	return sonny
 
 func build_line() -> void:
 	start_world("home",false,0,0,[],false)
@@ -205,14 +277,17 @@ func step(dt: float) -> void:
 	actor.position += vel*dt
 	actor.position.x = clampf(actor.position.x,-8.6,8.6)
 	actor.position.z = clampf(actor.position.z,-7.2,8.6)
+	if home_room:
+		actor.position.x = clampf(actor.position.x,-4.35,4.35)
+		actor.position.z = clampf(actor.position.z,-4.35,4.35)
 	actor.rotation.y = atan2(face.x,face.z)
 	update_camera()
 	if not combat: return
 	if break_time > 0:
 		break_time = maxf(0,break_time-dt)
 		if break_time == 0:
-			spawn_wave(maxi(2,wave_count-1))
-			message = "Second round. Keep your space."
+			spawn_wave((3 if birthday_alt else 2) if birthday_card else maxi(2,wave_count-1))
+			message = "The seconds step in. Clear the card and go home for cake." if birthday_card else "Second round. Keep your space."
 		return
 	if objective.kind in ["guard","relay"]:
 		check_objective(dt)
@@ -239,7 +314,7 @@ func step(dt: float) -> void:
 		else:
 			if distance <= 1.12:
 				e.state = "tell"
-				e.timer = .62-float(e.role)*.08
+				e.timer = (.9 if e.rival and birthday_alt else .74) if e.rival else .62-float(e.role)*.08
 			else:
 				e.node.position += delta.normalized()*(1.47+float(e.role)*.23)*dt
 	if hp <= 0:
@@ -317,8 +392,9 @@ func strike(kind: String) -> bool:
 			won = true
 		elif objective.kind == "rounds":
 			break_time = 1.2
-			hp = mini(100,hp+24)
-			message = "Corner break. Twenty-four HP back for the next round."
+			var returned := (36 if not birthday_alt else 18) if birthday_card else 24
+			hp = mini(100,hp+returned)
+			message = "Brittany checks the time. +%d HP for the last round." % returned if birthday_card else "Corner break. Twenty-four HP back for the next round."
 	return true
 
 func remaining() -> int:
