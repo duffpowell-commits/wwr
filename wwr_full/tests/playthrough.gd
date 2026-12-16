@@ -41,8 +41,12 @@ func cook() -> void:
 			break
 	check(cook_sim.finished and cook_sim.served == cook_sim.total and seen == cook_sim.total,"Real station buttons did not fill all tickets")
 	timed_total += cook_sim.clock
-	shifts += 1
 	ui.settlement()
+	if ui.mode=="briefing":
+		press("service_a" if (ui.c.s.day+ui.line.index)%2==0 else "service_b")
+		cook()
+	else:
+		shifts += 1
 
 func fight() -> void:
 	var arena: Node3D = ui.arena

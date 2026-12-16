@@ -203,3 +203,22 @@ func use(station: String) -> bool:
 		else: message = t.recipe.name + " → " + t.recipe.steps[t.step]
 		return true
 	return false
+
+const FIELDS := ["service_name","weekday_index","shared_board","specials","variation","orders","total","served","mistakes","next_order","clock","active","finished","message","ticket_delay","seed","portable","walk_up","dirty_board","cleans"]
+
+func snapshot() -> Dictionary:
+	var v := {}
+	for key in FIELDS: v[key] = get(key)
+	return v.duplicate(true)
+
+func restore(v: Dictionary) -> bool:
+	if not v.has_all(FIELDS): return false
+	for key in FIELDS:
+		if typeof(v[key]) != typeof(get(key)): return false
+	if v.total<1 or v.served<0 or v.served>v.next_order or v.next_order>v.total or v.orders.size()>3: return false
+	for order in v.orders:
+		if not order is Dictionary or not order.has_all(["id","recipe","step","ready","deadline"]): return false
+		if not order.recipe is Dictionary or not order.recipe.has_all(["steps","name","wait"]): return false
+		if order.step<0 or order.step>=order.recipe.steps.size(): return false
+	for key in FIELDS: set(key,v[key])
+	return true

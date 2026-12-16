@@ -213,6 +213,7 @@ func new_run() -> void:
 
 func resume() -> void:
 	if c.load_game(save_path):
+		if recover_line(): return
 		if c.s.get("sale",{}).get("active",false):
 			for q in c.quests:
 				if q.id=="garage_sale" and c.quest_available(q) and c.s.progress.get(q.id,0)==0:
@@ -301,7 +302,9 @@ func open_kitchen(authored: bool) -> void:
 	else:
 		if quest.is_empty() and c.s.day > 0: kitchen.weekday(c.day_key(4),count,c.s.day)
 		else: kitchen.setup(c.day_key(4),count)
+	line={"day":c.s.day,"slot":c.s.slot,"quest":quest.get("id",""),"option":choice,"rounds":3 if quest.is_empty() and c.s.day>=3 else 1,"index":0,"served":0,"total":0,"mistakes":0}
 	arena.build_line()
+	store_line()
 	render()
 
 const LANDINGS := [
@@ -521,9 +524,20 @@ func settlement() -> void:
 			c.fight_result(arena.won,arena.hits)
 		notice = "" if arena.won else "You can retry or do something else. No life penalty."
 	elif mode == "cook":
+		if not kitchen.finished: return
+		line.served+=kitchen.served
+		line.total+=kitchen.total
+		line.mistakes+=kitchen.mistakes
+		if line.index+1<line.rounds:
+			line.index+=1
+			mode="briefing"
+			store_line()
+			render()
+			return
+		c.s.erase("rail")
 		var good := kitchen.served*2 >= kitchen.total
 		if quest.is_empty():
-			c.cook_result(kitchen.served,kitchen.total)
+			c.cook_result(line.served,line.total)
 		else:
 			var q := quest
 			var shift: bool = c.s.slot == 1
@@ -538,7 +552,8 @@ func settlement() -> void:
 				c.cook_result(kitchen.served,kitchen.total)
 				if good: c.s.note = story_note+"\n"+c.s.note
 			if not good: notice = "Serve at least half the tickets to complete this quest."
-		notice += ("\n" if not notice.is_empty() else "") + "%d/%d tickets served. %d station mistakes." % [kitchen.served,kitchen.total,kitchen.mistakes]
+		notice += ("\n" if not notice.is_empty() else "") + "%d/%d tickets served. %d station mistakes." % [line.served,line.total,line.mistakes]
+		line={}
 	save()
 	to_city()
 
@@ -553,7 +568,10 @@ func _process(dt: float) -> void:
 	if mode == "drill":
 		drill.tick(dt)
 		show_drill_status()
-	if mode == "cook": kitchen.tick(dt)
+	if mode == "cook":
+		kitchen.tick(dt)
+		checkpoint_age+=dt
+		if checkpoint_age>=5: store_line()
 	if mode not in ["cook","fight"]: return
 	update_gate += dt
 	if update_gate > .18:
@@ -561,10 +579,10 @@ func _process(dt: float) -> void:
 		update_live()
 		if (mode == "cook" and kitchen.finished) or (mode == "fight" and arena.ended):
 			if not buttons.has("finish_activity"):
-				var leave: Button = buttons.leave
+				var leave: Button = buttons.leave if mode=="fight" else buttons.pause_line
 				leave.hide()
-				buttons.erase("leave")
-				btn(rows,"finish_activity","See result" if mode=="fight" else "Collect pay and see result",settlement)
+				buttons.erase("leave" if mode=="fight" else "pause_line")
+				btn(rows,"finish_activity","See result" if mode=="fight" else ("Next seating" if line.index+1<line.rounds else "Settle service"),settlement)
 
 func action(kind: String) -> void:
 	arena.strike(kind)
@@ -897,6 +915,7 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"paused_line","briefing": line_controls()
 		"sale": sale_controls()
 		"planning": plan_college()
 		"late_card": late_card()
@@ -1105,7 +1124,7 @@ func render() -> void:
 			for station in ["Cold","Plate"]: btn(e,station,station,func(): station_tap(station))
 			if kitchen.portable or kitchen.shared_board:
 				btn(e,"Sanitize","Sanitize",func(): kitchen.use("Sanitize"); update_live())
-			btn(rows,"leave","Leave without pay",to_city)
+			btn(rows,"pause_line","Pause · save tickets",pause_line)
 			update_live()
 		"credits":
 			stage_title.text = "First Day"
@@ -1257,3 +1276,88 @@ func sale_controls() -> void:
 		btn(rows,"offer","Take $%d" % item[2],func(): sale_take(item[2]))
 		btn(rows,"counter","Read the room and counter",func(): slip.counter=true; save(); render())
 	btn(rows,"park","Pack up for now",func(): slip.active=false; save(); to_city())
+
+# A shift owns one slot and one paycheck. Only regular services have several seatings.
+var line: Dictionary = {}
+var checkpoint_age := 0.0
+
+func store_line() -> void:
+	if mode not in ["cook","briefing","paused_line"] or line.is_empty(): return
+	line.status = mode
+	line.kitchen = kitchen.snapshot()
+	c.s.rail = line
+	checkpoint_age = 0
+	save()
+
+func pause_line() -> void:
+	if mode!="cook": return
+	mode="paused_line"
+	store_line()
+	render()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and mode=="cook" and is_instance_valid(rows):
+		pause_line()
+
+func recover_line() -> bool:
+	var r: Dictionary = c.s.get("rail",{})
+	if r.is_empty() or r.get("day",-1)!=c.s.day or r.get("slot",-1)!=c.s.slot: return false
+	if not r.has_all(["quest","option","index","rounds","served","total","mistakes","status","kitchen"]): return false
+	if r.index<0 or r.index>=r.rounds or r.rounds not in [1,3]: return false
+	if r.quest!="" and not c.quests.any(func(q): return q.id==r.quest and c.quest_available(q) and c.quest_stage(q).objective=="cook"): return false
+	if not kitchen.restore(r.kitchen): return false
+	quest={}
+	for q in c.quests:
+		if q.id==r.quest: quest=q
+	choice=r.option
+	line=r
+	mode="briefing" if r.status=="briefing" else "paused_line"
+	arena.build_line()
+	render()
+	return true
+
+func start_seating(option: int) -> void:
+	if mode!="briefing": return
+	var key := c.day_key(41+line.index+option*11)
+	var count := 7+c.age()+mini(2,int(c.s.plus))
+	if line.index==1:
+		if option==0:
+			kitchen.weekday(key,count+2,1)
+			kitchen.service_name = "Lunch · Basket rush"
+		else:
+			kitchen.weekday(key,count+1,2)
+			kitchen.service_name = "Lunch · Market table"
+	else:
+		if option==0:
+			kitchen.weekday(key,count+2,4)
+			kitchen.service_name = "Dinner · Double shift"
+		elif c.quest_done("grandmas_recipe"):
+			kitchen.service(key,count,"family_special",c.s.choices.get("grandmas_recipe:2",0))
+			kitchen.service_name = "Dinner · Grandma’s tin"
+		else:
+			kitchen.weekday(key,count,6)
+			kitchen.service_name = "Dinner · Sunday supper"
+	mode="cook"
+	arena.build_line()
+	store_line()
+	render()
+
+func line_controls() -> void:
+	if mode=="paused_line":
+		stage_title.text = "Rail paused"
+		hud.text = "SEATING %d/%d  ·  %d served" % [line.index+1,line.rounds,line.served+kitchen.served]
+		text.text = "Tickets and station timers are saved. Nothing cooks until you’re back."
+		btn(rows,"return_line","Back on the line",func(): mode="cook"; render())
+		btn(rows,"leave","Abandon service without pay",func(): c.s.erase("rail"); line={}; save(); to_city())
+		return
+	stage_title.text = "Lunch orders" if line.index==1 else "Last seating"
+	hud.text = "SO FAR  ·  %d/%d served  ·  %d misses" % [line.served,line.total,line.mistakes]
+	text.text = "Sonny: “Fryer’s got one basket. Market table shares a board. Which headache do you want?”" if line.index==1 else "The crew is down to two. A hungry bus is pulling in. Pick a menu before they sit."
+	work.text = "Pay and tips are settled once, after dinner."
+	if line.index==1:
+		btn(rows,"service_a","Fish baskets · share the fryer",func(): start_seating(0))
+		btn(rows,"service_b","Market table · sanitize for cold prep",func(): start_seating(1))
+	else:
+		btn(rows,"service_a","Double stacks · fast grill service",func(): start_seating(0))
+		btn(rows,"service_b","Grandma’s tin · special menu" if c.quest_done("grandmas_recipe") else "Sunday supper · shared board",func(): start_seating(1))
+	btn(rows,"save_break","Save and title",func(): store_line(); mode="title"; render())

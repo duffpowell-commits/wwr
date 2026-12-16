@@ -82,3 +82,6 @@ Single items and bundled lots have ten distinct budgets between them. Accept, co
 
 ### The last person on the card
 The walk-in, roof, inspection, cook-off, sleepless night and daycare bouts have specific leaders. Two-round leads arrive with the second crowd. Different windups and recoveries, faster second beats, momentum and spacing changes all stay inside the combat state. The player turns toward the closest target on a successful hit. Check check_leads and playthrough. Phone portrait nameplate visibility remains to verify.
+
+### Through the dinner rush
+Three onboarding days lead into regular three-seating shifts. Lunch and dinner have choices: fryer pressure vs. shared-board prep, double stacks vs. a quieter Sunday or family menu. The whole rail contributes to one grade and one paycheck. Story services remain self-contained. Mid-service pause snapshots tickets, burns and selection; automatic checkpoint every five seconds and on focus loss. Re-entry always pauses first. Test check_service and the full campaign; check reload in a physical Web/Android run before claiming device persistence.
