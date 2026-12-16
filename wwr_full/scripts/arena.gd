@@ -327,7 +327,7 @@ func rail_state(tickets: Array, now: float) -> void:
 		dish.position.y = 1.1 if t.ready>now else 1.23
 		dish.rotation.y = sin(now*7.0)*.09 if t.ready<=now else 0.0
 
-func build_line() -> void:
+func build_line(block := "") -> void:
 	line_spots.clear()
 	trays.clear()
 	start_world("home",false,0,0,[],false)
@@ -335,14 +335,14 @@ func build_line() -> void:
 	for child in backdrop.get_children():
 		backdrop.remove_child(child)
 		child.queue_free()
-	var floor_color := Color("#34485c")
+	var floor_color := Color({"home":"#674443","market":"#315654","river":"#254465","uptown":"#513d60"}.get(block,"#34485c"))
 	Art.box(backdrop,Vector3(0,-.1,0),Vector3(11,.2,12),floor_color)
 	for y in range(-5,6):
 		Art.box(backdrop,Vector3(0,.02,y),Vector3(11,.02,.025),floor_color.lightened(.18))
 	for x in range(-5,6):
 		Art.box(backdrop,Vector3(x,.03,0),Vector3(.025,.02,12),floor_color.lightened(.18))
 	Art.bake(backdrop)
-	var wall := Art.galley("kitchen_wall",Color("#c2ae90"),Vector3(15,5,.28))
+	var wall := Art.galley("kitchen_wall" if block=="" else "kitchen_wall_"+block,Color("#c2ae90") if block=="" else floor_color.lightened(.42),Vector3(15,5,.28))
 	backdrop.add_child(wall)
 	wall.position = Vector3(0,0,-5.6)
 	var labels := ["Prep","Grill","Fryer","Cold","Plate"]

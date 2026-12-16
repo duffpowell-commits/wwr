@@ -14,3 +14,7 @@ The linked brief and interview were inaccessible from this environment. This aud
 * M6. The ending, endless and NG+ work via signals. The baseline test called Continue in the same scene, walked a predetermined route and skipped quiet slots. Its 8,276.4 seconds sum simulated kitchens and combat only (78 shifts and 37 fights). This is neither a measured run nor evidence of 20 hours. Use separate processes and actual input for the route check. Keep an unassisted human run and Galaxy checks outstanding.
 
 Keep the 78-day age curve, optional side stories and $1,000 threshold intact. A full workweek of duplicated selections or an idle clock cannot close the gap.
+
+## Local bookings
+
+From day 4, take the bus before Work shift and select Local booking after breakfast. There are three rotations in each district. The familiar menus remain available. Serve hot pairs in the Ninth Ward, verify carbon copies at Market Rows, load skiffs in Riverside and translate tasting calls in Uptown. Targets earn an assist at dinner only, never an additional wage. The market clerk uses your Inspector choices for the evidence, board staffing and duplicate or clock flags. Dispatch can prep the first bag. Check tests/check_neighborhood.gd. Wall overrides use art/kitchen_wall_<district>.tscn.

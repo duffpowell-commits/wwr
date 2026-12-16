@@ -1,5 +1,6 @@
 extends Node
 
+const Neighborhood = preload("res://scripts/neighborhood.gd")
 const Regulars = preload("res://scripts/regulars.gd")
 const Pageant = preload("res://scripts/pageant.gd")
 const Outings = preload("res://scripts/outings.gd")
@@ -674,6 +675,7 @@ func settlement() -> void:
 		if card_index>=0 and arena.won: finish_card()
 	elif mode == "cook":
 		if not kitchen.finished: return
+		if not kitchen.local.is_empty(): line.booking=kitchen.local
 		line.served+=kitchen.served
 		line.total+=kitchen.total
 		line.mistakes+=kitchen.mistakes
@@ -688,6 +690,7 @@ func settlement() -> void:
 		if quest.is_empty():
 			c.cook_result(line.served,line.total)
 			Regulars.settle(c.s,line)
+			if line.has("booking"): Neighborhood.record(c.s,line.booking)
 		else:
 			var q := quest
 			var shift: bool = c.s.slot == 1
@@ -796,6 +799,11 @@ func station_tap(station: String) -> void:
 	var prior:=kitchen.served
 	var first:=kitchen.active==0
 	if kitchen.use(station): arena.work_at(station)
+	if kitchen.local.has("slip"):
+		mode="slip"
+		store_line()
+		render()
+		return
 	if first and kitchen.served>prior and line.has("regular"): line.regular.served=true
 	if kitchen.served>prior and line.get("quest","")=="gentrified" and line.get("handoffs",0)<3 and prior>=int(kitchen.total*line.get("handoffs",0)/3.0):
 		line.guest=posmod(kitchen.seed+choice+2*line.get("handoffs",0),3)
@@ -829,10 +837,12 @@ func update_live() -> void:
 		var lines: PackedStringArray = []
 		for t in kitchen.orders:
 			var step: String = t.recipe.steps[t.step]
+			if Neighborhood.cue(kitchen,t) and not t.get("miscall",false): step="Finish?"
 			if t.ready > kitchen.clock: step = "%.1fs > %s" % [t.ready-kitchen.clock,step]
 			var time := maxi(0,ceili(t.deadline-kitchen.clock))
 			var marker := "> " if t.id == kitchen.active else "   "
 			lines.append("%s%d  %s · %s · %ds" % [marker,int(t.id)+1,t.recipe.name,step,time])
+		if not kitchen.local.is_empty(): hud.text=Neighborhood.status(kitchen)
 		work.text = "\n".join(lines) if not lines.is_empty() else "Rail is clear for now."
 		if kitchen.portable or kitchen.shared_board:
 			work.text += "\nBoard: " + ("needs sanitation before cold prep." if kitchen.dirty_board else "clean.")
@@ -1177,6 +1187,8 @@ func render() -> void:
 		"aisles": aisle_controls()
 		"shelf": look_at_shelf()
 		"till": till_controls()
+		"slip": slip_controls()
+		"booking": booking_controls()
 		"paused_line","briefing": line_controls()
 		"sale": sale_controls()
 		"planning": plan_college()
@@ -1639,7 +1651,7 @@ var line: Dictionary = {}
 var checkpoint_age := 0.0
 
 func store_line() -> void:
-	if mode not in ["cook","briefing","paused_line","window"] or line.is_empty(): return
+	if mode not in ["cook","briefing","paused_line","window","slip"] or line.is_empty(): return
 	line.status = mode
 	line.kitchen = kitchen.snapshot()
 	c.s.rail = line
@@ -1675,8 +1687,9 @@ func recover_line() -> bool:
 	choice=r.option
 	line=r
 	mode="briefing" if r.status=="briefing" else "paused_line"
+	if kitchen.local.has("slip"): mode="slip"
 	if r.status=="window" and r.quest=="gentrified" and r.get("guest",-1) in [0,1,2]: mode="window"
-	arena.build_line()
+	arena.build_line(kitchen.local.get("block",""))
 	render()
 	return true
 
@@ -1709,6 +1722,7 @@ func start_seating(option: int) -> void:
 			kitchen.weekday(key,count,6)
 			kitchen.service_name = "Dinner · Sunday supper"
 		Regulars.book(c.s,line,kitchen,option)
+		if line.has("booking"): Neighborhood.dinner(line.booking,kitchen)
 	mode="cook"
 	arena.build_line()
 	store_line()
@@ -1745,6 +1759,8 @@ func line_controls() -> void:
 	text.text = "Sonny: “Fryer’s got one basket. Market table shares a board. Which headache do you want?”" if line.index==1 else "The crew is down to two. A hungry bus is pulling in. Pick a menu before they sit."
 	work.text = "Pay and tips are settled once, after dinner."
 	if line.index==1:
+		var j:=Neighborhood.booking(c.s)
+		btn(rows,"local","Local booking · "+j.title,func(): mode="booking"; render())
 		btn(rows,"service_a","Fish baskets · share the fryer",func(): start_seating(0))
 		btn(rows,"service_b","Market table · sanitize for cold prep",func(): start_seating(1))
 	else:
@@ -1758,7 +1774,40 @@ func line_controls() -> void:
 			work.text=("Usual" if guest.known else "Box")+" on stacks: 15s. Dine-in with "+late+": 32s. One paycheck."
 			btn(rows,"service_a","Box · "+guest.menu[0][0]+" · 15s",func(): start_seating(0))
 			btn(rows,"service_b","Dine in · "+guest.menu[1][0]+" · 32s",func(): start_seating(1))
+	if line.index==2 and line.has("booking"):
+		var j: Dictionary=line.booking
+		work.text+="\n"+(Neighborhood.HELP[j.block] if j.score>=Neighborhood.target(j) else "Lunch crew left. Regular dinner rules.")
 	btn(rows,"save_break","Save and title",func(): store_line(); mode="title"; render())
+
+func booking_controls() -> void:
+	var j:=Neighborhood.booking(c.s)
+	stage_title.text=j.title
+	hud.text=Campaign.DISTRICT_NAMES[j.block]+" · Lunch replaces the usual seating"
+	text.text=("Back by request. " if j.returning else "")+j.story+"\n"+j.rule
+	work.text="Get %d %s for help. " % [Neighborhood.target(j),{"home":"pairs","market":"first calls","river":"in order","uptown":"first finishes"}[j.block]]+Neighborhood.HELP[j.block]
+	btn(rows,"accept","Take the booking",func():
+		if mode!="booking" or line.index!=1: return
+		Neighborhood.setup(kitchen,c.day_key(49),j)
+		mode="cook"
+		arena.build_line(j.block)
+		store_line()
+		render())
+	btn(rows,"back","See other menus",func(): mode="briefing"; render())
+
+func slip_controls() -> void:
+	var j:=kitchen.local
+	stage_title.text="The second copy"
+	hud.text="Slip %d/3 · Rail held · %d clean calls" % [j.checks,j.score]
+	text.text=j.slip.text
+	work.text="Check the number and the opening time." if not j.slip.retry else ["New number. They were open.","Same number on both copies.","They hadn’t opened the doors."][j.slip.issue]
+	for i in 3:
+		btn(rows,"slip_"+str(i),["File as a new visit","Already paid","Before opening"][i],func():
+			if mode!="slip": return
+			if Neighborhood.answer(j,i):
+				mode="cook"
+				kitchen.message="Slip filed. Back to the board."
+			store_line()
+			render())
 
 const AISLES := {"sites":["Dairy","Produce","Pantry","Till"],"points":[Vector2(-2.5,-1.7),Vector2(.4,-3),Vector2(2.6,.5),Vector2(-1.95,2.35)],"color":"#4b8486","shop":true}
 var shelf := -1
