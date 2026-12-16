@@ -160,7 +160,7 @@ func tick(dt: float) -> void:
 	if next_order < total and ticket_delay <= 0.0 and orders.size() < station_capacity():
 		var recipe: Dictionary = recipe_for(next_order)
 		orders.append({"id":next_order,"recipe":recipe,"step":0,"ready":0.0,"deadline":clock+32.0})
-		if aid=="uptown" and next_order>0: orders.back().step=1
+		if (aid=="uptown" and next_order>0) or (aid=="runner" and next_order==1): orders.back().step=1
 		if active == -1: active = next_order
 		next_order += 1
 		ticket_delay = (3.8 if next_order % 3 == 0 else 5.8) if portable and walk_up else (6.2 if portable else 5.5)

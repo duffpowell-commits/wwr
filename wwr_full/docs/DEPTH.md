@@ -18,3 +18,9 @@ Keep the 78-day age curve, optional side stories and $1,000 threshold intact. A 
 ## Local bookings
 
 From day 4, take the bus before Work shift and select Local booking after breakfast. There are three rotations in each district. The familiar menus remain available. Serve hot pairs in the Ninth Ward, verify carbon copies at Market Rows, load skiffs in Riverside and translate tasting calls in Uptown. Targets earn an assist at dinner only, never an additional wage. The market clerk uses your Inspector choices for the evidence, board staffing and duplicate or clock flags. Dispatch can prep the first bag. Check tests/check_neighborhood.gd. Wall overrides use art/kitchen_wall_<district>.tscn.
+
+## Off shift
+
+Choose Octavia from the city list after the first day. Each age has one Kitchen Radio episode. Cut two clips in either order, choose the closing line and try to serve the resulting dish on a regular breakfast rail. A missed order stays in rotation. Room 204 can play the last recording. All five episodes and both clip orders are optional.
+
+Brittany has five meetings starting on days 3, 10, 21, 37 and 56, at most one per day. Keep two promises together. Her own remaining job changes the next meeting, her current role and the dorm card. Check Family calendar for her role. A buyer changes grocery offers, a runner preps ticket two at breakfast and a coach reveals tasting finishes. Her returns desk remembers how you split brunch. Neither spending money nor winning a fight is required. Run tests/check_partners.gd for the two tracks.

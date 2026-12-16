@@ -1,5 +1,7 @@
 extends Node
 
+const Radio = preload("res://scripts/kitchen_radio.gd")
+const Partners = preload("res://scripts/partners.gd")
 const Neighborhood = preload("res://scripts/neighborhood.gd")
 const Regulars = preload("res://scripts/regulars.gd")
 const Pageant = preload("res://scripts/pageant.gd")
@@ -224,6 +226,16 @@ func resume() -> void:
 			render()
 			return
 		if recover_line(): return
+		if c.s.has("promise") and Partners.ready(c.s):
+			mode="partners"
+			arena.stage_story("big_idea",0)
+			render()
+			return
+		if c.s.has("recording") and Radio.available(c):
+			mode="radio"
+			arena.family_print(c.age(),c.age())
+			render()
+			return
 		if c.s.has("supper") and Evenings.can_cook(c.s):
 			mode="supper"
 			render()
@@ -386,6 +398,11 @@ func open_kitchen(authored: bool) -> void:
 		if quest.is_empty() and c.s.day > 0: kitchen.weekday(c.day_key(4),count,c.s.day)
 		else: kitchen.setup(c.day_key(4),count)
 	line={"day":c.s.day,"slot":c.s.slot,"quest":quest.get("id",""),"option":choice,"rounds":3 if (quest.is_empty() and c.s.day>=3) or (quest.get("id","")=="rival" and c.s.progress.get("rival",0)==2) else 1,"index":0,"served":0,"total":0,"mistakes":0}
+	if quest.is_empty():
+		Radio.request(c.s,line,kitchen)
+		if Partners.role(c.s)==1:
+			kitchen.aid="runner"
+			kitchen.message+=" Brittany preps #2."
 	arena.build_line()
 	store_line()
 	render()
@@ -464,7 +481,7 @@ func open_market(authored: bool) -> void:
 		shop_floor()
 		return
 	if not authored: quest = {}
-	market.open(c.day_key(9),c.available_cents(),authored and choice == 1)
+	market.open(c.day_key(9),c.available_cents(),Partners.role(c.s)==0)
 	mode = "market"
 	render()
 
@@ -690,6 +707,7 @@ func settlement() -> void:
 		if quest.is_empty():
 			c.cook_result(line.served,line.total)
 			Regulars.settle(c.s,line)
+			Radio.settle(c.s,line)
 			if line.has("booking"): Neighborhood.record(c.s,line.booking)
 		else:
 			var q := quest
@@ -751,6 +769,7 @@ func show_timecard() -> void:
 	for story in c.quests:
 		if c.quest_done(story.id): done+=1
 	work.text="Day %d   /   %d stories   /   %d walks\nSaved here only. Pauses after 30s idle and stops at credits." % [c.s.day+1,done,c.s.get("album",{}).size()]
+	if Partners.role(c.s)>=0: work.text+="\n"+Partners.EFFECT[Partners.role(c.s)]
 	btn(rows,"back","Back",func(): mode=clock_origin; render())
 
 var clock_origin := "city"
@@ -804,6 +823,7 @@ func station_tap(station: String) -> void:
 		store_line()
 		render()
 		return
+	if first and kitchen.served>prior and line.has("radio") and line.index==0: line.radio.served=true
 	if first and kitchen.served>prior and line.has("regular"): line.regular.served=true
 	if kitchen.served>prior and line.get("quest","")=="gentrified" and line.get("handoffs",0)<3 and prior>=int(kitchen.total*line.get("handoffs",0)/3.0):
 		line.guest=posmod(kitchen.seed+choice+2*line.get("handoffs",0),3)
@@ -837,7 +857,7 @@ func update_live() -> void:
 		var lines: PackedStringArray = []
 		for t in kitchen.orders:
 			var step: String = t.recipe.steps[t.step]
-			if Neighborhood.cue(kitchen,t) and not t.get("miscall",false): step="Finish?"
+			if Neighborhood.cue(kitchen,t) and not t.get("miscall",false) and Partners.role(c.s)!=2: step="Finish?"
 			if t.ready > kitchen.clock: step = "%.1fs > %s" % [t.ready-kitchen.clock,step]
 			var time := maxi(0,ceili(t.deadline-kitchen.clock))
 			var marker := "> " if t.id == kitchen.active else "   "
@@ -1187,6 +1207,8 @@ func render() -> void:
 		"aisles": aisle_controls()
 		"shelf": look_at_shelf()
 		"till": till_controls()
+		"radio": Radio.controls(self)
+		"partners": Partners.controls(self)
 		"slip": slip_controls()
 		"booking": booking_controls()
 		"paused_line","briefing": line_controls()
@@ -1261,6 +1283,10 @@ func render() -> void:
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
 			btn(d,"family","Family · Skip shift" if c.s.slot==1 else "Family time · 1 slot",func(): city_action("family"))
+			if Radio.available(c):
+				btn(rows,"radio","Octavia · "+Radio.SHOWS[c.age()].title,func(): Radio.begin(self))
+			if Partners.ready(c.s):
+				btn(rows,"partners","Brittany · "+Partners.MEETINGS[c.s.get("partners",[]).size()][0],func(): Partners.begin(self))
 			if c.s.progress.get("league",0)>=1:
 				btn(rows,"ladder","League · district cards",func(): mode="ladder"; render())
 			if Outings.available(c.s,c.age()):
@@ -1564,6 +1590,10 @@ func departure_controls() -> void:
 			if c.s.has("future"): text.text += "\n"+FUTURE[c.s.future.back()][2]
 			if c.s.has("last_dish"): work.text="Octavia copied the recipe for "+c.s.last_dish+" onto the inside of the box. "
 			if dates > 0: work.text += "Madison has tucked a note inside: ‘Ask your dad about "+Evenings.NIGHTS[dates-1].memory+".’"
+			if not Radio.on_air(c.s).is_empty() or Partners.role(c.s)>=0:
+				btn(rows,"postcard","Play the recording / open the card",func():
+					text.text=Radio.on_air(c.s)
+					work.text=Partners.farewell(c.s))
 			btn(rows,"goodbye_0","Offer to stay for lunch",func(): finish_departure(0))
 			btn(rows,"goodbye_1","Let her unpack on her own",func(): finish_departure(1))
 
