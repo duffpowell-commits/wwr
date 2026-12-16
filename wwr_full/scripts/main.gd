@@ -864,6 +864,10 @@ func update_live() -> void:
 	if mode == "fight":
 		hud.text = "DUFF  %d HP    •    %d left    •    %d momentum" % [arena.hp,arena.remaining(),arena.flow]
 		text.text = "Round won." if arena.ended and arena.won else ("Round lost. No life penalty." if arena.ended else arena.message)
+		var hint:=arena.watch_hint()
+		if buttons.has("jab"):
+			buttons.jab.text="Counter" if hint=="Counter" else ("Jab +" if hint=="Jab" else "Jab")
+			buttons.heavy.text="Heavy +" if hint=="Heavy" else "Heavy"
 		var tag:=arena.tag_move()
 		work.text = ("Holding %s ×%d. " % [arena.weapon,arena.weapon_uses] if arena.weapon_uses > 0 else "") + {"Check":"Madison: body check.","Cover":"Madison: cover at 35 HP or less.","Locked":"Family time twice unlocks Madison.","Wait":"Move closer to tag Madison.","Used":"Madison already tagged."}[tag]
 		if buttons.has("tag"):
@@ -1286,7 +1290,7 @@ func render() -> void:
 		"help":
 			stage_title.text = "How to play"
 			text.text = "Pick one life activity per time slot. Work the shift for pay. Save for Octavia, take the bus when districts open, and follow the city’s stories. Fights improve moves, not money, and losing never costs rent or your job."
-			work.text = "In a shift: choose a ticket, Prep, use its station, and Plate. In a fight: move the stick, watch windups, Dodge, then strike. Grab nearby props."
+			work.text = "In a shift: choose a ticket, Prep, use its station, and Plate. Named fighters read repeated hits. Try the + button or dodge on the warning and tap Counter. Madison can tag in once."
 			btn(rows,"back","Back",func(): mode = "title"; render())
 		"city":
 			stage_title.text = Campaign.DISTRICT_NAMES[c.s.district]

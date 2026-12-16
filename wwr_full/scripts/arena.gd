@@ -79,6 +79,10 @@ var scout_tells := 0
 var ally_visual: Node3D
 var ally_timer := 0.0
 var cue_burst := 0.0
+var dash_read := false
+var counter_window := 0.0
+var finish_sign: Label3D
+var finish_age := 0.0
 
 func _ready() -> void:
 	backdrop = Node3D.new()
@@ -112,6 +116,9 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	home_room = false
 	ally_visual = null
 	cue_burst = 0.0
+	dash_read=false
+	counter_window=0
+	finish_sign=null
 	combat = battle
 	ended = false
 	won = false
@@ -225,7 +232,7 @@ func spawn_wave(count: int) -> void:
 			sign.modulate = Color("#ffe0ac")
 			foe.add_child(sign)
 		var angle := deg_to_rad(float(APPROACH[count][i]))
-		enemies.append({"lane":Vector3(sin(angle),0,-cos(angle)),"boss":boss,"beat":0,"node":foe,"hp":life,"timer":0.0,"state":"seek","role":role,"rival":rival,"caller":identity})
+		enemies.append({"lane":Vector3(sin(angle),0,-cos(angle)),"boss":boss,"beat":0,"node":foe,"hp":life,"timer":0.0,"state":"seek","role":role,"rival":rival,"caller":identity,"watch":""})
 		if rival: foe.scale.x = 1.16
 
 func move_marker() -> void:
@@ -377,7 +384,42 @@ func build_line(block := "") -> void:
 func _physics_process(dt: float) -> void:
 	step(dt)
 
+# A tell gives one opportunity to answer. A dodge out of range still counts
+# when it began inside the warning. Never award another read on the same dash.
+func watch_hint() -> String:
+	if ended or not combat: return ""
+	if counter_window>0: return "Counter"
+	var nearest:=INF
+	var watch: String=""
+	for e in enemies:
+		if e.hp<=0: continue
+		var distance:=actor.position.distance_to(e.node.position)
+		if distance<nearest and distance<=1.65:
+			nearest=distance
+			watch=e.watch
+	return "Jab" if watch=="heavy" else ("Heavy" if watch=="jab" else "")
+
+func closing_panel() -> void:
+	if is_instance_valid(finish_sign): finish_sign.queue_free()
+	finish_sign=Label3D.new()
+	finish_sign.text="CLOSING TIME!" if not "uppercut" in moves else "LAST CALL!"
+	finish_sign.font_size=72
+	finish_sign.outline_size=18
+	finish_sign.modulate=Color("#ffcf57")
+	finish_sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	finish_sign.no_depth_test=true
+	backdrop.add_child(finish_sign)
+	finish_sign.position=actor.position+Vector3(0,2,-.6)
+	finish_age=0
+
 func step(dt: float) -> void:
+	if is_instance_valid(finish_sign):
+		finish_age+=dt
+		finish_sign.scale=Vector3.ONE*lerpf(.52,1.12,smoothstep(0,.16,finish_age))
+		finish_sign.modulate.a=1.0-smoothstep(.45,.8,finish_age)
+		if finish_age>=.8:
+			finish_sign.queue_free()
+			finish_sign=null
 	if is_instance_valid(ally_visual):
 		ally_timer = maxf(0,ally_timer-dt)
 		var advance:=smoothstep(.0,.24,.72-ally_timer)
@@ -404,6 +446,7 @@ func step(dt: float) -> void:
 	cooldown = maxf(0,cooldown-dt)
 	protection = maxf(0,protection-dt)
 	dash = maxf(0,dash-dt)
+	counter_window=maxf(0,counter_window-dt)
 	phase_time += dt
 	cue_burst = maxf(0,cue_burst-dt)
 	camera.fov = 56.0-11.0*cue_burst
@@ -455,6 +498,13 @@ func step(dt: float) -> void:
 			if e.timer <= 0:
 				var reach: float = LEADS[lead][5] if e.boss else 1.55
 				var connected := distance < reach and protection <= 0
+				if dash_read and protection>0 and e.get("read",false):
+					dash_read=false
+					counter_window=.95
+					cooldown=0
+					message="Sonny’s opening! Tap Counter."
+				e.erase("read")
+				e.watch=""
 				if connected:
 					hp -= int(LEADS[lead][6]) if e.boss else 10+int(e.role)*3
 					protection = .5
@@ -526,6 +576,12 @@ func strike(kind: String) -> bool:
 		if dash > 0 or protection > .25: return false
 		dash = .24
 		protection = .48 if "sidestep" in moves else .34
+		dash_read=false
+		for e in enemies:
+			e.erase("read")
+			if e.hp>0 and e.state=="tell" and e.timer<=protection and actor.position.distance_to(e.node.position)<2.1:
+				e.read=true
+				dash_read=true
 		return true
 	if kind == "grab":
 		for i in range(items.size()-1,-1,-1):
@@ -544,7 +600,8 @@ func strike(kind: String) -> bool:
 		message = "Build 75 momentum before a finisher."
 		return false
 	if kind == "tag" and not assist: return false
-	var reach := 2.55 if kind == "finish" or kind == "tag" else (1.95 if weapon_uses > 0 else 1.65)
+	var counter:=kind=="jab" and counter_window>0
+	var reach := 2.55 if kind == "finish" or kind == "tag" or counter else (1.95 if weapon_uses > 0 else 1.65)
 	var targets: Array = []
 	for e in enemies:
 		if e.hp > 0 and actor.position.distance_to(e.node.position) <= reach: targets.append(e)
@@ -555,8 +612,13 @@ func strike(kind: String) -> bool:
 		face = direction.normalized()
 		actor.rotation.y = atan2(face.x,face.z)
 	var damage := 17 if kind == "jab" else 29
+	if counter:
+		damage=44 if "counter" in moves else 33
+		counter_window=0
+		flow=mini(100,flow+15)
+		message="Clean read! +15 momentum."
 	if kind == "heavy" and "sweep" in moves: damage += 7
-	if kind == "jab" and "counter" in moves and targets[0].state == "recover": damage += 8
+	if not counter and kind == "jab" and "counter" in moves and targets[0].state == "recover": damage += 8
 	if weapon_uses > 0 and kind in ["jab","heavy"]:
 		damage += 12
 		weapon_uses -= 1
@@ -582,10 +644,20 @@ func strike(kind: String) -> bool:
 	if kind == "finish":
 		damage = 70 if not "uppercut" in moves else 86
 		flow = 0
-		message = "Closing Time!"
+		closing_panel()
+		message = finish_sign.text
 		cue_burst = .75
 		protection = .8
 	for e in (targets if kind in ["tag","finish"] or (kind == "heavy" and "sweep" in moves) else targets.slice(0,1)):
+		# Named challengers recognize a repeated input. The opening resets on
+		# their next turn. Madison and the finisher always break the read.
+		if not counter and e.watch==kind:
+			message="They read that one. Try "+("Jab." if kind=="heavy" else "Heavy.")
+			continue
+		e.watch=""
+		if not counter and kind in ["jab","heavy"] and (e.boss or e.rival or e.caller!=""):
+			e.watch=kind
+		e.erase("read")
 		e.hp -= damage
 		e.state = "recover"
 		e.timer = 1.15 if cover else (.35 if kind == "jab" else .62)

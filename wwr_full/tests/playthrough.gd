@@ -83,6 +83,7 @@ func fight() -> void:
 		elif arena.assist and arena.remaining() > 2 and best < 2.1:
 			ui.update_live()
 			if not ui.buttons.tag.disabled: press("tag")
+		elif arena.watch_hint() in ["Jab","Counter"]: press("jab")
 		else: press("heavy")
 	check(arena.ended and arena.won,"Combat path did not finish %s / %s" % [ui.quest.get("id","street"),arena.objective.kind])
 	timed_total += arena.phase_time
