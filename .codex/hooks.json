@@ -1,0 +1,43 @@
+{
+  "description": "Opt-in WRR art export checkpoint pilot; no network or trust bypass.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/wrr.py\"",
+            "timeout": 20,
+            "statusMessage": "WRR SessionStart"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/wrr.py\"",
+            "timeout": 90,
+            "statusMessage": "WRR PostToolUse"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/wrr.py\"",
+            "timeout": 60,
+            "statusMessage": "WRR Stop"
+          }
+        ]
+      }
+    ]
+  }
+}
