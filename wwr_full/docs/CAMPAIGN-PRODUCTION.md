@@ -121,3 +121,6 @@ Every quest stage now frames a data-selected guest with Duff instead of showing 
 
 ## Phone story journal
 City stories → Story journal lists all fourteen arcs with actual completion and Ready/Later/Done. Pages recall the prior decision and explain the next gate without exposing future choices. The same gate checks both the board and journal. A ready story links directly by bus at no time cost. The college button rises to the top on eligibility rather than hiding behind the long activity list.
+
+## City calls · next-day consequences
+Twelve seeded invitations mix across days, never during work. One reply takes one non-work slot, with a next-day message reflecting the choice and an archive for old messages. No payouts, no penalties for ignoring them, and no repeats within a run. The deck and archive reset with NG+.

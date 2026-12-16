@@ -18,6 +18,7 @@ const DARK := Color("#142538")
 const BLUE := Color("#28465e")
 const ORANGE := Color("#ed9a62")
 
+var calls := preload("res://scripts/calls.gd").new()
 var c := Campaign.new()
 var kitchen := Kitchen.new()
 var market := Market.new()
@@ -1096,6 +1097,7 @@ func render() -> void:
 		"monitor": monitor_card()
 		"pickup": pickup_card()
 		"journal","story_page": notebook()
+		"call","callback","archive": phone_messages()
 		"rota": roster_card()
 		"brunch","meeting": brittany_card()
 		"landing": landing_card()
@@ -1139,6 +1141,8 @@ func render() -> void:
 			var a := pair()
 			btn(a,"cook","Work shift" if c.s.slot == 1 else ("Shift next" if c.s.slot == 0 else "Off shift"),func(): city_action("cook")).disabled = c.s.slot != 1
 			btn(a,"quest_board","City stories",func(): mode = "quests"; render())
+			if calls.arrived(c.s): btn(rows,"callback","Yesterday’s voicemail",func(): mode="callback"; render())
+			elif calls.today(c)>=0: btn(rows,"call","A call · "+calls.DECK[calls.today(c)][0],func(): mode="call"; render())
 			var b := pair()
 			btn(b,"fight","Street fight",func(): city_action("fight"))
 			btn(b,"bus","Bus",func(): mode = "bus"; render())
@@ -1168,6 +1172,7 @@ func render() -> void:
 			btn(roam,"walk","Walk the block",visit_block)
 			btn(roam,"title","Save and title",func(): city_action("title"))
 			btn(rows,"timecard","Family calendar · active time",open_timecard)
+			if not c.s.get("messages",[]).is_empty(): btn(rows,"inbox","Saved messages",func(): mode="archive"; render())
 		"apartment":
 			stage_title.text = "Apartment"
 			hud.text = c.home_episode().title
@@ -1974,3 +1979,33 @@ func notebook() -> void:
 		render()).disabled=not reason.is_empty()
 	btn(rows,"list","All stories",func(): mode="journal"; render())
 	btn(rows,"back","City menu",to_city)
+
+func phone_messages() -> void:
+	if mode=="archive":
+		stage_title.text="Saved messages"
+		hud.text="Tap one to read it again"
+		for message in c.s.messages:
+			var msg: Array=calls.DECK[message.id]
+			btn(rows,"read_"+str(message.id),msg[0],func(): text.text=msg[4+message.reply])
+	elif mode=="callback":
+		var v: Dictionary=c.s.voicemail
+		var msg: Array=calls.DECK[v.id]
+		stage_title.text=msg[0]
+		hud.text="VOICEMAIL · "+msg[2+v.reply]
+		text.text=msg[4+v.reply]
+		arena.stage_story(msg[6],msg[7])
+		btn(rows,"archive","Save message · no time cost",func(): calls.archive(c.s); save(); to_city())
+	else:
+		var idx:=calls.today(c)
+		if idx<0: to_city(); return
+		var msg: Array=calls.DECK[idx]
+		stage_title.text=msg[0]
+		hud.text="One slot · call back tomorrow"
+		text.text=msg[1]
+		arena.stage_story(msg[6],msg[7])
+		for i in 2:
+			btn(rows,"reply_"+str(i),msg[2+i],func():
+				if calls.answer(c,idx,i):
+					save()
+					to_city())
+	btn(rows,"back","Back",to_city)

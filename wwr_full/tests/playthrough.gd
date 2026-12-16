@@ -119,7 +119,13 @@ func run() -> void:
 	check(ui.c.s.wins > 0,"Fight reward missing")
 	for day in range(20):
 		while ui.c.s.slot > 0: press("rest")
-		press("rest")
+		if ui.buttons.has("callback"):
+			press("callback")
+			press("archive")
+		if ui.buttons.has("call"):
+			press("call")
+			press("reply_"+str(day%2))
+		else: press("rest")
 		press("cook")
 		cook()
 	press("deposit")
