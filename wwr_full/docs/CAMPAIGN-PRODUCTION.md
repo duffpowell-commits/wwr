@@ -97,3 +97,6 @@ Coupon Wars uses physical aisles with stick or destination buttons. Pick from ea
 
 ### Measure an actual first run
 Use Family Calendar from the city menu or the credits card. This is local save data only: no tracking service, timestamps, identifiers, or uploads. Godot frame delta accrues to the current district until 30 seconds after the last interaction; pauses, title, help, calendar, unfocused windows, automated controllers and post-credits play do not count. Normal saves include totals. A pre-existing save reading as partial cannot prove a full run. New Game+ starts fresh. Compare player notes and the card; do not treat it as exact wall time or proof that the game has reached the target.
+
+### District rankings
+Brittany keeps a three-card ladder per neighborhood after the first porch win. Twelve optional bouts carry their own crews and conditions; the third and eighth wins unlock longer dodge coverage and extra jab momentum. No money, time or household stakes. Replay any completed card without changing rank. Test check_ladder for state isolation and playthrough for actual combat.

@@ -204,6 +204,14 @@ func run() -> void:
 	for q in ui.c.quests:
 		if not ui.c.quest_done(q.id): missing.append(q.id)
 	check(complete == 14,"Not all quest arcs complete: "+", ".join(missing))
+	for district in ["home","market","river","uptown"]:
+		press("bus")
+		press("bus_"+district)
+		for rank in 3:
+			press("ladder")
+			if not press("match_"+str(rank)): break
+			fight()
+		check(ui.c.s.get("rankings",{}).get(district,0)==3,"Missing cards: "+district)
 	for i in range(600):
 		if ui.c.can_finish(): break
 		if ui.c.s.slot == 1:

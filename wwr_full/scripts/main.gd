@@ -194,6 +194,7 @@ func plan_college() -> void:
 	btn(rows,"street","Keep thinking",to_city)
 
 func to_city() -> void:
+	card_index=-1
 	challenge = -1
 	mode = "city"
 	quest = {}
@@ -538,6 +539,7 @@ func settlement() -> void:
 		else:
 			c.fight_result(arena.won,arena.hits)
 		notice = "" if arena.won else "You can retry or do something else. No life penalty."
+		if card_index>=0 and arena.won: finish_card()
 	elif mode == "cook":
 		if not kitchen.finished: return
 		line.served+=kitchen.served
@@ -998,6 +1000,7 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"ladder": ladder_controls()
 		"timecard": show_timecard()
 		"aisles": aisle_controls()
 		"shelf": look_at_shelf()
@@ -1052,6 +1055,8 @@ func render() -> void:
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
 			btn(d,"family","Family time",func(): city_action("family"))
+			if c.s.progress.get("league",0)>=1:
+				btn(rows,"ladder","League · district cards",func(): mode="ladder"; render())
 			if Outings.available(c.s,c.age()):
 				btn(rows,"outing","Take Octavia for a walk",func(): Outings.begin(c.s,c.age()); save(); visit_block())
 			if Evenings.ready(c.s):
@@ -1189,6 +1194,7 @@ func render() -> void:
 		"fight":
 			stage_title.text = quest.title if not quest.is_empty() else "Street fight"
 			if at_stairs(): stage_title.text = LANDINGS[c.s.climb.floor].title
+			if card_index>=0: stage_title.text=LADDER[c.s.district][card_index][0]
 			var b := pair()
 			stick = Stick.new()
 			b.add_child(stick)
@@ -1548,3 +1554,57 @@ func till_controls() -> void:
 	elif market.shelf_total()>c.available_cents(): work.text="Not enough for groceries and savings. Swap an item or leave the basket."
 	btn(rows,"checkout","Pay and bank the savings",checkout).disabled=not market.valid() or discount==0 or market.shelf_total()>c.available_cents()
 	btn(rows,"keep_shopping","Keep shopping",func(): mode="aisles";render())
+
+# Optional neighborhood cards continue the porch rankings without gating family milestones.
+const LADDER := {
+	"home":[
+		["The folding-chair union","clear",2,"The night porters have claimed the sidewalk. Clear both challengers.",""],
+		["Please mind the line","guard",3,"Hold the chalk mark for five seconds while the breakfast line clears.",""],
+		["Clock-out bell","rounds",3,"Two crews are here. The night manager comes out with the second.","no_sleep"]],
+	"market":[
+		["The missing cart","relay",3,"Return the three carts before the coin slots jam. Follow the markers.",""],
+		["Exact change","clear",4,"Four challengers. The inspector can drain your momentum.","inspector"],
+		["Closing early","guard",5,"Keep the loading bay clear. Watch for the director’s second beat.","daycare"]],
+	"river":[
+		["Pier shift","rounds",2,"Two short rounds. The runner-up backs off after a swing.","rival"],
+		["Van keys","relay",4,"Run the keys across three lit drop points on the mirrored route.",""],
+		["Rent on the pier","guard",4,"Hold the pier gate while the tenants get off the ferry.","landlord"]],
+	"uptown":[
+		["The late elevator","clear",4,"The landlord has the whole elevator. Clear the room.","landlord"],
+		["The judges’ exit","guard",5,"Escort the judges by holding the marked exit clear.","rival"],
+		["Last bus home","rounds",5,"Two rounds. The CEO comes out late and speeds up under pressure.","gentrified"]]
+}
+var card_index := -1
+
+func ladder_controls() -> void:
+	var block: String = c.s.district
+	var reached: int = c.s.get("rankings",{}).get(block,0)
+	var all_wins: int = c.s.get("rankings",{}).values().reduce(func(a,b):return a+b,0)
+	stage_title.text=Campaign.DISTRICT_NAMES[block]+" · League"
+	hud.text="Rank %d/3   /   City %d/12" % [reached,all_wins]
+	text.text="Brittany: ‘Win a card to move up here. Nobody’s touching the jar. I’ve seen your budget.’"
+	work.text="3 cards: longer dodge cover. 8: extra momentum from jabs."
+	for i in 3:
+		var row: Array=LADDER[block][i]
+		var title := ("Rematch · " if i<reached else "") + str(row[0])
+		btn(rows,"match_"+str(i),title,func():
+			card_index=i
+			mode="fight"
+			quest={}
+			arena.start_world(block,true,row[2],c.s.plus+i,c.s.moves,c.s.relation>=2,"",{"mode":row[1],"cue":row[3],"boss":row[4],"alternate":block=="river"})
+			render()).disabled=i>reached
+	btn(rows,"back","Back to the block",to_city)
+
+func finish_card() -> void:
+	var key: String=c.s.district
+	if not c.s.has("rankings"): c.s.rankings={}
+	var tier: int=c.s.rankings.get(key,0)
+	c.s.rankings[key]=maxi(tier,card_index+1)
+	var total: int=c.s.rankings.values().reduce(func(a,b):return a+b,0)
+	notice="Brittany marks card %d/12." % total if tier<=card_index else "Brittany: ‘You already beat them. Now they remember.’"
+	if total>=3 and not "sidestep" in c.s.moves:
+		c.s.moves.append("sidestep")
+		notice+=" Sidestep: longer dodge cover."
+	if total>=8 and not "rhythm" in c.s.moves:
+		c.s.moves.append("rhythm")
+		notice+=" Rhythm: extra momentum from jabs."

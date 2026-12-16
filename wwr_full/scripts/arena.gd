@@ -440,7 +440,7 @@ func strike(kind: String) -> bool:
 	if kind == "dodge":
 		if dash > 0 or protection > .25: return false
 		dash = .24
-		protection = .34
+		protection = .48 if "sidestep" in moves else .34
 		return true
 	if kind == "grab":
 		for i in range(items.size()-1,-1,-1):
@@ -497,7 +497,7 @@ func strike(kind: String) -> bool:
 		e.timer = .35 if kind == "jab" else .62
 		if e.hp <= 0: e.node.hide()
 		hits += 1
-		if kind != "finish": flow = mini(100,flow+18)
+		if kind != "finish": flow = mini(100,flow+(24 if kind=="jab" and "rhythm" in moves else 18))
 	cooldown = .28 if kind == "jab" else .47
 	if remaining() == 0:
 		if objective.on_wave_clear():
