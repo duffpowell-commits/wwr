@@ -475,8 +475,12 @@ func seg_replay() -> void:
 	check(has_ng, "title shows NEW GAME+ after the credits")
 	await press("SETTINGS")
 	await shot("m6_settings")
+	var was := Look.lite  # the perf guard may already have turned it on under a slow test renderer
 	await press_prefix("LITE")
-	check(Look.lite and bool(Game.meta.lite), "the LITE switch in settings turns LITE mode on")
+	check(Look.lite != was and bool(Game.meta.lite) == Look.lite, "the LITE switch in settings flips LITE mode")
+	if not Look.lite:
+		await press_prefix("LITE")
+	check(Look.lite, "LITE mode is on for the next fight")
 	await press("DONE")
 	var kept_moves := Array(Game.meta.get("ng_moves", []))
 	await press("NEW GAME+")
