@@ -1,0 +1,165 @@
+extends SceneTree
+## Run twice with --fixed-fps 10, first -- new then -- continue.
+## Real GUI hit tests and engine frames. No signal emission, state injection or simulated wages.
+## Accelerated automation, never player duration. Use an isolated test save.
+var ui: Node
+var path := "user://touch-route-only.save"
+var taps := 0
+var shifts := 0
+var seats := 0
+var perfect := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func require(ok: bool, why: String) -> void:
+	if ok: return
+	push_error(why+" in "+ui.mode+" at tap "+str(taps))
+	quit(1)
+	assert(false)
+
+func touch(p: Vector2, down: bool, finger:=0) -> void:
+	var e:=InputEventScreenTouch.new()
+	e.position=p
+	e.index=finger
+	e.pressed=down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func tap(id: String) -> void:
+	require(ui.buttons.has(id),"Missing "+id)
+	var b: Button=ui.buttons[id]
+	require(not b.disabled,"Locked "+id)
+	var scroll: ScrollContainer=ui.rows.get_parent()
+	var bounds:=scroll.get_global_rect()
+	var p:=b.get_global_rect().get_center()
+	for n in 18:
+		if bounds.has_point(p): break
+		var e:=InputEventMouseButton.new()
+		e.position=bounds.get_center()
+		e.button_index=MOUSE_BUTTON_WHEEL_DOWN if p.y>bounds.end.y else MOUSE_BUTTON_WHEEL_UP
+		e.pressed=true
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await process_frame
+		p=b.get_global_rect().get_center()
+	require(bounds.has_point(p) and Rect2(0,0,450,800).has_point(p),"Unreachable "+id+" "+str(p))
+	touch(p,true)
+	touch(p,false)
+	taps+=1
+	await process_frame
+	await process_frame
+
+func service() -> void:
+	for i in 3000:
+		if ui.mode=="city":
+			shifts+=1
+			return
+		if ui.mode=="briefing":
+			if ui.line.index==1:
+				await tap("local")
+				await tap("accept")
+			else: await tap("service_b" if shifts%2 else "service_a")
+			continue
+		if ui.mode=="slip":
+			var evidence: String=ui.text.text
+			var till:=evidence.get_slice("#",1).get_slice(".",0)
+			var visit:=evidence.get_slice("#",2).get_slice(" ",0)
+			var opened:=int(evidence.get_slice("6:",1).left(2))
+			var cited:=int(evidence.get_slice("6:",2).left(2))
+			await tap("slip_"+str(1 if till==visit else (2 if cited<opened else 0)))
+			continue
+		require(ui.mode=="cook","Expected line")
+		var k: RefCounted=ui.kitchen
+		if ui.buttons.has("finish_activity"):
+			seats+=1
+			if k.served==k.total: perfect+=1
+			await tap("finish_activity")
+			continue
+		var acted:=false
+		for idx in k.orders.size():
+			var t: Dictionary=k.orders[idx]
+			var step: String=t.recipe.steps[t.step]
+			if t.ready>k.clock or k.busy(step): continue
+			if step=="Plate" and k.local.get("block","")=="river" and k.local.queue.front()!=t.id: continue
+			if t.id!=k.active:
+				if ui.buttons["ticket"+str(idx)].disabled: continue
+				await tap("ticket"+str(idx))
+			elif k.needs_clean(): await tap("Sanitize")
+			else: await tap(step)
+			acted=true
+			break
+		if not acted: await process_frame
+	require(false,"Stalled line")
+
+func run() -> void:
+	Input.emulate_mouse_from_touch=true
+	root.size=Vector2i(450,800)
+	root.content_scale_size=Vector2i(450,800)
+	root.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
+	ui=load("res://scenes/main.tscn").instantiate()
+	ui.save_path=path
+	ui.measure_run=false
+	root.add_child(ui)
+	for frame in 5: await process_frame
+	if OS.get_cmdline_user_args()==PackedStringArray(["new"]):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		await tap("new")
+		await tap("family")
+		await tap("cook")
+		await tap("Prep")
+		await tap("pause_line")
+		require(ui.mode=="paused_line" and ui.kitchen.orders[0].step==1,"Ticket not paused")
+		print("PASS: fresh game and first prep saved. Exit before Continue.")
+		quit()
+		return
+	await tap("continue")
+	require(ui.mode=="paused_line" and ui.kitchen.orders[0].step==1 and ui.c.s.wallet==28,"Cold save")
+	await tap("return_line")
+	await service()
+	# Voicemail retrieval does not spend a calendar slot.
+	for turn in 336:
+		if ui.c.can_finish(): break
+		var s: Dictionary=ui.c.s
+		if s.wallet>=100:
+			await tap("deposit")
+			await tap("deposit_100")
+			await tap("back")
+		if s.slot==1:
+			var block: String=s.districts[int(s.day/3.0)%s.districts.size()]
+			if block!=s.district:
+				await tap("bus")
+				await tap("bus_"+block)
+			await tap("cook")
+			await service()
+		elif ui.buttons.has("radio"):
+			await tap("radio")
+			await tap("clip_0")
+			await tap("clip_2")
+			await tap("air_"+str(ui.c.age()%2))
+		elif ui.buttons.has("partners"):
+			await tap("partners")
+			await tap("job_0")
+			await tap("job_1")
+			await tap("agree")
+		elif ui.buttons.has("callback"):
+			await tap("callback")
+			await tap("archive")
+		elif ui.buttons.has("call"):
+			await tap("call")
+			await tap("reply_"+str(s.day%2))
+		else: await tap("family" if s.slot==2 else "rest")
+		if ui.c.s.day%10==0 and ui.c.s.slot==0 and not ui.buttons.has("callback"): print("Day ",ui.c.s.day," shifts ",shifts)
+	require(ui.c.can_finish() and ui.c.s.bookings.size()==4,"College and districts")
+	print("At college day ",ui.c.s.day+1," fund ",ui.c.s.fund," shifts ",shifts," perfect seatings ",perfect,"/",seats)
+	var moves: Array=ui.c.s.moves.duplicate()
+	for key in ["college","photo_0","pack_0","pack_1","seal_box","route_0","route_2","postcard","goodbye_0"]: await tap(key)
+	require(ui.mode=="epilogue" and ui.c.s.timecard.is_empty(),"Arrival or automated clock")
+	await tap("roll_credits")
+	require(ui.mode=="credits" and ui.c.s.credits,"Credits")
+	await tap("endless")
+	await tap("plus")
+	require(ui.c.s.plus==1 and ui.c.s.moves==moves and ui.c.s.day==0,"NG+")
+	print("PASS: ",taps," automated GUI taps after restart through college, credits and NG+")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	quit()

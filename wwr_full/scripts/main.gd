@@ -50,6 +50,7 @@ var encounter_specs: Dictionary = {}
 var apartment_note := ""
 var save_path := Campaign.SLOT
 var autoplay := false
+var measure_run := true
 
 func _ready() -> void:
 	for line in FileAccess.get_file_as_string("res://content/encounters.txt").split("\n",false):
@@ -741,7 +742,7 @@ func _input(event: InputEvent) -> void:
 		run_idle=0.0
 
 func count_run(dt: float) -> void:
-	if autoplay or not run_focused or c.s.is_empty() or c.s.get("credits",false): return
+	if not measure_run or autoplay or not run_focused or c.s.is_empty() or c.s.get("credits",false): return
 	if mode in ["title","help","replace_save","timecard","paused_line","credits"]: return
 	var seconds:=clampf(dt,0.0,maxf(0.0,30.0-run_idle))
 	run_idle+=seconds

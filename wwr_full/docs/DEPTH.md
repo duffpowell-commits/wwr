@@ -24,3 +24,15 @@ From day 4, take the bus before Work shift and select Local booking after breakf
 Choose Octavia from the city list after the first day. Each age has one Kitchen Radio episode. Cut two clips in either order, choose the closing line and try to serve the resulting dish on a regular breakfast rail. A missed order stays in rotation. Room 204 can play the last recording. All five episodes and both clip orders are optional.
 
 Brittany has five meetings starting on days 3, 10, 21, 37 and 56, at most one per day. Keep two promises together. Her own remaining job changes the next meeting, her current role and the dorm card. Check Family calendar for her role. A buyer changes grocery offers, a runner preps ticket two at breakfast and a coach reveals tasting finishes. Her returns desk remembers how you split brunch. Neither spending money nor winning a fight is required. Run tests/check_partners.gd for the two tracks.
+
+## Input verification
+
+From wwr_full run the following with Godot 4.8 and isolated user data. Use the exact order. The second launch reads a paused first ticket saved by the first process. It uses touch events, wheel input for scrolling and fixed frames. It reads rail state to plan taps. It never calls gameplay buttons directly or writes campaign progress. Measurements are disabled for the automation. The separate playthrough.gd run covers every story via button signals.
+
+```sh
+godot --headless --script tests/check_two_thumbs.gd
+godot --headless --fixed-fps 10 --script tests/touch_route.gd -- new
+godot --headless --fixed-fps 10 --script tests/touch_route.gd -- continue
+```
+
+The working-parent route served 228 seatings over 78 shifts, saved $6,600 and reached the first college day on day 79. The controller takes the quickest paths through recurring family time and rest. The last two life stages still lean heavily on familiar nights. Even a perfect run says little about players discovering recipes or learning a fight.

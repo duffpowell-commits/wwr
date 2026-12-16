@@ -147,7 +147,7 @@ static func galley(id: String, color: Color, size: Vector3) -> Node3D:
 	var butter := Color("#ffdd8d")
 	var bright := Color("#ef7750")
 	var herbs := Color("#6ba27f")
-	if id=="kitchen_wall":
+	if id.begins_with("kitchen_wall"):
 		box(root,Vector3(0,1.8,.158),Vector3(11,.31,.04),Color("#467676"))
 		box(root,Vector3(0,3.5,.18),Vector3(11,.17,.06),Color("#7a5244"))
 		for side in [-1,1]:
