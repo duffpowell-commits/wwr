@@ -70,3 +70,6 @@ Rush extends a dodge. At $2,500 the Ninth Ward offers Sonny’s three harder car
 ## Streets
 
 Walk the block now connects all fourteen stories via twelve neighborhood venues plus four bus stops. Use the stick or the destination shortcuts; doors require physically reaching the marked mats. The city shortcuts remain for quick replay. Check check_doors, then check sign occlusion and station text on phone.
+
+### Phone interaction pass
+A 450×800 Chromium touch run exposed cropped feet behind the action panel. Reframe action, reset long menu scroll on view changes, shorten the cramped destination shortcut, and replace Leave with the result button when a shift or fight ends. New game now asks before replacing an existing save. Check via tests/check_touch.gd; this is not a physical phone result.

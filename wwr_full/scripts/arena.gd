@@ -383,7 +383,8 @@ func step(dt: float) -> void:
 
 func update_camera() -> void:
 	camera.position = actor.position + Vector3(0,5.8,8.0)
-	camera.look_at(actor.position+Vector3(0,.65,-2.2))
+	# Reserve the lower phone panel for actions; keep feet and nearby props visible.
+	camera.look_at(actor.position + (Vector3(0,-1.45,.5) if combat else Vector3(0,-.95,0)))
 
 func strike(kind: String) -> bool:
 	if not combat or ended: return false

@@ -199,6 +199,13 @@ func to_city() -> void:
 	arena.start_world(c.s.district,false,0,0,[],false)
 	render()
 
+func request_new_run() -> void:
+	if FileAccess.file_exists(save_path):
+		mode = "replace_save"
+		render()
+	else:
+		new_run()
+
 func new_run() -> void:
 	c.new_game(int(Time.get_unix_time_from_system()))
 	save()
@@ -536,7 +543,11 @@ func _process(dt: float) -> void:
 		update_gate = 0
 		update_live()
 		if (mode == "cook" and kitchen.finished) or (mode == "fight" and arena.ended):
-			if not buttons.has("finish_activity"): btn(rows,"finish_activity","See result",settlement)
+			if not buttons.has("finish_activity"):
+				var leave: Button = buttons.leave
+				leave.hide()
+				buttons.erase("leave")
+				btn(rows,"finish_activity","See result" if mode=="fight" else "Collect pay and see result",settlement)
 
 func action(kind: String) -> void:
 	arena.strike(kind)
@@ -820,7 +831,7 @@ func walk_controls() -> void:
 		directions.add_child(line)
 		for j in [i,i+1]:
 			var dest: Array = Street.BLOCKS[c.s.district][j]
-			btn(line,"door_"+str(j),dest[0],func(): arena.walk_to_site(dest[2]))
+			btn(line,"door_"+str(j),"Ninth Round" if dest[1]=="ninth" else dest[0],func(): arena.walk_to_site(dest[2]))
 	var actions := pair()
 	btn(actions,"enter","Enter",func():
 		var at := Street.near(c.s.district,arena.actor.position)
@@ -861,6 +872,7 @@ func render() -> void:
 		rows.remove_child(old)
 		old.queue_free()
 	buttons.clear()
+	rows.get_parent().scroll_vertical = 0
 	arena.walk_target = null
 	arena.move = Vector2.ZERO
 	work.text = ""
@@ -888,9 +900,14 @@ func render() -> void:
 			hud.text = "3i’d Fox Studios   •   LIFE SIM / STREET BRAWLER"
 			text.text = "The restaurant closes at ten. The bills don't."
 			work.text = notice
-			btn(rows,"new","New game",new_run)
+			btn(rows,"new","New game",request_new_run)
 			btn(rows,"continue","Continue",resume)
 			btn(rows,"help","How to play",func(): mode = "help"; render())
+		"replace_save":
+			stage_title.text = "Start over?"
+			text.text = "Starting a new game erases the saved calendar, college fund and story progress."
+			btn(rows,"cancel","Keep my save",func(): mode = "title"; render())
+			btn(rows,"replace","Erase this save and start over",new_run)
 		"help":
 			stage_title.text = "How to play"
 			text.text = "Pick one life activity per time slot. Work the shift for pay. Save for Octavia, take the bus when districts open, and follow the city’s stories. Fights improve moves, not money, and losing never costs rent or your job."
@@ -903,7 +920,7 @@ func render() -> void:
 			notice = ""
 			work.text = Campaign.EVENTS[c.day_key(0)%Campaign.EVENTS.size()]
 			var a := pair()
-			btn(a,"cook","Work shift" if c.s.slot == 1 else "No shift",func(): city_action("cook")).disabled = c.s.slot != 1
+			btn(a,"cook","Work shift" if c.s.slot == 1 else ("Shift next" if c.s.slot == 0 else "Off shift"),func(): city_action("cook")).disabled = c.s.slot != 1
 			btn(a,"quest_board","City stories",func(): mode = "quests"; render())
 			var b := pair()
 			btn(b,"fight","Street fight",func(): city_action("fight"))
