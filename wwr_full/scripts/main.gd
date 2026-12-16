@@ -572,7 +572,52 @@ func settlement() -> void:
 	save()
 	to_city()
 
+var run_idle := 0.0
+var run_focused := true
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventKey:
+		run_idle=0.0
+
+func count_run(dt: float) -> void:
+	if autoplay or not run_focused or c.s.is_empty() or c.s.get("credits",false): return
+	if mode in ["title","help","replace_save","timecard","paused_line","credits"]: return
+	var seconds:=clampf(dt,0.0,maxf(0.0,30.0-run_idle))
+	run_idle+=seconds
+	if seconds<=0: return
+	if not c.s.has("timecard"):
+		c.s.timecard={}
+		c.s.partial_clock=true
+	var key: String = c.s.district
+	c.s.timecard[key]=c.s.timecard.get(key,0.0)+seconds
+
+func elapsed_text(seconds: float) -> String:
+	var n:=int(seconds)
+	return "%d:%02d:%02d" % [int(n/3600),int(n/60)%60,n%60]
+
+func show_timecard() -> void:
+	stage_title.text="Family calendar"
+	var card: Dictionary=c.s.get("timecard",{})
+	var seconds: float=card.values().reduce(func(a,b): return a+b,0.0)
+	hud.text=("Partial run" if c.s.get("partial_clock",false) else "Time to college" if c.s.credits else "Active play")+"   /   "+elapsed_text(seconds)
+	var places:=PackedStringArray()
+	for key in Campaign.DISTRICT_NAMES:
+		places.append("%s   %s" % [Campaign.DISTRICT_NAMES[key],elapsed_text(card.get(key,0.0))])
+	text.text="\n".join(places)
+	var done:=0
+	for story in c.quests:
+		if c.quest_done(story.id): done+=1
+	work.text="Day %d   /   %d stories   /   %d walks\nSaved here only. Pauses after 30s idle and stops at credits." % [c.s.day+1,done,c.s.get("album",{}).size()]
+	btn(rows,"back","Back",func(): mode=clock_origin; render())
+
+var clock_origin := "city"
+func open_timecard() -> void:
+	clock_origin=mode
+	mode="timecard"
+	render()
+
 func _process(dt: float) -> void:
+	count_run(dt)
 	if not is_instance_valid(work) or autoplay: return
 	if mode in ["city","fight","walk","apartment"]:
 		var key := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
@@ -953,6 +998,7 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"timecard": show_timecard()
 		"aisles": aisle_controls()
 		"shelf": look_at_shelf()
 		"till": till_controls()
@@ -1027,6 +1073,7 @@ func render() -> void:
 			var roam := pair()
 			btn(roam,"walk","Walk the block",visit_block)
 			btn(roam,"title","Save and title",func(): city_action("title"))
+			btn(rows,"timecard","Family calendar · active time",open_timecard)
 		"apartment":
 			stage_title.text = "Apartment"
 			hud.text = c.home_episode().title
@@ -1184,6 +1231,7 @@ func render() -> void:
 			hud.text = "OCTAVIA’S FIRST DAY OF COLLEGE"
 			text.text = c.s.note
 			work.text = "Wash, Rinse, Regret\n3i’d Fox Studios\nCreative direction: Duff Powell"
+			btn(rows,"timecard","View time to college",open_timecard)
 			btn(rows,"endless","Keep playing",to_city)
 			btn(rows,"plus","New Game+",func(): city_action("plus"))
 
@@ -1349,6 +1397,10 @@ func pause_line() -> void:
 	render()
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]: run_focused=false
+	if what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_WM_WINDOW_FOCUS_IN]:
+		run_focused=true
+		run_idle=0.0
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and mode=="cook" and is_instance_valid(rows):
 		pause_line()
 

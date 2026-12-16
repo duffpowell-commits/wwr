@@ -25,7 +25,7 @@ func _init() -> void:
 			current.stages.append({"title":a[0],"objective":a[1],"dialogue":a[2],"a":a[3],"b":a[4],"after_a":a[5],"after_b":a[6]})
 
 func new_game(seed: int, moves: Array = [], plus := 0) -> void:
-	s = {"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"home_episodes":{},"home_tasks":{},"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
+	s = {"timecard":{},"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"daycare":{"notice":false,"contact":false,"admission":""},"home_episodes":{},"home_tasks":{},"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
 
 func day_key(salt: int) -> int:
 	return int((int(s.seed) % 65521 + int(s.day)*3571 + salt*991) * 16933) % 65521

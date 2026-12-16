@@ -94,3 +94,6 @@ Twenty two-stop outings, one per district and life stage. Follow each clue to a 
 
 ### Walk the offers
 Coupon Wars uses physical aisles with stick or destination buttons. Pick from each shelf, inspect the till, and choose whether to pay. An incomplete basket, missing offer or unaffordable total cannot settle. Continue restores your chosen matching policy, shelf position and basket; quick grocery runs still support the original receipt/reprice workflow. Test check_aisle and playthrough.
+
+### Measure an actual first run
+Use Family Calendar from the city menu or the credits card. This is local save data only: no tracking service, timestamps, identifiers, or uploads. Godot frame delta accrues to the current district until 30 seconds after the last interaction; pauses, title, help, calendar, unfocused windows, automated controllers and post-credits play do not count. Normal saves include totals. A pre-existing save reading as partial cannot prove a full run. New Game+ starts fresh. Compare player notes and the card; do not treat it as exact wall time or proof that the game has reached the target.
