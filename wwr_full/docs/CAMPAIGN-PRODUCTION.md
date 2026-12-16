@@ -88,3 +88,6 @@ Three onboarding days lead into regular three-seating shifts. Lunch and dinner h
 
 ### Touch rail
 The private touch run showed a missing glyph and the cook clipped on Prep. Use a simple ASCII marker on both selected ticket and ticket text. Reframe all stations and use batched swappable props for the distinct stations, dishes and wall. Check check_galley and confirm pace and readability on device.
+
+### Walks with Octavia
+Twenty two-stop outings, one per district and life stage. Follow each clue to a physical doorstep; mistakes cost no time. A cold return remembers the second clue. Finish to spend a single non-shift slot and pin a unique caption in the college fund scrapbook. Exit early without pay or penalties. Read check_outings. More kitchen special glyphs swapped after Web touch validation.

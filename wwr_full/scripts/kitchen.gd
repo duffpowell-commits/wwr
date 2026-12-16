@@ -200,7 +200,7 @@ func use(station: String) -> bool:
 			active = -1 if orders.is_empty() else orders[0].id
 			message = t.recipe.name + " served."
 			if next_order == total and orders.is_empty(): finished = true
-		else: message = t.recipe.name + " → " + t.recipe.steps[t.step]
+		else: message = t.recipe.name + " > " + t.recipe.steps[t.step]
 		return true
 	return false
 

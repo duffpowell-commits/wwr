@@ -1,5 +1,6 @@
 extends Node
 
+const Outings = preload("res://scripts/outings.gd")
 const Street = preload("res://scripts/street.gd")
 const Evenings = preload("res://scripts/evenings.gd")
 const Inspection = preload("res://scripts/inspection.gd")
@@ -160,7 +161,7 @@ func late_card() -> void:
 	text.text = "‘Hope you saved room for overtime.’ Extra rounds, no calendar cost or cash prizes."
 	hud.text = "NINTH ROUND · Win a card to mark it"
 	for i in range(CARDS.size()):
-		var stamp := "✓ " if i in c.s.get("cards_won",[]) else ""
+		var stamp := "+ " if i in c.s.get("cards_won",[]) else ""
 		btn(rows,"bout_"+str(i),stamp+CARDS[i][0],func():
 			challenge = i
 			var card: Array = CARDS[i]
@@ -179,7 +180,7 @@ func plan_college() -> void:
 	for item in FUTURE:
 		var cost: int = FUTURE[item][1]
 		var active: bool = item in proposed
-		btn(rows,"plan_"+item,"%s%s · $%d" % ["✓ " if active else "",FUTURE[item][0],cost],func():
+		btn(rows,"plan_"+item,"%s%s · $%d" % ["+ " if active else "",FUTURE[item][0],cost],func():
 			if active: proposed.erase(item)
 			elif cost <= left and proposed.size()<3: proposed.append(item)
 			render()).disabled = not active and (cost > left or proposed.size()>=3)
@@ -214,6 +215,9 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if c.s.has("outing") and c.s.outing.block==c.s.district and c.s.outing.age==c.age() and Outings.available(c.s,c.age()):
+			visit_block()
+			return
 		if c.s.get("sale",{}).get("active",false):
 			for q in c.quests:
 				if q.id=="garage_sale" and c.quest_available(q) and c.s.progress.get(q.id,0)==0:
@@ -610,7 +614,7 @@ func update_live() -> void:
 		var lines: PackedStringArray = []
 		for t in kitchen.orders:
 			var step: String = t.recipe.steps[t.step]
-			if t.ready > kitchen.clock: step = "%.1fs → %s" % [t.ready-kitchen.clock,step]
+			if t.ready > kitchen.clock: step = "%.1fs > %s" % [t.ready-kitchen.clock,step]
 			var time := maxi(0,ceili(t.deadline-kitchen.clock))
 			var marker := "> " if t.id == kitchen.active else "   "
 			lines.append("%s%d  %s · %s · %ds" % [marker,int(t.id)+1,t.recipe.name,step,time])
@@ -807,7 +811,7 @@ func case_controls() -> void:
 		text.text = "Move or tap a station, then inspect it." if casework.at == -1 else entry.notes[casework.at]
 		var stations := pair()
 		for i in range(3):
-			btn(stations,"find_"+str(i),("✓ " if i in casework.read else "")+entry.sites[i],func(): arena.walk_to_site(entry.points[i]))
+			btn(stations,"find_"+str(i),("+ " if i in casework.read else "")+entry.sites[i],func(): arena.walk_to_site(entry.points[i]))
 		var hand := pair()
 		stick = Stick.new()
 		hand.add_child(stick)
@@ -854,10 +858,16 @@ func nearby_door() -> void:
 	var at := Street.near(c.s.district,arena.actor.position)
 	buttons.enter.disabled = at < 0
 	buttons.enter.text = "Enter" if at<0 else "Open · "+Street.BLOCKS[c.s.district][at][0]
+	if c.s.has("outing"): buttons.enter.text = "Check here" if at<0 else "Check · "+Street.BLOCKS[c.s.district][at][0]
 
 func walk_controls() -> void:
 	stage_title.text = Campaign.DISTRICT_NAMES[c.s.district]
 	text.text = "Move with the stick, or tap a destination to walk. Open it when you reach the mat."
+	if c.s.has("outing"):
+		var p: Dictionary = c.s.outing
+		hud.text = "OUTING   /   Stop %d of 2   /   One slot to finish" % (p.step+1)
+		text.text = Outings.TRAILS[p.block][p.age][2*p.step+1]
+		work.text = "Walk to the matching place and check the mat."
 	var hand := pair()
 	stick = Stick.new()
 	hand.add_child(stick)
@@ -875,9 +885,21 @@ func walk_controls() -> void:
 	btn(actions,"enter","Enter",func():
 		var at := Street.near(c.s.district,arena.actor.position)
 		if at < 0: return
+		if c.s.has("outing"):
+			if not Outings.stop(c,at):
+				work.text = "Not here. Try another mat. No time lost."
+				return
+			save()
+			if c.s.has("outing"): render()
+			else: to_city()
+			return
 		mode = "bus" if at==3 else "venue"
 		render())
-	btn(actions,"back","City menu",to_city)
+	btn(actions,"back","End walk" if c.s.has("outing") else "City menu",func():
+		if c.s.has("outing"):
+			c.s.erase("outing")
+			save()
+		to_city())
 	nearby_door()
 
 func venue_controls() -> void:
@@ -900,7 +922,7 @@ func venue_controls() -> void:
 	for q in c.quests:
 		if q.id not in place[3]: continue
 		if c.quest_done(q.id):
-			work.text += "✓ "+q.title+"  "
+			work.text += "+ "+q.title+"  "
 		else:
 			btn(rows,"place_"+q.id,q.title+" · "+c.quest_stage(q).title,func(): quest=q; mode="story"; render()).disabled = not c.quest_available(q)
 	btn(rows,"outside","Step outside",func(): mode="walk"; render())
@@ -932,7 +954,7 @@ func render() -> void:
 		"trip_map":
 			stage_title.text = "River route card"
 			hud.text = "Every road goes both ways"
-			text.text = "Dispatch → Fish sheds → Red steps → Ferry gate\nDispatch → Clinic → Pier 6 → Ferry gate\nShortcuts: Fish sheds ↔ Clinic, Red steps ↔ Pier 6."
+			text.text = "Dispatch > Fish sheds > Red steps > Ferry gate\nDispatch > Clinic > Pier 6 > Ferry gate\nShortcuts: Fish sheds <> Clinic, Red steps <> Pier 6."
 			work.text = "Roadwork: one extra minute on roads into or out of the fish sheds." if c.s.trip.option == 1 else "All roads open."
 			btn(rows,"return_route","Return to route",func(): mode="dispatch";render())
 		"inquiry","case_book","theory": case_controls()
@@ -969,6 +991,8 @@ func render() -> void:
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
 			btn(d,"family","Family time",func(): city_action("family"))
+			if Outings.available(c.s,c.age()):
+				btn(rows,"outing","Take Octavia for a walk",func(): Outings.begin(c.s,c.age()); save(); visit_block())
 			if Evenings.ready(c.s):
 				btn(rows,"date","An evening with Madison",func(): mode="evening"; render())
 			if c.s.district == "home" and c.can_start_home_episode():
@@ -1018,6 +1042,14 @@ func render() -> void:
 			for key: String in Campaign.DISTRICT_NAMES:
 				btn(rows,"bus_"+key,Campaign.DISTRICT_NAMES[key],func(): c.bus(key); save(); to_city()).disabled = key not in c.s.districts
 			btn(rows,"back","Back",to_city)
+		"album":
+			stage_title.text = "Our walks"
+			hud.text = "%d keepsakes   /   Select a place to remember" % c.s.album.size()
+			for name_key in c.s.album:
+				var parts: PackedStringArray = name_key.split(":")
+				var label: String = Campaign.AGES[int(parts[1])]+" · "+Campaign.DISTRICT_NAMES[parts[0]]
+				btn(rows,"memory_"+name_key,label,func(): text.text=c.s.album[name_key])
+			btn(rows,"back","Back to the fridge",func(): mode="bank"; render())
 		"bank":
 			stage_title.text = "Octavia’s college fund"
 			hud.text = "Wallet %s  •  Saved %s   |   Fridge photos %d/5" % [market.dollars(c.available_cents()),market.dollars(c.saved_cents()),c.s.photos.size()]
@@ -1026,6 +1058,8 @@ func render() -> void:
 			text.text = "No photos yet. Start at $100." if captions.is_empty() else "\n".join(captions)
 			var b := pair()
 			for a in [10,50,100]: btn(b,"deposit_"+str(a),"+$%d" % a,func(): c.deposit(a); save(); render()).disabled = c.s.wallet < a
+			if not c.s.get("album",{}).is_empty():
+				btn(rows,"album","Read the walking scrapbook",func(): mode="album"; render())
 			btn(rows,"all","Deposit all",func(): c.deposit_cents(c.available_cents()); save(); render()).disabled = c.available_cents() <= 0
 			btn(rows,"back","Back",to_city)
 		"market":
@@ -1037,7 +1071,7 @@ func render() -> void:
 				var pos := pair()
 				for j in range(i,i+2):
 					var item: Dictionary = market.products[j]
-					var ticked := "✓ " if j in market.basket else ""
+					var ticked := "+ " if j in market.basket else ""
 					var label := "%s%s %s" % [ticked,item.name,market.dollars(item.cents)]
 					if item.saving > 0: label += " (offer)"
 					btn(pos,"grocery_"+str(j),label,func(): market.toggle(j); render())
@@ -1176,7 +1210,7 @@ func departure_controls() -> void:
 			text.text = "Only two things fit beside the picture. Tap again to unpack."
 			for i in range(Evenings.BOX.size()):
 				var packed: bool = trip.packed.has(i)
-				btn(rows,"pack_"+str(i),("✓ " if packed else "")+Evenings.BOX[i],func():
+				btn(rows,"pack_"+str(i),("+ " if packed else "")+Evenings.BOX[i],func():
 					if packed: trip.packed.erase(i)
 					elif trip.packed.size() < 2: trip.packed.append(i)
 					save()
