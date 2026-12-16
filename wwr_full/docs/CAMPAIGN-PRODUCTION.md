@@ -118,3 +118,6 @@ A day job offer changes the opening roster. Give Nell a morning-only place or co
 
 ## Story staging
 Every quest stage now frames a data-selected guest with Duff instead of showing his idle portrait alone. A brief gesture and delayed listener response leave choices available immediately. Individual actor, backdrop and window slots can be replaced in art/. Distinct silhouettes for Brittany, Madison and Sonny are still placeholder block art, not finished portraits. Head and waist framing are checked against the portrait phone controls.
+
+## Phone story journal
+City stories → Story journal lists all fourteen arcs with actual completion and Ready/Later/Done. Pages recall the prior decision and explain the next gate without exposing future choices. The same gate checks both the board and journal. A ready story links directly by bus at no time cost. The college button rises to the top on eligibility rather than hiding behind the long activity list.

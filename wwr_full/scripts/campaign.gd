@@ -192,19 +192,23 @@ func fight_result(won: bool, hits: int) -> void:
 	if s.xp >= 180 and not "rush" in s.moves: s.moves.append("rush")
 	s.note = "Round won. Experience and moves, not grocery money."
 
+func story_gate(q: Dictionary) -> String:
+	var step:=int(s.progress.get(q.id,0))
+	if step>=q.stages.size(): return "Finished. Your last choice is recorded above."
+	if q.district not in s.districts:
+		return "Save $%s in the college fund to open this bus route." % {"market":"100","river":"500","uptown":"1,000"}.get(q.district,"0")
+	if q.id=="rival" and step>=2 and not quest_done("grandmas_recipe"):
+		return "Finish Grandma’s Recipe in Riverside before the cook-off."
+	if q.id in ["gentrified","landlord"] and s.fund<500: return "Save $500 before taking on the block."
+	if q.id=="league" and step==2 and age()==0: return "Birthday bout: come back on day %d." % (DAYS[1]+1)
+	if quest_stage(q).objective=="family" and s.slot==1: return "This is family time. Come back after your shift."
+	if q.id in ["big_idea","debt"] and not s.credits and step in [1,2]:
+		var opens:=int(s.monthly.get(q.id,0))+3
+		if s.day<opens: return "Next visit on day %d." % (opens+1)
+	return ""
+
 func quest_available(q: Dictionary) -> bool:
-	if q.district != s.district or int(s.progress.get(q.id,0)) >= q.stages.size(): return false
-	if q.id == "rival" and int(s.progress.get(q.id,0)) >= 2 and not quest_done("grandmas_recipe"): return false
-	if q.id in ["gentrified","landlord"] and s.fund < 500: return false
-	if q.id == "league" and int(s.progress.get(q.id,0)) == 2 and age() == 0:
-		return false
-	var stage := quest_stage(q)
-	if stage.objective == "family" and s.slot == 1: return false
-	if q.id in ["big_idea","debt"] and not s.credits:
-		var step := int(s.progress.get(q.id,0))
-		if step in [1,2] and s.day < int(s.monthly.get(q.id,0)) + 3:
-			return false
-	return true
+	return q.district==s.district and story_gate(q).is_empty()
 
 func quest_done(id: String) -> bool:
 	for q in quests:

@@ -1095,6 +1095,7 @@ func render() -> void:
 		"late_card": late_card()
 		"monitor": monitor_card()
 		"pickup": pickup_card()
+		"journal","story_page": notebook()
 		"rota": roster_card()
 		"brunch","meeting": brittany_card()
 		"landing": landing_card()
@@ -1134,6 +1135,7 @@ func render() -> void:
 			text.text = c.s.note if notice.is_empty() else c.s.note+"\n"+notice
 			notice = ""
 			work.text = Campaign.EVENTS[c.day_key(0)%Campaign.EVENTS.size()]
+			if c.can_finish(): btn(rows,"college","Octavia’s first day of college",func(): city_action("college"))
 			var a := pair()
 			btn(a,"cook","Work shift" if c.s.slot == 1 else ("Shift next" if c.s.slot == 0 else "Off shift"),func(): city_action("cook")).disabled = c.s.slot != 1
 			btn(a,"quest_board","City stories",func(): mode = "quests"; render())
@@ -1161,7 +1163,6 @@ func render() -> void:
 				btn(rows,"late_card","Sonny’s late card",func(): mode="late_card";render())
 			if c.s.fund>=5000 and c.s.slot!=1 and not c.s.has("future") and not c.s.credits:
 				btn(rows,"plan_college","Plan the first week",func(): proposed.clear(); mode="planning";render())
-			if c.can_finish(): btn(rows,"college","Octavia’s first day of college",func(): city_action("college"))
 			if c.s.credits: btn(rows,"plus","New Game+",func(): city_action("plus"))
 			var roam := pair()
 			btn(roam,"walk","Walk the block",visit_block)
@@ -1249,7 +1250,8 @@ func render() -> void:
 				btn(rows,q.id,q.title+"  %d/%d" % [int(c.s.progress.get(q.id,0))+1,q.stages.size()],func(): quest=q; mode="story"; render())
 			if c.s.district == "river" and c.s.progress.get("debt",0) in [1,2] and not buttons.has("debt"):
 				work.text = "Next collector: day %d. No new fees." % (c.s.monthly.get("debt",0)+4)
-			elif buttons.is_empty(): work.text = "No new stories at this stop right now. Try another district or the college fund."
+			elif buttons.is_empty(): work.text = "No new stories here. Check the journal for the next step."
+			btn(rows,"journal","Story journal · all districts",func(): mode="journal"; render())
 			btn(rows,"back","Back",to_city)
 		"story":
 			arena.stage_story(quest.id,c.s.progress.get(quest.id,0))
@@ -1941,3 +1943,34 @@ func post_schedule() -> void:
 	c.s.erase("rota")
 	save()
 	to_city()
+
+func notebook() -> void:
+	if mode=="journal":
+		stage_title.text="Story journal"
+		hud.text="Day %d · %s · $%d in the jar" % [c.s.day+1,Campaign.SLOTS[c.s.slot],c.s.fund]
+		text.text="Choose a lead. You can check bus routes and openings without spending a slot."
+		work.text="College: day %d and $1,000 in the jar. City stories stay open after credits." % (Campaign.DAYS.back()+1)
+		btn(rows,"back","Back to the city",to_city)
+		for q in c.quests:
+			var status: String="Done" if c.quest_done(q.id) else ("Ready" if c.story_gate(q).is_empty() else "Later")
+			btn(rows,"log_"+q.id,"%s · %s · %d/%d" % [q.title,status,c.s.progress.get(q.id,0),q.stages.size()],func(): quest=q; mode="story_page"; render())
+		return
+	var block: String=Campaign.DISTRICT_NAMES[quest.district]
+	var step:=int(c.s.progress.get(quest.id,0))
+	stage_title.text=quest.title
+	hud.text="%s · %d/%d complete" % [block,step,quest.stages.size()]
+	if step>0:
+		var prior: Dictionary=quest.stages[step-1]
+		text.text="Last time: "+(prior.after_a if c.s.choices.get(quest.id+":"+str(step-1),0)==0 else prior.after_b)
+	var reason:=c.story_gate(quest)
+	if not c.quest_done(quest.id):
+		var stage:=c.quest_stage(quest)
+		text.text+=("\n" if step>0 else "")+"Next: "+stage.title+" · "+stage.objective.capitalize()
+	work.text=reason if reason!="" else ("You’re here." if quest.district==c.s.district else "The bus won’t cost you a slot.")
+	btn(rows,"follow","Open story" if quest.district==c.s.district else "Ride to "+block,func():
+		if not c.story_gate(quest).is_empty() or not c.bus(quest.district): return
+		save()
+		mode="story"
+		render()).disabled=not reason.is_empty()
+	btn(rows,"list","All stories",func(): mode="journal"; render())
+	btn(rows,"back","City menu",to_city)
