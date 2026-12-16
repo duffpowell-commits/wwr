@@ -2,7 +2,7 @@
 
 Scope: `duffpowell-commits/wwr`, `art/wrr-hooks-pilot`, descended from art-only `2a080d95f9ae10effc577ce94622713fdc5c93ae`. This is not the bake-off or a delivery decision. Do not open the opposing branch or PR. The art source, build workflow, signing, shell Git hooks, release and scheduled jobs are unchanged.
 
-Read [Codex hooks](https://learn.chatgpt.com/docs/hooks). Open Codex on a checkout of this pilot branch at repo root. In a hook-capable CLI, review the three incoming hook definitions and their Python source via `/hooks`; enable only this checkout's pilot. If prompted, accept only the local project trust needed to load reviewed code; no bypass flag. If mobile UI doesn't expose the trust screen, use a connected Codex CLI; do not assume the hook runs. After reviewing, start a new session (or resume) and verify your branch and SHA. The launcher must have Python 3.9+, Git, and official Godot 4.8 stable with Web export templates installed; nothing is downloaded or installed by the hooks.
+Read [Codex hooks](https://learn.chatgpt.com/docs/hooks). Open Codex on a checkout of this pilot branch at repo root. In a hook-capable CLI, review the three incoming hook definitions and their Python source via `/hooks`; enable only this checkout's pilot. If prompted, accept only the local project trust needed to load reviewed code; no bypass flag. These repo-local command hooks are for local Codex sessions only; connecting a computer to managed cloud orchestration does not enable them. See [cloud orchestration](https://learn.chatgpt.com/docs/hooks#hooks-with-cloud-orchestration). After reviewing, start a new session (or resume) and verify your branch and SHA. The launcher must have Python 3.9+, Git, and official Godot 4.8 stable with Web export templates installed; nothing is downloaded or installed by the hooks.
 
 Run the exact command by itself from the repo root:
 ```sh
@@ -12,7 +12,9 @@ Other commands, prefixed/chained exports and failed exports do not count. Workin
 
 SessionStart refuses an unproven checkout and reports the exact branch/head and handoff. Stop is advisory only and never loops; it reports unmet artifact/manifest/license gates, and always separates durable backup/receipt, independent review and physical Galaxy checks. No automatic release, permissions, sign-in, host, or scheduling.
 
-Phone handoff: “In Codex open the WRR hooks pilot, review and trust its three hooks, then export the exact checked Web ZIP. Report SHA and local spool status. If the owner-only authorized destination is unavailable leave it local and say not backed up. Keep the art-only preview isolated. Don't sign, publish or merge.”
+## Phone and managed cloud handoff (no hooks)
+
+Do not wait for hook trust or a desktop. In the private art checkout, verify the branch and clean source commit, run the project's normal local Web export with Godot 4.8, and hash the ZIP. Test the changed scene with normal touch controls. Before ending the session, commit a small set of matched gameplay captures and an evidence note to the private art branch. Record the source commit, ZIP bytes and SHA-256, asset sources/licenses, what was tested, and what still needs independent or physical-phone review. Reopen the pushed evidence and verify it. Treat the ZIP as undelivered until an authorized private artifact destination has been checked from the recipient's side; record verified backup and playable access separately. Never merge, publish, sign, or change permissions in this handoff.
 
 ## Pilot checks
 
