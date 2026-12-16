@@ -139,6 +139,14 @@ func run() -> void:
 			if not press(q.id): break
 			var objective: String = ui.c.quest_stage(q).objective
 			press("a" if k%2 == 0 else "b")
+			if ui.mode == "dispatch":
+				press("map")
+				press("return_route")
+				var paths := [[[1,3],[5]],[[2,4],[5,3]],[[1],[3,5],[4]]]
+				for path in paths[k]:
+					for d in path: press("drive_"+str(d))
+					press("trip_drop")
+				press("trip_finish")
 			if ui.mode == "inquiry":
 				for site in [2,0,1]:
 					press("find_"+str(site))

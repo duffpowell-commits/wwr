@@ -32,3 +32,9 @@ Do not make these numbers hard time locks, repeated busywork or quotas. Prototyp
 Three distinct locations (lunch counter, bakery, Ninth Round). Move by stick or tap a station to walk, read three pieces of evidence per kitchen, and infer what the slips and times prove. A mistaken inference gives a reason without consuming money or time. The initial report uses one errand slot. The later two confrontations remain brawls and leave household time alone. Continue restores the last examined station, collected evidence and chosen approach. Leaving voluntarily keeps clues without trapping the save inside the investigation.
 
 Run tests/check_inspection.gd and tests/playthrough.gd. Review touch controls on a phone. Neutral props are replaceable case_<station> slots. No claim of chapter length. Next: household receipts and Riverside.
+
+## Market receipts and Riverside dispatch
+
+The fridge now compares this week's checkouts with last week's, including spending, trips and discounts. The last three-category basket can be repriced without paying or using a slot. Current and prior week totals use cents and the same calendar as bills.
+
+Gig Night adds a six-stop route card. Three authored runs cover meal delivery, a fare that starts a separate brawl and a soup run carrying a marked college tip. Detours can cost a punctuality bonus but never the base fare. No real waiting. A parked route survives and an active one cold-loads at the same stop. Tests: check_routes, check_dispatch_scene and the full playthrough. More Riverside production needed: Grandma's scavenger trail and recurring debt collector situations. No new Android or duration claim.

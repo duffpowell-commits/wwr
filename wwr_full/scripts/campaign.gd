@@ -158,7 +158,10 @@ func buy_groceries(cents: int, shelf: int, items: Array, story: bool) -> bool:
 	var remaining := available_cents()-cents
 	s.wallet = floori(remaining/100.0)
 	s.wallet_change = posmod(remaining,100)
+	if not s.has("receipts"): s.receipts = [] if s.last_receipt.is_empty() else [s.last_receipt.duplicate(true)]
 	s.last_receipt = {"day":s.day,"total":cents,"savings":shelf-cents,"items":items.duplicate()}
+	s.receipts.append(s.last_receipt.duplicate(true))
+	while s.receipts[0].day < (int(s.day/7)-1)*7: s.receipts.pop_front()
 	if not story:
 		s.relation += 1
 		s.note = "Madison puts away the groceries. The receipt goes on the fridge."

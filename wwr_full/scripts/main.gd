@@ -1,6 +1,7 @@
 extends Node
 
 const Inspection = preload("res://scripts/inspection.gd")
+const Dispatch = preload("res://scripts/dispatch.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const Drill = preload("res://scripts/sonny_drill.gd")
 const HomeLife = preload("res://scripts/home_life.gd")
@@ -151,6 +152,12 @@ func new_run() -> void:
 
 func resume() -> void:
 	if c.load_game(save_path):
+		if c.s.get("trip",{}).get("active",false):
+			for q in c.quests:
+				if q.id == "gig_night" and c.quest_available(q):
+					quest = q
+					start_delivery()
+					return
 		if c.s.get("casework",{}).get("active",false):
 			for q in c.quests:
 				if q.id == "inspector" and c.quest_available(q):
@@ -235,6 +242,9 @@ func checkout() -> void:
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if quest.id == "gig_night":
+		start_delivery()
+		return
 	if quest.id == "inspector":
 		begin_case()
 		return
@@ -433,6 +443,86 @@ func apartment_decide(option: int) -> void:
 	save()
 	to_city()
 
+func start_delivery() -> void:
+	var index := int(c.s.progress.get("gig_night",0))
+	if c.s.get("trip",{}).get("index",-1) != index:
+		c.s.trip = Dispatch.start(index,choice)
+	c.s.trip.active = true
+	choice = c.s.trip.option
+	mode = "dispatch"
+	save()
+	render()
+
+func delivery_controls() -> void:
+	var trip: Dictionary = c.s.trip
+	var info: Dictionary = Dispatch.TRIPS[trip.index]
+	var routed := Dispatch.finished(trip)
+	stage_title.text = "Riverside · "+Dispatch.NAMES[trip.at]
+	hud.text = "%d min · %s" % [trip.minutes,("Curbside pickup" if trip.index == 1 else "$5 extra by %d min" % info.limit)]
+	text.text = trip.log
+	if routed:
+		work.text = "Drop the fare, then settle his complaint outside." if trip.index == 1 else "Route complete · Extra tip $%d" % Dispatch.bonus(trip)
+		btn(rows,"trip_finish","Meet the fare outside" if trip.index == 1 else "Collect delivery pay",finish_trip)
+	else:
+		work.text = info.tasks[trip.step]+" at "+Dispatch.NAMES[info.stops[trip.step]]+" · "+str(trip.step+1)+"/"+str(info.stops.size())
+		if trip.at == info.stops[trip.step]:
+			btn(rows,"trip_drop",info.tasks[trip.step],func(): Dispatch.close_stop(trip); save(); render())
+		for d in Dispatch.LINKS[trip.at]:
+			btn(rows,"drive_"+str(d),"%s · %d min" % [Dispatch.NAMES[d],Dispatch.cost(trip,d)],func(): Dispatch.travel(trip,d); save(); render())
+	btn(rows,"map","Read the route card",func(): mode="trip_map"; render())
+	btn(rows,"park","Park here · keep route",func(): trip.active=false; save(); to_city())
+
+func finish_trip() -> void:
+	var trip: Dictionary = c.s.trip
+	if not trip.active or not Dispatch.finished(trip): return
+	trip.active = false
+	if trip.index == 1:
+		save()
+		open_fight(true)
+		return
+	if not c.resolve_quest(quest,trip.option,"errand",true): return
+	var result: String = c.s.note
+	var extra := Dispatch.bonus(trip)
+	c.s.wallet += extra
+	if trip.index == 2:
+		c.s.wallet += 5 # The marked singles are separate from route pay.
+		c.deposit(5)
+		result += "\n"+c.s.note
+	c.s.note = result+"\nRoute bonus $%d." % extra
+	save()
+	to_city()
+
+func grocery_ledger() -> void:
+	stage_title.text = "The fridge · receipts"
+	var ledger: Array = c.s.get("receipts",[] if c.s.last_receipt.is_empty() else [c.s.last_receipt])
+	var week := int(c.s.day/7)
+	var totals := [0,0]
+	var visits := [0,0]
+	var discounts := [0,0]
+	for receipt in ledger:
+		var period := week-int(receipt.day/7)
+		if period in [0,1]:
+			visits[period] += 1
+			totals[period] += receipt.total
+			discounts[period] += receipt.savings
+	hud.text = "Week %d · Grocery spending" % (week+1)
+	text.text = "This week: %s / trips: %d · saved %s\nLast week: %s / trips: %d · saved %s" % [market.dollars(totals[0]),visits[0],market.dollars(discounts[0]),market.dollars(totals[1]),visits[1],market.dollars(discounts[1])]
+	if not ledger.is_empty():
+		var recent: Dictionary = ledger.back()
+		work.text = "Day %d · %s · %s" % [recent.day+1,", ".join(recent.items),market.dollars(recent.total)]
+		btn(rows,"refill","Reprice last basket",func():
+			market.basket.clear()
+			for name_tag in recent.items:
+				for n in range(market.products.size()):
+					if market.products[n].name == name_tag: market.toggle(n)
+			mode="market"
+			render()
+			var delta := market.total()-int(recent.total)
+			work.text = "Same basket: %s %s. No charge until checkout." % [market.dollars(absi(delta)),("more" if delta > 0 else "less") if delta else "difference"])
+	else:
+		work.text = "No receipts yet. Come back after checkout."
+	btn(rows,"back","Back to the aisle",func(): mode="market"; render())
+
 func begin_case() -> void:
 	Inspection.begin(c.s,choice)
 	var info := Inspection.current(c.s)
@@ -528,6 +618,14 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"dispatch": delivery_controls()
+		"receipts": grocery_ledger()
+		"trip_map":
+			stage_title.text = "River route card"
+			hud.text = "Every road goes both ways"
+			text.text = "Dispatch → Fish sheds → Red steps → Ferry gate\nDispatch → Clinic → Pier 6 → Ferry gate\nShortcuts: Fish sheds ↔ Clinic, Red steps ↔ Pier 6."
+			work.text = "Roadwork: one extra minute on roads into or out of the fish sheds." if c.s.trip.option == 1 else "All roads open."
+			btn(rows,"return_route","Return to route",func(): mode="dispatch";render())
 		"inquiry","case_book","theory": case_controls()
 		"title":
 			stage_title.text = "Wash, Rinse, Regret"
@@ -629,6 +727,7 @@ func render() -> void:
 					if item.saving > 0: label += " (offer)"
 					btn(pos,"grocery_"+str(j),label,func(): market.toggle(j); render())
 			btn(rows,"checkout","Checkout",checkout).disabled = not market.valid()
+			btn(rows,"receipts","Compare grocery receipts",func(): mode="receipts"; render())
 			btn(rows,"back","Leave basket",to_city)
 		"quests":
 			stage_title.text = "City stories"
