@@ -36,3 +36,7 @@ godot --headless --fixed-fps 10 --script tests/touch_route.gd -- continue
 ```
 
 The working-parent route served 228 seatings over 78 shifts, saved $6,600 and reached the first college day on day 79. The controller takes the quickest paths through recurring family time and rest. The last two life stages still lean heavily on familiar nights. Even a perfect run says little about players discovering recipes or learning a fight.
+
+## Reopening after an inspection
+
+The first solved Inspector stage opens a Market Rows follow-up. The enforcer stage adds the Ninth Ward and Riverside. The final case adds Uptown. Off shift, trace a bad lot, fault, delivery or misprint to its destination. Park the evidence freely. Choose one of two ways to reopen, using one slot. Each route gets a different neighborhood dinner with paired tickets. Existing regulars keep their tables on booking nights. Half the dinner served is enough to get the crew to switch sides on later visits. Test both suppliers in all four districts with tests/check_reopening.gd.

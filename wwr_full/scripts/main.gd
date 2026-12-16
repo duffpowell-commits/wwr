@@ -8,6 +8,7 @@ const Pageant = preload("res://scripts/pageant.gd")
 const Outings = preload("res://scripts/outings.gd")
 const Street = preload("res://scripts/street.gd")
 const Evenings = preload("res://scripts/evenings.gd")
+const Rounds = preload("res://scripts/inspection_rounds.gd")
 const Inspection = preload("res://scripts/inspection.gd")
 const Dispatch = preload("res://scripts/dispatch.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -227,6 +228,9 @@ func resume() -> void:
 			render()
 			return
 		if recover_line(): return
+		if c.s.get("following",false) and Rounds.available(c.s):
+			Rounds.open(self)
+			return
 		if c.s.has("promise") and Partners.ready(c.s):
 			mode="partners"
 			arena.stage_story("big_idea",0)
@@ -709,6 +713,7 @@ func settlement() -> void:
 			c.cook_result(line.served,line.total)
 			Regulars.settle(c.s,line)
 			Radio.settle(c.s,line)
+			Rounds.settle(c.s,line,kitchen)
 			if line.has("booking"): Neighborhood.record(c.s,line.booking)
 		else:
 			var q := quest
@@ -1208,6 +1213,7 @@ func render() -> void:
 		"aisles": aisle_controls()
 		"shelf": look_at_shelf()
 		"till": till_controls()
+		"followup": Rounds.controls(self)
 		"radio": Radio.controls(self)
 		"partners": Partners.controls(self)
 		"slip": slip_controls()
@@ -1284,6 +1290,8 @@ func render() -> void:
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
 			btn(d,"family","Family · Skip shift" if c.s.slot==1 else "Family time · 1 slot",func(): city_action("family"))
+			if Rounds.available(c.s):
+				btn(rows,"followup","Inspection · "+Rounds.FILES[c.s.district].title,func(): Rounds.open(self))
 			if Radio.available(c):
 				btn(rows,"radio","Octavia · "+Radio.SHOWS[c.age()].title,func(): Radio.begin(self))
 			if Partners.ready(c.s):
@@ -1720,7 +1728,7 @@ func recover_line() -> bool:
 	mode="briefing" if r.status=="briefing" else "paused_line"
 	if kitchen.local.has("slip"): mode="slip"
 	if r.status=="window" and r.quest=="gentrified" and r.get("guest",-1) in [0,1,2]: mode="window"
-	arena.build_line(kitchen.local.get("block",""))
+	arena.build_line(kitchen.local.get("block",kitchen.contract.get("block","")))
 	render()
 	return true
 
@@ -1728,7 +1736,11 @@ func start_seating(option: int) -> void:
 	if mode!="briefing": return
 	var key := c.day_key(41+line.index+option*11)
 	var count := 7+c.age()+mini(2,int(c.s.plus))
-	if line.quest=="rival":
+	if option==2:
+		if line.quest!="" or line.index!=2 or Rounds.offer(c.s).is_empty() or not Regulars.tonight(c.s).is_empty(): return
+		Rounds.setup(c.s,line,kitchen,key,count)
+		if line.has("booking"): Neighborhood.dinner(line.booking,kitchen)
+	elif line.quest=="rival":
 		var person: int=c.s.get("crew_week",[0,1,2])[line.index]
 		var menu: String="grandmas_recipe" if line.index==1 else "rival"
 		kitchen.service(key,count,menu,option)
@@ -1755,7 +1767,7 @@ func start_seating(option: int) -> void:
 		Regulars.book(c.s,line,kitchen,option)
 		if line.has("booking"): Neighborhood.dinner(line.booking,kitchen)
 	mode="cook"
-	arena.build_line()
+	arena.build_line(kitchen.contract.get("block",""))
 	store_line()
 	render()
 
@@ -1798,6 +1810,9 @@ func line_controls() -> void:
 		var guest:=Regulars.tonight(c.s)
 		var late:="Grandma’s tin" if c.quest_done("grandmas_recipe") else "Sunday supper"
 		if guest.is_empty():
+			var offer:=Rounds.offer(c.s)
+			if not offer.is_empty():
+				btn(rows,"contract","Reopened · "+offer.title+" · paired orders",func(): start_seating(2))
 			btn(rows,"service_a","Double stacks · fast grill service",func(): start_seating(0))
 			btn(rows,"service_b","Grandma’s tin · special menu" if c.quest_done("grandmas_recipe") else "Sunday supper · shared board",func(): start_seating(1))
 		else:

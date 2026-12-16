@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Neighborhood = preload("res://scripts/neighborhood.gd")
+const Rounds = preload("res://scripts/inspection_rounds.gd")
+var contract: Dictionary = {}
 var local: Dictionary = {}
 var aid := ""
 
@@ -58,7 +60,7 @@ func weekday(key: int, tickets: int, day: int) -> void:
 	if shared_board: message += " Sanitize before cold prep."
 
 func busy(station: String) -> bool:
-	if aid=="market" or (weekday_index < 0 and local.is_empty()) or station not in ["Grill","Fryer"]: return false
+	if aid=="market" or (weekday_index < 0 and local.is_empty() and contract.is_empty()) or station not in ["Grill","Fryer"]: return false
 	for t in orders:
 		if t.ready > clock and t.step > 1 and t.recipe.steps[t.step-1] == station: return true
 	return false
@@ -85,6 +87,7 @@ func service(key: int, tickets: int, menu: String, option: int) -> void:
 	message = "Specials need several stations. Switch tickets while the timer runs."
 
 func recipe_for(id: int) -> Dictionary:
+	if not contract.is_empty(): return Rounds.dish(contract,id,seed)
 	if not local.is_empty(): return Neighborhood.dish(local,id,seed)
 	if weekday_index >= 0: return weekly_dish(id)
 	if specials != "" and id % 3 != 2:
@@ -129,6 +132,7 @@ func needs_clean() -> bool:
 	return false
 
 func setup(key: int, tickets: int) -> void:
+	contract={}
 	local={}
 	aid=""
 	weekday_index = -1
@@ -164,6 +168,7 @@ func tick(dt: float) -> void:
 		if active == -1: active = next_order
 		next_order += 1
 		ticket_delay = (3.8 if next_order % 3 == 0 else 5.8) if portable and walk_up else (6.2 if portable else 5.5)
+		if not contract.is_empty(): ticket_delay=1.4 if next_order%2 else 4.2
 		if not local.is_empty(): ticket_delay=Neighborhood.arrival(self,orders.back())
 		if weekday_index >= 0: ticket_delay = WEEK[weekday_index][2] + (1.5 if next_order%4==0 else 0.0)
 		if specials != "": ticket_delay = 2.7 if next_order%3 else 5.2
@@ -221,7 +226,7 @@ func use(station: String) -> bool:
 const FIELDS := ["service_name","weekday_index","shared_board","specials","variation","orders","total","served","mistakes","next_order","clock","active","finished","message","ticket_delay","seed","portable","walk_up","dirty_board","cleans"]
 
 func snapshot() -> Dictionary:
-	var v := {"local":local,"aid":aid}
+	var v := {"local":local,"aid":aid,"contract":contract}
 	for key in FIELDS: v[key] = get(key)
 	return v.duplicate(true)
 
@@ -235,6 +240,8 @@ func restore(v: Dictionary) -> bool:
 		if not order.recipe is Dictionary or not order.recipe.has_all(["steps","name","wait"]): return false
 		if order.step<0 or order.step>=order.recipe.steps.size(): return false
 	if not v.get("local",{}) is Dictionary or not v.get("aid","") is String: return false
+	if not v.get("contract",{}) is Dictionary: return false
+	contract=v.get("contract",{})
 	local=v.get("local",{})
 	aid=v.get("aid","")
 	for key in FIELDS: set(key,v[key])
