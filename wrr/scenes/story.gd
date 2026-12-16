@@ -38,6 +38,8 @@ func _page() -> void:
 			data.on_done.call()
 		if data.has("next"):
 			main.goto(data.next, data.get("next_data", {}))
+		elif data.get("advance", false):
+			main.advance()
 		return
 	var p: Dictionary = pages[_i]
 	_i += 1

@@ -27,6 +27,15 @@ func _init() -> void:
 	test_fight_finisher_needs_heat()
 	test_fight_attacker_cap()
 	test_game_day_and_save()
+	test_m2_counter()
+	test_m2_haymaker_and_sweep()
+	test_m2_weapons()
+	test_m2_finisher_names()
+	test_m2_madison()
+	test_m2_group_of_five()
+	test_m2_drill()
+	test_m2_moves_and_plan()
+	test_art_slots()
 	test_names_guard()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
@@ -119,14 +128,173 @@ func _fight(seed_value: int, use_bot: bool) -> FightRules:
 	var dt := 1.0 / 30.0
 	while f.result == "" and f.time < 180:
 		var inp := Bots.fight(f) if use_bot else {"move": Vector2.ZERO, "action": ""}
-		match inp.action:
-			"light": f.light()
-			"heavy": f.heavy()
-			"dodge": f.dodge(inp.move)
-			"grab": f.grab()
-			"finisher": f.finisher()
-		f.step(dt, inp.move if inp.action == "" else Vector2.ZERO)
+		_act(f, inp)
 	return f
+
+func _act(f: FightRules, inp: Dictionary) -> void:
+	match inp.action:
+		"light": f.light()
+		"heavy": f.heavy()
+		"dodge": f.dodge(inp.move)
+		"grab": f.grab()
+		"finisher": f.finisher()
+		"tag": f.tag_in()
+	f.step(1.0 / 30.0, inp.move if inp.action == "" else Vector2.ZERO)
+
+func _run_fight(enc_id: String, strength: int, moves: Array, seed_value: int) -> FightRules:
+	var e := Encounters.get_fight(enc_id)
+	var f := FightRules.new(e.foes, e.weapons, strength, seed_value, moves, e.madison)
+	while f.result == "" and f.time < 240:
+		_act(f, Bots.fight(f))
+	return f
+
+func _one(foe_hp := 300.0, at := Vector2(-3.6, 0)) -> Array:
+	return [{"name": "A", "model": "sendback", "pos": at, "hp": foe_hp}]
+
+func _swing_once(f: FightRules) -> void:
+	for i in 25:
+		f.step(1.0 / 30.0)
+
+func test_m2_counter() -> void:
+	var f := FightRules.new(_one(), [], 0, 1, ["counter"])
+	f.foes[0].cool = 99.0
+	check(f.light_name() == "LIGHT", "no counter before a dodge")
+	f.dodge(Vector2(-1, 0))
+	for i in 14:
+		f.step(1.0 / 30.0)
+	check(f.light_name() == "COUNTER", "right after a dodge, LIGHT becomes COUNTER")
+	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	var hp: float = f.foes[0].hp
+	f.light()
+	_swing_once(f)
+	check(hp - f.foes[0].hp >= Tune.COUNTER_DMG, "the counter hits for COUNTER_DMG")
+	var g := FightRules.new(_one(), [], 0, 1, [])
+	g.dodge(Vector2(-1, 0))
+	for i in 14:
+		g.step(1.0 / 30.0)
+	check(g.light_name() == "LIGHT", "no counter until Sonny teaches it")
+
+func test_m2_haymaker_and_sweep() -> void:
+	var f := FightRules.new(_one(), [], 0, 1, ["haymaker"])
+	f.foes[0].cool = 99.0
+	for n in 2:
+		f.foes[0].state = "approach"
+		f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+		f.light()
+		for i in 11:
+			f.step(1.0 / 30.0)
+	check(f.heavy_name() == "HAYMAKER", "LIGHT, LIGHT then HEAVY is a haymaker")
+	f.foes[0].state = "approach"
+	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	var hp: float = f.foes[0].hp
+	f.heavy()
+	_swing_once(f)
+	check(hp - f.foes[0].hp >= Tune.HAYMAKER_DMG and f.foes[0].state == "down", "the haymaker lands and launches")
+	var two := [{"name": "A", "model": "x", "pos": Vector2(-3.4, 0), "hp": 300.0}, {"name": "B", "model": "x", "pos": Vector2(-5.6, 0.2), "hp": 300.0}]
+	var g := FightRules.new(two, [], 0, 1, ["sweep"])
+	for fo in g.foes:
+		fo.cool = 99.0
+	check(g.heavy_name() == "SWEEP", "two foes close = SWEEP")
+	g.heavy()
+	_swing_once(g)
+	check(g.foes[0].hp < 300.0 and g.foes[1].hp < 300.0, "the sweep hits in front and behind")
+
+func test_m2_weapons() -> void:
+	var f := FightRules.new([{"name": "A", "model": "x", "pos": Vector2(-3.6, 0), "hp": 500.0},
+		{"name": "B", "model": "x", "pos": Vector2(-3.0, 1.6), "hp": 500.0}],
+		[{"kind": "monitor", "pos": Vector2(-4.5, 0.4)}], 0, 1)
+	for fo in f.foes:
+		fo.cool = 99.0
+	check(f.grab() and f.duff.weapon.kind == "monitor", "grab the baby monitor")
+	f.light()
+	_swing_once(f)
+	check(f.foes[1].state == "hurt", "the baby monitor's screech stuns a foe it didn't hit")
+	var c := FightRules.new(_one(500.0), [{"kind": "chair", "pos": Vector2(-4.5, 0.4)}], 0, 1)
+	c.foes[0].cool = 99.0
+	c.grab()
+	c.light()
+	_swing_once(c)
+	check(c.foes[0].state == "down", "a chair knocks down even on a jab")
+	check(Tune.WEAPONS.pan.uses > Tune.WEAPONS.chair.uses and Tune.WEAPONS.chair.mult > Tune.WEAPONS.pan.mult,
+		"the chair hits hardest and breaks soonest")
+
+func test_m2_finisher_names() -> void:
+	var f := FightRules.new(_one(), [{"kind": "pan", "pos": Vector2(-4.5, 0.4)}], 0, 1, [], true)
+	check(f.finisher_name() == "RED RIGHT HAND", "bare-handed finisher is the Red Right Hand")
+	f.grab()
+	check(f.finisher_name() == "PAN-DEMONIUM", "a pan in hand changes the finisher")
+	f.duff.heat = 100.0
+	f.foes[0].cool = 99.0
+	f.finisher()
+	for i in 40:
+		f.step(1.0 / 30.0)
+	check(f.duff.weapon.is_empty(), "a weapon finisher spends the weapon")
+	f.duff.tag = 100.0
+	f.tag_in()
+	check(f.finisher_name() == "TAG TEAM", "with Madison in, the finisher is TAG TEAM")
+
+func test_m2_madison() -> void:
+	var f := FightRules.new(_one(), [], 0, 1, [], true)
+	check(not f.can_tag() and f.duff.tag == Tune.TAG_START, "TAG starts part full at home, not ready")
+	for i in int((100.0 - Tune.TAG_START) / Tune.TAG_PER_SEC * 30) + 5:
+		f.foes[0].cool = 99.0
+		f.foes[0].state = "circle"
+		f.step(1.0 / 30.0)
+	check(f.can_tag(), "the TAG meter fills over the fight")
+	f.foes[0].pos = f.duff.pos + Vector2(1.5, 0)
+	check(f.tag_in() and not f.ally.is_empty(), "Madison tags in")
+	check(f.foes[0].state == "hurt", "her entrance glare stuns the foe")
+	var hp: float = f.foes[0].hp
+	for i in 150:
+		f.step(1.0 / 30.0)
+	check(f.foes[0].hp < hp, "Madison lands hits on her own")
+	for i in int(Tune.ALLY_TIME * 30):
+		f.step(1.0 / 30.0)
+	check(f.ally.is_empty() and not f.can_tag(), "she tags back out and only comes once a fight")
+	var g := FightRules.new(_one(), [], 0, 1, [], false)
+	g.duff.tag = 100.0
+	check(not g.can_tag(), "no Madison away from home")
+
+func test_m2_group_of_five() -> void:
+	var wins := 0
+	for s in range(1, 11):
+		if _run_fight("dine_dash", 1, ["counter", "haymaker", "sweep"], s).result == "win":
+			wins += 1
+	check(wins >= 7, "a decent player beats the five dine-and-dashers most nights (%d/10)" % wins)
+	var e := Encounters.get_fight("dine_dash")
+	check(e.foes.size() == 5, "dine and dash is a group of five")
+	var p := 0
+	for s in range(1, 11):
+		if _run_fight("porch_pirate", 1, ["counter"], s).result == "win":
+			p += 1
+	check(p >= 8, "the porch pirates, with Madison, are beatable (%d/10)" % p)
+
+func test_m2_drill() -> void:
+	var d := DrillRules.new(5)
+	while not d.done():
+		var c := d.current()
+		if c != "" and d.t > .3:
+			d.press(c)
+		d.step(1.0 / 30.0)
+	check(d.hits == Tune.DRILL_COUNT and d.passed(), "hitting every call passes Sonny's drill")
+	var idle := DrillRules.new(5)
+	while not idle.done():
+		idle.step(1.0 / 30.0)
+	check(idle.misses == Tune.DRILL_COUNT and not idle.passed(), "standing there fails it")
+	var wrong := DrillRules.new(5)
+	while wrong.current() == "":
+		wrong.step(1.0 / 30.0)
+	var bad := "dodge" if wrong.current() != "dodge" else "light"
+	check(wrong.press(bad) == "miss", "the wrong button is a miss")
+
+func test_m2_moves_and_plan() -> void:
+	check(Moves.next_teachable([], 0).id == "counter", "Sonny teaches the counter first")
+	check(Moves.next_teachable(["counter"], 0).is_empty(), "the haymaker waits for Strength 1")
+	check(Moves.next_teachable(["counter"], 1).id == "haymaker", "Strength 1 unlocks the haymaker")
+	check(Encounters.plan(1).after_shift == "bus_stop" and not Encounters.plan(1).has("morning"), "day 1: the bus stop fight")
+	var p2 := Encounters.plan(2)
+	check(p2.morning == "bus_seat" and p2.after_shift == "dine_dash" and p2.evening == "porch_pirate", "day 2: three fights from three parts of life")
+	check(Encounters.plan(9, 42) == Encounters.plan(9, 42), "later days come from the run's seed")
 
 func test_fight_bot_wins() -> void:
 	var wins := 0
@@ -167,8 +335,8 @@ func test_fight_weapon_breaks() -> void:
 			f.step(1.0 / 30.0)
 		swings += 1
 		broke = f.duff.weapon.is_empty()
-	check(broke and swings == Tune.WEAPON_USES, "the lid breaks after WEAPON_USES hits")
-	check(500.0 - f.foes[0].hp > Tune.LIGHT_DMG * Tune.WEAPON_USES, "a weapon hits harder than fists")
+	check(broke and swings == Tune.WEAPONS.lid.uses, "the lid breaks after its uses run out")
+	check(500.0 - f.foes[0].hp > Tune.LIGHT_DMG * Tune.WEAPONS.lid.uses, "a weapon hits harder than fists")
 
 func test_fight_finisher_needs_heat() -> void:
 	var f := FightRules.new([{"name": "A", "model": "sendback", "pos": Vector2(-3.6, 0), "hp": 200.0}], [], 0, 1)
@@ -218,6 +386,19 @@ func test_game_day_and_save() -> void:
 	g.delete_save()
 	g.free()
 	h.free()
+
+func test_art_slots() -> void:
+	var missing := []
+	for id in Art.data().characters:
+		var c: Dictionary = Art.data().characters[id]
+		if c.has("model"):
+			for f in ["res://models/%s.glb" % c.model, "res://models/%s_clips.res" % c.model]:
+				if not ResourceLoader.exists(f):
+					missing.append(f)
+		if c.has("skin") and not ResourceLoader.exists(c.skin):
+			missing.append(c.skin)
+	check(missing.is_empty(), "every art slot points at a file that exists %s" % [missing])
+	check(Art.placeholders().size() >= 5, "placeholder art is listed for the art pass (%d slots)" % Art.placeholders().size())
 
 ## Duff's rule: never the real restaurant's name or the real chef's name in this game.
 ## (This test file is skipped: it has to spell the patterns.)

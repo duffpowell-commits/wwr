@@ -30,12 +30,68 @@ func goto(scene: String, data := {}) -> void:
 func resume() -> void:
 	match Game.slot:
 		"shift":
-			goto_shift()
+			goto("kitchen")  # the fare was paid when you left; a reload doesn't charge it again
 		_:
 			goto("home")
 
-func goto_shift() -> void:
+# ---------------------------------------------------------------- flows: a run of screens
+var flow: Array = []
+
+func run(steps: Array) -> void:
+	flow = steps
+	advance()
+
+## Next screen in the current flow (home for the evening when the flow runs out).
+func advance() -> void:
+	if flow.is_empty():
+		if Game.slot == "shift":
+			Game.set_slot("evening")
+		goto("home")
+		return
+	var s: Dictionary = flow.pop_front()
+	if s.has("slot"):
+		Game.set_slot(s.slot)
+	goto(s.scene, s.get("data", {}))
+
+func fight_steps(id: String) -> Array:
+	var e := Encounters.get_fight(id)
+	var night: bool = e.set in ["street_night", "alley", "doorstep"]
+	return [
+		{"scene": "story", "data": {"pages": [{"title": e.title, "body": Game.line("fights/%s/intro" % id), "button": "FIGHT", "color": Ui.RED}],
+			"advance": true, "music": "mus_edm_night" if night else "mus_edm_neighborhood",
+			"bg": Color(.06, .06, .14) if night else Color(.12, .2, .3)}},
+		{"scene": "street", "data": {"enc": id}},
+	]
+
+## Morning: out the door (optionally via Sonny's gym), any commute fight, then the shift.
+func leave_for_work(train := false) -> void:
+	Game.set_slot("shift")
 	var fare := Game.pay_bus()
 	var fare_text := "Bus pass: free ride." if fare == 0 else "Bus fare: %s." % Economy.money(fare)
-	goto("story", {"pages": [{"title": "THE BUS", "body": Game.line("bus_to_work") + "\n\n" + fare_text}],
-		"next": "kitchen", "music": "mus_edm_neighborhood"})
+	var steps := [{"scene": "story", "data": {"pages": [{"title": "THE BUS",
+		"body": Game.line("activity/morning:training" if train else "bus_to_work") + "\n\n" + fare_text}],
+		"advance": true, "music": "mus_edm_neighborhood"}}]
+	var plan := Game.day_plan()
+	if plan.has("morning"):
+		steps += fight_steps(plan.morning)
+	if train:
+		steps.append({"scene": "training"})
+	steps.append({"scene": "kitchen"})
+	run(steps)
+
+## Kept for M1 callers: the plain commute.
+func goto_shift() -> void:
+	leave_for_work(false)
+
+## After clocking out: the walk-home fight, any doorstep fight, then home for the evening.
+func after_shift() -> void:
+	var plan := Game.day_plan()
+	var steps := []
+	if plan.has("after_shift"):
+		steps += fight_steps(plan.after_shift)
+	if plan.has("evening"):
+		var porch := fight_steps(plan.evening)
+		porch[0]["slot"] = "evening"
+		steps += porch
+	steps.append({"scene": "home", "slot": "evening"})
+	run(steps)

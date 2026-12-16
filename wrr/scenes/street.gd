@@ -1,22 +1,20 @@
 extends Node3D
-## The walk home: a street fight at the bus stop. Draws FightRules, feeds it the stick and the
-## LIGHT / HEAVY / DODGE / GRAB / FINISH buttons. Winning or losing never touches money or the job.
+## A street fight (any encounter in Encounters): draws FightRules and feeds it the stick and the
+## LIGHT / HEAVY / DODGE / GRAB / FINISH (and TAG, where Madison is around) buttons.
+## Winning or losing never touches money or the job.
 
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
-const FOES := [
-	{"name": "SIR SENDS-IT-BACK", "model": "sendback", "pos": Vector2(3.2, 0.2), "hp": 55.0},
-	{"name": "COUPON CLIPPER", "model": "coupon", "pos": Vector2(4.4, 1.7), "hp": 45.0},
-	{"name": "PARKING LOT PETE", "model": "camper", "pos": Vector2(4.8, -1.6), "hp": 45.0},
-]
-const WEAPONS := [{"kind": "lid", "name": "TRASH CAN LID", "pos": Vector2(-2.6, -1.4)}]
 const POW := ["POW!", "WHAM!", "BAM!", "CRACK!", "THWACK!", "OOF!"]
+const MOVE_NAMES := {"counter": "COUNTER!", "haymaker": "HAYMAKER!", "sweep": "STREET SWEEPER!"}
 
 var main: Node
 var data := {}
+var enc: Dictionary
 var f: FightRules
 var duff: Node3D
+var madison: Node3D
 var foe_actors: Array = []
 var weapon_nodes: Array = []
 var cam: Camera3D
@@ -29,22 +27,20 @@ var over := false
 var shake := 0.0
 var hitstop := 0.0
 var rings: Array = []
-var held_lid: Node3D
+var held_weapon: Node3D
+var held_kind := ""
 var bot_move := Vector2.ZERO
 var bot_driven := false
-var _last_state := ""
 var _cam_focus := Vector3.ZERO
 
 func _ready() -> void:
-	f = FightRules.new(FOES, WEAPONS, Game.strength, Game.day * 131 + 7)
-	Look.world(self, Color(.05, .05, .12), Color(.35, .38, .62), .7)
-	Look.sun(self, -55, 30, Color(.55, .62, 1.0), .45)
-	_build_street()
-	duff = RigActor.make(self, "duff", 1.8)
-	Look.skin(duff, 3.0)
-	for spec in FOES:
-		var a := RigActor.make(self, spec.model, 1.78)
-		Look.skin(a, 3.0)
+	enc = Encounters.get_fight(data.get("enc", "bus_stop"))
+	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
+		enc.madison, Game.fight_power())
+	_build_set(enc.set)
+	duff = Art.actor(self, "duff", 3.0)
+	for spec in enc.foes:
+		var a := Art.actor(self, spec.model, 3.0)
 		foe_actors.append(a)
 		var torus := TorusMesh.new()
 		torus.inner_radius = .5
@@ -52,59 +48,127 @@ func _ready() -> void:
 		var r := Look.mesh(self, torus, Vector3.ZERO, Ui.RED, false, false)
 		r.visible = false
 		rings.append(r)
+	if enc.madison:
+		madison = Art.actor(self, "madison", 3.0)
+		madison.visible = false
 	cam = Camera3D.new()
 	cam.fov = 50
 	add_child(cam)
 	_build_ui()
 	_sync(0.0)
-	Game.music("mus_edm_night")
-	Ui.card(ui, "BUS STOP BRAWL", "Three of them. One of you. A trash can lid with your name on it.\n\nLIGHT for combos, HEAVY knocks down, DODGE rolls through a swing (watch for the red ring), GRAB picks up the lid. Hit enough and FINISH lights up.",
+	var how := "LIGHT for combos, HEAVY knocks down, DODGE rolls through a swing (watch the red ring), GRAB picks up what's lying around. Fill HEAT and FINISH lights up."
+	if enc.madison:
+		how += " Fill TAG and Madison jumps in."
+	if not Game.moves.is_empty():
+		how += "\nYour moves: " + ", ".join(Game.moves.map(func(m): return Moves.by_id(m).name))
+	Ui.card(ui, enc.title, "%d of them. One of you.\n\n%s" % [enc.foes.size(), how],
 		[["PUT 'EM UP", func():
 			started = true
 			Game.sfx("tele"), Ui.RED]], Ui.RED)
 
-func _build_street() -> void:
-	Look.box(self, Vector3(22, .2, 9), Vector3(0, -.1, .5), Color(.2, .2, .25), false)  # asphalt
+# ---------------------------------------------------------------- places
+func _build_set(kind: String) -> void:
+	match kind:
+		"street_day":
+			Look.world(self, Color(.55, .75, .95), Color(.85, .85, .9), .65)
+			Look.sun(self, -50, 30, Color(1, .95, .85), 1.1)
+			_street(false)
+		"alley":
+			Look.world(self, Color(.06, .05, .1), Color(.5, .42, .55), .65)
+			Look.sun(self, -60, 20, Color(.6, .6, .95), .4)
+			_alley()
+		"doorstep":
+			Look.world(self, Color(.35, .2, .4), Color(.62, .55, .7), .6)
+			Look.sun(self, -45, 40, Color(1, .7, .5), .6)
+			_doorstep()
+		_:
+			Look.world(self, Color(.05, .05, .12), Color(.35, .38, .62), .7)
+			Look.sun(self, -55, 30, Color(.55, .62, 1.0), .45)
+			_street(true)
+	for w in f.weapons:
+		var node := Art.prop(w.kind)
+		node.position = Vector3(w.pos.x, .04, w.pos.y)
+		if w.kind == "chair":
+			node.rotation_degrees.y = 30
+		add_child(node)
+		weapon_nodes.append(node)
+
+func _ground(col: Color) -> void:
+	Look.box(self, Vector3(22, .2, 9), Vector3(0, -.1, .5), col, false)
+
+func _street(night: bool) -> void:
+	_ground(Color(.2, .2, .25) if night else Color(.38, .38, .42))
 	for x in range(-9, 10, 3):
-		Look.box(self, Vector3(1.4, .01, .14), Vector3(x, .005, 2.2), Color(.95, .82, .3), false)  # lane dashes
-	Look.box(self, Vector3(22, .2, 1.6), Vector3(0, .05, -4.2), Color(.55, .55, .6))  # sidewalk
-	Look.box(self, Vector3(22, .22, .18), Vector3(0, .06, -3.38), Color(.75, .75, .78))  # curb
-	# storefronts
+		Look.box(self, Vector3(1.4, .01, .14), Vector3(x, .005, 2.2), Color(.95, .82, .3), false)
+	Look.box(self, Vector3(22, .2, 1.6), Vector3(0, .05, -4.2), Color(.55, .55, .6))
+	Look.box(self, Vector3(22, .22, .18), Vector3(0, .06, -3.38), Color(.75, .75, .78))
 	var colors := [Color(.55, .25, .3), Color(.3, .35, .55), Color(.45, .4, .3), Color(.3, .45, .4), Color(.5, .3, .5)]
 	for i in 5:
 		var x := -9.0 + i * 4.5
 		Look.box(self, Vector3(4.4, 5.5, .4), Vector3(x, 2.75, -5.3), colors[i])
-		var w := Look.box(self, Vector3(2.6, 1.4, .1), Vector3(x, 1.6, -5.05), Color(1, .85, .45))
-		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
+		var w := Look.box(self, Vector3(2.6, 1.4, .1), Vector3(x, 1.6, -5.05), Color(1, .85, .45) if night else Color(.6, .8, .95))
+		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0 if night else 1.0)
 		Look.box(self, Vector3(4.4, .3, .5), Vector3(x, 3.0, -5.0), Color(.15, .15, .18))
 	var sign_lbl := Look.label(self, "FIGHT NIGHT EVERY NIGHT", Vector3(0, 4.05, -5.0), 70, Ui.RED.lightened(.2))
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	# street lamps
 	for x in [-6.0, 0.0, 6.0]:
 		Look.cyl(self, .07, 4.0, Vector3(x, 2.0, -3.7), Color(.2, .22, .25))
 		Look.box(self, Vector3(.6, .15, .35), Vector3(x, 4.0, -3.5), Color(.2, .22, .25))
-		Look.lamp(self, Vector3(x, 3.6, -2.8), Color(1, .82, .5), 2.2, 7.5)
-	# bus stop shelter
+		if night:
+			Look.lamp(self, Vector3(x, 3.6, -2.8), Color(1, .82, .5), 2.2, 7.5)
 	Look.box(self, Vector3(2.8, .08, 1.0), Vector3(7.2, 2.4, -4.0), Color(.3, .5, .55))
 	Look.box(self, Vector3(2.8, 2.3, .06), Vector3(7.2, 1.2, -4.5), Color(.6, .8, .85))
 	Look.box(self, Vector3(2.0, .1, .45), Vector3(7.2, .5, -4.2), Color(.4, .3, .2))
-	var bus := Look.label(self, "BUS", Vector3(5.6, 2.8, -3.5), 50, Color.WHITE)
-	bus.modulate = Ui.TEAL.lightened(.4)
-	# dumpster, trash can (the lid is the weapon)
+	var bus := Look.label(self, "BUS", Vector3(5.6, 2.8, -3.5), 50, Ui.TEAL.lightened(.4))
+	bus.name = "BusSign"
 	Look.box(self, Vector3(1.8, 1.2, 1.0), Vector3(-7.2, .6, -3.0), Color(.2, .45, .3))
 	Look.box(self, Vector3(1.9, .12, 1.1), Vector3(-7.2, 1.25, -3.0), Color(.15, .35, .22))
-	for w in f.weapons:
-		Look.cyl(self, .3, .75, Vector3(w.pos.x - .1, .37, w.pos.y - .55), Color(.6, .62, .65))
-		var lid := _lid()
-		lid.position = Vector3(w.pos.x, .05, w.pos.y)
-		add_child(lid)
-		weapon_nodes.append(lid)
+	Look.cyl(self, .3, .75, Vector3(-2.7, .37, -1.95), Color(.6, .62, .65))
 
-func _lid() -> Node3D:
-	var n := Node3D.new()
-	Look.cyl(n, .34, .05, Vector3.ZERO, Color(.72, .74, .78))
-	Look.cyl(n, .05, .08, Vector3(0, .06, 0), Color(.5, .5, .55), false)
-	return n
+## Behind The Ninth Round: the kitchen door, dumpsters, crates and a string of bulbs.
+func _alley() -> void:
+	_ground(Color(.22, .2, .22))
+	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -4.6), Color(.6, .24, .2))
+	for y in 7:
+		Look.box(self, Vector3(22, .04, .05), Vector3(0, .4 + y * .8, -4.38), Color(.45, .17, .14), false)
+	Look.box(self, Vector3(1.6, 2.4, .2), Vector3(-1.0, 1.2, -4.35), Color(.35, .35, .4))
+	var lit := Look.box(self, Vector3(1.2, .6, .06), Vector3(-1.0, 1.9, -4.24), Color(1, .85, .5))
+	(lit.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
+	var sign_lbl := Look.label(self, "THE NINTH ROUND · DELIVERIES", Vector3(-1.0, 3.1, -4.3), 54, Ui.YELLOW)
+	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	Look.lamp(self, Vector3(-1.0, 2.8, -3.2), Color(1, .8, .5), 2.0, 7.0)
+	Look.lamp(self, Vector3(5.0, 3.0, -2.5), Color(.6, .9, 1), 1.2, 7.0)
+	for x in [-6.8, 4.6]:
+		Look.box(self, Vector3(1.8, 1.2, 1.0), Vector3(x, .6, -3.7), Color(.2, .45, .3))
+		Look.box(self, Vector3(1.9, .12, 1.1), Vector3(x, 1.25, -3.7), Color(.15, .35, .22))
+	for i in 3:
+		Look.box(self, Vector3(.7, .5, .6), Vector3(2.2 + (i % 2) * .4, .25 + (i / 2) * .5, -3.9), Color(.55, .38, .22))
+	Look.cyl(self, .32, .9, Vector3(7.4, .45, -3.6), Color(.3, .32, .4))
+	for i in 12:  # string lights
+		var b := Look.ball(self, .07, Vector3(-8 + i * 1.45, 3.9 - sin(i * .9) * .15, -4.0), Color(1, .9, .5), false)
+		(b.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
+
+## In front of the apartment building at dusk: steps, the door, the stolen diaper box.
+func _doorstep() -> void:
+	_ground(Color(.42, .4, .42))
+	Look.box(self, Vector3(22, .1, 2.6), Vector3(0, .0, -3.6), Color(.3, .55, .28))  # lawn strip
+	Look.box(self, Vector3(22, .12, 1.2), Vector3(0, .0, -1.8), Color(.6, .6, .62))   # sidewalk
+	Look.box(self, Vector3(22, 7, .4), Vector3(0, 3.5, -5.2), Color(.55, .35, .3))
+	for x in [-6.0, -2.0, 6.0]:
+		var w := Look.box(self, Vector3(1.4, 1.2, .08), Vector3(x, 2.6, -4.96), Color(1, .8, .5))
+		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
+	Look.box(self, Vector3(1.4, 2.3, .15), Vector3(2.0, 1.75, -4.95), Color(.3, .18, .12))
+	for i in 3:
+		Look.box(self, Vector3(2.4, .2, .5), Vector3(2.0, .1 + i * .2, -4.0 - i * .35), Color(.7, .68, .65))
+	Look.lamp(self, Vector3(2.0, 3.2, -4.2), Color(1, .8, .55), 2.0, 7.5)
+	Look.box(self, Vector3(.5, .4, .5), Vector3(5.2, .2, 0.8), Color(.75, .6, .4))  # the diaper box
+	Look.label(self, "DIAPERS", Vector3(5.2, .7, 0.8), 36, Color.WHITE)
+	Look.box(self, Vector3(.35, 1.0, .35), Vector3(-5.5, .5, -3.3), Color(.25, .4, .7))  # mailbox
+	# the stroller the baby monitor fell out of
+	Look.box(self, Vector3(.7, .45, .5), Vector3(-3.4, .7, -2.6), Color(.85, .4, .6))
+	for x in [-3.65, -3.15]:
+		var wheel := Look.cyl(self, .12, .05, Vector3(x, .14, -2.35), Color(.15, .15, .15))
+		wheel.rotation_degrees.x = 90
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
@@ -123,6 +187,8 @@ func _build_ui() -> void:
 		["grab", "GRAB", Ui.GREEN, 44, Vector2(230, 222)],
 		["finisher", "FINISH", Ui.PLUM, 50, Vector2(360, 140)],
 	]
+	if enc.madison:
+		specs.append(["tag", "TAG", Color(.95, .45, .7), 44, Vector2(350, 268)])
 	for s in specs:
 		var b = Pad.new()
 		b.setup(s[1], s[2], s[3])
@@ -134,6 +200,8 @@ func _build_ui() -> void:
 func press(action: String) -> void:
 	if not started or over:
 		return
+	var heavy_kind := f.heavy_name()
+	var light_kind := f.light_name()
 	var ok := false
 	match action:
 		"light": ok = f.light()
@@ -141,29 +209,33 @@ func press(action: String) -> void:
 		"dodge": ok = f.dodge(stick.value if not bot_driven else bot_move)
 		"grab": ok = f.grab()
 		"finisher": ok = f.finisher()
+		"tag": ok = f.tag_in()
 	if ok:
-		_animate_duff(action)
+		_animate_duff(action, light_kind if action == "light" else heavy_kind)
 
-func _animate_duff(action: String) -> void:
+func _animate_duff(action: String, kind: String) -> void:
 	match action:
 		"light":
-			duff.strike("hook" if f.duff.combo == 3 else "jab", Tune.LIGHT_TIME)
+			duff.strike("hook" if f.duff.combo == 3 or kind == "COUNTER" else "jab", Tune.LIGHT_TIME)
 			Game.sfx("swing", 1.2)
 		"heavy":
-			duff.strike("kick", Tune.HEAVY_TIME)
+			duff.strike("hook" if kind == "HAYMAKER" else "kick", Tune.HEAVY_TIME)
 			Game.sfx("swing", .8)
 		"dodge":
 			duff.strike("dodge", Tune.DODGE_TIME)
 			Game.sfx("roll")
 		"grab":
 			Game.sfx("pickup")
-			Ui.toast(ui, "GOT THE LID!", Ui.GREEN.lightened(.3), .8, .3)
+			Ui.toast(ui, "GOT THE %s!" % f.duff.weapon.name, Ui.GREEN.lightened(.3), .8, .3)
 		"finisher":
 			duff.strike("kick", Tune.FINISH_TIME)
 			Game.sfx("achievement")
-			Ui.toast(ui, "FINISHER!", Ui.PLUM.lightened(.4), 1.0, .2)
+			Ui.toast(ui, f.last_finisher + "!", Ui.PLUM.lightened(.4), 1.0, .2)
 			Engine.time_scale = .45
 			get_tree().create_timer(.35, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+		"tag":
+			Game.sfx("achievement", 1.2)
+			Ui.toast(ui, Game.line("tag_in").replace(" [needs Duff's OK]", ""), Color(1, .7, .85), 1.4, .2)
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
@@ -173,11 +245,11 @@ func _process(dt: float) -> void:
 		return
 	var move: Vector2 = bot_move if bot_driven else stick.value
 	if started and not over:
-		if Input.is_action_just_pressed("light"): press("light")
-		if Input.is_action_just_pressed("heavy"): press("heavy")
-		if Input.is_action_just_pressed("dodge"): press("dodge")
-		if Input.is_action_just_pressed("grab"): press("grab")
-		if Input.is_action_just_pressed("finisher"): press("finisher")
+		for a in ["light", "heavy", "dodge", "grab", "finisher"]:
+			if Input.is_action_just_pressed(a):
+				press(a)
+		if Input.is_key_pressed(KEY_T) and f.can_tag():
+			press("tag")
 		f.step(dt, move)
 		for e in f.take_events():
 			_on_event(e)
@@ -200,13 +272,15 @@ func _on_event(e: String) -> void:
 			var i := int(p[1])
 			foe_actors[i].strike("ko")
 			Game.sfx("sting_ko")
-			Ui.toast(ui, "%s IS DOWN!" % FOES[i].name, Ui.YELLOW, 1.0, .3)
+			Ui.toast(ui, "%s IS DOWN!" % enc.foes[i].name, Ui.YELLOW, 1.0, .3)
 		"finisher_hit":
 			var i := int(p[1])
 			foe_actors[i].strike("flyup")
 			shake = .5
 			hitstop = .12
 			_pow(foe_actors[i].position + Vector3(0, 1.8, 0), true)
+		"move":
+			Ui.toast(ui, MOVE_NAMES.get(p[1], ""), Ui.YELLOW, .7, .36)
 		"duff_hurt":
 			duff.strike("hit", Tune.DUFF_HURT_TIME)
 			Game.sfx("hurt")
@@ -217,7 +291,21 @@ func _on_event(e: String) -> void:
 			Ui.toast(ui, "SLIPPED IT!", Ui.TEAL.lightened(.4), .7, .34)
 		"weapon_break":
 			Game.sfx("bonk")
-			Ui.toast(ui, "THE LID GAVE OUT", Color.WHITE, 1.0, .3)
+			Ui.toast(ui, "IT BROKE", Color.WHITE, .9, .3)
+		"screech":
+			Game.sfx("tele", 2.0)
+			Ui.toast(ui, "SCREEEECH!", Color(.6, .9, 1), .6, .4)
+		"tag_in":
+			madison.visible = true
+			madison.position = Vector3(f.ally.pos.x, 0, f.ally.pos.y)
+			madison.strike("taunt", 1.0)
+		"tag_out":
+			madison.visible = false
+			Ui.toast(ui, "MADISON TAGS OUT", Color(1, .7, .85), .9, .3)
+		"ally_swing":
+			if madison:
+				madison.strike("throw" if p[1] == "bag" else "jab", .6)
+				Game.sfx("swing", 1.4)
 		"lose":
 			duff.play("ko", true)
 
@@ -271,25 +359,43 @@ func _sync(dt: float) -> void:
 		if rings[i].visible:
 			rings[i].position = target + Vector3(0, .04, 0)
 			rings[i].scale = Vector3.ONE * (1.0 + (1.0 - fo.t / Tune.FOE_WINDUP) * .4)
+	if madison and not f.ally.is_empty():
+		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y)
+		var ms := madison.position.distance_to(mp) / maxf(dt, .001)
+		madison.position = mp
+		madison.turn_to(atan2(-f.ally.face.x, -f.ally.face.y))
+		madison.move_at(ms)
 	for wi in f.weapons.size():
-		var w: Dictionary = f.weapons[wi]
-		weapon_nodes[wi].visible = not w.held
-	if not d.weapon.is_empty() and held_lid == null:
-		held_lid = _lid()
-		held_lid.rotation_degrees.x = 80
-		add_child(held_lid)
-	elif d.weapon.is_empty() and held_lid:
-		held_lid.queue_free()
-		held_lid = null
-	if held_lid:
+		weapon_nodes[wi].visible = not f.weapons[wi].held
+	var kind: String = d.weapon.get("kind", "")
+	if kind != held_kind:
+		held_kind = kind
+		if held_weapon:
+			held_weapon.queue_free()
+			held_weapon = null
+		if kind != "":
+			held_weapon = Art.prop(kind)
+			held_weapon.scale = Vector3.ONE * (.6 if kind == "chair" else 1.0)
+			add_child(held_weapon)
+	if held_weapon:
 		var side := Vector3(d.face.y, 0, -d.face.x) * -.35
-		held_lid.position = duff.position + side + Vector3(d.face.x, 0, d.face.y) * .35 + Vector3(0, 1.0, 0)
-		held_lid.rotation.y = yaw
+		held_weapon.position = duff.position + side + Vector3(d.face.x, 0, d.face.y) * .35 + Vector3(0, .95, 0)
+		held_weapon.rotation = Vector3(deg_to_rad(80 if held_kind == "lid" else 20), yaw, 0)
 	# buttons
-	btn.finisher.glow = f.finisher_target() >= 0
-	btn.finisher.set_enabled(f.finisher_target() >= 0)
+	var fin := f.finisher_target() >= 0
+	btn.finisher.glow = fin
+	btn.finisher.set_enabled(fin)
+	btn.finisher.set_label(f.finisher_name().replace(" ", "\n") if fin else "FINISH")
 	btn.grab.set_enabled(d.weapon.is_empty() and f.nearest_weapon() != null)
-	btn.grab.set_label("GRAB" if d.weapon.is_empty() else "LID x%d" % d.weapon.uses)
+	btn.grab.set_label("GRAB" if d.weapon.is_empty() else "x%d" % d.weapon.uses)
+	btn.light.set_label(f.light_name())
+	btn.heavy.set_label(f.heavy_name().replace("HAYMAKER", "HAY-\nMAKER"))
+	btn.light.glow = f.light_name() != "LIGHT"
+	btn.heavy.glow = f.heavy_name() != "HEAVY"
+	if btn.has("tag"):
+		btn.tag.set_enabled(f.can_tag())
+		btn.tag.glow = f.can_tag()
+		btn.tag.set_label("TAG\nMADISON" if f.can_tag() else ("TAG" if not f.ally_used else "USED"))
 	# camera: 3/4 view along the street, framing Duff and the fight
 	var c := Vector3(d.pos.x, 0, d.pos.y)
 	var n := 1
@@ -311,6 +417,9 @@ func _draw_bars() -> void:
 	var w := 300.0
 	_bar(Vector2(16, 14), w, 26, d.hp / Tune.DUFF_HP, Ui.GREEN, "DUFF")
 	_bar(Vector2(16, 48), w * .8, 16, d.heat / 100.0, Ui.PLUM.lightened(.25) if d.heat >= 100 else Ui.YELLOW, "HEAT")
+	if f.ally_ready:
+		var tag_frac: float = 0.0 if f.ally_used and f.ally.is_empty() else (f.ally.t / Tune.ALLY_TIME if not f.ally.is_empty() else d.tag / 100.0)
+		_bar(Vector2(16, 74), w * .8, 16, tag_frac, Color(.95, .45, .7), "TAG" if f.ally.is_empty() else "MADISON")
 	for i in f.foes.size():
 		var fo: Dictionary = f.foes[i]
 		if fo.state == "ko":
@@ -342,6 +451,8 @@ func _end() -> void:
 		return
 	var body := Game.line("fight_win" if won else "fight_lose")
 	body += "\n\nStrength %d. Cash %s (untouched). Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)]
-	Ui.card(ui, "K.O.!" if won else "LIGHTS OUT", body, [["GO HOME", func():
-		Game.set_slot("evening")
-		main.goto("home"), Ui.TEAL]], Ui.GREEN.darkened(.2) if won else Ui.RED)
+	var next := Moves.next_teachable(Game.moves, Game.strength)
+	if won and not next.is_empty():
+		body += "\nSonny could teach you %s now." % next.name
+	Ui.card(ui, "K.O.!" if won else "LIGHTS OUT", body, [["CONTINUE", func(): main.advance(), Ui.TEAL]],
+		Ui.GREEN.darkened(.2) if won else Ui.RED)

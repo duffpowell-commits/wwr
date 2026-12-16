@@ -1,0 +1,32 @@
+{
+  "_note": "Swappable art slots. The art pass replaces a slot by pointing it at a new file; no code changes. Characters: 'model' = models/<model>.glb + models/<model>_clips.res on the shared 24-bone Meshy rig (or 'scene' = a .tscn to instance instead), optional 'skin' texture override. Props/portraits: a 'scene' (.tscn) or 'texture' path replaces the built-in placeholder. 'placeholder' marks what still needs real art.",
+  "characters": {
+    "duff": {"model": "duff", "height": 1.8},
+    "madison": {"model": "madison", "height": 1.68},
+    "brittany": {"model": "brittany", "height": 1.65},
+    "sonny": {"model": "mike", "skin": "res://models/sonny_skin.jpg", "height": 1.82, "placeholder": "Sonny Dutton: Marketplace Mike's body repainted (tools/reskin.py)"},
+    "octavia": {"placeholder": "Octavia: primitive shapes per age stage (Look.kid)"},
+    "sendback": {"model": "sendback", "height": 1.78},
+    "coupon": {"model": "coupon", "height": 1.78},
+    "camper": {"model": "camper", "height": 1.78},
+    "mike": {"model": "mike", "height": 1.78},
+    "pirate": {"model": "pirate", "height": 1.78},
+    "allergy": {"model": "allergy", "height": 1.78}
+  },
+  "props": {
+    "lid": {"placeholder": "trash can lid (primitives)"},
+    "pan": {"placeholder": "frying pan (primitives)"},
+    "chair": {"placeholder": "folding chair (primitives)"},
+    "monitor": {"placeholder": "baby monitor (primitives)"}
+  },
+  "portraits": {
+    "sonny": {"placeholder": "no portrait yet: name plate only"},
+    "madison": {"placeholder": "no portrait yet: name plate only"},
+    "brittany": {"placeholder": "no portrait yet: name plate only"},
+    "octavia": {"placeholder": "no portrait yet"}
+  },
+  "photos": {
+    "_note": "Fridge photos are real captures of the scene at each milestone (user://photo_<amount>.png). A 'frame' texture here would dress them."
+  },
+  "title_card": {"placeholder": "title screen is drawn in code (scenes/title.gd)"}
+}

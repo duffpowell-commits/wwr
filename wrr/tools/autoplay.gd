@@ -82,42 +82,21 @@ func walk_to(home: Node, at: Vector2, timeout := 8.0) -> void:
 	home.bot_move = Vector2.ZERO
 	await wait(.15)
 
-func _run() -> void:
-	await wait(1.0)
-	await shot("title")
-	await press("NEW GAME")
-	await wait(1.0)
-	var home: Node = main.current
-	check(home.name == "Home" and Game.slot == "morning" and Game.day == 1, "new game opens the apartment on day 1 morning")
-	await shot("morning")
-	# Real touch: drag the thumbstick, Duff walks.
-	var s: Control = home.stick
-	var c := s.global_position + Vector2(150, s.size.y - 150)
-	var before: Vector2 = home.pos
-	touch(c, true, 0)
-	for i in 20:
-		drag(c + Vector2(60, -80), 0)
-		await get_tree().process_frame
-	touch(c + Vector2(60, -80), false, 0)
-	check(home.pos.distance_to(before) > .3, "a real touch drag on the stick walks Duff (%.2f m)" % home.pos.distance_to(before))
-	await walk_to(home, home.SPOTS.crib.at)
-	check(home.near == "crib", "standing at the crib offers FEED OCTAVIA")
-	# Real touch: tap the USE button with a second finger (index 1).
-	touch(centre(home.use_btn), true, 1)
-	touch(centre(home.use_btn), false, 1)
-	await wait(.6)
-	await shot("morning_activity")
-	await wait(2.6)
-	check(Game.family == 1 and Game.activity_done, "the morning activity counts and spends the slot")
-	await walk_to(home, home.SPOTS.door.at)
-	home.use()
-	await wait(.8)
-	await shot("bus")
-	await press("NEXT")
-	await wait(1.0)
-	var kitchen: Node = main.current
-	check(kitchen.name == "Kitchen", "the door leads to the shift at The Ninth Round")
-	await shot("shift_intro")
+func current() -> Node:
+	return main.current
+
+func wait_scene(name: String, timeout := 6.0) -> Node:
+	var t := 0.0
+	while (not is_instance_valid(main.current) or main.current.name != name) and t < timeout:
+		await wait(.1)
+		t += .1
+	await wait(.4)
+	return main.current
+
+func play_kitchen(tag: String) -> void:
+	var kitchen: Node = await wait_scene("Kitchen")
+	check(kitchen.name == "Kitchen", "%s: on to the shift at The Ninth Round" % tag)
+	await shot(tag + "_shift_intro")
 	await press("START SHIFT")
 	kitchen.bot_driven = true
 	Engine.time_scale = 4.0
@@ -133,109 +112,179 @@ func _run() -> void:
 		if not mid_shot and kitchen.k.time > 40 and kitchen.k.held != "":
 			mid_shot = true
 			Engine.time_scale = 1.0
-			await shot("shift")
+			await shot(tag + "_shift")
 			Engine.time_scale = 4.0
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
-	check(kitchen.k.served >= 5, "the shift serves real tickets (%d served, grade %s)" % [kitchen.k.served, kitchen.k.grade()])
+	check(kitchen.k.served >= 5, "%s: the shift serves real tickets (%d served, grade %s)" % [tag, kitchen.k.served, kitchen.k.grade()])
 	await wait(1.2)
-	await shot("shift_grade")
-	check(Game.last_grade != "" and Game.cash > Tune.START_CASH, "grade sets tips and pay lands in cash (%s)" % Economy.money(Game.cash))
-	var cash_after_shift := Game.cash
+	await shot(tag + "_shift_grade")
 	await press("CLOCK OUT")
-	await wait(.6)
-	await shot("walk_home")
+
+## Plays the fight that's up (story card -> street) with the bot. Returns what happened.
+func play_fight(tag: String) -> Dictionary:
+	await wait_scene("Story")
+	await shot(tag + "_intro")
 	await press("FIGHT")
-	await wait(1.0)
-	var street: Node = main.current
-	check(street.name == "Street", "the walk home turns into a street fight")
-	await shot("fight_intro")
+	var street: Node = await wait_scene("Street")
+	check(street.name == "Street", "%s: the fight starts" % tag)
 	await press("PUT 'EM UP")
 	street.bot_driven = true
 	Engine.time_scale = 1.5
 	var shots := {}
-	var saw_grab := false
-	var saw_finisher := false
+	var cash := Game.cash
 	while not street.over:
 		var inp := Bots.fight(street.f)
 		street.bot_move = inp.move
+		if inp.action in ["finisher", "tag"] and not shots.has(inp.action):
+			shots[inp.action] = true
+			street.press(inp.action)
+			Engine.time_scale = 1.0
+			await wait(.45)
+			await shot("%s_%s" % [tag, inp.action])
+			Engine.time_scale = 1.5
+			continue
 		if inp.action != "":
 			if inp.action == "grab":
-				saw_grab = true
-			if inp.action == "finisher":
-				saw_finisher = true
-				if not shots.has("finisher"):
-					shots.finisher = true
-					street.press("finisher")
-					Engine.time_scale = 1.0
-					await wait(.35)
-					await shot("finisher")
-					Engine.time_scale = 1.5
-					continue
+				shots["grab"] = true
 			street.press(inp.action)
-		if not shots.has("fight") and street.f.time > 2.5:
+		if not shots.has("fight") and street.f.time > 2.0:
 			shots.fight = true
 			Engine.time_scale = 1.0
-			await shot("fight")
+			await shot(tag + "_fight")
 			Engine.time_scale = 1.5
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
-	check(saw_grab, "Duff grabs the trash can lid")
-	check(saw_finisher, "the heat meter fills and a finisher lands")
-	check(street.f.result == "win", "the bot wins the fight (result %s)" % street.f.result)
-	check(is_equal_approx(Game.cash, cash_after_shift), "the fight didn't change cash")
+	check(street.f.result == "win", "%s: the bot wins (%d foes, finisher %s)" % [tag, street.f.foes.size(), street.f.last_finisher])
+	check(is_equal_approx(Game.cash, cash), "%s: the fight didn't change cash" % tag)
 	await wait(2.0)
-	await shot("fight_end")
-	await press("GO HOME")
+	await shot(tag + "_end")
+	var out := {"shots": shots, "foes": street.f.foes.size(), "ally_used": street.f.ally_used}
+	await press("CONTINUE")
+	return out
+
+func _run() -> void:
 	await wait(1.0)
-	home = main.current
+	await shot("title")
+	await press("NEW GAME")
+	await wait(1.0)
+	var home: Node = main.current
+	check(home.name == "Home" and Game.slot == "morning" and Game.day == 1, "new game opens the apartment on day 1 morning")
+	await shot("d1_morning")
+	# Real touch: drag the thumbstick, Duff walks.
+	var s: Control = home.stick
+	var c := s.global_position + Vector2(150, s.size.y - 150)
+	var before: Vector2 = home.pos
+	touch(c, true, 0)
+	for i in 20:
+		drag(c + Vector2(60, -80), 0)
+		await get_tree().process_frame
+	touch(c + Vector2(60, -80), false, 0)
+	check(home.pos.distance_to(before) > .3, "a real touch drag on the stick walks Duff (%.2f m)" % home.pos.distance_to(before))
+	await walk_to(home, home.SPOTS.gym.at)
+	check(home.near == "gym", "the gym bag offers SONNY'S GYM")
+	# Real touch: tap the USE button with a second finger (index 1).
+	touch(centre(home.use_btn), true, 1)
+	touch(centre(home.use_btn), false, 1)
+	await wait(.8)
+	await shot("d1_bus_to_gym")
+	check(Game.slot == "shift" and Game.activity_done == false, "a real tap on USE leaves for Sonny's gym")
+	await press("NEXT")
+	var tr: Node = await wait_scene("Training")
+	check(tr.name == "Training", "Sonny's training opens at The Ninth Round")
+	await shot("d1_training_intro")
+	await press("GLOVES ON")
+	var shot_mid := false
+	while not tr.finished:
+		var call: String = tr.dr.current()
+		if call != "" and tr.dr.t > .25:
+			if not shot_mid:
+				shot_mid = true
+				await shot("d1_training")
+			tr.press(call)
+		await get_tree().process_frame
+	await wait(.6)
+	await shot("d1_training_done")
+	check(Game.moves.has("counter") and Game.strength == 1, "passing the drill teaches the COUNTER PUNCH (+1 Strength)")
+	await press("TO THE KITCHEN")
+	await play_kitchen("d1")
+	var cash_after_shift := Game.cash
+	check(Game.last_grade != "" and cash_after_shift > Tune.START_CASH, "grade sets tips and pay lands in cash (%s)" % Economy.money(cash_after_shift))
+	var st: Dictionary = await play_fight("d1_busstop")
+	check(st.shots.has("grab"), "Duff grabs the trash can lid")
+	check(st.shots.has("finisher"), "the heat meter fills and a finisher lands")
+	home = await wait_scene("Home")
 	check(home.name == "Home" and Game.slot == "evening", "home for the evening")
-	await shot("evening")
+	await shot("d1_evening")
 	await walk_to(home, home.SPOTS.jar.at, 10.0)
 	check(home.near == "jar", "the jar on the fridge is in reach")
 	home.use()
 	await wait(.5)
-	await shot("jar")
+	await shot("d1_jar")
 	var fund_before := Game.fund
 	await press("SPARE")
 	await wait(1.0)
-	check(Game.fund >= 100 and fund_before < 100, "depositing tonight's money crosses $100 (%s)" % Economy.money(Game.fund))
+	check(Game.fund >= 100 and fund_before < 100, "depositing tonight's spare money crosses $100 (%s)" % Economy.money(Game.fund))
 	var ms: Node = main.current
 	check(ms.name == "Milestone", "the $100 milestone moment plays")
 	await wait(1.5)
-	await shot("milestone")
+	await shot("d1_milestone")
 	await wait(3.2)
-	await shot("fridge_photo_card")
+	await shot("d1_fridge_photo_card")
 	check(Game.photos.has("100") and FileAccess.file_exists(Game.photos["100"]), "the milestone photo was saved for the fridge")
 	check(Game.perks.has("bus_pass") and Game.quests.has("brittanys_big_idea"), "perk + story unlock applied")
 	await press("NEXT")
-	await shot("perk")
+	await shot("d1_perk")
 	await press("NEXT")
-	await shot("quest_unlock")
+	await shot("d1_quest_unlock")
 	await press("NEXT")
-	await wait(1.0)
-	home = main.current
-	check(home.name == "Home" and home.find_child("Photo100", true, false) != null, "the photo hangs on the fridge")
-	await shot("fridge")
+	home = await wait_scene("Home")
+	check(home.find_child("Photo100", true, false) != null, "the photo hangs on the fridge")
 	await walk_to(home, home.SPOTS.couch.at, 10.0)
 	home.use()
 	await wait(3.2)
 	check(Game.slot == "night" and Game.bond == 1, "the evening activity moves the day to night")
-	await shot("night")
+	await shot("d1_night")
 	await walk_to(home, home.SPOTS.bed.at, 10.0)
 	home.use()
 	await wait(.8)
-	await shot("bills")
+	await shot("d1_bills")
 	check(Game.day == 2 and Game.slot == "morning", "sleeping pays the bills and starts day 2")
 	await press("NEXT")
-	await shot("day2_card")
 	await press("WAKE UP")
-	await wait(1.2)
-	await shot("day2_morning")
+	# ---------------- day 2: three fights from three parts of life
+	home = await wait_scene("Home")
+	await shot("d2_morning")
+	await walk_to(home, home.SPOTS.bag.at)
+	home.use()
+	await wait(3.0)
+	await walk_to(home, home.SPOTS.door.at)
+	home.use()
+	await wait(.8)
+	await press("NEXT")
+	await play_fight("d2_busseat")
+	await play_kitchen("d2")
+	var dd: Dictionary = await play_fight("d2_dinedash")
+	check(dd.foes == 5, "the dine-and-dash crew is five strong")
+	var pp: Dictionary = await play_fight("d2_porch")
+	check(pp.ally_used, "Madison tags in at the doorstep")
+	check(Game.strength >= 4, "every win makes Duff stronger (Strength %d)" % Game.strength)
+	home = await wait_scene("Home")
+	check(Game.slot == "evening" and Game.day == 2, "day 2 evening at home after three fights")
+	await walk_to(home, home.SPOTS.crib.at, 10.0)
+	home.use()
+	await wait(3.2)
+	await walk_to(home, home.SPOTS.bed.at, 10.0)
+	home.use()
+	await wait(.8)
+	await press("NEXT")
+	await press("WAKE UP")
+	await wait_scene("Home")
+	await shot("d3_morning")
 	var snapshot := Game.to_dict()
 	Game.day = 99
-	check(Game.load_game() and Game.day == 2 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100],
-		"the save reloads day 2 with the fund and the milestone")
+	check(Game.load_game() and Game.day == 3 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100]
+		and Game.moves == snapshot.moves, "the save reloads day 3 with the fund, milestone and moves")
 	var log_path := out_dir.path_join("play_log.txt")
 	var lf := FileAccess.open(log_path, FileAccess.WRITE)
 	if lf:

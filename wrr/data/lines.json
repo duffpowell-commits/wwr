@@ -13,15 +13,29 @@
     "evening:strength": "You hit the bag until the downstairs neighbor hits the ceiling.",
     "evening:bond": "Couch time with Madison. She picks the show. You lose anyway.",
     "night:family": "Night feeding. You and Octavia, awake at 2 AM, both judging the ceiling fan.",
-    "night:strength": "Midnight bag work. Quiet punches. Mostly quiet."
+    "night:strength": "Midnight bag work. Quiet punches. Mostly quiet.",
+    "morning:training": "Early bus to The Ninth Round. Sonny's already in the ring. He's always already in the ring."
   },
   "bus_to_work": "The 7:10 to The Ninth Round. Two guys fight over the window seat. The driver referees.",
   "sonny_intro": "SONNY DUTTON: Tickets don't punch back. Get 'em out clean and the tips come in.",
   "sonny": {
-    "served": ["SONNY: Clean.", "SONNY: That's a combo.", "SONNY: Keep that rhythm.", "SONNY: Ding ding."],
-    "missed": ["SONNY: Table walked. Don't let 'em walk.", "SONNY: They left a one-star and a challenge."],
-    "burnt": ["SONNY: I can smell that from the ring.", "SONNY: Charcoal's not on the menu."],
-    "wrong": ["SONNY: Nobody ordered that."]
+    "served": [
+      "SONNY: Clean.",
+      "SONNY: That's a combo.",
+      "SONNY: Keep that rhythm.",
+      "SONNY: Ding ding."
+    ],
+    "missed": [
+      "SONNY: Table walked. Don't let 'em walk.",
+      "SONNY: They left a one-star and a challenge."
+    ],
+    "burnt": [
+      "SONNY: I can smell that from the ring.",
+      "SONNY: Charcoal's not on the menu."
+    ],
+    "wrong": [
+      "SONNY: Nobody ordered that."
+    ]
   },
   "grade": {
     "A+": "SONNY: Perfect round. Don't let it go to your head. Let it go to the jar.",
@@ -38,5 +52,40 @@
   "jar": "Octavia's college fund. The jar on the fridge.",
   "bills": "Bills came in while you slept. They always do.",
   "milestone_open": "$100 in the jar. Madison grabs the camera. Octavia grabs Madison's hair.",
-  "milestone_cheese": "Everybody say \"tuition\"!"
+  "milestone_cheese": "Everybody say \"tuition\"!",
+  "fights": {
+    "bus_stop": {
+      "intro": "11:40 PM. The bus stop. The guy who sent his burger back three times is waiting. He brought friends. In this town a one-star review gets settled in the parking lot."
+    },
+    "bus_seat": {
+      "intro": "7:05 AM. Two guys have fought over the window seat every morning for a year. Today they agree on one thing: you're sitting in it."
+    },
+    "dine_dash": {
+      "intro": "Table nine skipped the bill. All five of them. Sonny tosses you a frying pan. 'Collect.' (The bill never comes out of your pay. Sonny eats it. He's eaten worse.)"
+    },
+    "porch_pirate": {
+      "intro": "Someone's walking off with Octavia's diaper delivery. Madison's already got her shoes on. [Madison line: needs Duff's OK]"
+    }
+  },
+  "tag_in": [
+    "MADISON: My turn. [needs Duff's OK]",
+    "MADISON: Hold the baby monitor. [needs Duff's OK]"
+  ],
+  "sonny_training": {
+    "intro": "SONNY DUTTON: You fight like you cook. Fast and sloppy. Hit the pads when I call it: JAB, HOOK, SLIP.",
+    "pass": "SONNY: Okay. That one's yours now. Don't waste it on a guy over a parking spot.",
+    "fail": "SONNY: You hit like rent's due. Come back tomorrow.",
+    "nothing": "SONNY: Nothing new till you've bled a little more. Go win some fights. Go cook.",
+    "hit": [
+      "SONNY: Good!",
+      "SONNY: Again!",
+      "SONNY: There it is.",
+      "SONNY: Snap it!"
+    ],
+    "miss": [
+      "SONNY: Late!",
+      "SONNY: Other hand, genius.",
+      "SONNY: My grandma slips faster."
+    ]
+  }
 }

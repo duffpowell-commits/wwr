@@ -37,8 +37,10 @@ func _ready() -> void:
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
 	_build_set()
-	duff = RigActor.make(self, "duff", 1.8)
-	Look.skin(duff)
+	duff = Art.actor(self, "duff")
+	var sonny := Art.actor(self, "sonny")
+	sonny.position = Vector3(4.6, 0, -3.5)
+	sonny.face(atan2(.6, -1.0))
 	cam = Camera3D.new()
 	cam.fov = 44
 	cam.position = Vector3(0, 8.6, 8.0)
@@ -331,5 +333,4 @@ func _finish() -> void:
 	Ui.card(ui, "GRADE  " + g, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
 
 func _clock_out() -> void:
-	main.goto("story", {"pages": [{"title": "THE WALK HOME", "body": Game.line("street_intro"), "button": "FIGHT", "color": Ui.RED}],
-		"next": "street", "music": "mus_edm_night", "bg": Color(.06, .06, .14)})
+	main.after_shift()

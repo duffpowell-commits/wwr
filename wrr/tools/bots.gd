@@ -97,9 +97,13 @@ static func _kitchen_goal(k: KitchenRules) -> String:
 			return "wait:fryer"
 	return ""
 
-## Street: returns {"move": Vector2, "action": ""|"light"|"heavy"|"dodge"|"grab"|"finisher"}.
+## Street: returns {"move": Vector2, "action": ""|"light"|"heavy"|"dodge"|"grab"|"finisher"|"tag"}.
 static func fight(f: FightRules) -> Dictionary:
 	var d: Dictionary = f.duff
+	if f.can_tag():
+		return {"move": Vector2.ZERO, "action": "tag"}
+	if f.light_name() == "COUNTER":
+		return {"move": Vector2.ZERO, "action": "light"}
 	if f.finisher_target() >= 0:
 		return {"move": Vector2.ZERO, "action": "finisher"}
 	for foe in f.foes:
@@ -122,4 +126,10 @@ static func fight(f: FightRules) -> Dictionary:
 		return {"move": gap.normalized(), "action": ""}
 	if near.state == "down":
 		return {"move": Vector2.ZERO, "action": ""}
+	if f.heavy_name() != "HEAVY":
+		return {"move": Vector2.ZERO, "action": "heavy"}
 	return {"move": Vector2.ZERO, "action": "heavy" if d.combo == 3 else "light"}
+
+## Sonny's drill: the right button for the call ("" while waiting).
+static func drill(dr: DrillRules) -> String:
+	return dr.current()

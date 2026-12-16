@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -23,6 +23,8 @@ var fights_lost := 0
 var last_grade := ""
 var last_tips := 0.0
 var play_log: Array = []
+var moves: Array = []         ## learned moves (Sonny teaches them)
+var run_seed := 1             ## random days: each run draws its own days from this
 
 func new_game() -> void:
 	day = 1
@@ -42,6 +44,8 @@ func new_game() -> void:
 	fights_lost = 0
 	last_grade = ""
 	last_tips = 0.0
+	moves = []
+	run_seed = randi() % 1000000 + 1
 	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
 
 func note(text: String) -> void:
@@ -63,6 +67,22 @@ func do_activity(stat: String) -> void:
 	activity_done = true
 	note("Activity: +1 %s." % stat)
 	save_game()
+
+## Sonny teaches the next move Strength allows. Returns the move ({} if nothing to teach yet).
+func learn_next() -> Dictionary:
+	var m := Moves.next_teachable(moves, strength)
+	if not m.is_empty():
+		moves.append(m.id)
+		note("Learned %s." % m.name)
+		save_game()
+	return m
+
+## How hard the town hits back (New Game+ raises it in M6).
+func fight_power() -> float:
+	return 1.0
+
+func day_plan() -> Dictionary:
+	return Encounters.plan(day, run_seed)
 
 func pay_bus() -> float:
 	var fare := Economy.bus_fare(perks)
@@ -130,7 +150,8 @@ func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
-		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips}
+		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
+		"moves": moves, "run_seed": run_seed}
 
 func from_dict(d: Dictionary) -> void:
 	day = int(d.get("day", 1))
@@ -152,6 +173,8 @@ func from_dict(d: Dictionary) -> void:
 	fights_lost = int(d.get("fights_lost", 0))
 	last_grade = str(d.get("last_grade", ""))
 	last_tips = float(d.get("last_tips", 0.0))
+	moves = Array(d.get("moves", []))
+	run_seed = int(d.get("run_seed", 1))
 
 func save_game() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)

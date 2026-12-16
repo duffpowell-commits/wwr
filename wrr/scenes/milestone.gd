@@ -25,12 +25,10 @@ func _ready() -> void:
 	Look.cyl(self, .17, .36, Vector3(-1.85, 1.13, -1.2), Color(.75, .92, .95))
 	var banner := Look.label(self, "$%d!" % m, Vector3(0, 2.6, -1.6), 140, Ui.YELLOW)
 	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	duff = RigActor.make(self, "duff", 1.8)
-	Look.skin(duff)
+	duff = Art.actor(self, "duff")
 	duff.position = Vector3(-.55, 0, 0)
 	duff.face(PI)
-	madison = RigActor.make(self, "madison", 1.68)
-	Look.skin(madison)
+	madison = Art.actor(self, "madison")
 	madison.position = Vector3(.55, 0, 0)
 	madison.face(PI)
 	# Octavia in her bouncer seat between them

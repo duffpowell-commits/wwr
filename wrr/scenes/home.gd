@@ -14,6 +14,7 @@ const SPOTS := {
 	"bag": {"at": Vector2(-2.9, 1.5), "look": Vector2(-3.9, 1.9)},
 	"bed": {"at": Vector2(2.0, 1.7), "look": Vector2(3.6, 1.8)},
 	"door": {"at": Vector2(-4.4, -0.1), "look": Vector2(-5.2, -0.1)},
+	"gym": {"at": Vector2(-4.2, -1.35), "look": Vector2(-4.85, -1.35)},
 }
 const SOLID := [[Vector2(-3.7, -2.9), 0.9], [Vector2(0.3, -3.0), 1.0], [Vector2(3.9, -3.0), 0.7],
 	[Vector2(2.7, -3.0), 0.6], [Vector2(3.6, 1.8), 1.15], [Vector2(-3.9, 1.9), 0.55], [Vector2(1.7, -2.1), 0.45]]
@@ -41,10 +42,8 @@ var jar_panel: Control
 
 func _ready() -> void:
 	_build_room()
-	duff = RigActor.make(self, "duff", 1.8)
-	Look.skin(duff)
-	madison = RigActor.make(self, "madison", 1.68)
-	Look.skin(madison)
+	duff = Art.actor(self, "duff")
+	madison = Art.actor(self, "madison")
 	madison.position = Vector3(1.7, 0, -2.1)
 	madison.face(atan2(-(-.4), -(1.0)))
 	if data.has("at"):
@@ -127,6 +126,10 @@ func _build_room() -> void:
 	Look.box(self, Vector3(.12, 2.2, 1.1), Vector3(-5.08, 1.1, -0.1), Color(.55, .3, .18))
 	Look.ball(self, .06, Vector3(-5.0, 1.05, .3), Color(.95, .75, .2), false)
 	Look.label(self, "WORK", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE)
+	var gym_bag := Look.box(self, Vector3(.6, .35, .3), Vector3(-4.85, .18, -1.35), Color(.15, .15, .2))
+	gym_bag.rotation_degrees.y = 90
+	var strap := Look.box(self, Vector3(.03, .3, .5), Vector3(-4.85, .45, -1.35), Ui.RED, false)
+	strap.rotation_degrees.z = 20
 	# ring that marks what USE would use
 	var torus := TorusMesh.new()
 	torus.inner_radius = .42
@@ -196,6 +199,7 @@ func action(id: String) -> Array:
 	match [Game.slot, id]:
 		[_, "jar"]: return ["COLLEGE\nFUND", "jar", ""]
 		["morning", "door"]: return ["GO TO\nWORK", "leave", ""]
+		["morning", "gym"]: return ["SONNY'S\nGYM", "spent" if spent else "train", ""]
 		["morning", "crib"]: return ["FEED\nOCTAVIA", "spent" if spent else "act", "family"]
 		["morning", "bag"]: return ["SHADOW\nBOX", "spent" if spent else "act", "strength"]
 		["morning", "couch"]: return ["COFFEE", "spent" if spent else "act", "bond"]
@@ -257,7 +261,7 @@ func _process(dt: float) -> void:
 func _hint_text() -> String:
 	match Game.slot:
 		"morning":
-			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing to do this morning, then head out the door."
+			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the gym bag = train with Sonny), then head out the door."
 		"evening":
 			return "Pick ONE thing to do tonight. The jar on the fridge is always open."
 		"night":
@@ -275,8 +279,10 @@ func use() -> void:
 			open_jar()
 		"leave":
 			Game.note("Leaves for work.")
-			Game.set_slot("shift")
-			main.goto_shift()
+			main.leave_for_work(false)
+		"train":
+			Game.note("Leaves early to train with Sonny.")
+			main.leave_for_work(true)
 		"spent":
 			Ui.toast(ui, Game.line("morning_spent"), Color.WHITE, 2.0)
 		"act":

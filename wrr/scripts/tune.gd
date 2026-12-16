@@ -50,8 +50,6 @@ const DODGE_IFRAME := 0.32
 const DODGE_SPEED := 6.5
 const AIM_ASSIST := 2.6
 const GRAB_RANGE := 1.3
-const WEAPON_MULT := 1.7
-const WEAPON_USES := 5
 const HEAT_PER_HIT := 14.0
 const HEAT_PER_HURT := 6.0
 const FINISH_RANGE := 1.8
@@ -73,3 +71,42 @@ const ARENA := Rect2(-7.0, -3.4, 14.0, 6.8)
 
 # --- Life stats from slot activities ---
 const ACTIVITY_GAIN := 1
+
+# --- M2: moves Duff learns (strength needed for Sonny to teach them) ---
+const COUNTER_WINDOW := 0.6       ## after a dodge, LIGHT becomes a counter for this long
+const COUNTER_DMG := 20.0
+const HAYMAKER_DMG := 26.0
+const HAYMAKER_RANGE := 1.75
+const SWEEP_RANGE := 1.9
+const SWEEP_DMG := 14.0
+const SWEEP_MIN_FOES := 2
+
+# --- M2: street weapons ---
+const WEAPONS := {
+	"lid": {"name": "TRASH CAN LID", "mult": 1.7, "uses": 5, "reach": .25, "finisher": "LID LOCK"},
+	"pan": {"name": "FRYING PAN", "mult": 1.9, "uses": 6, "reach": .3, "finisher": "PAN-DEMONIUM"},
+	"chair": {"name": "FOLDING CHAIR", "mult": 2.4, "uses": 3, "reach": .45, "finisher": "CHAIR-ITY CASE", "knockdown": true},
+	"monitor": {"name": "BABY MONITOR", "mult": 1.3, "uses": 4, "reach": .2, "finisher": "NAP TIME", "screech": 2.4},
+}
+const SCREECH_STUN := 0.9
+
+# --- M2: Madison tags in ---
+const TAG_PER_HIT := 9.0
+const TAG_PER_HURT := 8.0
+const TAG_PER_SEC := 3.0
+const TAG_START := 55.0          ## Madison already has her shoes on
+const ALLY_TIME := 9.0
+const ALLY_SPEED := 3.6
+const ALLY_COOL := 0.9
+const ALLY_JAB := 8.0
+const ALLY_BAG := 12.0
+const ALLY_BAG_RANGE := 1.7
+const ALLY_GLARE_RANGE := 4.0
+const ALLY_GLARE_STUN := 1.2
+const TAG_FINISH_SPLASH := 20.0
+
+# --- M2: Sonny's pad drill ---
+const DRILL_COUNT := 12
+const DRILL_WINDOW := 1.05        ## seconds to hit each call
+const DRILL_GAP := 0.3
+const DRILL_PASS := 8             ## hits out of DRILL_COUNT to learn a move
