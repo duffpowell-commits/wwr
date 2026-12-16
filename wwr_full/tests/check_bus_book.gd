@@ -22,6 +22,7 @@ func tap(id: String) -> void:
 	ui.buttons[id].pressed.emit()
 
 func run() -> void:
+	Input.emulate_mouse_from_touch=true
 	root.size=Vector2i(450,800)
 	root.content_scale_size=root.size
 	launch()
@@ -33,11 +34,19 @@ func run() -> void:
 			ui.to_city()
 			tap("mapbook")
 			for frame in 3: await process_frame
-			assert(ui.map_sheet.size.x>=400 and ui.map_sheet.get_global_rect().end.y<ui.footer.position.y)
+			assert(ui.map_sheet.size.x>=400 and ui.map_sheet.get_global_rect().end.y<ui.footer.global_position.y and not ui.arena.visible)
 			assert(ui.c.s.sketch.id==i and not ui.buttons.has("hop_"+str(Book.TRIPS[i][2])))
 			var plan: Array=PATHS[i][pick]
 			for j in range(1,plan.size()):
-				tap("hop_"+str(plan[j]))
+				if j==1:
+					for down in [true,false]:
+						var event:=InputEventScreenTouch.new()
+						event.position=ui.map_sheet.global_position+ui.map_sheet.point(plan[j])
+						event.pressed=down
+						Input.parse_input_event(event)
+						Input.flush_buffered_events()
+					assert(ui.c.s.sketch.path.size()==2)
+				else: tap("hop_"+str(plan[j]))
 				if j==1:
 					tap("undo_stop")
 					tap("hop_"+str(plan[j]))

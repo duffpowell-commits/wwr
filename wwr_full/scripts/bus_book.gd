@@ -29,6 +29,7 @@ const TRIPS := [
 	[0,8,4,1,6,8,"One last rehearsal before move-in. ‘Should I take your way or show you mine?’",
 	"She circles the bakery. ‘This time you get the window.’","She marks the library return slot. ‘You can follow me for a change.’"]
 ]
+signal hop_requested(stop: int)
 var route: Dictionary
 var paper := Color("#f4dba8")
 var ink := Color("#193347")
@@ -78,6 +79,20 @@ static func finish(ui: Node, pick: int) -> void:
 	ui.save()
 	ui.to_city()
 
+static func hop(ui: Node, i: int) -> void:
+	if ui.mode!="mapbook" or not legal(ui.c.s.sketch,i): return
+	ui.c.s.sketch.path.append(i)
+	ui.save()
+	ui.render()
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		for i in STOPS.size():
+			if Rect2(point(i)-Vector2(53,25),Vector2(106,50)).has_point(event.position):
+				hop_requested.emit(i)
+				accept_event()
+				return
+
 static func controls(ui: Node) -> void:
 	var s: Dictionary=ui.c.s
 	var r: Dictionary=s.sketch
@@ -101,11 +116,7 @@ static func controls(ui: Node) -> void:
 			if not legal(r,i): continue
 			if choices%2==0: pair=ui.pair()
 			choices+=1
-			ui.btn(pair,"hop_"+str(i),STOPS[i]+" · "+str(cost(r.path.back(),i)),func():
-				if not legal(r,i): return
-				r.path.append(i)
-				ui.save()
-				ui.render())
+			ui.btn(pair,"hop_"+str(i),STOPS[i]+" · "+str(cost(r.path.back(),i)),func(): hop(ui,i))
 	if choices==0: ui.work.text="Try a different transfer. Undo is free."
 	var bottom: HBoxContainer=ui.pair()
 	ui.btn(bottom,"undo_stop","Undo",func(): r.path.pop_back(); ui.save(); ui.render()).disabled=r.path.size()==1
@@ -117,7 +128,8 @@ static func controls(ui: Node) -> void:
 		ui.to_city())
 
 func point(i: int) -> Vector2:
-	return Vector2(58+(size.x-116)*.5*(i%3),38+(size.y-76)*.5*int(i/3.0))
+	var y:=clampf(size.y*.16,36,74)
+	return Vector2(63+(size.x-126)*.5*(i%3),y+(size.y-2*y)*.5*int(i/3.0))
 
 func label(p: Vector2, words: String, color: Color, px: int) -> void:
 	draw_string(ThemeDB.fallback_font,p+Vector2(-52,5),words,HORIZONTAL_ALIGNMENT_CENTER,104,px,color)
@@ -126,6 +138,13 @@ func _draw() -> void:
 	if route.is_empty(): return
 	var row: Array=TRIPS[route.id]
 	draw_rect(Rect2(Vector2.ZERO,size),paper)
+	for y in range(12,int(size.y),16):
+		draw_line(Vector2(4,y),Vector2(size.x-4,y),Color("#e7c998"),1)
+	draw_rect(Rect2(Vector2(5,5),size-Vector2(10,10)),Color("#b68655"),false,2)
+	if size.y>=320:
+		label(Vector2(68,24),"PAGE %02d" % (route.id+1),ink,14)
+		label(Vector2(size.x-72,24),"BUS BOOK",ink,14)
+		draw_string(ThemeDB.fallback_font,Vector2(0,size.y-17)," • ".join(route.path.map(func(i): return STOPS[i])),HORIZONTAL_ALIGNMENT_CENTER,size.x,14,ink)
 	for edge in EDGES:
 		var a:=point(edge[0])
 		var b:=point(edge[1])
@@ -140,6 +159,7 @@ func _draw() -> void:
 		if i==row[2]: color=Color("#992f32")
 		elif i in route.path: color=Color("#13705a")
 		elif i==row[1]: color=Color("#744381")
+		elif legal(route,i): color=Color("#286695")
 		draw_rect(Rect2(p-Vector2(46,18),Vector2(92,36)),color)
 		label(p,STOPS[i],Color.WHITE,15)
 		if i==route.path.back(): draw_rect(Rect2(p-Vector2(49,21),Vector2(98,42)),ink,false,2)
@@ -154,6 +174,7 @@ static func pages(ui: Node) -> void:
 	for key in book:
 		var row: Array=TRIPS[key]
 		ui.btn(ui.rows,"page_"+str(key),STOPS[row[0]]+" to "+STOPS[row[1]],func():
+			ui.arena.hide()
 			ui.map_sheet.route={"id":key,"path":book[key].path}
 			ui.map_sheet.show()
 			ui.map_sheet.queue_redraw()

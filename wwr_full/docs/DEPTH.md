@@ -44,3 +44,9 @@ The first solved Inspector stage opens a Market Rows follow-up. The enforcer sta
 ## Octavia’s bus book
 
 Look for a paper map in the city menu from day 31, then another page every four days of the kid and teen years. A player can take either detour, undo moves freely or choose quiet family time. Mark costs are distances on paper. No waits, money or mandatory trips. Read finished pages under College fund. Her last rehearsal determines whether the move-in transfer uses the bakery or the library and ferry. Without a rehearsal the original route remains available. tests/check_bus_book.gd covers 24 routes. The GUI run now takes the second detour on all twelve pages.
+
+## Resume here
+
+The bus map now fills the gap between the header and controls. Tap the next stop directly or use the equivalent buttons. The map test exercises actual touch events. Inspect at 390×844 as well as 450×800.
+
+Keep PR #3 a draft. The first independent pass should time an uncoached game, especially what players choose after saving $1,000 and which stretches become automatic. The opening, ordinary dinners outside the new menus, routine evenings and late combat still need pacing evidence. Compare the supplied originals to this provisional audit as soon as they are available. The cloud machine could not reach the documents or owner-only Drive. Godot 4.8's Android preset validation requires a configured keystore even in an unsigned rehearsal. No authorized studio signer was available. Never provision a replacement key. Run separate physical-device and coexistence checks before a handoff.

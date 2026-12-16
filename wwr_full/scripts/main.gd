@@ -64,13 +64,6 @@ func _ready() -> void:
 	arena.start_world("home",false,0,0,[],false,"",{"showcase":true})
 	ui_layer = CanvasLayer.new()
 	add_child(ui_layer)
-	ui_layer.add_child(map_sheet)
-	map_sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	map_sheet.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	map_sheet.offset_left=18
-	map_sheet.offset_right=-18
-	map_sheet.offset_top=115
-	map_sheet.offset_bottom=388
 	var shell := VBoxContainer.new()
 	ui_layer.add_child(shell)
 	shell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -94,6 +87,10 @@ func _ready() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_child(gap)
+	gap.add_child(map_sheet)
+	map_sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map_sheet.hop_requested.connect(func(i: int):
+		if mode=="mapbook": BusBook.hop(self,i))
 	footer = PanelContainer.new()
 	footer.add_theme_stylebox_override("panel",panel_style(DARK,Color("#627d92")))
 	shell.add_child(footer)
@@ -1220,7 +1217,7 @@ func render() -> void:
 	work.text = ""
 	text.text = ""
 	hud.text = ""
-	arena.visible = true
+	arena.visible = mode!="mapbook"
 	match mode:
 		"ladder": ladder_controls()
 		"timecard": show_timecard()
