@@ -1,5 +1,6 @@
 extends Node
 
+const Regulars = preload("res://scripts/regulars.gd")
 const Pageant = preload("res://scripts/pageant.gd")
 const Outings = preload("res://scripts/outings.gd")
 const Street = preload("res://scripts/street.gd")
@@ -684,6 +685,7 @@ func settlement() -> void:
 		var good: bool=line.served*2 >= line.total
 		if quest.is_empty():
 			c.cook_result(line.served,line.total)
+			Regulars.settle(c.s,line)
 		else:
 			var q := quest
 			var shift: bool = c.s.slot == 1
@@ -790,7 +792,9 @@ func action(kind: String) -> void:
 func station_tap(station: String) -> void:
 	if mode != "cook": return
 	var prior:=kitchen.served
+	var first:=kitchen.active==0
 	if kitchen.use(station): arena.work_at(station)
+	if first and kitchen.served>prior and line.has("regular"): line.regular.served=true
 	if kitchen.served>prior and line.get("quest","")=="gentrified" and line.get("handoffs",0)<3 and prior>=int(kitchen.total*line.get("handoffs",0)/3.0):
 		line.guest=posmod(kitchen.seed+choice+2*line.get("handoffs",0),3)
 		line.recalls=line.get("recalls",0)
@@ -1370,7 +1374,7 @@ func render() -> void:
 				work.text="Still pending: "+TERMS[c.s.tabled][0]+". "+TERMS[c.s.tabled][3]
 			var stall: bool = quest.id=="big_idea" and c.s.progress.get("big_idea",0)==0
 			if stall:
-				work.text="1 slot · Serve half to advance. Sales only." + (" Replaces your $72 shift." if c.s.slot==1 else " No shift pay.")
+				work.text="Next service: 1 slot · Serve half to advance. Sales only." + (" Replaces your $72 shift." if c.s.slot==1 else " No shift pay.")
 			btn(rows,"a","Cook 10 preorders · $2 each" if stall else stage.a,func(): stage_choice(0))
 			btn(rows,"b","Cook 13 walk-ups · $3 each" if stall else stage.b,func(): stage_choice(1))
 			if quest.id == "daycare" and int(c.s.progress.get("daycare",0)) == 1:
@@ -1699,6 +1703,7 @@ func start_seating(option: int) -> void:
 		else:
 			kitchen.weekday(key,count,6)
 			kitchen.service_name = "Dinner · Sunday supper"
+		Regulars.book(c.s,line,kitchen,option)
 	mode="cook"
 	arena.build_line()
 	store_line()
@@ -1738,8 +1743,16 @@ func line_controls() -> void:
 		btn(rows,"service_a","Fish baskets · share the fryer",func(): start_seating(0))
 		btn(rows,"service_b","Market table · sanitize for cold prep",func(): start_seating(1))
 	else:
-		btn(rows,"service_a","Double stacks · fast grill service",func(): start_seating(0))
-		btn(rows,"service_b","Grandma’s tin · special menu" if c.quest_done("grandmas_recipe") else "Sunday supper · shared board",func(): start_seating(1))
+		var guest:=Regulars.tonight(c.s)
+		var late:="Grandma’s tin" if c.quest_done("grandmas_recipe") else "Sunday supper"
+		if guest.is_empty():
+			btn(rows,"service_a","Double stacks · fast grill service",func(): start_seating(0))
+			btn(rows,"service_b","Grandma’s tin · special menu" if c.quest_done("grandmas_recipe") else "Sunday supper · shared board",func(): start_seating(1))
+		else:
+			text.text=guest.who+" · "+guest.story
+			work.text=("Usual" if guest.known else "Box")+" on stacks: 15s. Dine-in with "+late+": 32s. One paycheck."
+			btn(rows,"service_a","Box · "+guest.menu[0][0]+" · 15s",func(): start_seating(0))
+			btn(rows,"service_b","Dine in · "+guest.menu[1][0]+" · 32s",func(): start_seating(1))
 	btn(rows,"save_break","Save and title",func(): store_line(); mode="title"; render())
 
 const AISLES := {"sites":["Dairy","Produce","Pantry","Till"],"points":[Vector2(-2.5,-1.7),Vector2(.4,-3),Vector2(2.6,.5),Vector2(-1.95,2.35)],"color":"#4b8486","shop":true}
