@@ -216,6 +216,14 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if c.s.has("rota") and c.s.progress.get("rival",0)==0:
+			for q in c.quests:
+				if q.id=="rival" and c.quest_available(q):
+					quest=q
+					choice=c.s.rota.option
+					mode="rota"
+					render()
+					return
 		if c.s.has("pickup") and c.s.progress.get("daycare",0)==2:
 			for q in c.quests:
 				if q.id=="daycare" and c.quest_available(q):
@@ -339,7 +347,7 @@ func open_kitchen(authored: bool) -> void:
 	else:
 		if quest.is_empty() and c.s.day > 0: kitchen.weekday(c.day_key(4),count,c.s.day)
 		else: kitchen.setup(c.day_key(4),count)
-	line={"day":c.s.day,"slot":c.s.slot,"quest":quest.get("id",""),"option":choice,"rounds":3 if quest.is_empty() and c.s.day>=3 else 1,"index":0,"served":0,"total":0,"mistakes":0}
+	line={"day":c.s.day,"slot":c.s.slot,"quest":quest.get("id",""),"option":choice,"rounds":3 if (quest.is_empty() and c.s.day>=3) or (quest.get("id","")=="rival" and c.s.progress.get("rival",0)==2) else 1,"index":0,"served":0,"total":0,"mistakes":0}
 	arena.build_line()
 	store_line()
 	render()
@@ -505,6 +513,12 @@ func stage_choice(option: int) -> void:
 	if quest.id == "inspector" or (quest.id == "grandmas_recipe" and int(c.s.progress.get(quest.id,0)) == 0):
 		begin_case()
 		return
+	if quest.id=="rival" and c.s.progress.get("rival",0)==0:
+		c.s.rota={"jobs":[],"option":choice}
+		mode="rota"
+		save()
+		render()
+		return
 	if quest.id=="daycare" and c.s.progress.get("daycare",0)==2:
 		c.s.pickup={"step":0,"option":choice,"time":40.0,"untimed":false}
 		mode="pickup"
@@ -612,7 +626,7 @@ func settlement() -> void:
 			render()
 			return
 		c.s.erase("rail")
-		var good := kitchen.served*2 >= kitchen.total
+		var good: bool=line.served*2 >= line.total
 		if quest.is_empty():
 			c.cook_result(line.served,line.total)
 		else:
@@ -1081,6 +1095,7 @@ func render() -> void:
 		"late_card": late_card()
 		"monitor": monitor_card()
 		"pickup": pickup_card()
+		"rota": roster_card()
 		"brunch","meeting": brittany_card()
 		"landing": landing_card()
 		"evening": evening_controls()
@@ -1524,7 +1539,14 @@ func start_seating(option: int) -> void:
 	if mode!="briefing": return
 	var key := c.day_key(41+line.index+option*11)
 	var count := 7+c.age()+mini(2,int(c.s.plus))
-	if line.index==1:
+	if line.quest=="rival":
+		var person: int=c.s.get("crew_week",[0,1,2])[line.index]
+		var menu: String="grandmas_recipe" if line.index==1 else "rival"
+		kitchen.service(key,count,menu,option)
+		kitchen.service_name="Round %d · %s" % [line.index+1,crew_name(person)]
+		kitchen.shared_board=person==2
+		if person==1: kitchen.ticket_delay=4.5
+	elif line.index==1:
 		if option==0:
 			kitchen.weekday(key,count+2,1)
 			kitchen.service_name = "Lunch · Basket rush"
@@ -1553,6 +1575,16 @@ func line_controls() -> void:
 		text.text = "Tickets and station timers are saved. Nothing cooks until you’re back."
 		btn(rows,"return_line","Back on the line",func(): mode="cook"; render())
 		btn(rows,"leave","Abandon service without pay",func(): c.s.erase("rail"); line={}; save(); to_city())
+		return
+	if line.quest=="rival":
+		var person: int=c.s.get("crew_week",[0,1,2])[line.index]
+		stage_title.text="Cook-off · %d/3" % (line.index+1)
+		hud.text="%d/%d served · One score across all rounds" % [line.served,line.total]
+		text.text=("The tin is open. One judge knows Grandma. She’s not the one you’re worried about." if line.index==1 else "The other cook slides over a clean spoon. For a second you’re back on the same line.")
+		work.text=crew_name(person)+[": runs a clean board.",": spaces the opening tickets.",": shares prep. Sanitize before cold prep."][person]
+		btn(rows,"service_a","Lead with onions" if line.index==1 else "Lead with the melt",func(): start_seating(0))
+		btn(rows,"service_b","Lead with relish" if line.index==1 else "Lead with peppers",func(): start_seating(1))
+		btn(rows,"save_break","Save and title",func(): store_line(); mode="title"; render())
 		return
 	stage_title.text = "Lunch orders" if line.index==1 else "Last seating"
 	hud.text = "SO FAR  ·  %d/%d served  ·  %d misses" % [line.served,line.total,line.mistakes]
@@ -1869,3 +1901,42 @@ func pickup_visit(at: int) -> void:
 		c.s.erase("pickup")
 		save()
 		to_city()
+
+func crew_name(index: int) -> String:
+	if index==0: return "Sonny" if c.s.choices.get("rival:0",c.s.get("rota",{}).get("option",0))==0 else "Nell"
+	return "Pip" if index==1 else "Lou"
+
+func roster_card() -> void:
+	var jobs: Array=c.s.rota.jobs
+	stage_title.text="Crew call"
+	hud.text="COOK-OFF · "+["Open","Lunch","Close","Ready to post"][jobs.size()]
+	text.text=("Nell takes the other job. Sonny ties on an apron. ‘I remember how to do this. Probably.’" if choice==0 else "Nell can stay for an opening shift if she’s out before school pickup. Sonny hands you the pencil.")
+	work.text="One shift each. "
+	for index in jobs: work.text+=crew_name(index)+"  /  "
+	if jobs.size()==3:
+		btn(rows,"post_rota","Post schedule · one slot",post_schedule)
+	else:
+		for i in 3:
+			var hours: String=["open or lunch" if choice==0 else "open only","any shift","lunch or close"][i]
+			btn(rows,"crew_"+str(i),crew_name(i)+" · "+hours,func(): slot_cook(i)).disabled=i in jobs
+	if not jobs.is_empty(): btn(rows,"undo_rota","Undo last assignment",func(): jobs.pop_back(); save(); render())
+	btn(rows,"cancel","Cancel · no cost",func(): c.s.erase("rota"); save(); to_city())
+
+func slot_cook(i: int) -> void:
+	if mode!="rota" or i not in [0,1,2]: return
+	var jobs: Array=c.s.rota.jobs
+	if i in jobs or jobs.size()>=3: return
+	if (jobs.size()==0 and i==2) or (jobs.size()==2 and i==0) or (choice==1 and jobs.size()>0 and i==0):
+		work.text="Outside their hours. Undo a shift if needed."
+		return
+	jobs.append(i)
+	save()
+	render()
+
+func post_schedule() -> void:
+	if mode!="rota" or c.s.rota.jobs.size()!=3: return
+	if not c.resolve_quest(quest,choice,"errand",true): return
+	c.s.crew_week=c.s.rota.jobs.duplicate()
+	c.s.erase("rota")
+	save()
+	to_city()

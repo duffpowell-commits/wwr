@@ -217,6 +217,9 @@ func run() -> void:
 		var q = ui.quest
 		var objective: String = ui.c.quest_stage(q).objective
 		press("b")
+		if ui.mode=="rota":
+			for i in 3: press("crew_"+str(i))
+			press("post_rota")
 		if objective == "cook" and ui.mode == "cook": cook()
 		elif objective == "fight" and ui.mode == "fight": fight()
 	if ui.c.quest_done("rival"): complete += 1

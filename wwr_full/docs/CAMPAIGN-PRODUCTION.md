@@ -112,3 +112,6 @@ The final choice selects a three-stop collection: lost and found → allergy car
 
 ## Sonny · practice before prep
 Train with Sonny → Choose another lesson opens three courses. Each has three pairs of moves. The player can read both before the cue; wrong moves reset the current pair. Completion spends a single slot and records the skill, with a real effect on heavy hits, dodge distance or finishers. No wage, title progress or win is awarded. The League’s required qualification still uses the standard defensive drill; classes never gate the household.
+
+## The Rival · crew call and three judged rounds
+A day job offer changes the opening roster. Give Nell a morning-only place or cover with Sonny. Assign one person each to open, lunch and close; undo a conflict or Continue later. The schedule carries into the cook-off. Course one uses the rival menu, the second uses the recipe tin and the finale returns to the rivals. Lou needs a shared board. Pip spaces the opening orders. Menus are playable, pause-safe and scored in aggregate; only one shift paycheck, never one per course. Saves from before the roster use a default crew.
