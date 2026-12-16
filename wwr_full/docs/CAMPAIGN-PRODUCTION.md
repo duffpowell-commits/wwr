@@ -79,3 +79,6 @@ Swappable actor fallback built from batched comic blocks: sleeves, ear studs, da
 
 ### Garage Sale Gauntlet
 Single items and bundled lots have ten distinct budgets between them. Accept, counter from the clue, or park the sale. Price someone out and the item stays on the table. A single closing receipt transfers actual sales to the jar rather than paying twice. Legacy saves past the first stage without a receipt retain the old ending payout. Verify via check_sale and playthrough.
+
+### The last person on the card
+The walk-in, roof, inspection, cook-off, sleepless night and daycare bouts have specific leaders. Two-round leads arrive with the second crowd. Different windups and recoveries, faster second beats, momentum and spacing changes all stay inside the combat state. The player turns toward the closest target on a successful hit. Check check_leads and playthrough. Phone portrait nameplate visibility remains to verify.

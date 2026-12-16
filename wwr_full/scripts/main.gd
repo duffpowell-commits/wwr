@@ -356,6 +356,8 @@ func open_fight(authored: bool) -> void:
 	elif qid == "gentrified" and int(c.s.progress.get(qid,0))==3:
 		setup.location = "Walk-in · Opening night"
 	if qid == "league" and int(c.s.progress.get(qid,0)) == 2: setup.birthday = true
+	var final_bouts := {"gentrified":3,"landlord":2,"inspector":2,"rival":3,"no_sleep":1,"daycare":1}
+	if final_bouts.has(qid) and c.s.progress.get(qid,0)==final_bouts[qid]: setup.boss=qid
 	arena.start_world(c.s.district,true,count,int(c.s.plus),c.s.moves,c.s.relation >= 2,"kitchen" if qid in ["rival","inspector","gentrified"] else "",setup)
 	render()
 

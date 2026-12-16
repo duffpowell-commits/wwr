@@ -37,6 +37,16 @@ var district := "home"
 var showcase := false
 var indoors := false
 var home_room := false
+## Lead profile: role, tint, stamina, warning seconds, recovery, reach, damage.
+const LEADS := {
+	"gentrified":["CEO","#d5b255",115,.83,.79,2.0,18],
+	"landlord":["Landlord","#bc8eae",105,.84,1.0,1.8,21],
+	"inspector":["Inspector","#58aa99",93,.62,.95,1.7,13],
+	"rival":["Runner-up","#dd805c",95,.48,.77,1.45,15],
+	"no_sleep":["Night manager","#795397",88,.94,.87,1.7,16],
+	"daycare":["Director","#747ac4",102,.72,.69,1.65,16]
+}
+var lead := ""
 var birthday_card := false
 var birthday_alt := false
 var ally_visual: Node3D
@@ -57,6 +67,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	district = key
 	objective.configure(setup.get("mode","clear"),setup.get("alternate",false))
 	enemy_rank = rank
+	lead = setup.get("boss","")
 	birthday_card = setup.get("birthday",false)
 	birthday_alt = setup.get("alternate",false)
 	wave_count = clampi(count,2,5)
@@ -147,12 +158,25 @@ func spawn_wave(count: int) -> void:
 		defeated.node.queue_free()
 	enemies.clear()
 	for i in range(count):
-		var foe := Art.model("street_opponent_%d" % i,Color("#bf6264").darkened(float(i%3)*.14),Vector3(.55,1.45,.46),true)
+		var boss: bool = i==0 and LEADS.has(lead) and (objective.kind!="rounds" or objective.progress>0)
+		var tint := Color(LEADS[lead][1]) if boss else Color("#bf6264").darkened(float(i%3)*.14)
+		var foe := Art.model("street_opponent_"+lead if boss else "street_opponent_%d" % i,tint,Vector3(.55,1.45,.46),true)
 		backdrop.add_child(foe)
 		foe.position = Vector3(float(i-(count-1)/2.0)*2.05,0,-3.0-float(i%2) if objective.progress > 0 else -1.8-float(i%2))
 		var rival := birthday_card and objective.progress == 0
 		var life := (88 if rival else 45+8*(i%3))+10*enemy_rank
-		enemies.append({"node":foe,"hp":life,"timer":0.0,"state":"seek","role":i%3,"rival":rival})
+		if boss:
+			life = int(LEADS[lead][2])+10*enemy_rank
+			var sign := Label3D.new()
+			sign.text = LEADS[lead][0]
+			sign.name = "Nameplate"
+			sign.position.y = 1.91
+			sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			sign.font_size = 48
+			sign.outline_size = 12
+			sign.modulate = Color("#ffe0ac")
+			foe.add_child(sign)
+		enemies.append({"boss":boss,"beat":0,"node":foe,"hp":life,"timer":0.0,"state":"seek","role":i%3,"rival":rival})
 		if rival: foe.scale.x = 1.16
 
 func move_marker() -> void:
@@ -351,25 +375,44 @@ func step(dt: float) -> void:
 		var delta: Vector3 = actor.position - e.node.position
 		var distance := delta.length()
 		e.node.rotation.y = atan2(delta.x,delta.z)
-		if e.node.has_node("Warning"): e.node.get_node("Warning").visible = e.state == "tell" or (e.state == "seek" and distance <= 1.12)
+		if e.node.has_node("Warning"): e.node.get_node("Warning").visible = e.state == "tell" or (e.state == "seek" and distance <= (float(LEADS[lead][5])-.34 if e.boss else 1.12))
 		Art.pose(e.node,.42*sin(phase_time*9) if e.state=="seek" else .0,1.08 if e.state=="tell" else .0)
+		if e.boss:
+			e.node.get_node("Nameplate").visible = e.state != "tell"
+			if lead=="no_sleep":
+				e.node.scale = Vector3(1.0+.25*sin(phase_time*4),1.09+.26*cos(phase_time*4),1.0)
 		if e.state == "tell":
 			e.node.scale = Vector3(1.12,0.89,1.12)
 			if e.timer <= 0:
-				if distance < 1.55 and protection <= 0:
-					hp -= 10+int(e.role)*3
+				var reach: float = LEADS[lead][5] if e.boss else 1.55
+				var connected := distance < reach and protection <= 0
+				if connected:
+					hp -= int(LEADS[lead][6]) if e.boss else 10+int(e.role)*3
 					protection = .5
 					flow = maxi(0,flow-9)
 					message = "Caught in the windup. Dodge and answer."
 				e.state = "recover"
-				e.timer = .65+float(e.role)*.17
+				e.timer = LEADS[lead][4] if e.boss else .65+float(e.role)*.17
+				if e.boss:
+					e.beat += 1
+					match lead:
+						"inspector": flow = maxi(0,flow-4) if connected else flow
+						"rival": e.node.position -= delta.normalized()*.54
+						"landlord":
+							if distance<reach: e.node.position -= delta.normalized()*.33
+						"daycare":
+							if e.beat%2==1: e.timer = .6
 		elif e.state == "recover":
 			e.node.scale = Vector3.ONE
 			if e.timer <= 0: e.state = "seek"
 		else:
-			if distance <= 1.12:
+			if distance <= (float(LEADS[lead][5])-.34 if e.boss else 1.12):
 				e.state = "tell"
 				e.timer = (.9 if e.rival and birthday_alt else .74) if e.rival else .62-float(e.role)*.08
+				if e.boss:
+					e.timer = LEADS[lead][3]
+					if lead == "gentrified" and e.hp < 55: e.timer = .54
+					if lead == "daycare" and e.beat%2==1: e.timer = .51
 			else:
 				e.node.position += delta.normalized()*(1.47+float(e.role)*.23)*dt
 	if hp <= 0 and second_wind:
@@ -421,6 +464,10 @@ func strike(kind: String) -> bool:
 		if e.hp > 0 and actor.position.distance_to(e.node.position) <= reach: targets.append(e)
 	if targets.is_empty(): return false
 	targets.sort_custom(func(a,b): return actor.position.distance_squared_to(a.node.position) < actor.position.distance_squared_to(b.node.position))
+	var direction: Vector3 = targets[0].node.position - actor.position
+	if direction.length_squared()>.001:
+		face = direction.normalized()
+		actor.rotation.y = atan2(face.x,face.z)
 	var damage := 17 if kind == "jab" else 29
 	if kind == "heavy" and "sweep" in moves: damage += 7
 	if kind == "jab" and "counter" in moves and targets[0].state == "recover": damage += 8
