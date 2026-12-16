@@ -14,6 +14,7 @@ var camera: Camera3D
 var backdrop: Node3D
 var enemies: Array = []
 var items: Array = []
+var walk_target: Variant = null
 var move := Vector2.ZERO
 var face := Vector3.BACK
 var combat := false
@@ -49,6 +50,7 @@ func _ready() -> void:
 	camera.fov = 56.0
 
 func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Array, madison: bool, prop_set := "", setup: Dictionary = {}) -> void:
+	walk_target = null
 	district = key
 	objective.configure(setup.get("mode","clear"),setup.get("alternate",false))
 	enemy_rank = rank
@@ -271,6 +273,12 @@ func step(dt: float) -> void:
 	phase_time += dt
 	cue_burst = maxf(0,cue_burst-dt)
 	camera.fov = 56.0-11.0*cue_burst
+	if walk_target != null:
+		var route: Vector2 = walk_target-Vector2(actor.position.x,actor.position.z)
+		if route.length() < .12:
+			walk_target = null
+			move = Vector2.ZERO
+		else: move = route.normalized()*minf(1.0,route.length()/maxf(.001,dt*3.4))
 	var input := Vector3(move.x,0,move.y)
 	if input.length_squared() > .03: face = input.normalized()
 	var vel := face * 9 if dash > 0 else input * (4.6 if combat else 3.4)
@@ -402,3 +410,34 @@ func remaining() -> int:
 	for e in enemies:
 		if e.hp > 0: left += 1
 	return left
+
+func open_case_room(entry: Dictionary) -> void:
+	start_world("market",false,0,0,[],false)
+	home_room = true
+	for child in backdrop.get_children():
+		if child == actor: continue
+		backdrop.remove_child(child)
+		child.queue_free()
+	var paint := Color(entry.color)
+	Art.box(backdrop,Vector3(0,-.13,0),Vector3(10,.25,10),paint.darkened(.51))
+	Art.box(backdrop,Vector3(0,1.5,-4.92),Vector3(10,3,.14),paint)
+	for tile in range(-4,5):
+		Art.box(backdrop,Vector3(tile,0,0),Vector3(.023,.01,10),paint)
+		Art.box(backdrop,Vector3(0,0,tile),Vector3(10,.01,.023),paint)
+	for i in range(3):
+		var at: Vector2 = entry.points[i]
+		var counter := Art.model("case_"+entry.sites[i].to_snake_case(),paint.lightened(.28),Vector3(1.55,.92,.84))
+		backdrop.add_child(counter)
+		counter.position = Vector3(at.x,0,at.y-.58)
+		Art.box(counter,Vector3(0,.95,0),Vector3(1.62,.09,.92),Color("#f1cc93"))
+		Art.box(counter,Vector3(.17,1.02,0),Vector3(.37,.04,.52),Color("#fcf3d3"))
+		var tag := Label3D.new()
+		tag.text = str(i+1)+"  "+entry.sites[i]
+		tag.font_size = 54
+		tag.outline_size = 12
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.position = Vector3(0,1.54,0)
+		counter.add_child(tag)
+
+func walk_to_site(point: Vector2) -> void:
+	walk_target = point+Vector2(0,.48)

@@ -26,3 +26,9 @@ Do not make these numbers hard time locks, repeated busywork or quotas. Prototyp
 - Sonny's sparring corner teaches reacting to a tell, dodging, and countering in its open timing window. Pass three reads to finish. Practice versions and the qualifying story use the same controls. Errors restart the rep, never cost household money or time.
 - The title card is held until Octavia's birthday gate. The first round is one-on-one without props; the second adds the other fighters. Brittany’s two corner choices change recovery and opposition. Cake is still a separate family beat rather than a payout for combat.
 - Point the exact project at Game → apartment walk → partial save → reload → table choice → Sonny's timed controls and the birthday card. Swappable stand-ins mark the unpolished environment. This is the Ninth Ward expansion’s first slice, not a finished chapter duration claim or an export.
+
+## Market Rows • Inspector
+
+Three distinct locations (lunch counter, bakery, Ninth Round). Move by stick or tap a station to walk, read three pieces of evidence per kitchen, and infer what the slips and times prove. A mistaken inference gives a reason without consuming money or time. The initial report uses one errand slot. The later two confrontations remain brawls and leave household time alone. Continue restores the last examined station, collected evidence and chosen approach. Leaving voluntarily keeps clues without trapping the save inside the investigation.
+
+Run tests/check_inspection.gd and tests/playthrough.gd. Review touch controls on a phone. Neutral props are replaceable case_<station> slots. No claim of chapter length. Next: household receipts and Riverside.

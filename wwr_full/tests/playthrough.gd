@@ -139,6 +139,15 @@ func run() -> void:
 			if not press(q.id): break
 			var objective: String = ui.c.quest_stage(q).objective
 			press("a" if k%2 == 0 else "b")
+			if ui.mode == "inquiry":
+				for site in [2,0,1]:
+					press("find_"+str(site))
+					for stride in range(80): ui.arena.step(.04)
+					ui.show_case_status()
+					press("inspect_here")
+				press("case_book")
+				press("file_claim")
+				press("theory_"+str([1,0,2][k]))
 			if objective == "cook" and ui.mode == "cook": cook()
 			elif objective == "fight" and ui.mode == "fight": fight()
 			elif ui.mode == "drill": practice()

@@ -1,5 +1,6 @@
 extends Node
 
+const Inspection = preload("res://scripts/inspection.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const Drill = preload("res://scripts/sonny_drill.gd")
 const HomeLife = preload("res://scripts/home_life.gd")
@@ -150,6 +151,13 @@ func new_run() -> void:
 
 func resume() -> void:
 	if c.load_game(save_path):
+		if c.s.get("casework",{}).get("active",false):
+			for q in c.quests:
+				if q.id == "inspector" and c.quest_available(q):
+					quest = q
+					choice = c.s.casework.option
+					begin_case()
+					return
 		to_city()
 	else:
 		notice = "No usable save."
@@ -227,6 +235,9 @@ func checkout() -> void:
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if quest.id == "inspector":
+		begin_case()
+		return
 	if quest.id == "daycare" and int(c.s.progress.get(quest.id,0)) == 0:
 		mode = "paperwork"
 		render()
@@ -326,6 +337,7 @@ func _process(dt: float) -> void:
 		var key := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		if is_instance_valid(stick): arena.move = stick.vector if key.is_zero_approx() else key.normalized()
 	if mode == "apartment": show_apartment_status()
+	if mode == "inquiry": show_case_status()
 	if mode == "drill":
 		drill.tick(dt)
 		show_drill_status()
@@ -421,17 +433,102 @@ func apartment_decide(option: int) -> void:
 	save()
 	to_city()
 
+func begin_case() -> void:
+	Inspection.begin(c.s,choice)
+	var info := Inspection.current(c.s)
+	arena.open_case_room(info)
+	var at: int = c.s.casework.at
+	if at != -1:
+		var p: Vector2 = info.points[at]
+		arena.actor.position = Vector3(p.x,0,p.y+.48)
+		arena.update_camera()
+	mode = "inquiry"
+	save()
+	render()
+
+func near_site() -> int:
+	var here := Vector2(arena.actor.position.x,arena.actor.position.z)
+	var entry := Inspection.current(c.s)
+	for i in range(3):
+		if here.distance_to(entry.points[i]) < 1.25: return i
+	return -1
+
+func examine() -> void:
+	var i := near_site()
+	if i < 0: return
+	c.s.casework.at = i
+	if i not in c.s.casework.read: c.s.casework.read.append(i)
+	save()
+	render()
+
+func case_controls() -> void:
+	var entry := Inspection.current(c.s)
+	var casework: Dictionary = c.s.casework
+	stage_title.text = entry.room
+	hud.text = "The Inspector · %d/3 clues · %s" % [casework.read.size(),quest.stages[casework.index].title]
+	if mode == "case_book":
+		text.text = "Case notes"
+		for i in casework.read: text.text += "\n%s: %s" % [entry.sites[i],entry.notes[i]]
+		btn(rows,"file_claim","Make the case",func(): mode="theory"; render()).disabled = casework.read.size() < 3
+		btn(rows,"case_back","Keep looking",func(): mode="inquiry"; render())
+	elif mode == "theory":
+		text.text = entry.question
+		for i in range(3): btn(rows,"theory_"+str(i),entry.claims[i],func(): make_case(i))
+		btn(rows,"case_book","Read notes",func(): mode="case_book"; render())
+	else:
+		text.text = "Move or tap a station, then inspect it." if casework.at == -1 else entry.notes[casework.at]
+		var stations := pair()
+		for i in range(3):
+			btn(stations,"find_"+str(i),("✓ " if i in casework.read else "")+entry.sites[i],func(): arena.walk_to_site(entry.points[i]))
+		var hand := pair()
+		stick = Stick.new()
+		hand.add_child(stick)
+		stick.moved.connect(func(v: Vector2): arena.walk_target=null; arena.move=v)
+		var actions := VBoxContainer.new()
+		actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hand.add_child(actions)
+		btn(actions,"inspect_here","Inspect",examine)
+		btn(actions,"case_book","Case notes",func(): mode="case_book"; render())
+		btn(actions,"case_exit","Leave with notes",func(): c.s.casework.active=false; save(); to_city())
+		show_case_status()
+
+func show_case_status() -> void:
+	var at := near_site()
+	buttons.inspect_here.disabled = at == -1
+	buttons.inspect_here.text = "Move closer" if at == -1 else "Read: "+Inspection.current(c.s).sites[at]
+	work.text = "Open Case notes to make your case." if c.s.casework.read.size() == 3 else "Look for mismatched details."
+
+func make_case(i: int) -> void:
+	var info := Inspection.current(c.s)
+	if c.s.casework.read.size() != 3 or i not in [0,1,2]: return
+	if i != info.answer:
+		work.text = info.why[i]
+		return
+	c.s.casework.solved = true
+	c.s.casework.active = false
+	save()
+	if c.s.casework.index == 0:
+		c.resolve_quest(quest,choice,"errand",true)
+		notice = info.why[i]
+		save()
+		to_city()
+	else:
+		open_fight(true)
+		arena.message = info.why[i]+" "+arena.message
+
 func render() -> void:
 	for old in rows.get_children():
 		rows.remove_child(old)
 		old.queue_free()
 	buttons.clear()
+	arena.walk_target = null
 	arena.move = Vector2.ZERO
 	work.text = ""
 	text.text = ""
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"inquiry","case_book","theory": case_controls()
 		"title":
 			stage_title.text = "Wash, Rinse, Regret"
 			hud.text = "3i’d Fox Studios   •   LIFE SIM / STREET BRAWLER"
