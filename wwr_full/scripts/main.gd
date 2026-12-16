@@ -216,6 +216,16 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		for step in [1,2]:
+			var scene_id: String="brunch" if step==1 else "meeting"
+			if c.s.get(scene_id,{}).get("active",false):
+				for q in c.quests:
+					if q.id=="big_idea" and c.quest_available(q) and c.s.progress.get("big_idea",0)==step:
+						quest=q
+						choice=c.s[scene_id].option
+						mode=scene_id
+						render()
+						return
 		if c.s.get("watch",{}).get("active",false):
 			for q in c.quests:
 				if q.id=="no_sleep" and c.quest_available(q) and c.s.progress.get("no_sleep",0)==1:
@@ -441,6 +451,14 @@ func confirm_payment() -> void:
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if quest.id=="big_idea" and int(c.s.progress.get("big_idea",0)) in [1,2]:
+		mode="brunch" if c.s.progress.big_idea==1 else "meeting"
+		if not c.s.has(mode): c.s[mode]={"active":true,"option":choice,"pieces":[0,0,0],"step":0}
+		c.s[mode].active=true
+		choice=c.s[mode].option
+		save()
+		render()
+		return
 	if quest.id=="no_sleep" and c.s.progress.get("no_sleep",0)==1:
 		if not c.s.has("watch"):
 			c.s.watch={"stage":0,"option":choice,"retry":false,"active":true}
@@ -548,6 +566,7 @@ func settlement() -> void:
 		if at_stairs():
 			finish_floor()
 			return
+		if quest.get("id","")=="big_idea" and arena.won: c.s.erase("brunch")
 		if challenge >= 0 and arena.won:
 			if not c.s.has("cards_won"): c.s.cards_won = []
 			if challenge not in c.s.cards_won: c.s.cards_won.append(challenge)
@@ -1030,6 +1049,7 @@ func render() -> void:
 		"planning": plan_college()
 		"late_card": late_card()
 		"monitor": monitor_card()
+		"brunch","meeting": brittany_card()
 		"landing": landing_card()
 		"evening": evening_controls()
 		"departure": departure_controls()
@@ -1680,3 +1700,60 @@ func finish_watch() -> void:
 	mode="monitor"
 	save()
 	render()
+
+func leave_scheme() -> void:
+	c.s[mode].active=false
+	save()
+	to_city()
+
+func brittany_card() -> void:
+	if mode=="brunch":
+		stage_title.text="Proof of Brunch"
+		var plates: Array=c.s.brunch.pieces
+		var left: int=3-plates[0]-plates[1]-plates[2]
+		hud.text="One pancake · %d thirds left" % left
+		text.text="Cashier: ‘Only the first slip cleared.’ "+("Give all three pieces to 8:01. Refund the others from the till." if choice==0 else "All three agreed to share. One piece per buyer.")
+		work.text="Brittany: ‘The coin was supposed to be stable. Nobody mentioned the pancake.’"
+		for i in 3:
+			btn(rows,"piece_"+str(i),"8:0%d   ·   %d/3 of a pancake" % [1+i*2,plates[i]],func(): plate_piece(i)).disabled=left==0 or (choice==1 and plates[i]>0)
+		btn(rows,"serve_coin","Deliver slips · relay",func(): c.s.brunch.active=false; save(); open_fight(true)).disabled=left!=0
+	else:
+		stage_title.text="Permission to Leave"
+		var refund: bool=int(c.s.choices.get("big_idea:1",0))==0
+		var cards: Array=[
+			["The recruiter says the starter kit is free. Page one lists a $42 setup fee. What do you underline?",["The free pen","The setup fee","The logo"],1],
+			["Brittany wants to show how to deal with an oversold promise. Which record do you still have?",["Two refund slips","Three shared plates","A second pancake"],0 if refund else 1],
+			["Two people want their deposits back. Refunds close at noon, in person. The clock reads 11:56.",["Wait for questions","Send an email","Walk to the desk"],2]]
+		var step: int=c.s.meeting.step
+		var card: Array=cards[step]
+		hud.text=("Whisper to Brittany" if choice==0 else "Address the room")+" · %d/3" % (step+1)
+		text.text=card[0]
+		work.text="Your napkin: "+("first buyer fed, two refunds." if refund else "shared one pancake three ways.")
+		for i in 3: btn(rows,"audit_"+str(i),card[1][i],func(): challenge_pitch(i,card[2]))
+	btn(rows,"street","Step out · keep paperwork",leave_scheme)
+
+func plate_piece(i: int) -> void:
+	if mode!="brunch" or i not in [0,1,2]: return
+	var plates: Array=c.s.brunch.pieces
+	if plates[0]+plates[1]+plates[2]>=3 or (choice==1 and plates[i]>0): return
+	if choice==0 and i!=0:
+		work.text="The first slip is 8:01. The others get their money back."
+		return
+	plates[i]+=1
+	save()
+	render()
+
+func challenge_pitch(answer: int, correct: int) -> void:
+	if mode!="meeting": return
+	if answer!=correct:
+		work.text=["Read the charge on page one.","Check the napkin, not the pitch.","They need a person before noon."][c.s.meeting.step]
+		return
+	if c.s.meeting.step<2:
+		c.s.meeting.step+=1
+		save()
+		render()
+		return
+	if c.resolve_quest(quest,choice,"errand",true):
+		c.s.erase("meeting")
+		save()
+		to_city()

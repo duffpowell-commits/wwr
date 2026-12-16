@@ -235,7 +235,11 @@ func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool, p
 	if purpose == "errand" and q.id in ["gig_night","big_idea"]:
 		var earnings := (12 if option == 0 else 8) + day_key(18)%8
 		s.wallet += earnings
-		s.note += " Cash +$%d." % earnings
+		if q.id=="big_idea":
+			var outcome: String=s.note
+			deposit(earnings)
+			s.note=outcome+" Brittany splits the last stall profits. "+s.note
+		else: s.note += " Cash +$%d." % earnings
 	if purpose == "family" and i+1 == q.stages.size() and (q.id=="pageant" or (q.id=="garage_sale" and not s.has("sale"))):
 		var last_note: String = s.note
 		var reward := 30 if q.id == "pageant" else 14

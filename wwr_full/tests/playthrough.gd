@@ -154,6 +154,11 @@ func run() -> void:
 			if ui.mode == "sale":
 				for buyer in range(5): press("offer")
 				press("close_sale")
+			if ui.mode=="brunch":
+				for plate in 3: press("piece_"+str(plate))
+				press("serve_coin")
+			if ui.mode=="meeting":
+				for answer in [1,1,2]: press("audit_"+str(answer))
 			if ui.mode=="monitor":
 				for sound in [1,2,0]:
 					press("sound_"+str(sound))
