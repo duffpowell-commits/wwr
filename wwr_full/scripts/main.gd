@@ -1,6 +1,7 @@
 extends Node
 
 const Campaign = preload("res://scripts/campaign.gd")
+const Market = preload("res://scripts/market.gd")
 const Kitchen = preload("res://scripts/kitchen.gd")
 const Arena = preload("res://scripts/arena.gd")
 const Stick = preload("res://scripts/stick.gd")
@@ -12,6 +13,7 @@ const ORANGE := Color("#ed9a62")
 
 var c := Campaign.new()
 var kitchen := Kitchen.new()
+var market := Market.new()
 var arena := Arena.new()
 var mode := "title"
 var return_mode := "city"
@@ -29,10 +31,15 @@ var ui_layer: CanvasLayer
 var buttons: Dictionary = {}
 var stick: Control
 var notice := ""
+var encounter_specs: Dictionary = {}
 var save_path := Campaign.SLOT
 var autoplay := false
 
 func _ready() -> void:
+	for line in FileAccess.get_file_as_string("res://content/encounters.txt").split("\n",false):
+		if line.begins_with("#"): continue
+		var a := line.split("|")
+		if a.size() == 5: encounter_specs[a[0]+":"+a[1]] = {"mode":a[2],"a":a[3],"b":a[4]}
 	add_child(arena)
 	arena.start_world("home",false,0,0,[],false)
 	ui_layer = CanvasLayer.new()
@@ -157,7 +164,8 @@ func city_action(id: String) -> void:
 		"train": c.train()
 		"gig": c.errand()
 		"groceries":
-			if not c.groceries(): notice = "Not enough cash for dinner supplies."
+			open_market(false)
+			return
 		"college":
 			if c.college_day(): mode = "credits"
 		"plus":
@@ -174,7 +182,10 @@ func open_kitchen(authored: bool) -> void:
 	if not authored: quest = {}
 	mode = "cook"
 	var count := clampi(7+c.age()*2+int(c.s.plus),7,18)
-	kitchen.setup(c.day_key(4),count)
+	if quest.get("id","") == "big_idea" and int(c.s.progress.get("big_idea",0)) == 0:
+		kitchen.setup_stall(c.day_key(4),choice == 1)
+	else:
+		kitchen.setup(c.day_key(4),count)
 	arena.build_line()
 	render()
 
@@ -183,12 +194,34 @@ func open_fight(authored: bool) -> void:
 	mode = "fight"
 	var count := 2+c.day_key(7)%4
 	if authored: count = mini(5,2+int(c.s.progress.get(quest.id,0)))
-	arena.start_world(c.s.district,true,count,int(c.s.plus),c.s.moves,c.s.relation >= 2,"kitchen" if quest.get("id","") in ["rival","inspector","gentrified"] else "")
+	var qid: String = quest.get("id","")
+	var raw: Dictionary = encounter_specs.get(qid+":"+str(c.s.progress.get(qid,0)),{})
+	var setup := {} if raw.is_empty() else {"mode":raw.mode,"alternate":choice == 1,"cue":raw.b if choice == 1 else raw.a}
+	arena.start_world(c.s.district,true,count,int(c.s.plus),c.s.moves,c.s.relation >= 2,"kitchen" if qid in ["rival","inspector","gentrified"] else "",setup)
 	render()
+
+func open_market(authored: bool) -> void:
+	if not authored: quest = {}
+	market.open(c.day_key(9),c.available_cents(),authored and choice == 1)
+	mode = "market"
+	render()
+
+func checkout() -> void:
+	if not market.valid(): return
+	var names: Array = []
+	for idx: int in market.basket: names.append(market.products[idx].name)
+	if not c.buy_groceries(market.total(),market.shelf_total(),names,not quest.is_empty()): return
+	if not quest.is_empty(): c.resolve_quest(quest,choice,"errand",true)
+	notice = "%s at checkout · %s saved." % [market.dollars(market.total()),market.dollars(market.shelf_total()-market.total())]
+	save()
+	to_city()
 
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if quest.id == "coupon_wars" and int(c.s.progress.get(quest.id,0)) == 0:
+		open_market(true)
+		return
 	var kind: String = c.quest_stage(quest).objective
 	match kind:
 		"fight": open_fight(true)
@@ -215,8 +248,13 @@ func settlement() -> void:
 		else:
 			var q := quest
 			var shift: bool = c.s.slot == 1
-			c.resolve_quest(q,choice,"cook",good)
-			if shift:
+			var resolved: bool = c.resolve_quest(q,choice,"cook",good)
+			if kitchen.portable:
+				var earnings := kitchen.served * (3 if kitchen.walk_up else 2)
+				c.s.wallet += earnings
+				if shift or not resolved: c.advance()
+				c.s.note += "\nFolding-table sales: $%d." % earnings
+			elif shift:
 				var story_note: String = c.s.note
 				c.cook_result(kitchen.served,kitchen.total)
 				if good: c.s.note = story_note+"\n"+c.s.note
@@ -248,6 +286,8 @@ func update_live() -> void:
 		hud.text = "DUFF  %d HP    •    %d left    •    %d momentum" % [arena.hp,arena.remaining(),arena.flow]
 		text.text = "Round won." if arena.ended and arena.won else ("Round lost. No life penalty." if arena.ended else arena.message)
 		work.text = ("Holding %s ×%d. " % [arena.weapon,arena.weapon_uses] if arena.weapon_uses > 0 else "") + ("Madison ready." if arena.assist else "Madison unavailable or already tagged.")
+		var goal: String = arena.objective.hint()
+		if not goal.is_empty(): work.text += "\n"+goal
 	elif mode == "cook":
 		text.text = kitchen.message
 		hud.text = "LINE  %d/%d served    •    %ds" % [kitchen.served,kitchen.total,int(kitchen.clock)]
@@ -258,6 +298,8 @@ func update_live() -> void:
 			var marker := "▶ " if t.id == kitchen.active else "   "
 			lines.append("%s%d  %s · %s · %ds" % [marker,int(t.id)+1,t.recipe.name,step,time])
 		work.text = "\n".join(lines) if not lines.is_empty() else "Rail is clear for now."
+		if kitchen.portable:
+			work.text += "\nBoard: " + ("needs sanitation before cold prep." if kitchen.dirty_board else "clean.")
 		for i in range(3):
 			var b: Button = buttons.get("ticket"+str(i))
 			if b:
@@ -308,7 +350,7 @@ func render() -> void:
 			btn(e,"rest","Pass time",func(): city_action("rest"))
 			var f := pair()
 			btn(f,"gig","Small delivery",func(): city_action("gig"))
-			btn(f,"groceries","Groceries $%d" % (4+c.day_key(9)%11),func(): city_action("groceries"))
+			btn(f,"groceries","Shop for groceries",func(): city_action("groceries"))
 			if c.can_finish(): btn(rows,"college","Octavia’s first day of college",func(): city_action("college"))
 			if c.s.credits: btn(rows,"plus","New Game+",func(): city_action("plus"))
 			var roam := pair()
@@ -337,6 +379,21 @@ func render() -> void:
 			for a in [10,50,100]: btn(b,"deposit_"+str(a),"+$%d" % a,func(): c.deposit(a); save(); render()).disabled = c.s.wallet < a
 			btn(rows,"all","Deposit all",func(): c.deposit(c.s.wallet); save(); render()).disabled = c.s.wallet <= 0
 			btn(rows,"back","Back",to_city)
+		"market":
+			stage_title.text = "Market Rows · Grocery aisle"
+			hud.text = "Wallet %s   ·   Basket %s" % [market.dollars(market.cash_cents),market.dollars(market.total())]
+			text.text = "Choose one dairy, one produce and one pantry item. Tap an item again to put it back."
+			work.text = "Checkout savings %s. %d/3 categories." % [market.dollars(market.shelf_total()-market.total()),market.basket.size()]
+			for i in range(0,6,2):
+				var pos := pair()
+				for j in range(i,i+2):
+					var item: Dictionary = market.products[j]
+					var ticked := "✓ " if j in market.basket else ""
+					var label := "%s%s %s" % [ticked,item.name,market.dollars(item.cents)]
+					if item.saving > 0: label += " (offer)"
+					btn(pos,"grocery_"+str(j),label,func(): market.toggle(j); render())
+			btn(rows,"checkout","Checkout",checkout).disabled = not market.valid()
+			btn(rows,"back","Leave basket",to_city)
 		"quests":
 			stage_title.text = "City stories"
 			text.text = "Stories in %s. Other districts have their own." % Campaign.DISTRICT_NAMES[c.s.district]
@@ -387,6 +444,8 @@ func render() -> void:
 			for station in ["Prep","Grill","Fryer"]: btn(b,station,station,func(): kitchen.use(station); update_live())
 			var e := pair()
 			for station in ["Cold","Plate"]: btn(e,station,station,func(): kitchen.use(station); update_live())
+			if kitchen.portable:
+				btn(e,"Sanitize","Sanitize",func(): kitchen.use("Sanitize"); update_live())
 			btn(rows,"leave","Leave without pay",to_city)
 			update_live()
 		"credits":

@@ -3,6 +3,9 @@ extends SceneTree
 ## deterministically: this is not a first-run duration, render, or device test.
 var ui: Node
 var issues := 0
+var timed_total := 0.0
+var shifts := 0
+var fights := 0
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -32,10 +35,13 @@ func cook() -> void:
 			var item: Dictionary = cook_sim.orders[i]
 			if item.step == 2 and item.ready > cook_sim.clock: continue
 			press("ticket"+str(i))
+			if cook_sim.needs_clean(): press("Sanitize")
 			press(item.recipe.steps[item.step])
 			if item.step == 3: seen += 1
 			break
 	check(cook_sim.finished and cook_sim.served == cook_sim.total and seen == cook_sim.total,"Real station buttons did not fill all tickets")
+	timed_total += cook_sim.clock
+	shifts += 1
 	ui.settlement()
 
 func fight() -> void:
@@ -50,7 +56,15 @@ func fight() -> void:
 			if delta.length() < best:
 				best = delta.length()
 				e = t
-		if e.is_empty(): break
+		if arena.objective.kind == "relay" or (arena.objective.kind == "guard" and e.is_empty()):
+			var target: Vector2 = arena.objective.target()
+			var delta_to_goal := target-Vector2(arena.actor.position.x,arena.actor.position.z)
+			arena.move = delta_to_goal.normalized() if delta_to_goal.length() > .35 else Vector2.ZERO
+			arena.step(.06)
+			continue
+		if e.is_empty():
+			arena.step(.06)
+			continue
 		var delta: Vector3 = e.node.position-arena.actor.position
 		var toward := Vector2(delta.x,delta.z).normalized()
 		arena.move = toward if best > 1.52 else Vector2.ZERO
@@ -58,7 +72,9 @@ func fight() -> void:
 		if arena.flow >= 75: press("finish")
 		elif arena.assist and arena.remaining() > 2 and best < 2.1: press("tag")
 		else: press("heavy")
-	check(arena.ended and arena.won,"Combat AI path couldn't finish")
+	check(arena.ended and arena.won,"Combat path did not finish %s / %s" % [ui.quest.get("id","street"),arena.objective.kind])
+	timed_total += arena.phase_time
+	fights += 1
 	ui.settlement()
 
 func navigate() -> void:
@@ -117,6 +133,9 @@ func run() -> void:
 			press("a" if k%2 == 0 else "b")
 			if objective == "cook" and ui.mode == "cook": cook()
 			elif objective == "fight" and ui.mode == "fight": fight()
+			elif ui.mode == "market":
+				for idx in [0,2,4]: press("grocery_"+str(idx))
+				press("checkout")
 			if ui.mode != "city": break
 		if ui.c.quest_done(q.id): complete += 1
 	press("bus")
@@ -160,5 +179,6 @@ func run() -> void:
 	press("plus")
 	check(ui.c.s.plus == 1 and ui.c.s.moves == moves and ui.c.s.day == 0,"NG+ carry-over failed")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ui.save_path))
+	print("TIMED LOOP seconds=", snappedf(timed_total,.1), " shifts=", shifts, " fights=", fights, " (fast controller decisions; not a human duration)")
 	if issues == 0: print("PASS: actual buttons, timed ticket operations, street combat, 14 arcs, cold Continue, credits, endless, and NG+")
 	quit(1 if issues else 0)

@@ -1,7 +1,14 @@
 extends Node3D
 
 const Art = preload("res://scripts/art_slots.gd")
+const Encounter = preload("res://scripts/encounter.gd")
 const PALETTE := [Color("#924e5d"),Color("#477882"),Color("#98693d"),Color("#795b87")]
+var objective := Encounter.new()
+var goal_marker: Node3D
+var goal_color := Color("#e8c065")
+var enemy_rank := 0
+var wave_count := 0
+var break_time := 0.0
 var actor: Node3D
 var camera: Camera3D
 var backdrop: Node3D
@@ -38,8 +45,13 @@ func _ready() -> void:
 	camera.current = true
 	camera.fov = 56.0
 
-func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Array, madison: bool, prop_set := "") -> void:
+func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Array, madison: bool, prop_set := "", setup: Dictionary = {}) -> void:
 	district = key
+	objective.configure(setup.get("mode","clear"),setup.get("alternate",false))
+	enemy_rank = rank
+	wave_count = clampi(count,2,5)
+	break_time = 0.0
+	goal_marker = null
 	indoors = false
 	ally_visual = null
 	cue_burst = 0.0
@@ -101,13 +113,40 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 			backdrop.add_child(prop)
 			prop.position = Vector3((index-1)*2.2,0,2.2)
 			items.append({"node":prop,"name":name_text})
-		for i in range(clampi(count,2,5)):
-			var foe := Art.model("street_opponent_%d" % i,Color("#bf6264").darkened(float(i%3)*.14),Vector3(.55,1.45,.46),true)
-			backdrop.add_child(foe)
-			foe.position = Vector3(float(i-(count-1)/2.0)*2.05,0,-1.8-float(i%2))
-			enemies.append({"node":foe,"hp":45+8*(i%3)+10*rank,"timer":0.0,"state":"seek","role":i%3})
-		message = "Move with the stick. Dodge when a fighter winds up."
+		spawn_wave(wave_count)
+		if objective.kind in ["guard","relay"]:
+			goal_marker = Art.model("objective_marker",goal_color,Vector3(1.8,.035,1.8))
+			backdrop.add_child(goal_marker)
+			move_marker()
+		message = str(setup.get("cue","Move with the stick. Dodge when a fighter winds up."))
 	update_camera()
+
+func spawn_wave(count: int) -> void:
+	for defeated: Dictionary in enemies:
+		defeated.node.queue_free()
+	enemies.clear()
+	for i in range(count):
+		var foe := Art.model("street_opponent_%d" % i,Color("#bf6264").darkened(float(i%3)*.14),Vector3(.55,1.45,.46),true)
+		backdrop.add_child(foe)
+		foe.position = Vector3(float(i-(count-1)/2.0)*2.05,0,-3.0-float(i%2) if objective.progress > 0 else -1.8-float(i%2))
+		enemies.append({"node":foe,"hp":45+8*(i%3)+10*enemy_rank,"timer":0.0,"state":"seek","role":i%3})
+
+func move_marker() -> void:
+	if is_instance_valid(goal_marker):
+		var next := objective.target()
+		goal_marker.position = Vector3(next.x,.04,next.y)
+
+func check_objective(dt: float) -> void:
+	var active: Array = []
+	for e in enemies:
+		if e.hp > 0:
+			var at: Vector3 = e.node.position
+			active.append(Vector2(at.x,at.z))
+	objective.tick(dt,Vector2(actor.position.x,actor.position.z),active)
+	move_marker()
+	if objective.won() or objective.failed():
+		ended = true
+		won = objective.won()
 
 func build_line() -> void:
 	start_world("home",false,0,0,[],false)
@@ -169,6 +208,15 @@ func step(dt: float) -> void:
 	actor.rotation.y = atan2(face.x,face.z)
 	update_camera()
 	if not combat: return
+	if break_time > 0:
+		break_time = maxf(0,break_time-dt)
+		if break_time == 0:
+			spawn_wave(maxi(2,wave_count-1))
+			message = "Second round. Keep your space."
+		return
+	if objective.kind in ["guard","relay"]:
+		check_objective(dt)
+		if ended: return
 	for e: Dictionary in enemies:
 		if e.hp <= 0: continue
 		e.timer = maxf(0,e.timer-dt)
@@ -264,8 +312,13 @@ func strike(kind: String) -> bool:
 		if kind != "finish": flow = mini(100,flow+18)
 	cooldown = .28 if kind == "jab" else .47
 	if remaining() == 0:
-		ended = true
-		won = true
+		if objective.on_wave_clear():
+			ended = true
+			won = true
+		elif objective.kind == "rounds":
+			break_time = 1.2
+			hp = mini(100,hp+24)
+			message = "Corner break. Twenty-four HP back for the next round."
 	return true
 
 func remaining() -> int:

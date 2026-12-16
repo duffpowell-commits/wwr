@@ -23,7 +23,7 @@ func _init() -> void:
 			current.stages.append({"title":a[0],"objective":a[1],"dialogue":a[2],"a":a[3],"b":a[4],"after_a":a[5],"after_b":a[6]})
 
 func new_game(seed: int, moves: Array = [], plus := 0) -> void:
-	s = {"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
+	s = {"version":1,"seed": seed, "day":0,"slot":0,"wallet":28,"fund":0,"bills":0,"debt":140,"relation":0,"xp":0,"wins":0,"moves":moves.duplicate(),"districts":["home"],"district":"home","photos":[],"choices":{},"progress":{},"plus":plus,"ending":"","credits":false,"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{},"note":"Madison leaves a jar on the fridge. COLLEGE, it says. Octavia is trying to eat the label."}
 
 func day_key(salt: int) -> int:
 	return int((int(s.seed) % 65521 + int(s.day)*3571 + salt*991) * 16933) % 65521
@@ -102,13 +102,19 @@ func errand() -> void:
 	s.note = "You picked up a small delivery. The tip was $%d." % amount
 	advance()
 
-func groceries() -> bool:
-	var price := 4+day_key(9)%11
-	if s.wallet < price: return false
-	s.wallet -= price
-	s.relation += 1
-	s.note = "Dinner supplies, $%d. Madison has the rest of the list memorized." % price
-	advance()
+func available_cents() -> int:
+	return int(s.wallet)*100+int(s.wallet_change)
+
+func buy_groceries(cents: int, shelf: int, items: Array, story: bool) -> bool:
+	if cents <= 0 or cents > available_cents() or shelf < cents or items.size() != 3: return false
+	var remaining := available_cents()-cents
+	s.wallet = floori(remaining/100.0)
+	s.wallet_change = posmod(remaining,100)
+	s.last_receipt = {"day":s.day,"total":cents,"savings":shelf-cents,"items":items.duplicate()}
+	if not story:
+		s.relation += 1
+		s.note = "Madison puts away the groceries. The receipt goes on the fridge."
+		advance()
 	return true
 
 func fight_result(won: bool, hits: int) -> void:
@@ -153,7 +159,7 @@ func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool) -
 	if q.id in ["big_idea","debt"]: s.monthly[q.id] = s.day
 	if q.id in ["landlord","gentrified","inspector","rival"] and option == 1: s.community_score += 1
 	if q.id in ["no_sleep","league","daycare","grandmas_recipe"] and option == 0: s.household_score += 1
-	if purpose == "errand" and q.id in ["gig_night","big_idea","garage_sale","coupon_wars"]:
+	if purpose == "errand" and q.id in ["gig_night","big_idea","garage_sale"]:
 		var earnings := (12 if option == 0 else 8) + day_key(18)%8
 		s.wallet += earnings
 		s.note += " Cash +$%d." % earnings
@@ -223,7 +229,7 @@ func load_game(path := SLOT) -> bool:
 		if not value.has(field): return false
 	if not value.day is int or value.day < 0 or not value.slot is int or value.slot < 0 or value.slot >= SLOTS.size(): return false
 	if not value.districts is Array or not value.moves is Array or not value.progress is Dictionary or not value.choices is Dictionary: return false
-	for key in {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[]}:
-		if not value.has(key): value[key] = {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[]}[key]
+	for key in {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{}}:
+		if not value.has(key): value[key] = {"bus_pass":false,"household_score":0,"community_score":0,"monthly":{},"events_seen":[],"wallet_change":0,"last_receipt":{}}[key]
 	s = value
 	return true

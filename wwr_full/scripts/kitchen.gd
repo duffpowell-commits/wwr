@@ -18,9 +18,34 @@ var finished := false
 var message := ""
 var ticket_delay := 0.0
 var seed := 0
+var portable := false
+var walk_up := false
+var dirty_board := false
+var cleans := 0
+
+func setup_stall(key: int, alternate: bool) -> void:
+	setup(key,13 if alternate else 10)
+	portable = true
+	walk_up = alternate
+	ticket_delay = 4.3 if walk_up else 6.2
+	message = "Folding-table service: sanitize after meat before preparing a cold order."
+
+func station_capacity() -> int:
+	return 1 if portable and walk_up else (2 if portable else 3)
+
+func needs_clean() -> bool:
+	if not portable or not dirty_board: return false
+	for t: Dictionary in orders:
+		if t.id == active and t.step == 0:
+			return t.recipe.steps[1] == "Cold"
+	return false
 
 func setup(key: int, tickets: int) -> void:
 	seed = key
+	portable = false
+	walk_up = false
+	dirty_board = false
+	cleans = 0
 	total = tickets
 	served = 0
 	mistakes = 0
@@ -37,12 +62,12 @@ func tick(dt: float) -> void:
 	if finished: return
 	clock += dt
 	ticket_delay -= dt
-	if next_order < total and ticket_delay <= 0.0 and orders.size() < 3:
+	if next_order < total and ticket_delay <= 0.0 and orders.size() < station_capacity():
 		var recipe: Dictionary = RECIPES[posmod(seed + next_order*3, RECIPES.size())]
 		orders.append({"id":next_order,"recipe":recipe,"step":0,"ready":0.0,"deadline":clock+32.0})
 		if active == -1: active = next_order
 		next_order += 1
-		ticket_delay = 5.5
+		ticket_delay = (3.8 if next_order % 3 == 0 else 5.8) if portable and walk_up else (6.2 if portable else 5.5)
 	for i in range(orders.size()-1,-1,-1):
 		var t: Dictionary = orders[i]
 		if t.deadline <= clock or (t.step == 2 and clock > t.ready+8.0 and t.recipe.steps[1] != "Cold"):
@@ -53,6 +78,15 @@ func tick(dt: float) -> void:
 	finished = next_order == total and orders.is_empty()
 
 func use(station: String) -> bool:
+	if station == "Sanitize":
+		if not portable or not dirty_board: return false
+		dirty_board = false
+		cleans += 1
+		message = "Board clean. Cold prep is clear."
+		return true
+	if station == "Prep" and needs_clean():
+		message = "Sanitize the board before cold prep."
+		return false
 	for i in range(orders.size()):
 		var t: Dictionary = orders[i]
 		if t.id != active: continue
@@ -63,6 +97,7 @@ func use(station: String) -> bool:
 		if t.step == 2 and clock < t.ready:
 			message = "Not ready yet. Check another ticket."
 			return false
+		if portable and station == "Prep" and t.recipe.steps[1] == "Grill": dirty_board = true
 		t.step += 1
 		if t.step == 2: t.ready = clock + t.recipe.wait
 		if t.step == 3:
