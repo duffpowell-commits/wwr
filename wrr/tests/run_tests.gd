@@ -1,0 +1,248 @@
+extends SceneTree
+## Rule tests (no rendering). Run: godot --headless --path . --script tests/run_tests.gd
+## Last line is "ALL PASS (0 failed)" or "FAILED (n failed)".
+
+const Bots = preload("res://tools/bots.gd")
+
+var failed := 0
+var passed := 0
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passed += 1
+		print("PASS ", what)
+	else:
+		failed += 1
+		print("FAIL ", what)
+
+func _init() -> void:
+	test_calendar()
+	test_economy()
+	test_kitchen_bot_shift()
+	test_kitchen_burn_and_wrong()
+	test_kitchen_expiry()
+	test_fight_bot_wins()
+	test_fight_dodge_iframes()
+	test_fight_weapon_breaks()
+	test_fight_finisher_needs_heat()
+	test_fight_attacker_cap()
+	test_game_day_and_save()
+	test_names_guard()
+	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
+	quit(0 if failed == 0 else 1)
+
+func test_calendar() -> void:
+	check(Cal.label(1) == "Mon, Mar 1", "calendar day 1 is Mon, Mar 1")
+	check(Cal.label(2) == "Tue, Mar 2", "calendar day 2 is Tue, Mar 2")
+	check(Cal.label(32) == "Thu, Apr 1", "calendar rolls into April")
+	check(Cal.octavia_months(1) == 6 and Cal.octavia_months(31) == 7, "Octavia grows a month every 30 days")
+	check(Cal.next_slot("night") == "morning" and Cal.next_slot("morning") == "shift", "slot order")
+
+func test_economy() -> void:
+	var p := Economy.pay("A")
+	check(is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"]), "pay = wage + tips")
+	check(Economy.pay("F").tips == 0.0, "an F earns no tips")
+	check(Economy.milestones_crossed(62, 120) == [100], "crossing $100 is a milestone")
+	check(Economy.milestones_crossed(100, 140) == [], "no milestone twice")
+	check(Economy.milestones_crossed(90, 600) == [100, 500], "two milestones in one deposit")
+	check(is_equal_approx(Economy.spare(100.0, 5.0, []), 100.0 - Economy.bills_total() - 5.0 - Tune.BUS_FARE),
+		"SPARE keeps bills, debts and the bus fare out of the jar")
+	check(Economy.spare(10.0, 0.0, []) == 0.0, "SPARE never goes below zero")
+	check(Economy.bus_fare(["bus_pass"]) == 0.0 and Economy.bus_fare([]) == Tune.BUS_FARE, "bus pass makes the bus free")
+
+func _play_shift(seed_value: int, bot: bool) -> KitchenRules:
+	var k := KitchenRules.new(seed_value)
+	var dt := 1.0 / 30.0
+	var cool := 0.0
+	while not k.done():
+		var inp := Bots.kitchen(k) if bot else {"move": Vector2.ZERO, "use": false}
+		k.step(dt, inp.move)
+		cool -= dt
+		if inp.use and cool <= 0:
+			k.interact()
+			cool = .12  # a thumb can't tap faster than this
+	return k
+
+func test_kitchen_bot_shift() -> void:
+	var grades := []
+	for s in [1, 2, 3, 4, 5]:
+		var k := _play_shift(s, true)
+		grades.append(k.grade())
+		if s == 1:
+			print("  bot shift seed 1: served %d missed %d burnt %d left %d grade %s" % [k.served, k.missed, k.burnt, k.tickets.size(), k.grade()])
+	print("  bot grades: ", grades)
+	check(not grades.has("F") and not grades.has("D"), "a decent player can grade C or better every shift")
+	var idle := _play_shift(1, false)
+	check(idle.grade() == "F" and idle.missed > 0, "doing nothing grades F (tickets expire)")
+
+func test_kitchen_burn_and_wrong() -> void:
+	var k := KitchenRules.new(1)
+	k.chef = k._reach_point(k.stations.crate_patty.pos)
+	check(k.interact() == "grab:patty_raw", "grab a raw patty from the crate")
+	k.chef = k._reach_point(k.stations.grill.pos)
+	check(k.interact() == "cook:grill", "put it on the grill")
+	for i in int(Tune.GRILL_COOK * 30) + 2:
+		k.step(1.0 / 30.0)
+	check(k.stations.grill.item == "patty", "patty cooks after GRILL_COOK")
+	for i in int((Tune.GRILL_BURN - Tune.GRILL_COOK) * 30) + 2:
+		k.step(1.0 / 30.0)
+	check(k.stations.grill.item == "patty_burnt" and k.burnt == 1, "left too long it burns")
+	k.interact()
+	k.chef = k._reach_point(k.stations.plate_a.pos)
+	check(k.interact() == "", "a burnt patty can't be plated")
+	k.chef = k._reach_point(k.stations.crate_bun.pos)
+	k.chef = k._reach_point(k.stations.trash.pos)
+	check(k.interact() == "toss:patty_burnt", "trash takes the burnt patty")
+	k.chef = k._reach_point(k.stations.crate_bun.pos)
+	k.interact()
+	k.chef = k._reach_point(k.stations.plate_a.pos)
+	k.interact()
+	k.interact()
+	check(k.held == "plate" and k.held_plate == ["bun"], "pick up a plate with just a bun")
+	k.chef = k._reach_point(k.stations.pass.pos)
+	check(k.interact() == "wrong" and k.held == "plate", "a plate no ticket wants is refused at the pass")
+
+func test_kitchen_expiry() -> void:
+	var k := KitchenRules.new(3)
+	k.step(0.1)
+	check(k.tickets.size() == 1 and k.tickets[0].dish == "knockout", "first ticket is a Knockout Burger")
+	for i in int(Tune.TICKET_PATIENCE * 10) + 5:
+		k.step(0.1)
+	check(k.missed >= 1, "an ignored ticket walks out")
+
+func _fight(seed_value: int, use_bot: bool) -> FightRules:
+	var f := FightRules.new([
+		{"name": "A", "model": "sendback", "pos": Vector2(3, 0), "hp": 55.0},
+		{"name": "B", "model": "coupon", "pos": Vector2(4, 1.5), "hp": 45.0},
+		{"name": "C", "model": "camper", "pos": Vector2(4.5, -1.5), "hp": 45.0},
+	], [{"kind": "lid", "name": "Trash can lid", "pos": Vector2(-2.6, -1.2)}], 0, seed_value)
+	var dt := 1.0 / 30.0
+	while f.result == "" and f.time < 180:
+		var inp := Bots.fight(f) if use_bot else {"move": Vector2.ZERO, "action": ""}
+		match inp.action:
+			"light": f.light()
+			"heavy": f.heavy()
+			"dodge": f.dodge(inp.move)
+			"grab": f.grab()
+			"finisher": f.finisher()
+		f.step(dt, inp.move if inp.action == "" else Vector2.ZERO)
+	return f
+
+func test_fight_bot_wins() -> void:
+	var wins := 0
+	var events_seen := {}
+	for s in range(1, 11):
+		var f := _fight(s, true)
+		if f.result == "win":
+			wins += 1
+	check(wins >= 8, "a decent player beats three foes most nights (%d/10)" % wins)
+	var idle := _fight(1, false)
+	check(idle.result == "lose", "standing still loses")
+
+func test_fight_dodge_iframes() -> void:
+	var f := FightRules.new([{"name": "A", "model": "sendback", "pos": Vector2(-3.4, 0), "hp": 50.0}], [], 0, 1)
+	f.foes[0].cool = 0.0
+	f.step(1.0 / 30.0)
+	check(f.foes[0].state == "windup", "a foe in reach winds up first (telegraph)")
+	while f.foes[0].t > .1:
+		f.step(1.0 / 30.0)
+	f.dodge(Vector2(1, 0))  # roll through him: only the i-frames can save Duff
+	var hp: float = f.duff.hp
+	for i in 10:
+		f.step(1.0 / 30.0)
+	check(f.duff.hp == hp, "a dodge roll's i-frames beat the swing")
+
+func test_fight_weapon_breaks() -> void:
+	var f := FightRules.new([{"name": "A", "model": "sendback", "pos": Vector2(-3.6, 0), "hp": 500.0}],
+		[{"kind": "lid", "name": "Trash can lid", "pos": Vector2(-4.5, 0.5)}], 0, 1)
+	f.foes[0].cool = 99.0
+	check(f.grab(), "grab the lid in reach")
+	var swings := 0
+	var broke := false
+	while swings < 10 and not broke:
+		f.foes[0].state = "approach"
+		f.foes[0].pos = f.duff.pos + Vector2(1.0, 0)
+		f.light()
+		for i in 15:
+			f.step(1.0 / 30.0)
+		swings += 1
+		broke = f.duff.weapon.is_empty()
+	check(broke and swings == Tune.WEAPON_USES, "the lid breaks after WEAPON_USES hits")
+	check(500.0 - f.foes[0].hp > Tune.LIGHT_DMG * Tune.WEAPON_USES, "a weapon hits harder than fists")
+
+func test_fight_finisher_needs_heat() -> void:
+	var f := FightRules.new([{"name": "A", "model": "sendback", "pos": Vector2(-3.6, 0), "hp": 200.0}], [], 0, 1)
+	f.foes[0].cool = 99.0
+	check(not f.finisher(), "no finisher on an empty heat meter")
+	f.duff.heat = 100.0
+	check(f.finisher_target() == 0 and f.finisher(), "full heat + a foe in reach = finisher")
+	for i in 40:
+		f.step(1.0 / 30.0)
+	check(200.0 - f.foes[0].hp >= Tune.FINISH_DMG, "the finisher lands its damage")
+
+func test_fight_attacker_cap() -> void:
+	var foes := []
+	for i in 5:
+		foes.append({"name": str(i), "model": "coupon", "pos": Vector2(-3.4 + i * .2, (i - 2) * .3), "hp": 50.0})
+	var f := FightRules.new(foes, [], 0, 1)
+	var most := 0
+	for i in 150:
+		f.step(1.0 / 30.0)
+		most = maxi(most, f.foes.filter(func(x): return x.state in ["windup", "strike"]).size())
+	check(most <= Tune.MAX_ATTACKERS, "never more than MAX_ATTACKERS swinging at once (saw %d)" % most)
+
+func test_game_day_and_save() -> void:
+	var g = load("res://scripts/game.gd").new()
+	g.save_path = "user://test_save.json"
+	g.new_game()
+	g.set_slot("shift")
+	g.pay_bus()
+	check(is_equal_approx(g.cash, Tune.START_CASH - Tune.BUS_FARE), "bus fare comes out of cash")
+	g.get_paid("B")
+	g.fight_over(false)
+	check(g.cash > Tune.START_CASH and g.strength == 0, "losing a fight costs no money")
+	var crossed: Array = g.deposit(50)
+	check(crossed == [100] and g.perks.has("bus_pass") and g.quests.has("brittanys_big_idea"),
+		"$100 milestone gives a perk and unlocks a quest")
+	var before_day: int = g.day
+	var s: Dictionary = g.end_day()
+	check(g.day == before_day + 1 and g.slot == "morning", "night moves the calendar to the next morning")
+	check(is_equal_approx(s.paid, Economy.bills_total()), "bills paid at night")
+	var h = load("res://scripts/game.gd").new()
+	h.save_path = "user://test_save.json"
+	check(h.load_game() and h.day == g.day and is_equal_approx(h.fund, g.fund) and h.perks == g.perks
+		and h.milestones == [100], "save/load keeps day, fund, perks and milestones")
+	g.cash = 5.0
+	g.end_day()
+	check(g.owed > 0 and g.cash == 0.0, "short on bills: the rest carries over as owed")
+	g.delete_save()
+	g.free()
+	h.free()
+
+## Duff's rule: never the real restaurant's name or the real chef's name in this game.
+## (This test file is skipped: it has to spell the patterns.)
+func test_names_guard() -> void:
+	var bad := []
+	var place := RegEx.create_from_string("(?i)twisted\\s*fork")
+	var chef := RegEx.create_from_string("\\bRay\\b")
+	for path in _files("res://", ["gd", "json", "tscn", "md", "cfg", "html", "txt"]):
+		if path.ends_with("run_tests.gd"):
+			continue
+		var text := FileAccess.get_file_as_string(path)
+		if place.search(text) or chef.search(text):
+			bad.append(path)
+	check(bad.is_empty(), "no real restaurant or chef names in the game files %s" % [bad])
+
+func _files(dir: String, exts: Array) -> Array:
+	var out := []
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.get_extension() in exts:
+			out.append(dir.path_join(f))
+	for sub in d.get_directories():
+		if sub.begins_with("."):
+			continue
+		out += _files(dir.path_join(sub), exts)
+	return out

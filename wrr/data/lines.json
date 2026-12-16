@@ -1,0 +1,42 @@
+{
+  "_note": "PLACEHOLDER writing by Claude for Milestone 1, to be replaced by the WRR writing pass. Lines with Madison need Duff's OK before any build leaves the studio.",
+  "morning_open": "Morning. Octavia's up. That means everyone's up.",
+  "morning_spent": "Morning's spent. The bus doesn't wait and neither does rent.",
+  "evening_open": "Home. Your knuckles hurt. Octavia doesn't care. She wants the spoon.",
+  "evening_spent": "That's the evening. Bed's calling.",
+  "night_open": "Night. One thing, then sleep.",
+  "activity": {
+    "morning:family": "You feed Octavia. Half of it lands in her. That counts.",
+    "morning:strength": "Shadowboxing before work. The landlord saw. Good.",
+    "morning:bond": "Coffee with Madison on the couch. Five minutes, no phones.",
+    "evening:family": "Peekaboo. She thinks you vanish. In this town, fair guess.",
+    "evening:strength": "You hit the bag until the downstairs neighbor hits the ceiling.",
+    "evening:bond": "Couch time with Madison. She picks the show. You lose anyway.",
+    "night:family": "Night feeding. You and Octavia, awake at 2 AM, both judging the ceiling fan.",
+    "night:strength": "Midnight bag work. Quiet punches. Mostly quiet."
+  },
+  "bus_to_work": "The 7:10 to The Ninth Round. Two guys fight over the window seat. The driver referees.",
+  "sonny_intro": "SONNY DUTTON: Tickets don't punch back. Get 'em out clean and the tips come in.",
+  "sonny": {
+    "served": ["SONNY: Clean.", "SONNY: That's a combo.", "SONNY: Keep that rhythm.", "SONNY: Ding ding."],
+    "missed": ["SONNY: Table walked. Don't let 'em walk.", "SONNY: They left a one-star and a challenge."],
+    "burnt": ["SONNY: I can smell that from the ring.", "SONNY: Charcoal's not on the menu."],
+    "wrong": ["SONNY: Nobody ordered that."]
+  },
+  "grade": {
+    "A+": "SONNY: Perfect round. Don't let it go to your head. Let it go to the jar.",
+    "A": "SONNY: Strong shift. You'll make a cook yet.",
+    "B": "SONNY: Solid. Tighten the footwork.",
+    "C": "SONNY: You survived. That's a start.",
+    "D": "SONNY: Rough round. Shake it off.",
+    "F": "SONNY: You got knocked out by a fryer. Go home, kid."
+  },
+  "street_intro": "11:40 PM. The bus stop. The guy who sent his burger back three times is waiting. He brought friends. In this town a one-star review gets settled in the parking lot.",
+  "fight_win": "Three down. Somebody claps from a window. Nobody calls the cops. Everyone here has a fight booked for Thursday.",
+  "fight_lose": "You wake up on the bench. Wallet's still there. Everybody's is. This is a fight town, not a crime town.",
+  "brittany_text": "BRITTANY (text): I have an idea. Don't say no yet.",
+  "jar": "Octavia's college fund. The jar on the fridge.",
+  "bills": "Bills came in while you slept. They always do.",
+  "milestone_open": "$100 in the jar. Madison grabs the camera. Octavia grabs Madison's hair.",
+  "milestone_cheese": "Everybody say \"tuition\"!"
+}

@@ -1,0 +1,385 @@
+extends Node3D
+## The apartment, for the morning, evening and night slots. Walk to something and press USE:
+## one activity per slot (Persona style), the college-fund jar on the fridge is always open,
+## the door leads to work in the morning and the bed ends the day at night.
+
+const RigActor = preload("res://rig_actor.gd")
+const Stick = preload("res://scripts/stick.gd")
+const Pad = preload("res://scripts/pad_button.gd")
+const ROOM := Rect2(-4.6, -2.3, 9.2, 5.3)
+const SPOTS := {
+	"crib": {"at": Vector2(-3.1, -1.6), "look": Vector2(-3.7, -2.8)},
+	"couch": {"at": Vector2(0.3, -1.5), "look": Vector2(0.3, -2.8)},
+	"jar": {"at": Vector2(3.0, -1.6), "look": Vector2(2.8, -2.9)},
+	"bag": {"at": Vector2(-2.9, 1.5), "look": Vector2(-3.9, 1.9)},
+	"bed": {"at": Vector2(2.0, 1.7), "look": Vector2(3.6, 1.8)},
+	"door": {"at": Vector2(-4.4, -0.1), "look": Vector2(-5.2, -0.1)},
+}
+const SOLID := [[Vector2(-3.7, -2.9), 0.9], [Vector2(0.3, -3.0), 1.0], [Vector2(3.9, -3.0), 0.7],
+	[Vector2(2.7, -3.0), 0.6], [Vector2(3.6, 1.8), 1.15], [Vector2(-3.9, 1.9), 0.55], [Vector2(1.7, -2.1), 0.45]]
+
+var main: Node
+var data := {}
+var duff: Node3D
+var madison: Node3D
+var cam: Camera3D
+var pos := Vector2(-3.4, 0.2)
+var face := Vector2(1, 0)
+var ui: Control
+var top: Label
+var hint: Label
+var stick
+var use_btn
+var ring: MeshInstance3D
+var near := ""
+var busy := false
+var sun: DirectionalLight3D
+var env: WorldEnvironment
+var window_mat: ShaderMaterial
+var bot_move := Vector2.ZERO  ## autoplay steers here instead of the thumb
+var jar_panel: Control
+
+func _ready() -> void:
+	_build_room()
+	duff = RigActor.make(self, "duff", 1.8)
+	Look.skin(duff)
+	madison = RigActor.make(self, "madison", 1.68)
+	Look.skin(madison)
+	madison.position = Vector3(1.7, 0, -2.1)
+	madison.face(atan2(-(-.4), -(1.0)))
+	if data.has("at"):
+		pos = data.at
+	elif Game.slot != "morning":
+		pos = Vector2(-4.0, -0.1)
+	cam = Camera3D.new()
+	cam.fov = 48
+	add_child(cam)
+	_build_ui()
+	_relight()
+	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
+	if not data.get("quiet", false):
+		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .18)
+		if Game.slot == "evening" and not Game.quests.has("brittanys_big_idea"):
+			get_tree().create_timer(3.2).timeout.connect(func():
+				if is_instance_valid(ui):
+					Ui.toast(ui, Game.line("brittany_text"), Ui.TEAL.lightened(.3), 2.6, .3))
+	Game.music("mus_edm_home")
+	Game.save_game()
+
+# ---------------------------------------------------------------- set
+func _build_room() -> void:
+	env = Look.world(self, Color(.12, .1, .14), Color(.75, .72, .8), .55)
+	sun = Look.sun(self, -50, -25, Color(1, .95, .85), 1.1)
+	Look.box(self, Vector3(10.4, .2, 6.6), Vector3(0, -.1, 0), Color(.62, .43, .28), false)  # floor
+	for i in 9:  # floor boards
+		Look.box(self, Vector3(.04, .01, 6.6), Vector3(-4.6 + i * 1.15, .005, 0), Color(.48, .32, .2), false)
+	Look.box(self, Vector3(10.4, 3.2, .2), Vector3(0, 1.6, -3.4), Color(.55, .7, .78))   # back wall
+	Look.box(self, Vector3(.2, 3.2, 6.6), Vector3(-5.2, 1.6, 0), Color(.5, .64, .72))    # left wall
+	Look.box(self, Vector3(.2, 3.2, 6.6), Vector3(5.2, 1.6, 0), Color(.5, .64, .72))     # right wall
+	Look.box(self, Vector3(10.4, .25, .25), Vector3(0, .12, -3.25), Color(.95, .93, .88))  # skirting
+	var win := Look.box(self, Vector3(2.2, 1.3, .08), Vector3(-1.4, 1.9, -3.28), Color(.6, .8, 1))
+	window_mat = win.material_override
+	window_mat.set_shader_parameter("lit", 0.0)
+	Look.box(self, Vector3(2.3, .1, .14), Vector3(-1.4, 1.2, -3.24), Color(.95, .93, .88))
+	Look.box(self, Vector3(.08, 1.3, .1), Vector3(-1.4, 1.9, -3.22), Color(.95, .93, .88))
+	Look.box(self, Vector3(3.4, .02, 2.2), Vector3(0.3, .02, -1.2), Color(.85, .35, .3), false)  # rug
+	# crib + Octavia
+	var crib := Node3D.new()
+	crib.position = Vector3(-3.7, 0, -2.85)
+	add_child(crib)
+	Look.box(crib, Vector3(1.3, .12, .75), Vector3(0, .45, 0), Color(.97, .95, .9))
+	Look.box(crib, Vector3(1.1, .1, .6), Vector3(0, .53, 0), Color(.75, .88, .98), false)
+	for x in [-.62, .62]:
+		for z in [-.34, .34]:
+			Look.box(crib, Vector3(.08, 1.0, .08), Vector3(x, .5, z), Color(.97, .95, .9))
+	for i in 7:
+		Look.box(crib, Vector3(.04, .45, .04), Vector3(-.5 + i * .166, .8, .34), Color(.97, .95, .9), false)
+	Look.box(crib, Vector3(1.3, .06, .06), Vector3(0, 1.0, .34), Color(.97, .95, .9))
+	var baby := Look.baby(crib, Vector3(0, .55, 0))
+	baby.rotation_degrees.y = 90
+	# couch
+	var couch := Node3D.new()
+	couch.position = Vector3(0.3, 0, -2.85)
+	add_child(couch)
+	Look.box(couch, Vector3(2.4, .45, .9), Vector3(0, .32, 0), Color(.86, .32, .22))
+	Look.box(couch, Vector3(2.4, .7, .25), Vector3(0, .75, -.35), Color(.8, .28, .2))
+	Look.box(couch, Vector3(.25, .6, .9), Vector3(-1.2, .45, 0), Color(.8, .28, .2))
+	Look.box(couch, Vector3(.25, .6, .9), Vector3(1.2, .45, 0), Color(.8, .28, .2))
+	Look.box(self, Vector3(1.0, .4, .55), Vector3(0.3, .2, -1.55), Color(.4, .27, .18))  # coffee table
+	# kitchenette: counter, jar, fridge
+	Look.box(self, Vector3(1.2, .95, .75), Vector3(2.7, .47, -2.95), Color(.92, .88, .78))
+	Look.box(self, Vector3(1.25, .06, .8), Vector3(2.7, .97, -2.95), Color(.3, .3, .34))
+	var jar := Look.cyl(self, .17, .36, Vector3(2.75, 1.18, -2.8), Color(.75, .92, .95, 1))
+	jar.name = "Jar"
+	Look.cyl(self, .18, .07, Vector3(2.75, 1.39, -2.8), Color(.95, .7, .2))
+	Look.label(self, "COLLEGE\nFUND", Vector3(2.75, 1.85, -2.7), 44, Ui.YELLOW)
+	Look.box(self, Vector3(1.0, 2.1, .8), Vector3(3.9, 1.05, -3.0), Color(.88, .94, .98))
+	Look.box(self, Vector3(.06, .5, .06), Vector3(3.5, 1.3, -2.58), Color(.5, .5, .55), false)
+	_fridge_photos()
+	# punching bag
+	Look.cyl(self, .03, 1.0, Vector3(-3.9, 2.6, 1.9), Color(.35, .35, .38), false)
+	Look.cyl(self, .3, 1.15, Vector3(-3.9, 1.55, 1.9), Color(.85, .2, .18))
+	# bed
+	Look.box(self, Vector3(2.0, .4, 1.9), Vector3(3.6, .25, 1.85), Color(.4, .3, .25))
+	Look.box(self, Vector3(1.9, .2, 1.8), Vector3(3.6, .52, 1.85), Color(.45, .55, .85))
+	Look.box(self, Vector3(.5, .15, 1.2), Vector3(4.35, .68, 1.85), Color(.97, .95, .9))
+	# door
+	Look.box(self, Vector3(.12, 2.2, 1.1), Vector3(-5.08, 1.1, -0.1), Color(.55, .3, .18))
+	Look.ball(self, .06, Vector3(-5.0, 1.05, .3), Color(.95, .75, .2), false)
+	Look.label(self, "WORK", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE)
+	# ring that marks what USE would use
+	var torus := TorusMesh.new()
+	torus.inner_radius = .42
+	torus.outer_radius = .52
+	ring = Look.mesh(self, torus, Vector3.ZERO, Ui.YELLOW, false, false)
+	ring.visible = false
+
+func _fridge_photos() -> void:
+	var i := 0
+	for m in Game.photos:
+		var path: String = Game.photos[m]
+		var img := Image.load_from_file(path) if FileAccess.file_exists(path) else null
+		var frame := Look.box(self, Vector3(.42, .38, .02), Vector3(3.75 - i * .1, 1.5 - i * .45, -2.585), Color(.98, .98, .96))
+		frame.rotation_degrees.z = -6 + i * 9
+		if img:
+			var pic := Look.box(frame, Vector3(.34, .26, .01), Vector3(0, .03, .012), Color.WHITE, false)
+			pic.material_override = Look.toon(Color.WHITE, ImageTexture.create_from_image(img), false)
+		frame.name = "Photo%s" % m
+		i += 1
+
+func _relight() -> void:
+	var e := env.environment
+	match Game.slot:
+		"morning":
+			sun.light_color = Color(1, .95, .85)
+			sun.light_energy = 1.15
+			e.ambient_light_color = Color(.78, .78, .85)
+			window_mat.set_shader_parameter("albedo", Color(.62, .85, 1))
+		"evening":
+			sun.light_color = Color(1, .66, .42)
+			sun.light_energy = .95
+			e.ambient_light_color = Color(.7, .58, .62)
+			window_mat.set_shader_parameter("albedo", Color(1, .55, .32))
+		_:
+			sun.light_color = Color(.45, .55, .9)
+			sun.light_energy = .4
+			e.ambient_light_color = Color(.4, .42, .6)
+			window_mat.set_shader_parameter("albedo", Color(.12, .16, .35))
+	if Game.slot != "morning" and not has_node("Lamp"):
+		var l := Look.lamp(self, Vector3(1.2, 2.4, -1.0), Color(1, .8, .55), 1.4, 7.0)
+		l.name = "Lamp"
+	if top:
+		Ui.refresh_top(top)
+
+# ---------------------------------------------------------------- HUD
+func _build_ui() -> void:
+	ui = Ui.layer(self)
+	top = Ui.top_bar(ui)
+	stick = Stick.new()
+	ui.add_child(stick)
+	use_btn = Pad.new()
+	use_btn.setup("USE", Ui.YELLOW, 78)
+	use_btn.dock = Vector2(120, 120)
+	ui.add_child(use_btn)
+	use_btn.pressed.connect(use)
+	hint = Ui.label(ui, "", 22, Color.WHITE, 7)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var quit := Ui.button(ui, "SAVE & QUIT", func():
+		Game.save_game()
+		main.goto("title"), Ui.PLUM, 18)
+	quit.custom_minimum_size = Vector2(120, 44)
+	quit.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+
+## What USE does at a spot in this slot: [button label, kind, stat]. Empty label = nothing.
+func action(id: String) -> Array:
+	var spent := Game.activity_done
+	match [Game.slot, id]:
+		[_, "jar"]: return ["COLLEGE\nFUND", "jar", ""]
+		["morning", "door"]: return ["GO TO\nWORK", "leave", ""]
+		["morning", "crib"]: return ["FEED\nOCTAVIA", "spent" if spent else "act", "family"]
+		["morning", "bag"]: return ["SHADOW\nBOX", "spent" if spent else "act", "strength"]
+		["morning", "couch"]: return ["COFFEE", "spent" if spent else "act", "bond"]
+		["evening", "crib"]: return ["PLAY", "act", "family"]
+		["evening", "couch"]: return ["COUCH\nTIME", "act", "bond"]
+		["evening", "bag"]: return ["HIT THE\nBAG", "act", "strength"]
+		["night", "bed"]: return ["SLEEP", "sleep", ""]
+		["night", "crib"]: return ["NIGHT\nFEED", "act", "family"]
+		["night", "bag"]: return ["LATE\nBAG", "act", "strength"]
+	return ["", "", ""]
+
+func _process(dt: float) -> void:
+	if not is_instance_valid(duff):
+		return
+	var move: Vector2 = stick.value if bot_move == Vector2.ZERO else bot_move
+	if busy or jar_panel != null:
+		move = Vector2.ZERO
+	if move.length() > .05:
+		pos += move.limit_length(1.0) * 3.4 * dt
+		face = move.normalized()
+		duff.turn_to(atan2(-face.x, -face.y))
+	pos.x = clampf(pos.x, ROOM.position.x, ROOM.end.x)
+	pos.y = clampf(pos.y, ROOM.position.y, ROOM.end.y)
+	for s in SOLID:
+		var gap: Vector2 = pos - s[0]
+		if gap.length() < s[1]:
+			pos = s[0] + gap.normalized() * s[1]
+	duff.position = Vector3(pos.x, 0, pos.y)
+	if not busy:
+		duff.move_at(move.limit_length(1.0).length() * 3.4)
+	var target := Vector3(pos.x * .35, .5, -0.4 + pos.y * .25)
+	cam.position = cam.position.lerp(target + Vector3(0, 6.2, 7.0), 1.0 if cam.position == Vector3.ZERO else minf(1, dt * 4))
+	cam.look_at(target)
+	# nearest spot
+	near = ""
+	var best := 1.15
+	for id in SPOTS:
+		var d: float = SPOTS[id].at.distance_to(pos)
+		if d < best and action(id)[0] != "":
+			best = d
+			near = id
+	if near != "" and not busy:
+		var a := action(near)
+		use_btn.set_label(a[0])
+		use_btn.set_enabled(true)
+		ring.visible = true
+		var at: Vector2 = SPOTS[near].at
+		ring.position = Vector3(at.x, .03, at.y)
+	else:
+		use_btn.set_label("USE")
+		use_btn.set_enabled(false)
+		ring.visible = false
+	hint.text = _hint_text()
+	hint.size = Vector2(ui.size.x, 30)
+	hint.position = Vector2(0, ui.size.y - 46)
+	if Input.is_action_just_pressed("use"):
+		use()
+
+func _hint_text() -> String:
+	match Game.slot:
+		"morning":
+			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing to do this morning, then head out the door."
+		"evening":
+			return "Pick ONE thing to do tonight. The jar on the fridge is always open."
+		"night":
+			return "One last thing, or straight to bed."
+	return ""
+
+func use() -> void:
+	if busy or near == "" or jar_panel != null:
+		return
+	var a := action(near)
+	var look: Vector2 = SPOTS[near].look
+	duff.face(atan2(-(look.x - pos.x), -(look.y - pos.y)))
+	match a[1]:
+		"jar":
+			open_jar()
+		"leave":
+			Game.note("Leaves for work.")
+			Game.set_slot("shift")
+			main.goto_shift()
+		"spent":
+			Ui.toast(ui, Game.line("morning_spent"), Color.WHITE, 2.0)
+		"act":
+			_activity(a[2])
+		"sleep":
+			_sleep()
+
+func _activity(stat: String) -> void:
+	busy = true
+	Game.sfx("pickup")
+	if stat == "strength":
+		duff.strike("jab", .5)
+		get_tree().create_timer(.55).timeout.connect(func():
+			if is_instance_valid(duff):
+				duff.strike("hook", .6)
+				Game.sfx("hit"))
+	Ui.toast(ui, Game.line("activity/%s:%s" % [Game.slot, stat]), Color.WHITE, 2.4)
+	Game.do_activity(stat)
+	await get_tree().create_timer(2.7).timeout
+	if not is_inside_tree():
+		return
+	busy = false
+	match Game.slot:
+		"evening":
+			Game.set_slot("night")
+			Ui.toast(ui, Game.line("evening_spent"), Color.WHITE, 2.0)
+			_relight()
+		"night":
+			_sleep()
+		_:
+			Ui.refresh_top(top)
+
+func _sleep() -> void:
+	busy = true
+	Game.sfx("whoosh", .8)
+	var s := Game.end_day()
+	var lines := []
+	for b in Tune.BILLS:
+		lines.append("%s: %s" % [b.name, Economy.money(b.amount)])
+	var body := Game.line("bills") + "\n\n" + "\n".join(lines)
+	body += "\n\nPaid %s. Cash left %s." % [Economy.money(s.paid), Economy.money(Game.cash)]
+	if s.owed > 0:
+		body += " Still owed: %s." % Economy.money(s.owed)
+	body += "\nOctavia's fund: %s." % Economy.money(Game.fund)
+	main.goto("story", {"pages": [
+		{"title": "BILLS", "body": body, "color": Ui.PLUM},
+		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %d months old." % [Cal.label(Game.day), Cal.octavia_months(Game.day)], "button": "WAKE UP", "color": Ui.TEAL},
+	], "next": "home", "bg": Color(.08, .08, .16)})
+
+# ---------------------------------------------------------------- the jar
+func open_jar() -> void:
+	Game.sfx("cash")
+	jar_panel = PanelContainer.new()
+	jar_panel.add_theme_stylebox_override("panel", Ui.box_style(Ui.PAPER, 6, 18, 10))
+	ui.add_child(jar_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	jar_panel.add_child(v)
+	var t := Ui.label(v, "OCTAVIA'S COLLEGE FUND", 36, Ui.RED, 10)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var info := Ui.label(v, "", 26, Ui.INK, 0)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.name = "Info"
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	v.add_child(row)
+	for amt in [10, 25]:
+		Ui.button(row, "+$%d" % amt, func(): _deposit(float(amt)), Ui.GREEN)
+	Ui.button(row, "SPARE", func(): _deposit(spare()), Ui.GREEN)
+	Ui.button(row, "ALL", func(): _deposit(Game.cash), Ui.GREEN)
+	Ui.button(row, "DONE", close_jar, Ui.PLUM)
+	_jar_info()
+	jar_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	jar_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	jar_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+func _jar_info() -> void:
+	var nxt := 0
+	for m in Tune.MILESTONES:
+		if Game.fund < m:
+			nxt = m
+			break
+	var info: Label = jar_panel.find_child("Info", true, false)
+	info.text = "Cash %s   ·   In the jar %s\nNext goal: %s (%s to go)\nBills tonight %s · SPARE keeps that and bus fare" % [
+		Economy.money(Game.cash), Economy.money(Game.fund), Economy.money(nxt), Economy.money(maxf(0, nxt - Game.fund)),
+		Economy.money(Economy.bills_total() + Game.owed)]
+
+## What can go in the jar and still cover tonight's bills and tomorrow's bus.
+func spare() -> float:
+	return Economy.spare(Game.cash, Game.owed, Game.perks)
+
+func _deposit(amount: float) -> void:
+	var crossed := Game.deposit(amount)
+	Game.sfx("cash", 1.1)
+	Ui.refresh_top(top)
+	if crossed.is_empty():
+		_jar_info()
+		return
+	close_jar()
+	main.goto("milestone", {"m": crossed[0]})
+
+func close_jar() -> void:
+	if jar_panel:
+		jar_panel.queue_free()
+		jar_panel = null

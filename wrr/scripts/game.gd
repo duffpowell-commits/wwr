@@ -1,0 +1,244 @@
+extends Node
+## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
+## and the play log. Scenes read and change this; it never touches nodes in a scene.
+
+const SAVE_VERSION := 1
+
+var save_path := "user://wrr_save.json"
+var day := 1
+var slot := "morning"
+var activity_done := false   ## the current slot's one activity is spent
+var cash: float = Tune.START_CASH
+var fund: float = Tune.START_FUND
+var owed := 0.0              ## bills you couldn't cover carry over
+var strength := 0
+var family := 0
+var bond := 0
+var perks: Array = []
+var quests: Array = []
+var milestones: Array = []
+var photos := {}             ## "100" -> user:// png path
+var fights_won := 0
+var fights_lost := 0
+var last_grade := ""
+var last_tips := 0.0
+var play_log: Array = []
+
+func new_game() -> void:
+	day = 1
+	slot = "morning"
+	activity_done = false
+	cash = Tune.START_CASH
+	fund = Tune.START_FUND
+	owed = 0.0
+	strength = 0
+	family = 0
+	bond = 0
+	perks = []
+	quests = []
+	milestones = []
+	photos = {}
+	fights_won = 0
+	fights_lost = 0
+	last_grade = ""
+	last_tips = 0.0
+	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
+
+func note(text: String) -> void:
+	var line := "[Day %d %s] %s" % [day, slot, text]
+	play_log.append(line)
+	print("LOG: " + line)
+
+# ---------------------------------------------------------------- the day
+func set_slot(s: String) -> void:
+	slot = s
+	activity_done = false
+	save_game()
+
+func do_activity(stat: String) -> void:
+	match stat:
+		"strength": strength += Tune.ACTIVITY_GAIN
+		"family": family += Tune.ACTIVITY_GAIN
+		"bond": bond += Tune.ACTIVITY_GAIN
+	activity_done = true
+	note("Activity: +1 %s." % stat)
+	save_game()
+
+func pay_bus() -> float:
+	var fare := Economy.bus_fare(perks)
+	cash -= fare
+	if fare > 0:
+		note("Bus fare %s." % Economy.money(fare))
+	return fare
+
+func get_paid(grade: String) -> Dictionary:
+	var p := Economy.pay(grade)
+	cash += p.total
+	last_grade = grade
+	last_tips = p.tips
+	note("Shift grade %s: wage %s + tips %s." % [grade, Economy.money(p.wage), Economy.money(p.tips)])
+	return p
+
+func fight_over(won: bool) -> void:
+	if won:
+		fights_won += 1
+		strength += 1
+	else:
+		fights_lost += 1
+	note("Street fight %s. Strength %d. (Cash still %s: fights don't touch money.)" % [
+		"won" if won else "lost", strength, Economy.money(cash)])
+	save_game()
+
+## Move cash into Octavia's jar. Returns the milestones crossed (rewards already applied).
+func deposit(amount: float) -> Array:
+	amount = clampf(amount, 0.0, cash)
+	if amount <= 0:
+		return []
+	var before := fund
+	cash -= amount
+	fund += amount
+	var crossed := Economy.milestones_crossed(before, fund)
+	note("Deposit %s. Fund %s." % [Economy.money(amount), Economy.money(fund)])
+	for m in crossed:
+		milestones.append(m)
+		var r := Economy.reward(m)
+		if r.perk != "" and not perks.has(r.perk):
+			perks.append(r.perk)
+		if r.quest != "" and not quests.has(r.quest):
+			quests.append(r.quest)
+		note("MILESTONE %s: perk %s, quest %s." % [Economy.money(m), r.perk, r.quest])
+	save_game()
+	return crossed
+
+## Night: pay the bills, move the calendar on a day. Returns the summary for the card.
+func end_day() -> Dictionary:
+	var due := Economy.bills_total() + owed
+	var paid := minf(due, maxf(cash, 0.0))
+	cash -= paid
+	owed = due - paid
+	var summary := {"day": day, "due": due, "paid": paid, "owed": owed, "cash": cash, "fund": fund}
+	note("Bills %s paid of %s. Owed %s." % [Economy.money(paid), Economy.money(due), Economy.money(owed)])
+	day += 1
+	slot = "morning"
+	activity_done = false
+	note("Day %d begins: %s." % [day, Cal.label(day)])
+	save_game()
+	return summary
+
+# ---------------------------------------------------------------- save
+func to_dict() -> Dictionary:
+	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
+		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
+		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
+		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips}
+
+func from_dict(d: Dictionary) -> void:
+	day = int(d.get("day", 1))
+	slot = str(d.get("slot", "morning"))
+	activity_done = bool(d.get("activity_done", false))
+	cash = float(d.get("cash", Tune.START_CASH))
+	fund = float(d.get("fund", Tune.START_FUND))
+	owed = float(d.get("owed", 0.0))
+	strength = int(d.get("strength", 0))
+	family = int(d.get("family", 0))
+	bond = int(d.get("bond", 0))
+	perks = Array(d.get("perks", []))
+	quests = Array(d.get("quests", []))
+	milestones = []
+	for m in d.get("milestones", []):
+		milestones.append(int(m))
+	photos = Dictionary(d.get("photos", {}))
+	fights_won = int(d.get("fights_won", 0))
+	fights_lost = int(d.get("fights_lost", 0))
+	last_grade = str(d.get("last_grade", ""))
+	last_tips = float(d.get("last_tips", 0.0))
+
+func save_game() -> void:
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(to_dict(), "\t"))
+
+func has_save() -> bool:
+	return FileAccess.file_exists(save_path)
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	from_dict(data)
+	note("Loaded save: day %d, %s." % [day, slot])
+	return true
+
+func delete_save() -> void:
+	if has_save():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+# ---------------------------------------------------------------- sound, lines, input
+var lines := {}
+var _music: AudioStreamPlayer
+var _music_name := ""
+var _sfx: Array = []
+var muted := false
+
+func _ready() -> void:
+	lines = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	_music = AudioStreamPlayer.new()
+	_music.volume_db = -12
+	add_child(_music)
+	for i in 6:
+		var p := AudioStreamPlayer.new()
+		p.volume_db = -4
+		add_child(p)
+		_sfx.append(p)
+	setup_inputs()
+
+func line(key: String) -> String:
+	var v = lines
+	for part in key.split("/"):
+		if typeof(v) != TYPE_DICTIONARY or not v.has(part):
+			return ""
+		v = v[part]
+	if typeof(v) == TYPE_ARRAY:
+		return v[randi() % v.size()]
+	return str(v)
+
+func sfx(name: String, pitch := 1.0) -> void:
+	if muted or not ResourceLoader.exists("res://audio/%s.wav" % name):
+		return
+	for p in _sfx:
+		if not p.playing:
+			p.stream = load("res://audio/%s.wav" % name)
+			p.pitch_scale = pitch
+			p.play()
+			return
+
+func music(name: String) -> void:
+	if name == _music_name:
+		return
+	_music_name = name
+	if name == "" or muted:
+		_music.stop()
+		return
+	var s = load("res://audio/%s.ogg" % name)
+	if s is AudioStreamOggVorbis:
+		s.loop = true
+	_music.stream = s
+	_music.play()
+
+func setup_inputs() -> void:
+	var keys := {
+		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
+		"use": [KEY_E, KEY_ENTER], "light": [KEY_J], "heavy": [KEY_K], "dodge": [KEY_SPACE, KEY_L],
+		"grab": [KEY_E], "finisher": [KEY_F],
+	}
+	for action in keys:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for k in keys[action]:
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(action, e)
