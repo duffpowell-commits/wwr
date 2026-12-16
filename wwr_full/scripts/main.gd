@@ -153,6 +153,14 @@ func new_run() -> void:
 
 func resume() -> void:
 	if c.load_game(save_path):
+		if c.s.get("climb",{}).get("active",false):
+			for q in c.quests:
+				if q.id == "landlord" and c.quest_available(q) and c.s.progress.get("landlord",0)==1:
+					quest = q
+					choice = c.s.climb.option
+					mode = "landing"
+					render()
+					return
 		if c.s.has("departure") and c.can_finish():
 			mode = "departure"
 			render()
@@ -229,6 +237,41 @@ func open_kitchen(authored: bool) -> void:
 	arena.build_line()
 	render()
 
+const LANDINGS := [
+	{"mode":"guard","crew":2,"title":"Second · Fire door","scene":"Two tenants are coming up with a stroller. Somebody has parked a vending machine against the door.","cue":"Keep the marked door clear until everybody is through."},
+	{"mode":"relay","crew":3,"title":"Third · Mailboxes","scene":"Somebody changed the locks. Three residents have the only copies left of the old lease.","cue":"Collect the lease copies at the three lit boxes."},
+	{"mode":"clear","crew":4,"title":"Fourth · Laundry","scene":"The washers are free today. The superintendents have formed a line to stop anybody finding out.","cue":"Get past the laundry crew. A chair is within reach."},
+	{"mode":"rounds","crew":3,"title":"Fifth · Boiler room","scene":"The elevator starts up, and two more managers get out. They have all been telling tenants it doesn't work.","cue":"Clear two shifts of management to reach the roof."}
+]
+
+func at_stairs() -> bool:
+	return quest.get("id","") == "landlord" and c.s.progress.get("landlord",0)==1
+
+func landing_card() -> void:
+	var data: Dictionary = LANDINGS[c.s.climb.floor]
+	stage_title.text = data.title
+	hud.text = "FLOORS 2–5 · " + ("TENANTS WITH YOU" if choice==0 else "CLEARING THE WAY")
+	text.text = data.scene
+	work.text = ("Try this floor again. " if c.s.climb.retry else "")+data.cue
+	btn(rows,"climb","Try again" if c.s.climb.retry else "Open the stairwell",func(): open_fight(true))
+	btn(rows,"street","Return to street · keep floor",func(): c.s.climb.active=false; save(); to_city())
+
+func finish_floor() -> void:
+	if not arena.ended: return
+	var route: Dictionary = c.s.climb
+	c.fight_result(arena.won,arena.hits)
+	route.retry = not arena.won
+	if arena.won: route.floor += 1
+	if route.floor == LANDINGS.size():
+		c.resolve_quest(quest,route.option,"fight",true)
+		c.s.erase("climb")
+		save()
+		to_city()
+		return
+	mode = "landing"
+	save()
+	render()
+
 func open_fight(authored: bool) -> void:
 	if not authored: quest = {}
 	mode = "fight"
@@ -237,6 +280,14 @@ func open_fight(authored: bool) -> void:
 	var qid: String = quest.get("id","")
 	var raw: Dictionary = encounter_specs.get(qid+":"+str(c.s.progress.get(qid,0)),{})
 	var setup := {} if raw.is_empty() else {"mode":raw.mode,"alternate":choice == 1,"cue":raw.b if choice == 1 else raw.a}
+	if at_stairs():
+		var landing: Dictionary = LANDINGS[c.s.climb.floor]
+		count = landing.crew
+		setup = {"mode":landing.mode,"cue":landing.cue,"alternate":choice==1,"location":landing.title}
+	elif qid == "landlord":
+		setup.location = "Roof · Mint garden"
+	elif qid == "gentrified" and int(c.s.progress.get(qid,0))==3:
+		setup.location = "Walk-in · Opening night"
 	if qid == "league" and int(c.s.progress.get(qid,0)) == 2: setup.birthday = true
 	arena.start_world(c.s.district,true,count,int(c.s.plus),c.s.moves,c.s.relation >= 2,"kitchen" if qid in ["rival","inspector","gentrified"] else "",setup)
 	render()
@@ -291,6 +342,15 @@ func confirm_payment() -> void:
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if at_stairs():
+		if not c.s.has("climb"):
+			c.s.climb = {"floor":0,"option":choice,"active":true,"retry":false}
+		choice = c.s.climb.option
+		c.s.climb.active = true
+		mode = "landing"
+		save()
+		render()
+		return
 	if quest.id == "debt" and c.quest_stage(quest).objective == "errand":
 		loan_payment = c.payment_limit()
 		if option == 1: loan_payment = mini(loan_payment,maxi(0,int(c.s.wallet)-90))
@@ -366,6 +426,9 @@ func daycare_skip_spar(option: int) -> void:
 
 func settlement() -> void:
 	if mode == "fight":
+		if at_stairs():
+			finish_floor()
+			return
 		var was_quest := not quest.is_empty()
 		if arena.won and was_quest:
 			var q := quest
@@ -683,6 +746,7 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"landing": landing_card()
 		"evening": evening_controls()
 		"departure": departure_controls()
 		"ledger": show_ledger()
@@ -841,6 +905,7 @@ func render() -> void:
 			show_drill_status()
 		"fight":
 			stage_title.text = quest.title if not quest.is_empty() else "Street fight"
+			if at_stairs(): stage_title.text = LANDINGS[c.s.climb.floor].title
 			var b := pair()
 			stick = Stick.new()
 			b.add_child(stick)

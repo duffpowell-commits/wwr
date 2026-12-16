@@ -100,6 +100,18 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 		Art.box(backdrop,Vector3(x,.06,-7.65),Vector3(2.55,.12,.54),theme.darkened(.4))
 	var name_plate := Label3D.new()
 	name_plate.text = "THE NINTH ROUND" if key == "home" else str({"market":"MARKET ROWS","river":"RIVERSIDE","uptown":"UPTOWN"}[key])
+	if setup.has("location"):
+		name_plate.text = setup.location
+		var cooler: bool = setup.location.begins_with("Walk-in")
+		var roof: bool = setup.location.begins_with("Roof")
+		var panel := Color("#5f97ac") if cooler else (Color("#42624c") if roof else Color("#855848"))
+		Art.box(backdrop,Vector3(0,1.5,-7.53),Vector3(18,3.2,.24),panel)
+		for j in range(-2,3):
+			var unit := Art.model("mint_planter" if roof else ("cooler_rack" if cooler else "landing_cabinet"),panel.lightened(.18),Vector3(2.1,1,.85))
+			backdrop.add_child(unit)
+			unit.position = Vector3(j*3.2,0,-6.7)
+			for n in range(3):
+				Art.box(unit,Vector3((n-1)*.58,1.18,0),Vector3(.42,.34,.48),Color("#73b379") if roof else (Color("#c7d6d9") if cooler else Color("#e2bd89")))
 	name_plate.modulate = Color("#ffe2ab")
 	name_plate.font_size = 52
 	name_plate.outline_size = 10

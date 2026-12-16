@@ -139,6 +139,11 @@ func run() -> void:
 			if not press(q.id): break
 			var objective: String = ui.c.quest_stage(q).objective
 			press("a" if k%2 == 0 else "b")
+			if ui.mode == "landing":
+				for landing in range(4):
+					press("climb")
+					fight()
+				check(ui.mode=="city","Stairwell did not reach the roof")
 			if ui.mode == "ledger":
 				press("installment" if k == 0 else "balance")
 				press("pay")

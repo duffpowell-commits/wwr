@@ -54,3 +54,7 @@ On evenings in the Ninth Ward, relationship 3/8/16 opens three two-part events i
 ## The working week
 
 After the basic first shift, the regular rail rotates seven services with 14 dishes, shared board days, one fryer basket and one grill. Alternating prep with active cooking matters. Family specials still take priority when available. Station actions move Duff and place swappable trays over the counters. Check check_weekday plus playthrough. Phone legibility, pacing and first-run duration remain open.
+
+## Uptown • Walk-up
+
+The landlord's middle stage now has four individual playable landings. Hold the fire door, retrieve the lease copies, clear the laundry queue and handle two management shifts. Retry the same floor without life penalties, or come back from the street with the same route choice, then go to the mint garden. Check check_climb for saved-state boundaries and playthrough for all four real bouts. The roof and corporate cooler use separate swappable props.
