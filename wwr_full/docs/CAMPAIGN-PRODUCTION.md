@@ -76,3 +76,6 @@ A 450×800 Chromium touch run exposed cropped feet behind the action panel. Refr
 
 ### Moving cast
 Swappable actor fallback built from batched comic blocks: sleeves, ear studs, dark nape mark, apron, different hair and expressions. The stick drives opposing leg and arm strides. The incoming cue temporarily shows a high-contrast exclamation point; the player arm reaches and releases on the existing move cooldown. No imported character art or motion capture. Test check_stage and check_touch.
+
+### Garage Sale Gauntlet
+Single items and bundled lots have ten distinct budgets between them. Accept, counter from the clue, or park the sale. Price someone out and the item stays on the table. A single closing receipt transfers actual sales to the jar rather than paying twice. Legacy saves past the first stage without a receipt retain the old ending payout. Verify via check_sale and playthrough.

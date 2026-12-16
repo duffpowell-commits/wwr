@@ -213,6 +213,13 @@ func new_run() -> void:
 
 func resume() -> void:
 	if c.load_game(save_path):
+		if c.s.get("sale",{}).get("active",false):
+			for q in c.quests:
+				if q.id=="garage_sale" and c.quest_available(q) and c.s.progress.get(q.id,0)==0:
+					quest = q
+					mode = "sale"
+					render()
+					return
 		if c.s.get("climb",{}).get("active",false):
 			for q in c.quests:
 				if q.id == "landlord" and c.quest_available(q) and c.s.progress.get("landlord",0)==1:
@@ -411,6 +418,14 @@ func stage_choice(option: int) -> void:
 		choice = c.s.climb.option
 		c.s.climb.active = true
 		mode = "landing"
+		save()
+		render()
+		return
+	if quest.id=="garage_sale" and int(c.s.progress.get("garage_sale",0))==0:
+		if not c.s.has("sale"):
+			c.s.sale = {"active":true,"index":0,"sales":[],"option":option,"last":"All proceeds go in the college jar.","counter":false}
+		c.s.sale.active=true
+		mode="sale"
 		save()
 		render()
 		return
@@ -880,6 +895,7 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"sale": sale_controls()
 		"planning": plan_college()
 		"late_card": late_card()
 		"landing": landing_card()
@@ -1170,3 +1186,72 @@ func finish_departure(pick: int) -> void:
 	mode = "credits"
 	save()
 	render()
+
+## Garage Sale. The money stays in the cashbox until the player settles.
+const LOTS := [
+	["Lamp","Brittany: “Twenty, with emotional closure.” The buyer has three singles. One is earmarked for bus fare.",1,2],
+	["Pan","A first-week cook in pristine whites counts out two fives. “Got a lid to go with this?”",4,8],
+	["Stacking chairs","A neighbor needs two for tonight’s card game. His wallet holds a ten and a loyalty stamp.",5,10],
+	["Bread maker","She has fifteen dollars and only wants the paddle. The paddle is still in the loaf.",6,12],
+	["High chair","A woman checks the buckle twice. “New one costs a shift. I’ve got eight until Friday.”",3,8]]
+const BUNDLES := [
+	["Lamp + bulbs","The new tenant taps the shade. “I can go to five. That’s my last five.”",2,5],
+	["Pan + lid","The cook has eight dollars in tips and needs two back for the bus.",4,6],
+	["Chairs + cards","They’re splitting the price three ways. Each can spare four, one insists on paying in quarters.",5,12],
+	["Bread maker + tin","Grandma’s neighbor counts twelve dollars. The note in the tin says a loaf is included.",7,12],
+	["High chair + bib","The twins’ father has a ten. Both twins are already trying on the same bib.",4,10]]
+
+func sale_take(amount: int) -> void:
+	if mode!="sale" or not c.s.sale.active or c.s.sale.index>=LOTS.size(): return
+	var slip: Dictionary = c.s.sale
+	var item: Array = (LOTS if slip.option==0 else BUNDLES)[slip.index]
+	var paid := amount if amount<=item[3] else 0
+	slip.sales.append(paid)
+	slip.index+=1
+	slip.counter=false
+	slip.last = item[0] + (" sold for $%d." % paid if paid else ": they walk away. Brittany tries to sell them the sidewalk.")
+	save()
+	render()
+
+func close_sale() -> void:
+	if mode!="sale" or not c.s.sale.active or c.s.sale.index!=LOTS.size(): return
+	var result: Dictionary = c.s.sale
+	if not c.resolve_quest(quest,result.option,"errand",true): return
+	result.active=false
+	var total: int = result.sales.reduce(func(x,y):return x+y,0)
+	var note: String = "Madison ticks off the receipt. %d of 5 sold." % (5-result.sales.count(0))
+	if c.s.note.contains("\n"): note += c.s.note.substr(c.s.note.find("\n"))
+	if total>0:
+		c.s.wallet += total
+		c.deposit(total)
+		c.s.note = note+" "+c.s.note
+	else:
+		c.s.note = note+" Brittany is considering a nickel offer on the lamp."
+	save()
+	to_city()
+
+func sale_controls() -> void:
+	var slip: Dictionary = c.s.sale
+	var total: int = slip.sales.reduce(func(x,y):return x+y,0)
+	hud.text = "NINTH WARD   /   Cashbox $%d   /   %d of 5" % [total,slip.index]
+	work.text = slip.last
+	if slip.index==LOTS.size():
+		stage_title.text = "The money box"
+		text.text = "Five buyers, one receipt. Close the table to put $%d in Octavia’s jar. This uses one slot." % total
+		btn(rows,"close_sale","Close the table · $%d" % total,close_sale)
+		return
+	var item: Array = (LOTS if slip.option==0 else BUNDLES)[slip.index]
+	stage_title.text = item[0]
+	text.text = item[1]
+	if slip.counter:
+		work.text = "Ask too much and they walk. No second offer."
+		var row := pair()
+		var middle: int = item[3]+[0,-1,1,-2,0][slip.index]
+		for j in 3:
+			var amount := maxi(1,middle+(j-1)*2)
+			btn(row,"sale_"+str(j),"$%d" % amount,func(): sale_take(amount))
+		btn(rows,"offer","Take their original $%d" % item[2],func(): sale_take(item[2]))
+	else:
+		btn(rows,"offer","Take $%d" % item[2],func(): sale_take(item[2]))
+		btn(rows,"counter","Read the room and counter",func(): slip.counter=true; save(); render())
+	btn(rows,"park","Pack up for now",func(): slip.active=false; save(); to_city())

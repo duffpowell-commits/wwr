@@ -139,6 +139,9 @@ func run() -> void:
 			if not press(q.id): break
 			var objective: String = ui.c.quest_stage(q).objective
 			press("a" if k%2 == 0 else "b")
+			if ui.mode == "sale":
+				for buyer in range(5): press("offer")
+				press("close_sale")
 			if ui.mode == "landing":
 				for landing in range(4):
 					press("climb")

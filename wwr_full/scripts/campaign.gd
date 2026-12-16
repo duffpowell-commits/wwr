@@ -232,11 +232,11 @@ func resolve_quest(q: Dictionary, option: int, purpose: String, success: bool, p
 	if q.id in ["big_idea","debt"]: s.monthly[q.id] = s.day
 	if q.id in ["landlord","gentrified","inspector","rival"] and option == 1: s.community_score += 1
 	if q.id in ["no_sleep","league","daycare","grandmas_recipe"] and option == 0: s.household_score += 1
-	if purpose == "errand" and q.id in ["gig_night","big_idea","garage_sale"]:
+	if purpose == "errand" and q.id in ["gig_night","big_idea"]:
 		var earnings := (12 if option == 0 else 8) + day_key(18)%8
 		s.wallet += earnings
 		s.note += " Cash +$%d." % earnings
-	if purpose == "family" and i+1 == q.stages.size() and q.id in ["pageant","garage_sale"]:
+	if purpose == "family" and i+1 == q.stages.size() and (q.id=="pageant" or (q.id=="garage_sale" and not s.has("sale"))):
 		var last_note: String = s.note
 		var reward := 30 if q.id == "pageant" else 14
 		s.wallet += reward
