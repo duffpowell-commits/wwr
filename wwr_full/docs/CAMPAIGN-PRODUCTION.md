@@ -124,3 +124,6 @@ City stories → Story journal lists all fourteen arcs with actual completion an
 
 ## City calls · next-day consequences
 Twelve seeded invitations mix across days, never during work. One reply takes one non-work slot, with a next-day message reflecting the choice and an archive for old messages. No payouts, no penalties for ignoring them, and no repeats within a run. The deck and archive reset with NG+.
+
+## Madison · contextual tag
+The tag lights up in range. Check is her crowd hit; at 35 HP or less Cover trades damage for a brief escape window, never healing or changing the household. Her entrance now tracks the nearest target rather than always running up-screen. Tag and finisher no longer consume held prop charges. One assist per encounter. No Madison player control.

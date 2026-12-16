@@ -97,6 +97,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	weapon_uses = 0
 	phase_time = 0
 	assist = madison
+	tag_used=false
 	face = Vector3.BACK
 	move = Vector2.ZERO
 	for child in backdrop.get_children():
@@ -333,7 +334,10 @@ func _physics_process(dt: float) -> void:
 func step(dt: float) -> void:
 	if is_instance_valid(ally_visual):
 		ally_timer = maxf(0,ally_timer-dt)
-		ally_visual.position += Vector3(0,0,-3.0)*dt
+		var advance:=smoothstep(.0,.24,.72-ally_timer)
+		var retreat:=smoothstep(.36,.72,.72-ally_timer)
+		ally_visual.position=ally_start.lerp(ally_contact,advance*(1.0-retreat))
+		Art.pose(ally_visual,.13*sin(ally_timer*18),.72*advance*(1.0-retreat))
 		if ally_timer <= 0:
 			ally_visual.queue_free()
 			ally_visual = null
@@ -488,18 +492,27 @@ func strike(kind: String) -> bool:
 	var damage := 17 if kind == "jab" else 29
 	if kind == "heavy" and "sweep" in moves: damage += 7
 	if kind == "jab" and "counter" in moves and targets[0].state == "recover": damage += 8
-	if weapon_uses > 0:
+	if weapon_uses > 0 and kind in ["jab","heavy"]:
 		damage += 12
 		weapon_uses -= 1
 		if weapon_uses == 0: weapon = ""
+	var cover: bool=kind=="tag" and hp<=35
 	if kind == "tag":
-		damage = 35
+		damage = 16 if cover else 35
 		assist = false
-		message = "Madison tags in with a body-check and takes the outside lane."
+		tag_used=true
+		if cover:
+			protection=maxf(protection,1.35)
+			message="Madison covers the exit. Take a breath."
+		else: message = "Madison tags in with a body-check and takes the outside lane."
 		ally_visual = Art.model("madison",Color("#a85f86"),Vector3(.55,1.5,.43),true)
 		backdrop.add_child(ally_visual)
-		ally_visual.position = actor.position+Vector3(1,0,0)
-		ally_visual.rotation.y = PI
+		var toward:=face if direction.length_squared()<.001 else direction.normalized()
+		var across:=Vector3(-toward.z,0,toward.x)
+		ally_start=actor.position+toward*.25+across*1.33
+		ally_contact=(actor.position+toward*.5 if cover else targets[0].node.position-toward*.45)+across*.26
+		ally_visual.position=ally_start
+		ally_visual.rotation.y=atan2(toward.x,toward.z)
 		ally_timer = .72
 	if kind == "finish":
 		damage = 70 if not "uppercut" in moves else 86
@@ -510,7 +523,7 @@ func strike(kind: String) -> bool:
 	for e in (targets if kind in ["tag","finish"] or (kind == "heavy" and "sweep" in moves) else targets.slice(0,1)):
 		e.hp -= damage
 		e.state = "recover"
-		e.timer = .35 if kind == "jab" else .62
+		e.timer = 1.15 if cover else (.35 if kind == "jab" else .62)
 		if e.hp <= 0: e.node.hide()
 		hits += 1
 		if kind != "finish": flow = mini(100,flow+(24 if kind=="jab" and "rhythm" in moves else 18))
@@ -605,3 +618,15 @@ func stage_story(id: String, index: int) -> void:
 	camera.fov=52
 	camera.position=Vector3(0,1.31,7.36)
 	camera.look_at(Vector3(0,.46,3))
+
+var tag_used:=false
+var ally_start:=Vector3.ZERO
+var ally_contact:=Vector3.ZERO
+
+func tag_move() -> String:
+	if tag_used: return "Used"
+	if not assist: return "Locked"
+	for e in enemies:
+		if e.hp>0 and actor.position.distance_to(e.node.position)<=2.55:
+			return "Cover" if hp<=35 else "Check"
+	return "Wait"

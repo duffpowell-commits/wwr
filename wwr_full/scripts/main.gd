@@ -737,7 +737,11 @@ func update_live() -> void:
 	if mode == "fight":
 		hud.text = "DUFF  %d HP    •    %d left    •    %d momentum" % [arena.hp,arena.remaining(),arena.flow]
 		text.text = "Round won." if arena.ended and arena.won else ("Round lost. No life penalty." if arena.ended else arena.message)
-		work.text = ("Holding %s ×%d. " % [arena.weapon,arena.weapon_uses] if arena.weapon_uses > 0 else "") + ("Madison ready." if arena.assist else "Madison unavailable or already tagged.")
+		var tag:=arena.tag_move()
+		work.text = ("Holding %s ×%d. " % [arena.weapon,arena.weapon_uses] if arena.weapon_uses > 0 else "") + {"Check":"Madison: body check.","Cover":"Madison: cover at 35 HP or less.","Locked":"Family time twice unlocks Madison.","Wait":"Move closer to tag Madison.","Used":"Madison already tagged."}[tag]
+		if buttons.has("tag"):
+			buttons.tag.text="Tag" if tag in ["Wait","Locked","Used"] else tag
+			buttons.tag.disabled=tag not in ["Check","Cover"] or arena.ended
 		var goal: String = arena.objective.hint()
 		if not goal.is_empty(): work.text += "\n"+goal
 	elif mode == "cook":

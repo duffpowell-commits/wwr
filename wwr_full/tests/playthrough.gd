@@ -74,7 +74,9 @@ func fight() -> void:
 		arena.move = toward if best > 1.52 else Vector2.ZERO
 		arena.step(.06)
 		if arena.flow >= 75: press("finish")
-		elif arena.assist and arena.remaining() > 2 and best < 2.1: press("tag")
+		elif arena.assist and arena.remaining() > 2 and best < 2.1:
+			ui.update_live()
+			if not ui.buttons.tag.disabled: press("tag")
 		else: press("heavy")
 	check(arena.ended and arena.won,"Combat path did not finish %s / %s" % [ui.quest.get("id","street"),arena.objective.kind])
 	timed_total += arena.phase_time
