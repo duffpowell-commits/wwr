@@ -612,7 +612,7 @@ func update_live() -> void:
 			var step: String = t.recipe.steps[t.step]
 			if t.ready > kitchen.clock: step = "%.1fs → %s" % [t.ready-kitchen.clock,step]
 			var time := maxi(0,ceili(t.deadline-kitchen.clock))
-			var marker := "▶ " if t.id == kitchen.active else "   "
+			var marker := "> " if t.id == kitchen.active else "   "
 			lines.append("%s%d  %s · %s · %ds" % [marker,int(t.id)+1,t.recipe.name,step,time])
 		work.text = "\n".join(lines) if not lines.is_empty() else "Rail is clear for now."
 		if kitchen.portable or kitchen.shared_board:
@@ -621,7 +621,11 @@ func update_live() -> void:
 			var b: Button = buttons.get("ticket"+str(i))
 			if b:
 				b.disabled = i >= kitchen.orders.size()
-				b.text = "Ticket %d" % (int(kitchen.orders[i].id)+1) if not b.disabled else "—"
+				b.text = "—"
+				if not b.disabled:
+					var selected: bool = kitchen.orders[i].id==kitchen.active
+					b.text = ("> " if selected else "")+"Ticket %d" % (int(kitchen.orders[i].id)+1)
+					b.add_theme_color_override("font_color",ORANGE if selected else CREAM)
 
 func enter_apartment() -> void:
 	quest = {}

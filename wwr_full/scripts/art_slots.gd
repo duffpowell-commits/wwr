@@ -125,3 +125,54 @@ static func pose(node: Node3D, phase: float, reach: float) -> void:
 	node.get_node("Right").rotation.x = -reach-phase
 	node.get_node("BackFoot").rotation.x = -phase
 	node.get_node("FrontFoot").rotation.x = phase
+
+## Replacement scenes take precedence over all fallback decoration.
+static func galley(id: String, color: Color, size: Vector3) -> Node3D:
+	var root := model(id,color,size)
+	if ResourceLoader.exists("res://art/"+id+".tscn"): return root
+	var steel := Color("#acc3c8")
+	var ink := Color("#243149")
+	var butter := Color("#ffdd8d")
+	var bright := Color("#ef7750")
+	var herbs := Color("#6ba27f")
+	if id=="kitchen_wall":
+		box(root,Vector3(0,1.8,.158),Vector3(11,.31,.04),Color("#467676"))
+		box(root,Vector3(0,3.5,.18),Vector3(11,.17,.06),Color("#7a5244"))
+		for side in [-1,1]:
+			box(root,Vector3(side*2.8,2.84,.22),Vector3(3,.13,.45),ink)
+			for j in range(5):
+				box(root,Vector3(side*(1.72+j*.55),3.08,.27),Vector3(.35,.38,.24),[butter,bright,herbs,steel,ink][j])
+				box(root,Vector3(side*(1.72+j*.55),3.31,.27),Vector3(.4,.09,.27),ink)
+		box(root,Vector3(0,2.84,.25),Vector3(2.16,1.48,.12),ink)
+		box(root,Vector3(0,2.84,.33),Vector3(1.94,1.23,.08),Color("#2e4945"))
+		for n in 4: box(root,Vector3(-.12,3.2-.23*n,.39),Vector3(1.27-n*.12,.052,.04),butter)
+		for n in 4: box(root,Vector3(.74,3.2-.23*n,.39),Vector3(.14,.063,.04),bright)
+	elif id.begins_with("dish_"):
+		box(root,Vector3(0,.17,0),Vector3(.49,.115,.34),Color("#813c36"))
+		box(root,Vector3(0,.24,0),Vector3(.55,.045,.4),herbs)
+		box(root,Vector3(0,.31,0),Vector3(.5,.122,.36),butter)
+	else:
+		box(root,Vector3(0,.93,0),Vector3(1.62,.08,1.47),steel)
+		box(root,Vector3(0,.12,.675),Vector3(1.5,.19,.06),ink)
+		box(root,Vector3(0,.67,.687),Vector3(1.19,.076,.065),ink)
+		match id:
+			"kitchen_prep":
+				box(root,Vector3(0,.99,0),Vector3(1.1,.045,.82),butter)
+				for n in 3: box(root,Vector3(-.42+.13*n,1.055,-.17),Vector3(.1,.09,.26),bright)
+			"kitchen_grill":
+				box(root,Vector3(0,1,0),Vector3(1.38,.052,1.09),ink)
+				for i in range(-3,4): box(root,Vector3(i*.17,1.04,0),Vector3(.045,.045,.88),bright)
+			"kitchen_fryer":
+				for s in [-1,1]:
+					box(root,Vector3(s*.34,1,0),Vector3(.58,.07,.94),ink)
+					box(root,Vector3(s*.34,1.04,0),Vector3(.42,.046,.78),butter)
+					box(root,Vector3(s*.34,1.1,.53),Vector3(.11,.055,.57),ink)
+			"kitchen_cold":
+				for x in [-1,0,1]:
+					for z in [-1,1]:
+						box(root,Vector3(x*.43,1,z*.23),Vector3(.39,.055,.4),ink)
+						box(root,Vector3(x*.43,1.045,z*.23),Vector3(.32,.05,.33),[herbs,butter,bright][posmod(x+z,3)])
+			"kitchen_plate":
+				for n in 3: box(root,Vector3(.32,1.0+n*.09,0),Vector3(.6,.069,.59),Color("#fff0cd"))
+	bake(root)
+	return root

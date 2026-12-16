@@ -85,3 +85,6 @@ The walk-in, roof, inspection, cook-off, sleepless night and daycare bouts have 
 
 ### Through the dinner rush
 Three onboarding days lead into regular three-seating shifts. Lunch and dinner have choices: fryer pressure vs. shared-board prep, double stacks vs. a quieter Sunday or family menu. The whole rail contributes to one grade and one paycheck. Story services remain self-contained. Mid-service pause snapshots tickets, burns and selection; automatic checkpoint every five seconds and on focus loss. Re-entry always pauses first. Test check_service and the full campaign; check reload in a physical Web/Android run before claiming device persistence.
+
+### Touch rail
+The private touch run showed a missing glyph and the cook clipped on Prep. Use a simple ASCII marker on both selected ticket and ticket text. Reframe all stations and use batched swappable props for the distinct stations, dishes and wall. Check check_galley and confirm pace and readability on device.

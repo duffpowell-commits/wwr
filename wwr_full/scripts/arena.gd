@@ -275,7 +275,7 @@ func rail_state(tickets: Array, now: float) -> void:
 		if not trays.has(step): continue
 		var dish: Node3D = trays[step]
 		dish.visible = true
-		dish.position.y = 1.01 if t.ready>now else 1.12
+		dish.position.y = 1.1 if t.ready>now else 1.23
 		dish.rotation.y = sin(now*7.0)*.09 if t.ready<=now else 0.0
 
 func build_line() -> void:
@@ -292,33 +292,34 @@ func build_line() -> void:
 		Art.box(backdrop,Vector3(0,.02,y),Vector3(11,.02,.025),floor_color.lightened(.18))
 	for x in range(-5,6):
 		Art.box(backdrop,Vector3(x,.03,0),Vector3(.025,.02,12),floor_color.lightened(.18))
-	Art.box(backdrop,Vector3(0,1,-5.6),Vector3(11,2,.28),Color("#ccc0a1"))
+	var wall := Art.galley("kitchen_wall",Color("#c2ae90"),Vector3(15,5,.28))
+	backdrop.add_child(wall)
+	wall.position = Vector3(0,0,-5.6)
 	var labels := ["Prep","Grill","Fryer","Cold","Plate"]
 	var colors := ["#e8b079","#b77262","#c9a158","#6fadb4","#9db997"]
 	for i in range(5):
-		var counter := Art.model("kitchen_"+labels[i].to_lower(), Color(colors[i]),Vector3(1.5,.9,1.35))
+		var counter := Art.galley("kitchen_"+labels[i].to_lower(), Color(colors[i]),Vector3(1.5,.9,1.35))
 		backdrop.add_child(counter)
 		counter.position = Vector3((i-2)*1.75,0,-2.6 if i%2==0 else -3.6)
-		Art.box(counter,Vector3(0,.93,0),Vector3(1.62,.08,1.47),Color("#d7d1b6"))
 		line_spots[labels[i]] = counter.position+Vector3(0,0,1.32)
-		var tray := Art.model("dish_"+labels[i].to_lower(),Color("#f1a357"),Vector3(.65,.16,.5))
+		var tray := Art.galley("dish_"+labels[i].to_lower(),Color("#f1a357"),Vector3(.65,.16,.5))
 		counter.add_child(tray)
 		tray.visible = false
 		trays[labels[i]] = tray
 		var card := Label3D.new()
 		card.text = labels[i]
-		card.font_size = 48
-		card.outline_size = 9
+		card.font_size = 68
+		card.outline_size = 16
 		card.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		backdrop.add_child(card)
-		card.position = counter.position+Vector3(0,1.47,0)
+		card.position = counter.position+Vector3(0,1.84,0)
 	actor = Art.model("duff",Color("#365377"),Vector3(.58,1.55,.45),true)
 	backdrop.add_child(actor)
 	actor.position = Vector3(0,0,-.6)
 	station_target = actor.position
 	actor.rotation.y = PI
-	camera.position = Vector3(0,7.9,8.8)
-	camera.look_at(Vector3(0,.35,-1.2))
+	camera.position = Vector3(0,9.4,11.6)
+	camera.look_at(Vector3(0,-.52,1.28))
 
 func _physics_process(dt: float) -> void:
 	step(dt)
