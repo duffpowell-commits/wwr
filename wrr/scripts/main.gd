@@ -15,7 +15,27 @@ func _ready() -> void:
 			add_child(autoplay)
 	goto("title")
 
+# Perf guard (M6): if a 3D screen runs under Tune.LITE_FPS in its first seconds, LITE mode turns on.
+var _perf_t := 0.0
+var _perf_frames := 0
+
+func _process(dt: float) -> void:
+	if Look.lite or not (current is Node3D) or Engine.time_scale != 1.0:
+		return
+	_perf_t += dt
+	_perf_frames += 1
+	if _perf_t >= 4.0:
+		var fps := _perf_frames / _perf_t
+		if fps < Tune.LITE_FPS and _perf_frames > 20:
+			Look.lite = true
+			Game.meta.lite = true
+			Game.save_meta()
+			Game.note("LITE mode on (%.0f FPS)." % fps)
+		_perf_t = -INF
+
 func goto(scene: String, data := {}) -> void:
+	_perf_t = -1.0
+	_perf_frames = 0
 	if current:
 		remove_child(current)  # out of the tree now, so the next screen can reuse its name
 		current.queue_free()

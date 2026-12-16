@@ -281,7 +281,7 @@ func _tick_duff(dt: float, move: Vector2) -> void:
 	duff.pos.y = clampf(duff.pos.y, Tune.ARENA.position.y, Tune.ARENA.end.y)
 
 func _finisher_hit() -> void:
-	var dmg: float = Tune.FINISH_DMG + strength * Tune.STRENGTH_DMG * 3
+	var dmg: float = Tune.FINISH_DMG + _strength_dmg() * 3
 	if last_finisher == "TAG TEAM":
 		dmg *= 1.2
 	elif not duff.weapon.is_empty():
@@ -326,7 +326,7 @@ func _swing() -> void:
 			dmg = Tune.SWEEP_DMG
 			hit_kind = "knockdown"
 			all_round = true
-	dmg += strength * Tune.STRENGTH_DMG + _perk_dmg()
+	dmg += _strength_dmg() + _perk_dmg()
 	var armed: bool = not duff.weapon.is_empty()
 	var spec: Dictionary = Tune.WEAPONS.get(duff.weapon.get("kind", ""), {})
 	if armed:
@@ -334,15 +334,23 @@ func _swing() -> void:
 		reach += spec.reach
 		if spec.get("knockdown", false):
 			hit_kind = "knockdown"
-	var landed := 0
+	# punches hit one target (the nearest in front); HEAVY, SWEEP and weapons hit everyone in reach
+	var single: bool = kind in ["jab", "combo3", "counter", "haymaker"] and not armed
+	var targets := []
 	for i in foes.size():
 		var f: Dictionary = foes[i]
 		if f.state in ["ko", "held"]:
 			continue
 		var to: Vector2 = f.pos - duff.pos
 		if to.length() <= reach and (all_round or to.length() < .4 or to.normalized().dot(duff.face) > .25):
-			_damage(i, dmg, hit_kind)
-			landed += 1
+			targets.append([to.length(), i])
+	targets.sort()
+	if single and targets.size() > 1:
+		targets = [targets[0]]
+	var landed := 0
+	for t in targets:
+		_damage(t[1], dmg, hit_kind)
+		landed += 1
 	if landed == 0:
 		events.append("whiff")
 		return
@@ -363,6 +371,9 @@ func _swing() -> void:
 			events.append("weapon_break:" + duff.weapon.kind)
 			duff.weapon = {}
 
+func _strength_dmg() -> float:
+	return mini(strength, Tune.STRENGTH_CAP) * Tune.STRENGTH_DMG
+
 func _perk_dmg() -> float:
 	return (Tune.HAND_WRAPS_DMG if perks.has("hand_wraps") else 0.0) + (Tune.CHAMP_BELT_DMG if perks.has("champ_belt") else 0.0)
 
@@ -381,6 +392,8 @@ func _damage(i: int, dmg: float, kind: String) -> void:
 
 func _hurt_foe(i: int, kind: String) -> void:
 	var f: Dictionary = foes[i]
+	if kind == "hurt" and f.state == "windup":
+		return  # a jab won't stop a swing that's already coming: dodge it
 	if f.get("boss", false) and kind == "knockdown":
 		kind = "hurt"  # bosses only go down to launches and finishers
 	if kind == "knockdown" or kind == "fly":

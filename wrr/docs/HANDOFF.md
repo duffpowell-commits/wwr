@@ -1,18 +1,19 @@
 # WRR handoff
 
-**State (Dec 16, 2026):** Milestone 1 built on branch `claude/project-thread-m0z93o`, draft PR, not merged,
-waiting on a different-model review (Codex) and Duff's phone check. See `../README.md` for what plays.
+**State (Dec 16, 2026):** M1-M6 built on branch `claude/project-thread-m0z93o`, draft PR #2 (one
+stacked PR: this session could push only to that branch). Not merged. Review route: Codex watches
+GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
+`/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
-## Next: Milestone 2 (brawler depth), from the scope doc
-- Move unlocks paid for with Strength; more environment weapons (pans, chairs, baby monitor);
-  finisher variety; Madison tag-in with her own moves; Sonny's training sessions.
-- Groups of 4-5; foe types with their own tells.
-- Real models: Sonny Dutton, Octavia (baby, then older), more crowd.
-- Writing pass replaces `data/lines.json` (Claude drafts, Torque or Blitzo reviews).
+## Next
+- Duff's phone check (S26) of the M6 APK, then the art pass (`docs/ART_PASS.md`): Meshy for 3D
+  characters/props/places, Foxboard for 2D portraits, fridge photo frames, UI and the title card.
+- Writing pass: everything in `data/*.json` is placeholder; Madison lines are marked [needs Duff's OK].
+- Real-device performance (LITE thresholds), and a real human difficulty check of the bosses.
 
 ## Gotchas
-- `class_name` scripts need `godot --headless --path . --import` once after a fresh clone.
-- Headless runs can't read pixels back, so the milestone photo is skipped there (no crash).
-- Autoplay's touch helpers convert canvas points to window pixels (`get_final_transform()`); without
-  that, taps miss at any window size other than 960x540.
+- `class_name` scripts need `godot --headless --path . --import` once after a fresh clone (tools/test.sh does it).
+- Headless runs can't read pixels back, so photos are skipped there (no crash).
+- Autoplay touch helpers convert canvas points to window pixels; segments: `SEGMENTS=day,family,quests,endgame,replay tools/autoplay.sh`.
 - Exports must go outside the project folder, or Godot imports the exported files.
+- `main.goto` removes the old screen at once so the new one can reuse its node name (tests wait on names).

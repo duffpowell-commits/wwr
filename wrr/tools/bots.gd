@@ -98,7 +98,8 @@ static func _kitchen_goal(k: KitchenRules) -> String:
 	return ""
 
 ## Street: returns {"move": Vector2, "action": ""|"light"|"heavy"|"dodge"|"grab"|"finisher"|"tag"}.
-static func fight(f: FightRules) -> Dictionary:
+## `skill` < 1 plays like a person: it misses some dodges (seeded by the foe and the swing).
+static func fight(f: FightRules, skill := 1.0) -> Dictionary:
 	var d: Dictionary = f.duff
 	if f.can_tag():
 		return {"move": Vector2.ZERO, "action": "tag"}
@@ -106,9 +107,12 @@ static func fight(f: FightRules) -> Dictionary:
 		return {"move": Vector2.ZERO, "action": "light"}
 	if f.finisher_target() >= 0:
 		return {"move": Vector2.ZERO, "action": "finisher"}
-	for foe in f.foes:
+	for i in f.foes.size():
+		var foe: Dictionary = f.foes[i]
 		if foe.state == "windup" and foe.t < .3 and foe.pos.distance_to(d.pos) < Tune.FOE_RANGE * 1.4:
-			return {"move": (d.pos - foe.pos).normalized(), "action": "dodge"}
+			var roll := float(hash([i, int(f.time * 2)]) % 1000) / 1000.0
+			if roll < skill:
+				return {"move": (d.pos - foe.pos).normalized(), "action": "dodge"}
 	if d.weapon.is_empty():
 		for w in f.weapons:
 			if not w.held and w.uses > 0 and w.pos.distance_to(d.pos) < 3.0:

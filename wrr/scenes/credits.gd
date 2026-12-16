@@ -70,7 +70,7 @@ func _roll() -> void:
 		"STARRING", "Duff", "Madison", "Octavia", "Brittany", "Sonny Dutton", "", "AND", "Sir Sends-It-Back",
 		"The Coupon Queen", "Ms. Prim", "Vic Vargas", "Inspector Grimes", "Mr. Silk", "Blaze Bellamy",
 		"The Landlord", "The Sandman", "", "Every regular at The Ninth Round", "", "Thanks for playing.",
-		"", "The calendar keeps going.",
+		"", "The calendar keeps going.", "", "NEW GAME+ is open on the title screen:", "keep your moves, the town hits harder.",
 	]
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, .55)
@@ -90,6 +90,7 @@ func _process(dt: float) -> void:
 		roll.position.y -= 60 * dt
 
 func _done() -> void:
+	Game.record_finish(Endings.pick(Game.flags).id)
 	Game.credits_seen = true
 	Game.flags.append("credits")
 	Game.save_game()

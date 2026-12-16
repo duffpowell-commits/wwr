@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -55,6 +55,7 @@ func new_game() -> void:
 	districts = ["downtown"]
 	wage_bonus = 0.0
 	credits_seen = false
+	ng_level = 0
 	run_seed = randi() % 1000000 + 1
 	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
 
@@ -87,9 +88,56 @@ func learn_next() -> Dictionary:
 		save_game()
 	return m
 
-## How hard the town hits back (New Game+ raises it in M6).
+## How hard the town hits back: tougher as the calendar runs, and again in each New Game+.
 func fight_power() -> float:
-	return 1.0
+	return (1.0 + minf(day, Tune.CALENDAR_HARDER) / Tune.CALENDAR_HARDER) * (1.0 + Tune.NG_PLUS_POWER * ng_level)
+
+## This run's prices (each run shuffles them a little).
+func price_mult() -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = run_seed * 2654435761
+	return 1.0 + rng.randf_range(-Tune.PRICE_SWING, Tune.PRICE_SWING)
+
+# ---------------------------------------------------------------- New Game+ and settings (M6)
+const META_PATH := "user://wrr_meta.json"
+var ng_level := 0
+var meta := {"finished": 0, "best_fund": 0.0, "endings": [], "lite": false, "music": true, "sfx": true}
+
+func load_meta() -> void:
+	if FileAccess.file_exists(META_PATH):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+		if typeof(d) == TYPE_DICTIONARY:
+			for k in d:
+				meta[k] = d[k]
+	Look.lite = bool(meta.lite)
+	muted = not bool(meta.music)
+
+func save_meta() -> void:
+	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(meta, "\t"))
+
+## The credits rolled: remember it for New Game+.
+func record_finish(ending: String) -> void:
+	meta.finished = int(meta.finished) + 1
+	meta.best_fund = maxf(float(meta.best_fund), fund)
+	if not Array(meta.endings).has(ending):
+		meta.endings.append(ending)
+	meta["ng_moves"] = moves
+	meta["ng_strength"] = strength
+	meta["ng_level"] = ng_level + 1
+	save_meta()
+
+func can_new_game_plus() -> bool:
+	return int(meta.finished) > 0
+
+## New Game+: a fresh calendar and jar, but Duff keeps his moves and Strength; fights hit harder.
+func new_game_plus() -> void:
+	new_game()
+	ng_level = int(meta.get("ng_level", 1))
+	moves = Array(meta.get("ng_moves", []))
+	strength = int(meta.get("ng_strength", 0))
+	note("New Game+ %d: kept %d moves and Strength %d." % [ng_level, moves.size(), strength])
 
 func day_plan() -> Dictionary:
 	var p := Encounters.plan(day, run_seed)
@@ -107,10 +155,29 @@ func pay_bus() -> float:
 func today() -> Dictionary:
 	return Family.today(day, run_seed)
 
+## Tonight's bills as lines (name, amount): this run's prices, Octavia's age, today's twist, perks.
+func bill_lines() -> Array:
+	var pm := price_mult()
+	var out := []
+	for b in Economy.bills(day, today()):
+		var amt: float = b.amount
+		if b.name == Tune.BILLS[0].name:
+			if perks.has("no_rent"):
+				continue
+			if perks.has("tenant_union"):
+				amt -= Tune.TENANT_UNION_RENT
+		out.append({"name": b.name, "amount": roundf(amt * pm)})
+	if perks.has("daycare"):
+		out.append({"name": "Little Lambs daycare", "amount": Tune.DAYCARE_BILL})
+	if perks.has("coupon_binder"):
+		out.append({"name": "The Queen's coupons", "amount": -Tune.COUPON_SAVINGS})
+	return out
+
 func bills_total() -> float:
-	return Economy.bills_total(day, today()) + (Tune.DAYCARE_BILL if perks.has("daycare") else 0.0) \
-		- (Tune.COUPON_SAVINGS if perks.has("coupon_binder") else 0.0) \
-		- (Tune.BILLS[0].amount if perks.has("no_rent") else (Tune.TENANT_UNION_RENT if perks.has("tenant_union") else 0.0))
+	var t := 0.0
+	for b in bill_lines():
+		t += b.amount
+	return t
 
 # ---------------------------------------------------------------- quests (M4)
 func quest_step(id: String) -> Dictionary:
@@ -317,7 +384,7 @@ func to_dict() -> Dictionary:
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
 		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
-		"credits_seen": credits_seen}
+		"credits_seen": credits_seen, "ng_level": ng_level}
 
 func from_dict(d: Dictionary) -> void:
 	day = int(d.get("day", 1))
@@ -352,6 +419,7 @@ func from_dict(d: Dictionary) -> void:
 	districts = Array(d.get("districts", ["downtown"]))
 	wage_bonus = float(d.get("wage_bonus", 0.0))
 	credits_seen = bool(d.get("credits_seen", false))
+	ng_level = int(d.get("ng_level", 0))
 
 func save_game() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
@@ -401,6 +469,7 @@ func _ready() -> void:
 		add_child(p)
 		_sfx.append(p)
 	setup_inputs()
+	load_meta()
 
 func line(key: String) -> String:
 	var v = lines
@@ -413,7 +482,7 @@ func line(key: String) -> String:
 	return str(v)
 
 func sfx(name: String, pitch := 1.0) -> void:
-	if muted or not ResourceLoader.exists("res://audio/%s.wav" % name):
+	if not bool(meta.get("sfx", true)) or not ResourceLoader.exists("res://audio/%s.wav" % name):
 		return
 	for p in _sfx:
 		if not p.playing:

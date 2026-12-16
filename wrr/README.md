@@ -75,6 +75,16 @@ One full in-game day, start to finish, then day 2:
 - Six endings from the choices (`data/endings.json`), plus what the jar covers, shown on Octavia's first
   day of college (day 211). Then the credits, and the calendar keeps going.
 
+## Milestone 6: replay and polish
+
+- New Game+ (title, after the credits): a fresh calendar and jar, the moves and Strength kept, foes +35%.
+- Random days per run plus each run's own prices (up to 12% either way); fights from the run's seed.
+- Balance toward about 20 hours (`docs/BALANCE.md`): foes toughen over the calendar, Strength's damage
+  caps at 30, punches are single-target, jabs don't cancel an incoming swing.
+- Phones: SETTINGS (music, sound, LITE). LITE drops prop outlines, shadows and lamp shadows; it turns
+  itself on when a 3D screen runs under 40 FPS for its first seconds.
+- Art pass list: `docs/ART_PASS.md` (every placeholder slot).
+
 ## Controls
 
 Landscape (a brawler needs two thumbs). Left thumb: stick. Right thumb: USE (home, kitchen) or

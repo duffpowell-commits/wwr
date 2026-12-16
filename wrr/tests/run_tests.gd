@@ -39,6 +39,7 @@ func _init() -> void:
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
+	test_m6()
 	test_names_guard()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
@@ -379,9 +380,11 @@ func test_game_day_and_save() -> void:
 	check(crossed == [100] and g.perks.has("bus_pass") and g.quests.has("brittanys_big_idea"),
 		"$100 milestone gives a perk and unlocks a quest")
 	var before_day: int = g.day
+	var due: float = g.bills_total()
 	var s: Dictionary = g.end_day()
 	check(g.day == before_day + 1 and g.slot == "morning", "night moves the calendar to the next morning")
-	check(is_equal_approx(s.paid, Economy.bills_total()), "bills paid at night")
+	check(is_equal_approx(s.paid, due) and absf(due - Economy.bills_total()) <= Economy.bills_total() * Tune.PRICE_SWING + 3,
+		"bills paid at night (this run's prices)")
 	var h = load("res://scripts/game.gd").new()
 	h.save_path = "user://test_save.json"
 	check(h.load_game() and h.day == g.day and is_equal_approx(h.fund, g.fund) and h.perks == g.perks
@@ -482,7 +485,11 @@ func test_m4_quests() -> void:
 	var cash: float = g.cash
 	g.debug_jump(61)
 	g.start_day()
-	check(g.cash == cash + Tune.DAYCARE_INCOME and g.bills_total() == Economy.bills_total(61, g.today()) + Tune.DAYCARE_BILL,
+	var without: float = g.bills_total()
+	g.perks.erase("daycare")
+	var diff: float = without - g.bills_total()
+	g.perks.append("daycare")
+	check(g.cash == cash + Tune.DAYCARE_INCOME and diff == Tune.DAYCARE_BILL,
 		"daycare: Madison's pay each morning, a little more in the bills")
 	var plain := FightRules.new(_one(), [], 0, 1)
 	var wrapped := FightRules.new(_one(), [], 0, 1, [], false, 1.0, ["hand_wraps"])
@@ -539,7 +546,7 @@ func test_m5() -> void:
 		check(g.quests.has(qid), "%s is open by $5,000" % qid)
 	var bills: float = g.bills_total()
 	g.perks.append("no_rent")
-	check(g.bills_total() == bills - Tune.BILLS[0].amount, "owning your building ends rent")
+	check(g.bills_total() == bills - roundf(Tune.BILLS[0].amount * g.price_mult()), "owning your building ends rent")
 	check(Endings.pick(["kept_block", "rival_partner", "league_champ"]).id == "ninth_round_ours", "keep the block + partner with Vic = The Ninth Round is ours")
 	check(Endings.pick(["league_champ"]).id == "champion_dad", "the belt alone = Champion Dad")
 	check(Endings.pick(["sold_out"]).id == "sold_out" and Endings.pick([]).id == "just_dad", "selling out and the default ending")
@@ -580,6 +587,68 @@ func test_m5() -> void:
 		won[enc] = w
 	print("  M5 boss wins /6: ", won)
 	check(won.values().all(func(x): return x >= 4), "the M5 bosses are beatable at Strength 10")
+	g.delete_save()
+	g.free()
+
+func test_m6() -> void:
+	var g = _fresh("user://test_save6.json")
+	var p1: float = g.fight_power()
+	g.debug_jump(150)
+	check(g.fight_power() > p1 * 1.5, "the town hits harder as the calendar runs (%.2f -> %.2f)" % [p1, g.fight_power()])
+	g.ng_level = 1
+	check(g.fight_power() > 1.3 * (1.0 + 150.0 / Tune.CALENDAR_HARDER), "New Game+ hits harder again")
+	var mults := {}
+	for sd in [1, 2, 3, 4, 5, 6, 7, 8]:
+		g.run_seed = sd
+		var m: float = g.price_mult()
+		check(m >= 1.0 - Tune.PRICE_SWING and m <= 1.0 + Tune.PRICE_SWING, "run %d prices stay within the swing (%.3f)" % [sd, m]) if sd == 1 else null
+		mults[snappedf(m, .001)] = true
+	check(mults.size() >= 6, "each run shuffles prices (%d different)" % mults.size())
+	var a := FightRules.new(_one(1000.0), [], 30, 1)
+	var b := FightRules.new(_one(1000.0), [], 300, 1)
+	check(a._strength_dmg() == b._strength_dmg(), "Strength's damage is capped (Strength still counts for moves)")
+	# New Game+ keeps moves and Strength
+	var saved_meta: Dictionary = g.meta.duplicate(true)
+	g.moves = ["counter", "haymaker"]
+	g.strength = 12
+	g.fund = 9000.0
+	g.ng_level = 0
+	g.record_finish("champion_dad")
+	check(g.can_new_game_plus() and Array(g.meta.endings).has("champion_dad"), "finishing records the ending for New Game+")
+	g.new_game_plus()
+	check(g.day == 1 and g.fund == Tune.START_FUND and g.moves == ["counter", "haymaker"] and g.strength == 12 and g.ng_level == 1,
+		"New Game+: day 1 and a fresh jar, but the moves and Strength stay")
+	g.meta = saved_meta
+	g.save_meta()
+	# hard late fight: the moves and Strength you built keep Duff standing longer
+	var late_w := 0
+	var late_hp := 0.0
+	var fresh_hp := 0.0
+	for sd in range(1, 9):
+		var e := Encounters.get_fight("dine_dash")
+		var f := FightRules.new(e.foes, e.weapons, 25, sd, ["counter", "haymaker", "sweep"], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes"])
+		while f.result == "" and f.time < 240:
+			_act(f, Bots.fight(f, .4))
+		late_w += 1 if f.result == "win" else 0
+		late_hp += f.duff.hp / 8.0
+		var f2 := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER)
+		while f2.result == "" and f2.time < 240:
+			_act(f2, Bots.fight(f2, .4))
+		fresh_hp += f2.duff.hp / 8.0
+	print("  day-150 dine-and-dash: built-up Duff wins %d/8 with %.0f HP left on average, a fresh Duff %.0f" % [late_w, late_hp, fresh_hp])
+	check(late_w >= 6 and late_hp > fresh_hp + 15, "late fights reward the moves and Strength you built")
+	# money over a whole run: a B-grade cook saving what's spare lands in the 'most of it' range
+	var sim = _fresh("user://test_save6b.json")
+	for d in range(1, Cal.college_day()):
+		sim.start_day()
+		sim.pay_bus()
+		sim.get_paid("B")
+		sim.deposit(maxf(0.0, sim.cash - sim.bills_total() - Economy.bus_fare(sim.perks) - 5.0))
+		sim.end_day()
+	print("  B-grade saver at the credits: jar %s, day %d" % [Economy.money(sim.fund), sim.day])
+	check(sim.fund >= 2500 and sim.fund < 25000, "a steady B-grade saver reaches college with a real jar but not a full ride (%s)" % Economy.money(sim.fund))
+	sim.delete_save()
+	sim.free()
 	g.delete_save()
 	g.free()
 

@@ -382,7 +382,7 @@ func _activity(stat: String) -> void:
 func _sleep() -> void:
 	busy = true
 	Game.sfx("whoosh", .8)
-	var bill_list := Economy.bills(Game.day, Game.today())
+	var bill_list := Game.bill_lines()
 	var s := Game.end_day()
 	var lines := []
 	for b in bill_list:
@@ -439,7 +439,7 @@ func _jar_info() -> void:
 
 ## What can go in the jar and still cover tonight's bills and tomorrow's bus.
 func spare() -> float:
-	return Economy.spare(Game.cash, Game.owed, Game.perks, Game.day, Game.today())
+	return maxf(0.0, Game.cash - Game.bills_total() - Game.owed - Economy.bus_fare(Game.perks))
 
 func _deposit(amount: float) -> void:
 	var crossed := Game.deposit(amount)

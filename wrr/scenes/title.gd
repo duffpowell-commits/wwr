@@ -40,6 +40,11 @@ func _ready() -> void:
 	Ui.button(row, "NEW GAME", _new, Ui.RED, 32)
 	if Game.has_save():
 		Ui.button(row, "CONTINUE", _continue, Ui.TEAL, 32)
+	if Game.can_new_game_plus():
+		Ui.button(row, "NEW GAME+", _new_plus, Ui.PLUM, 32)
+	var settings := Ui.button(root, "SETTINGS", _settings, Ui.YELLOW, 20)
+	settings.custom_minimum_size = Vector2(130, 48)
+	settings.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
 	var studio := Ui.label(root, "3i'd Fox Studios", 22, Ui.INK, 0)
 	studio.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
 	Game.music("mus_edm_home")
@@ -51,6 +56,28 @@ func _new() -> void:
 	Game.new_game()
 	Game.set_slot("morning")
 	main.goto("home")
+
+func _new_plus() -> void:
+	Game.new_game_plus()
+	Game.set_slot("morning")
+	main.goto("home")
+
+func _settings() -> void:
+	var root: Control = get_child(get_child_count() - 1).get_child(0)
+	var labels := func(k: String, on_text: String) -> String:
+		return "%s: %s" % [on_text, "ON" if bool(Game.meta.get(k, false)) else "OFF"]
+	var toggle := func(k: String) -> void:
+		Game.meta[k] = not bool(Game.meta.get(k, false))
+		Look.lite = bool(Game.meta.lite)
+		Game.muted = not bool(Game.meta.music)
+		if Game.muted:
+			Game.music("")
+		Game.save_meta()
+		_settings()
+	Ui.card(root, "SETTINGS", "LITE turns off outlines on props, shadows and extra lights for slower phones.\nIt turns itself on if a fight runs slow.%s" % (
+		"\n\nFinished %d time%s. Best jar %s." % [int(Game.meta.finished), "" if int(Game.meta.finished) == 1 else "s", Economy.money(float(Game.meta.best_fund))] if int(Game.meta.finished) > 0 else ""),
+		[[labels.call("music", "MUSIC"), toggle.bind("music"), Ui.TEAL], [labels.call("sfx", "SOUND"), toggle.bind("sfx"), Ui.TEAL],
+		 [labels.call("lite", "LITE"), toggle.bind("lite"), Ui.TEAL], ["DONE", func(): Game.music("mus_edm_home"), Ui.PLUM]], Ui.RED)
 
 func _continue() -> void:
 	if Game.load_game():

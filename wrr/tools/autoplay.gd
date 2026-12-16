@@ -163,7 +163,7 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
-var segments := ["day", "family", "quests", "endgame"]
+var segments := ["day", "family", "quests", "endgame", "replay"]
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -457,6 +457,41 @@ func seg_endgame() -> void:
 	home = await wait_scene("Home")
 	check(Game.credits_seen and Game.day == Cal.college_day(), "after the credits the calendar keeps going")
 	await shot("m5_after_credits")
+
+## M6: New Game+, settings, LITE mode.
+func seg_replay() -> void:
+	if not Game.can_new_game_plus():
+		Game.moves = ["counter", "haymaker", "sweep"]
+		Game.strength = 14
+		Game.record_finish("just_dad")
+	var saved_meta: Dictionary = Game.meta.duplicate(true)
+	main.goto("title")
+	await wait_scene("Title")
+	await wait(.5)
+	await shot("m6_title_ngplus")
+	var has_ng := false
+	for b in main.find_children("*", "Button", true, false):
+		has_ng = has_ng or (b as Button).text == "NEW GAME+"
+	check(has_ng, "title shows NEW GAME+ after the credits")
+	await press("SETTINGS")
+	await shot("m6_settings")
+	await press_prefix("LITE")
+	check(Look.lite and bool(Game.meta.lite), "the LITE switch in settings turns LITE mode on")
+	await press("DONE")
+	var kept_moves := Array(Game.meta.get("ng_moves", []))
+	await press("NEW GAME+")
+	await wait_scene("Home")
+	check(Game.day == 1 and Game.ng_level >= 1 and Game.moves == kept_moves and Game.fund == Tune.START_FUND,
+		"New Game+ starts day 1 with a fresh jar and the moves kept (%d moves, Strength %d)" % [Game.moves.size(), Game.strength])
+	check(Game.fight_power() >= 1.0 + Tune.NG_PLUS_POWER, "New Game+ fights hit harder (power %.2f)" % Game.fight_power())
+	await shot("m6_ngplus_home")
+	main.run(main.fight_steps("bus_stop"))
+	var r := await play_fight("m6_lite")
+	check(r.foes == 3, "a LITE-mode fight plays (outlines on props, shadows and lamps off)")
+	Game.meta = saved_meta
+	Game.meta.lite = false
+	Look.lite = false
+	Game.save_meta()
 
 func seg_day() -> void:
 	await wait(1.0)

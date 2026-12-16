@@ -8,6 +8,8 @@ const FONT := preload("res://fonts/Baloo2-ExtraBold.ttf")
 const HULL := 0.035  ## outline width on props, metres
 
 static var _hull_mat: StandardMaterial3D
+## LITE mode for slower phones (M6): no prop outlines, no shadows, fewer lamps.
+static var lite := false
 static var _ink_mats := {}
 
 static func ink(width_px := 2.6) -> ShaderMaterial:
@@ -44,7 +46,7 @@ static func mesh(parent: Node, m: Mesh, pos: Vector3, color: Color, outline := t
 	mi.material_override = toon(color, null, lit)
 	mi.position = pos
 	parent.add_child(mi)
-	if outline:
+	if outline and not lite:
 		var h := MeshInstance3D.new()
 		h.mesh = m
 		h.material_override = hull_mat()
@@ -128,7 +130,7 @@ static func sun(parent: Node, pitch: float, yaw: float, color: Color, energy := 
 	d.rotation_degrees = Vector3(pitch, yaw, 0)
 	d.light_color = color
 	d.light_energy = energy
-	d.shadow_enabled = shadows
+	d.shadow_enabled = shadows and not lite
 	d.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	d.directional_shadow_max_distance = 22.0
 	parent.add_child(d)
@@ -141,6 +143,7 @@ static func lamp(parent: Node, pos: Vector3, color: Color, energy := 1.6, rng :=
 	o.light_energy = energy
 	o.omni_range = rng
 	o.omni_attenuation = 0.6
+	o.shadow_enabled = false
 	parent.add_child(o)
 	return o
 
