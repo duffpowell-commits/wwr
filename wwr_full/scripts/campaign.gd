@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Meal = preload("res://scripts/staff_meal.gd")
 const HomeLife = preload("res://scripts/home_life.gd")
 
 const SLOT := "user://wash-rinse-regret-codex-v1.save"
@@ -46,6 +47,7 @@ func advance() -> void:
 	s.slot += 1
 	if s.slot < 4: return
 	s.slot = 0
+	s.erase("boxed")
 	s.day += 1
 	if s.day % 7 == 0:
 		var due := mini(90,int(s.wallet))
@@ -121,6 +123,7 @@ func bus(district: String) -> bool:
 func family() -> void:
 	s.relation += 1
 	s.note = ["You hold Octavia until her hand opens in her sleep.", "Octavia makes Madison a hat from a colander.", "Octavia helps you reread your own second-grade report card.", "Octavia checks bus times for her college visit.", "The fridge is quieter without Octavia checking what’s left."][age()]
+	Meal.share(self)
 	if s.relation in [3,8,16]: s.note += " Madison asks you to keep this night free next week. You write it down."
 	advance()
 

@@ -4,6 +4,7 @@ const Neighborhood = preload("res://scripts/neighborhood.gd")
 const Rounds = preload("res://scripts/inspection_rounds.gd")
 var contract: Dictionary = {}
 var family: Dictionary = {}
+var breakfast: Dictionary = {}
 var local: Dictionary = {}
 var aid := ""
 
@@ -89,6 +90,7 @@ func service(key: int, tickets: int, menu: String, option: int) -> void:
 
 func recipe_for(id: int) -> Dictionary:
 	if id==1 and not family.is_empty(): return family.recipe
+	if id==2 and not breakfast.is_empty(): return breakfast
 	if not contract.is_empty(): return Rounds.dish(contract,id,seed)
 	if not local.is_empty(): return Neighborhood.dish(local,id,seed)
 	if weekday_index >= 0: return weekly_dish(id)
@@ -136,6 +138,7 @@ func needs_clean() -> bool:
 func setup(key: int, tickets: int) -> void:
 	contract={}
 	family={}
+	breakfast={}
 	local={}
 	aid=""
 	weekday_index = -1
@@ -230,7 +233,7 @@ func use(station: String) -> bool:
 const FIELDS := ["service_name","weekday_index","shared_board","specials","variation","orders","total","served","mistakes","next_order","clock","active","finished","message","ticket_delay","seed","portable","walk_up","dirty_board","cleans"]
 
 func snapshot() -> Dictionary:
-	var v := {"local":local,"aid":aid,"contract":contract,"family":family}
+	var v := {"local":local,"aid":aid,"contract":contract,"family":family,"breakfast":breakfast}
 	for key in FIELDS: v[key] = get(key)
 	return v.duplicate(true)
 
@@ -246,6 +249,8 @@ func restore(v: Dictionary) -> bool:
 	if not v.get("local",{}) is Dictionary or not v.get("aid","") is String: return false
 	if not v.get("contract",{}) is Dictionary: return false
 	if not v.get("family",{}) is Dictionary: return false
+	if not v.get("breakfast",{}) is Dictionary: return false
+	breakfast=v.get("breakfast",{})
 	family=v.get("family",{})
 	contract=v.get("contract",{})
 	local=v.get("local",{})

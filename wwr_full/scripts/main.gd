@@ -2,6 +2,7 @@ extends Node
 
 const BusBook = preload("res://scripts/bus_book.gd")
 const Table = preload("res://scripts/family_table.gd")
+const Meal = preload("res://scripts/staff_meal.gd")
 const Radio = preload("res://scripts/kitchen_radio.gd")
 const Partners = preload("res://scripts/partners.gd")
 const Neighborhood = preload("res://scripts/neighborhood.gd")
@@ -421,6 +422,9 @@ func open_kitchen(authored: bool) -> void:
 	if quest.is_empty():
 		Radio.request(c.s,line,kitchen)
 		Table.request(c.s,kitchen)
+		if c.s.has("favorite"):
+			kitchen.breakfast=Meal.order(c.s.favorite)
+			kitchen.message+=" "+kitchen.breakfast.name+" on #3."
 		if Partners.role(c.s)==1:
 			kitchen.aid="runner"
 			kitchen.message+=" Brittany preps #2."
@@ -731,6 +735,8 @@ func settlement() -> void:
 			Regulars.settle(c.s,line)
 			Radio.settle(c.s,line)
 			Table.settle_shift(c.s,line)
+			if line.get("favorite_served",false): c.s.erase("favorite")
+			Meal.pack(c.s,line)
 			Rounds.settle(c.s,line,kitchen)
 			if line.has("booking"): Neighborhood.record(c.s,line.booking)
 		else:
@@ -840,8 +846,16 @@ func action(kind: String) -> void:
 func station_tap(station: String) -> void:
 	if mode != "cook": return
 	var prior:=kitchen.served
-	var first:=kitchen.active==0
+	var id:=kitchen.active
+	var first:=id==0
+	var plated:=""
+	if station=="Plate" and line.has("batch") and line.index==1:
+		for t in kitchen.orders:
+			if t.id==id: plated=t.recipe.steps[1]
 	if kitchen.use(station): arena.work_at(station)
+	if kitchen.served>prior:
+		if plated!="": Meal.plate(line.batch,plated)
+		if id==2 and not kitchen.breakfast.is_empty(): line.favorite_served=true
 	if kitchen.local.has("slip"):
 		mode="slip"
 		store_line()
@@ -891,6 +905,11 @@ func update_live() -> void:
 			var marker := "> " if t.id == kitchen.active else "   "
 			lines.append("%s%d  %s · %s · %ds" % [marker,int(t.id)+1,t.recipe.name,step,time])
 		if not kitchen.local.is_empty(): hud.text=Neighborhood.status(kitchen)
+		if line.has("batch") and line.index==1: hud.text=Meal.hint(line.batch)
+		if buttons.has("side"):
+			buttons.side.disabled=Meal.eligible(line,kitchen).is_empty()
+			buttons.side.text="Use side ×"+str(line.batch.pans)
+			if kitchen.finished: buttons.side.hide()
 		work.text = "\n".join(lines) if not lines.is_empty() else "Rail is clear for now."
 		if kitchen.portable or kitchen.shared_board:
 			work.text += "\nBoard: " + ("needs sanitation before cold prep." if kitchen.dirty_board else "clean.")
@@ -1315,7 +1334,7 @@ func render() -> void:
 			btn(b,"bus","Bus",func(): mode = "bus"; render())
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
-			btn(d,"family","Family · Skip shift" if c.s.slot==1 else "Family time · 1 slot",func(): city_action("family"))
+			btn(d,"family","Family · Skip shift" if c.s.slot==1 else ("Share box · 1 slot" if c.s.has("boxed") else "Family time · 1 slot"),func(): city_action("family"))
 			var open_table:=Table.pending(c.s)
 			if c.s.slot!=1 and open_table>=0:
 				btn(rows,"table","Family table · "+Table.TABLES[open_table].title,func(): Table.begin(self))
@@ -1547,7 +1566,14 @@ func render() -> void:
 				space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 				e.add_child(space)
 			btn(e,"Plate","Plate",func(): station_tap("Plate"))
-			btn(rows,"pause_line","Pause · save tickets",pause_line)
+			if line.index==2 and line.get("batch",{}).get("pans",0)>0:
+				var bar:=pair()
+				btn(bar,"side","Use side",func():
+					if mode=="cook":
+						Meal.serve(line,kitchen)
+						update_live())
+				btn(bar,"pause_line","Pause · save",pause_line)
+			else: btn(rows,"pause_line","Pause · save tickets",pause_line)
 			update_live()
 		"epilogue":
 			arena.arrival(c.s.ending)
@@ -1791,12 +1817,14 @@ func start_seating(option: int) -> void:
 		kitchen.shared_board=person==2
 		if person==1: kitchen.ticket_delay=4.5
 	elif line.index==1:
+		line.batch=Meal.start(option)
 		if option==0:
 			kitchen.weekday(key,count+2,1)
 			kitchen.service_name = "Lunch · Basket rush"
 		else:
 			kitchen.weekday(key,count+1,2)
 			kitchen.service_name = "Lunch · Market table"
+		kitchen.message="Pair plates for "+Meal.FOOD[option]+". Use at dinner or bring home."
 	else:
 		if option==0:
 			kitchen.weekday(key,count+2,4)
@@ -1809,6 +1837,8 @@ func start_seating(option: int) -> void:
 			kitchen.service_name = "Dinner · Sunday supper"
 		Regulars.book(c.s,line,kitchen,option)
 		if line.has("booking"): Neighborhood.dinner(line.booking,kitchen)
+	if line.index==2 and line.get("batch",{}).get("pans",0)>0:
+		kitchen.message+=" Side replaces the last station before Plate."
 	mode="cook"
 	arena.build_line(kitchen.contract.get("block",""))
 	store_line()
@@ -1865,6 +1895,8 @@ func line_controls() -> void:
 			work.text=("Usual" if guest.known else "Box")+" on stacks: 15s. Dine-in with "+late+": 32s. One paycheck."
 			btn(rows,"service_a","Box · "+guest.menu[0][0]+" · 15s",func(): start_seating(0))
 			btn(rows,"service_b","Dine in · "+guest.menu[1][0]+" · 32s",func(): start_seating(1))
+	if line.index==2 and line.get("batch",{}).get("pans",0)>0:
+		work.text+="\n%d sides · swap for a final station or share at home tonight." % line.batch.pans
 	if line.index==2 and line.has("booking"):
 		var j: Dictionary=line.booking
 		work.text+="\n"+(Neighborhood.HELP[j.block] if j.score>=Neighborhood.target(j) else "Lunch crew left. Regular dinner rules.")

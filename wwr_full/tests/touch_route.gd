@@ -8,6 +8,8 @@ var taps := 0
 var shifts := 0
 var seats := 0
 var perfect := 0
+var sides := 0
+var breakfasts := 0
 const PLACES := [[2,0,3,1],[2,0,3,1],[2,3,1,0],[0,2,1,3],[1,0,3,2]]
 const RIDES := [[3,4],[0,1,2],[7,4,1],[4,1,0],[8,5,2],[3,6],
 	[5,8,7],[7,8,5],[4,7,8],[4,5,8],[3,6,7,8,5],[3,6,7,8]]
@@ -59,7 +61,7 @@ func service() -> void:
 			shifts+=1
 			return
 		if ui.mode=="briefing":
-			if ui.line.index==1:
+			if ui.line.index==1 and shifts%5>=2:
 				await tap("local")
 				await tap("accept")
 			else: await tap("service_b" if shifts%2 else "service_a")
@@ -76,6 +78,7 @@ func service() -> void:
 		var k: RefCounted=ui.kitchen
 		if ui.buttons.has("finish_activity"):
 			seats+=1
+			if not k.breakfast.is_empty(): breakfasts+=1
 			if k.served==k.total: perfect+=1
 			await tap("finish_activity")
 			continue
@@ -89,6 +92,9 @@ func service() -> void:
 				if ui.buttons["ticket"+str(idx)].disabled: continue
 				await tap("ticket"+str(idx))
 			elif k.needs_clean(): await tap("Sanitize")
+			elif ui.buttons.has("side") and not ui.buttons.side.disabled and ui.line.batch.pans>=2:
+				await tap("side")
+				sides+=1
 			else: await tap(step)
 			acted=true
 			break
@@ -165,6 +171,8 @@ func run() -> void:
 		if ui.c.s.day%10==0 and ui.c.s.slot==0 and not ui.buttons.has("callback"): print("Day ",ui.c.s.day," shifts ",shifts)
 	require(ui.c.can_finish() and ui.c.s.bookings.size()==4 and ui.c.s.bus_book.size()==12 and ui.c.s.tables.size()==5,"College and districts")
 	print("At college day ",ui.c.s.day+1," fund ",ui.c.s.fund," shifts ",shifts," perfect seatings ",perfect,"/",seats)
+	print("Sides used ",sides,", family breakfasts ",breakfasts)
+	require(sides>0 and breakfasts>0,"Missing ordinary lunch or supper payoff")
 	var moves: Array=ui.c.s.moves.duplicate()
 	for key in ["college","photo_0","pack_0","pack_1","seal_box","route_0","route_1","postcard","goodbye_0"]: await tap(key)
 	require(ui.mode=="epilogue" and ui.c.s.timecard.is_empty(),"Arrival or automated clock")
