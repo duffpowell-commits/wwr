@@ -139,3 +139,6 @@ Listen to three guest requests on actual plated tickets. Match them to tables; w
 
 ## Contestant number six
 The rehearsal now uses a live camera. Frame three moments following Octavia’s ribbon or bear, then keep one image on the fridge. Cold Continue restores the lens. The stage-parent fight stays separate; the $30 comes only at the envelope.
+
+## Phone first run
+The first morning explains spending a slot to open Work shift. Family time names its cost before the tap, and the shift warns of foregone wages. Day-one evening points at the first affordable milestone. No extra confirmations, forced scene skips or later-story hints.

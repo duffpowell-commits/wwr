@@ -1103,7 +1103,7 @@ func venue_controls() -> void:
 			btn(rows,"work","Work the shift",func(): city_action("cook")).disabled = c.s.slot!=1
 			btn(rows,"practice","Train with Sonny",func(): city_action("train"))
 		"stoop":
-			btn(rows,"family","Family time",func(): city_action("family"))
+			btn(rows,"family","Family · Skip shift" if c.s.slot==1 else "Family time · 1 slot",func(): city_action("family"))
 			if c.can_start_home_episode(): btn(rows,"visit","Go upstairs",enter_apartment)
 		"grocer": btn(rows,"shop","Shop for groceries",func(): city_action("groceries"))
 		"dispatch": btn(rows,"job","Take a delivery",func(): city_action("gig"))
@@ -1185,6 +1185,12 @@ func render() -> void:
 			text.text = c.s.note if notice.is_empty() else c.s.note+"\n"+notice
 			notice = ""
 			work.text = Campaign.EVENTS[c.day_key(0)%Campaign.EVENTS.size()]
+			if c.s.day==0 and c.s.slot==0:
+				work.text="Morning: spend one slot to open Work shift. Family time counts. Browsing is free."
+			elif c.s.slot==1:
+				work.text="Work shift pays $72 plus tips. Another slot activity skips that pay."
+			elif c.s.day==0 and c.s.slot==2 and c.s.fund==0 and c.s.wallet>=100:
+				work.text="College fund: deposit $100 to open the first bus route. Saving is free."
 			if c.can_finish(): btn(rows,"college","Octavia’s first day of college",func(): city_action("college"))
 			var a := pair()
 			btn(a,"cook","Work shift" if c.s.slot == 1 else ("Shift next" if c.s.slot == 0 else "Off shift"),func(): city_action("cook")).disabled = c.s.slot != 1
@@ -1196,7 +1202,7 @@ func render() -> void:
 			btn(b,"bus","Bus",func(): mode = "bus"; render())
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
-			btn(d,"family","Family time",func(): city_action("family"))
+			btn(d,"family","Family · Skip shift" if c.s.slot==1 else "Family time · 1 slot",func(): city_action("family"))
 			if c.s.progress.get("league",0)>=1:
 				btn(rows,"ladder","League · district cards",func(): mode="ladder"; render())
 			if Outings.available(c.s,c.age()):
@@ -1207,9 +1213,9 @@ func render() -> void:
 				btn(rows,"apartment","Apartment: "+c.home_episode().title,enter_apartment)
 			var e := pair()
 			btn(e,"train","Train with Sonny",func(): city_action("train"))
-			btn(e,"rest","Pass time",func(): city_action("rest"))
+			btn(e,"rest","Skip shift" if c.s.slot==1 else "Pass time · 1 slot",func(): city_action("rest"))
 			var f := pair()
-			btn(f,"gig","Small delivery",func(): city_action("gig"))
+			btn(f,"gig","Delivery · 1 slot",func(): city_action("gig"))
 			btn(f,"groceries","Shop for groceries",func(): city_action("groceries"))
 			if c.s.bus_pass and c.s.district=="home":
 				btn(rows,"late_card","Sonny’s late card",func(): mode="late_card";render())

@@ -22,7 +22,17 @@ func run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ui.save_path))
 	root.add_child(ui)
 	tap("new")
+	for frame in 4: await process_frame
+	check(ui.buttons.cook.disabled and ui.work.text.contains("Morning") and ui.work.text.contains("Work shift"),"No shift unlock cue")
+	check(ui.buttons.family.text.contains("1 slot"),"Family time hides its cost")
+	for name in ["cook","family"]:
+		var button:Button=ui.buttons[name]
+		check(button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+20<=button.size.x and button.get_global_rect().end.y<790,"First day action clipped")
+	tap("bus")
+	tap("bus_home")
+	check(ui.c.s.slot==0 and ui.c.s.wallet==28,"Browsing changed morning")
 	tap("family")
+	check(ui.c.s.slot==1 and ui.c.s.wallet==28 and not ui.buttons.cook.disabled and ui.work.text.contains("pay") and ui.buttons.family.text.contains("Skip shift"),"Lost shift or no warning")
 	tap("title")
 	tap("new")
 	check(ui.mode=="replace_save","New game overwrote the family's progress")
