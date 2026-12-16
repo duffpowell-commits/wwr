@@ -216,6 +216,14 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if c.s.has("pickup") and c.s.progress.get("daycare",0)==2:
+			for q in c.quests:
+				if q.id=="daycare" and c.quest_available(q):
+					quest=q
+					choice=c.s.pickup.option
+					mode="pickup"
+					render()
+					return
 		for step in [1,2]:
 			var scene_id: String="brunch" if step==1 else "meeting"
 			if c.s.get(scene_id,{}).get("active",false):
@@ -497,6 +505,12 @@ func stage_choice(option: int) -> void:
 	if quest.id == "inspector" or (quest.id == "grandmas_recipe" and int(c.s.progress.get(quest.id,0)) == 0):
 		begin_case()
 		return
+	if quest.id=="daycare" and c.s.progress.get("daycare",0)==2:
+		c.s.pickup={"step":0,"option":choice,"time":40.0,"untimed":false}
+		mode="pickup"
+		save()
+		render()
+		return
 	if quest.id == "daycare" and int(c.s.progress.get(quest.id,0)) == 0:
 		mode = "paperwork"
 		render()
@@ -663,7 +677,9 @@ func _process(dt: float) -> void:
 	if mode in ["city","fight","walk","apartment"]:
 		var key := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		if is_instance_valid(stick): arena.move = stick.vector if key.is_zero_approx() else key.normalized()
-	if mode == "walk": nearby_door()
+	if mode == "walk":
+		nearby_door()
+		if c.s.has("pickup"): tick_pickup(dt)
 	if mode == "aisles": check_aisle()
 	if mode == "apartment": show_apartment_status()
 	if mode == "inquiry": show_case_status()
@@ -956,6 +972,7 @@ func nearby_door() -> void:
 	var at := Street.near(c.s.district,arena.actor.position)
 	buttons.enter.disabled = at < 0
 	buttons.enter.text = "Enter" if at<0 else "Open · "+Street.BLOCKS[c.s.district][at][0]
+	if c.s.has("pickup"): buttons.enter.text="Collect" if at<0 else "Visit · "+Street.BLOCKS.market[at][0]
 	if c.s.has("outing"): buttons.enter.text = "Check here" if at<0 else "Check · "+Street.BLOCKS[c.s.district][at][0]
 
 func walk_controls() -> void:
@@ -966,6 +983,7 @@ func walk_controls() -> void:
 		hud.text = "OUTING   /   Stop %d of 2   /   One slot to finish" % (p.step+1)
 		text.text = Outings.TRAILS[p.block][p.age][2*p.step+1]
 		work.text = "Walk to the matching place and check the mat."
+	if c.s.has("pickup"): tick_pickup(0)
 	var hand := pair()
 	stick = Stick.new()
 	hand.add_child(stick)
@@ -991,9 +1009,15 @@ func walk_controls() -> void:
 			if c.s.has("outing"): render()
 			else: to_city()
 			return
+		if c.s.has("pickup"):
+			pickup_visit(at)
+			return
 		mode = "bus" if at==3 else "venue"
 		render())
-	btn(actions,"back","End walk" if c.s.has("outing") else "City menu",func():
+	btn(actions,"back","Pause route" if c.s.has("pickup") else ("End walk" if c.s.has("outing") else "City menu"),func():
+		if c.s.has("pickup"):
+			pause_pickup()
+			return
 		if c.s.has("outing"):
 			c.s.erase("outing")
 			save()
@@ -1049,6 +1073,7 @@ func render() -> void:
 		"planning": plan_college()
 		"late_card": late_card()
 		"monitor": monitor_card()
+		"pickup": pickup_card()
 		"brunch","meeting": brittany_card()
 		"landing": landing_card()
 		"evening": evening_controls()
@@ -1449,6 +1474,8 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_WM_WINDOW_FOCUS_IN]:
 		run_focused=true
 		run_idle=0.0
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and mode=="walk" and c.s.has("pickup"):
+		pause_pickup()
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and mode=="cook" and is_instance_valid(rows):
 		pause_line()
 
@@ -1755,5 +1782,66 @@ func challenge_pitch(answer: int, correct: int) -> void:
 		return
 	if c.resolve_quest(quest,choice,"errand",true):
 		c.s.erase("meeting")
+		save()
+		to_city()
+
+const PICKUP_PLAN := [
+	[[0,"Pick up the spare shirt at the grocer’s lost and found."],[2,"Collect the allergy card from the baker."],[1,"Bring the shirt and card to the daycare cubby."]],
+	[[3,"Meet Madison off the bus for the pickup slip."],[0,"Pick up the spare shirt at the grocer’s lost and found."],[1,"Sign the slip at daycare. Octavia has already drawn your signature."]]
+]
+
+func pickup_card() -> void:
+	var route: Dictionary=c.s.pickup
+	stage_title.text="The Spare Shirt"
+	hud.text="DAYCARE · Stop %d of 3 · One slot on completion" % (route.step+1)
+	text.text=("Madison took the morning. You take pickup." if choice==1 else "Madison: ‘Can you find her shirt? It has one yellow duck. Not three.’")
+	work.text="The center will hold her place. Retry free." if route.time<=0 else PICKUP_PLAN[choice][route.step][1]
+	btn(rows,"collect","Restart · 40s" if route.time<=0 else ("Continue · no timer" if route.untimed else "Start / resume · %ds" % ceili(route.time)),func(): begin_pickup(route.untimed))
+	if not route.untimed: btn(rows,"untimed","Walk without a timer · same outcome",func(): begin_pickup(true))
+	btn(rows,"cancel","Cancel route · no cost",func(): c.s.erase("pickup"); save(); to_city())
+
+func begin_pickup(untimed: bool) -> void:
+	var route: Dictionary=c.s.pickup
+	if route.time<=0:
+		route.step=0
+		route.time=40.0
+	route.untimed=untimed
+	save()
+	visit_block()
+	if route.step>0:
+		var mat: Vector2=Street.BLOCKS.market[PICKUP_PLAN[choice][route.step-1][0]][2]
+		arena.actor.position=Vector3(mat.x,0,mat.y)
+		nearby_door()
+
+func pause_pickup() -> void:
+	mode="pickup"
+	arena.walk_target=null
+	arena.move=Vector2.ZERO
+	save()
+	render()
+
+func tick_pickup(dt: float) -> void:
+	if mode!="walk" or not c.s.has("pickup"): return
+	var route: Dictionary=c.s.pickup
+	if not route.untimed:
+		route.time=maxf(0.0,route.time-dt)
+		if route.time<=0:
+			pause_pickup()
+			return
+	hud.text="PICKUP · %d/3 · " % (route.step+1)+("No timer" if route.untimed else "%ds left" % ceili(route.time))
+	text.text=PICKUP_PLAN[choice][route.step][1]
+
+func pickup_visit(at: int) -> void:
+	var route: Dictionary=c.s.pickup
+	if at!=PICKUP_PLAN[choice][route.step][0]:
+		work.text="Wrong stop. Check the note above."
+		return
+	if route.step<2:
+		route.step+=1
+		save()
+		render()
+		return
+	if c.resolve_quest(quest,choice,"family",true):
+		c.s.erase("pickup")
 		save()
 		to_city()

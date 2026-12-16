@@ -17,7 +17,7 @@ Do not make these numbers hard time locks, repeated busywork or quotas. Prototyp
 - The League's porch can require a clear zone and the birthday match spawns a second wave.
 - Coupon Wars now has a real basket, changing prices, offer policy and receipt. The aisle fight has a separate space-holding objective. The story route now has a walkable three-aisle room and checkout.
 - Brittany's portable service needs sanitation, has different capacities and ticket rates, and pays sales rather than the restaurant wage. The pancake scene sends the player through distinct pickup markers; the player allocates a pancake, then uses that paper trail to challenge the next month’s pitch.
-- Daycare's interview has multiple rounds. The household form now controls admission independently of the optional spar. A physical timed collection route and full coaching drills are still to build.
+- Daycare's interview has multiple rounds. The household form now controls admission independently of the optional spar. The final family action has two physical pickup routes, a pause screen, retry or equal untimed access. Additional coaching drills remain.
 - Other encounter configurations are first-pass objective variation, not finished bespoke sets. No age-duration or studio review claim.
 
 ## Ninth Ward production slice
@@ -106,3 +106,6 @@ The hall fight now unfolds through three captioned sound clues and three rooms (
 
 ## Brittany’s Big Idea · napkin ledger
 Refund or share determines who gets which third, the route and the evidence needed at the meeting. The ledger remembers the split across a loss and cold Continue. The startup pitch has three deductions; correct them with Brittany or challenge the pitch in public. Her last stall-profit share goes straight into the fund as a life event, not fight pay. Existing saves that completed the relay use the recorded branch.
+
+## Daycare · The Spare Shirt
+The final choice selects a three-stop collection: lost and found → allergy card → cubby or meet Madison → shirt → sign out. Street controls and physical mats are used. Each stop is saved; loss of focus pauses, Continue starts paused, expiry offers a free retry. Untimed and timed runs receive identical household credit. No penalty to cash or admission.

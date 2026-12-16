@@ -154,6 +154,16 @@ func run() -> void:
 			if ui.mode == "sale":
 				for buyer in range(5): press("offer")
 				press("close_sale")
+			if ui.mode=="pickup":
+				press("collect")
+				for door in [0,2,1]:
+					press("door_"+str(door))
+					for stride in 150:
+						ui.arena.step(.04)
+						ui.tick_pickup(.04)
+					ui.nearby_door()
+					press("enter")
+				check(ui.mode=="city","Daycare pickup did not finish")
 			if ui.mode=="brunch":
 				for plate in 3: press("piece_"+str(plate))
 				press("serve_coin")
