@@ -148,3 +148,6 @@ Both choices preview ticket counts, price per plate, story threshold and slot co
 
 ### Neighborhood delivery
 Ordinary delivery now takes place on foot. Collect two bags from a local kitchen and choose a route. Listen at each stop and hand over the right order. Twelve local customers, daily shuffling, no real-time limit. Same one-slot tip paid only on second drop. Parked Gig Night fares remain separate. Run `tests/check_bags.gd`.
+
+### Groceries come home
+New grocery baskets queue in purchase order. In the Ninth Ward, evenings or nights, turn a basket into one of eight home meals with three ingredient steps and a family decision tailored to Octavia’s age. Cookbook under the college fund; last dish comes back at the dorm. Each meal uses the purchased basket and a single family slot, never another cash charge. Older purchase ledgers remain ledgers. `tests/check_supper.gd`.

@@ -175,6 +175,8 @@ func buy_groceries(cents: int, shelf: int, items: Array, story: bool) -> bool:
 	if not s.has("receipts"): s.receipts = [] if s.last_receipt.is_empty() else [s.last_receipt.duplicate(true)]
 	s.last_receipt = {"day":s.day,"total":cents,"savings":shelf-cents,"items":items.duplicate()}
 	s.receipts.append(s.last_receipt.duplicate(true))
+	if not s.has("pantry"): s.pantry=[]
+	s.pantry.append(items.duplicate())
 	while s.receipts[0].day < (int(s.day/7)-1)*7: s.receipts.pop_front()
 	if story:
 		deposit_cents(shelf-cents)

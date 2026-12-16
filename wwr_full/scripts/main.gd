@@ -218,6 +218,10 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if c.s.has("supper") and Evenings.can_cook(c.s):
+			mode="supper"
+			render()
+			return
 		if c.s.has("bags"):
 			visit_block()
 			if c.s.bags.at>=0:
@@ -1173,6 +1177,7 @@ func render() -> void:
 		"brunch","meeting": brittany_card()
 		"landing": landing_card()
 		"evening": evening_controls()
+		"supper","cookbook": Evenings.table(self)
 		"departure": departure_controls()
 		"ledger": show_ledger()
 		"dispatch": delivery_controls()
@@ -1231,6 +1236,8 @@ func render() -> void:
 				btn(rows,"ladder","League · district cards",func(): mode="ladder"; render())
 			if Outings.available(c.s,c.age()):
 				btn(rows,"outing","Take Octavia for a walk",func(): Outings.begin(c.s,c.age()); save(); visit_block())
+			if Evenings.can_cook(c.s):
+				btn(rows,"supper","Make dinner · 1 slot",func(): Evenings.sit(self))
 			if Evenings.ready(c.s):
 				btn(rows,"date","An evening with Madison",func(): mode="evening"; render())
 			if c.s.district == "home" and c.can_start_home_episode():
@@ -1301,6 +1308,7 @@ func render() -> void:
 				btn(rows,"fridge","Look at the family photos",func(): mode="fridge"; render())
 			if not c.s.get("album",{}).is_empty():
 				btn(rows,"album","Read the walking scrapbook",func(): mode="album"; render())
+			if c.s.has("recipes"): btn(rows,"cookbook","Read the family cookbook",func(): mode="cookbook"; render())
 			btn(rows,"all","Deposit all",func(): c.deposit_cents(c.available_cents()); save(); render()).disabled = c.available_cents() <= 0
 			btn(rows,"back","Back",to_city)
 		"market":
@@ -1318,6 +1326,10 @@ func render() -> void:
 					btn(pos,"grocery_"+str(j),label,func(): market.toggle(j); render())
 			var saving := market.shelf_total()-market.total()
 			var story := not quest.is_empty()
+			if market.valid() and not story:
+				var groceries:Array=[]
+				for item_id in market.basket: groceries.append(market.products[item_id].name)
+				work.text+=" Dinner: "+Evenings.dish(groceries)[0]+"."
 			if story:
 				if saving == 0: work.text = "Include a marked offer so the jar gets the savings."
 				elif market.shelf_total()>market.cash_cents: work.text = "Choose cheaper items to afford groceries plus savings."
@@ -1508,7 +1520,8 @@ func departure_controls() -> void:
 			for item in trip.packed: text.text += "\n"+Evenings.FOLLOW[item]
 			var dates: int = c.s.get("evenings",[]).size()
 			if c.s.has("future"): text.text += "\n"+FUTURE[c.s.future.back()][2]
-			if dates > 0: work.text = "Madison has tucked a note inside: ‘Ask your dad about "+Evenings.NIGHTS[dates-1].memory+".’"
+			if c.s.has("last_dish"): work.text="Octavia copied the recipe for "+c.s.last_dish+" onto the inside of the box. "
+			if dates > 0: work.text += "Madison has tucked a note inside: ‘Ask your dad about "+Evenings.NIGHTS[dates-1].memory+".’"
 			btn(rows,"goodbye_0","Offer to stay for lunch",func(): finish_departure(0))
 			btn(rows,"goodbye_1","Let her unpack on her own",func(): finish_departure(1))
 
