@@ -17,6 +17,7 @@ func _ready() -> void:
 
 func goto(scene: String, data := {}) -> void:
 	if current:
+		remove_child(current)  # out of the tree now, so the next screen can reuse its name
 		current.queue_free()
 	var s = load("res://scenes/%s.gd" % scene).new()
 	s.name = scene.capitalize().replace(" ", "")

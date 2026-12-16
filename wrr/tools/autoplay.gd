@@ -163,7 +163,93 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
+var segments := ["day", "family"]
+
 func _run() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--segments="):
+			segments = Array(a.get_slice("=", 1).split(","))
+	if segments.has("day"):
+		await seg_day()
+	else:
+		await wait(1.0)
+		await press("NEW GAME")
+		await wait(1.0)
+	for seg in segments:
+		if seg != "day":
+			await call("seg_" + seg)
+	var log_path := out_dir.path_join("play_log.txt")
+	var lf := FileAccess.open(log_path, FileAccess.WRITE)
+	if lf:
+		lf.store_string("\n".join(Game.play_log) + "\n")
+	print("PLAYLOG ", log_path)
+	print("AUTOPLAY PASS" if fails == 0 else "AUTOPLAY FAIL (%d)" % fails)
+	get_tree().quit(0 if fails == 0 else 1)
+
+## Evening at home on a given day: answers the family event (if any) and the photo after it.
+func family_evening(to_day: int, tag: String, choice := 0) -> String:
+	Game.debug_jump(to_day)
+	Game.set_slot("evening")
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	await wait(1.0)
+	var e := Family.event_for(Game.day, Game.bond, Game.events_seen)
+	if e.is_empty():
+		await shot(tag + "_evening")
+		return ""
+	await shot(tag + "_event")
+	var c: Dictionary = e.choices[choice]
+	var cost := float(c.get("effects", {}).get("cash", 0.0))
+	await press(c.label + (" (%s)" % Economy.money(-cost) if cost < 0 else ""))
+	await press("NICE")
+	if e.has("photo"):
+		var ms: Node = await wait_scene("Milestone")
+		await wait(1.5)
+		await shot(tag + "_photo")
+		await wait(3.2)
+		await press("NEXT")
+		await wait_scene("Home")
+	await wait(.6)
+	await shot(tag + "_after")
+	return e.id
+
+## M3: Octavia grows, family events, fridge photos, random days.
+func seg_family() -> void:
+	var photos_before := Game.photos.size()
+	check(await family_evening(7, "m3_age1", 1) == "birthday", "day 7: Octavia's first birthday")
+	check(await family_evening(8, "m3_steps") == "first_steps", "day 8: first steps")
+	check(Cal.stage(Game.day) == "toddler" and main.current.find_child("Octavia", true, false) != null, "she's a toddler, standing in the play corner")
+	await family_evening(31, "m3_age3")
+	check(Cal.stage(Game.day) == "kid", "day 31: a kid")
+	await family_evening(151, "m3_teen")
+	check(Cal.stage(Game.day) == "teen", "day 151: a teen")
+	check(Game.photos.size() >= photos_before + 2, "family photos pile up on the fridge (%d photos)" % Game.photos.size())
+	# a random day's twist shows in the morning
+	var d := 3
+	while Family.today(d, Game.run_seed).id == "normal":
+		d += 1
+	Game.debug_jump(d)
+	main.goto("home")
+	await wait_scene("Home")
+	await wait(1.0)
+	await shot("m3_twist_morning")
+	check(Game.twist_day == d, "day %d's twist (%s) is announced in the morning" % [d, Family.today(d, Game.run_seed).title])
+	# night bills show the stage line
+	Game.debug_jump(160)
+	Game.set_slot("night")
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.bed.at, 10.0)
+	home.use()
+	await wait(.8)
+	await shot("m3_teen_bills")
+	check(Game.day == 161, "a teen's night ends the day too")
+	await press("NEXT")
+	await press("WAKE UP")
+	await wait_scene("Home")
+	await shot("m3_teen_morning")
+
+func seg_day() -> void:
 	await wait(1.0)
 	await shot("title")
 	await press("NEW GAME")
@@ -285,10 +371,4 @@ func _run() -> void:
 	Game.day = 99
 	check(Game.load_game() and Game.day == 3 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100]
 		and Game.moves == snapshot.moves, "the save reloads day 3 with the fund, milestone and moves")
-	var log_path := out_dir.path_join("play_log.txt")
-	var lf := FileAccess.open(log_path, FileAccess.WRITE)
-	if lf:
-		lf.store_string("\n".join(Game.play_log) + "\n")
-	print("PLAYLOG ", log_path)
-	print("AUTOPLAY PASS" if fails == 0 else "AUTOPLAY FAIL (%d)" % fails)
-	get_tree().quit(0 if fails == 0 else 1)
+

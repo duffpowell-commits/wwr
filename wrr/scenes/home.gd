@@ -64,6 +64,35 @@ func _ready() -> void:
 					Ui.toast(ui, Game.line("brittany_text"), Ui.TEAL.lightened(.3), 2.6, .3))
 	Game.music("mus_edm_home")
 	Game.save_game()
+	if Game.slot == "morning" and not data.get("quiet", false):
+		var t := Game.start_day()
+		if Game.day > 2:
+			get_tree().create_timer(.4).timeout.connect(func():
+				if is_instance_valid(ui):
+					Ui.toast(ui, "TODAY: %s\n%s" % [t.title, t.text], Ui.YELLOW, 3.0, .32))
+	if Game.slot == "evening":
+		var e := Game.family_event()
+		if not e.is_empty():
+			busy = true
+			get_tree().create_timer(.6).timeout.connect(func(): _family_event(e))
+
+## A family event card with its choices; some end in a fridge photo.
+func _family_event(e: Dictionary) -> void:
+	if not is_instance_valid(ui):
+		return
+	Game.sfx("achievement", .9)
+	var buttons := []
+	for i in e.choices.size():
+		var cost := float(e.choices[i].get("effects", {}).get("cash", 0.0))
+		var label: String = e.choices[i].label + (" (%s)" % Economy.money(-cost) if cost < 0 else "")
+		buttons.append([label, func():
+			var c := Game.choose_family(e, i)
+			Ui.refresh_top(top)
+			Ui.card(ui, e.title, c.line.replace(" [needs Duff's OK]", ""), [["NICE", func():
+				busy = false
+				if e.has("photo"):
+					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})]], Ui.TEAL), Ui.GREEN])
+	Ui.card(ui, e.title, e.body.replace(" [needs Duff's OK]", ""), buttons, Ui.PLUM)
 
 # ---------------------------------------------------------------- set
 func _build_room() -> void:
@@ -94,8 +123,17 @@ func _build_room() -> void:
 	for i in 7:
 		Look.box(crib, Vector3(.04, .45, .04), Vector3(-.5 + i * .166, .8, .34), Color(.97, .95, .9), false)
 	Look.box(crib, Vector3(1.3, .06, .06), Vector3(0, 1.0, .34), Color(.97, .95, .9))
-	var baby := Look.baby(crib, Vector3(0, .55, 0))
-	baby.rotation_degrees.y = 90
+	var stage := Cal.stage(Game.day)
+	if stage == "baby":
+		var baby := Look.baby(crib, Vector3(0, .55, 0))
+		baby.rotation_degrees.y = 90
+	else:
+		crib.visible = false
+		Look.box(self, Vector3(1.6, .02, 1.2), Vector3(-3.6, .02, -2.6), Color(.45, .75, .95), false)  # play mat
+		for i in 3:
+			Look.box(self, Vector3(.2, .2, .2), Vector3(-4.0 + i * .3, .1, -2.3 + (i % 2) * .2), [Ui.RED, Ui.YELLOW, Ui.TEAL][i])
+		var kid := Look.kid(self, stage, Vector3(-3.6, 0, -2.6))
+		kid.rotation_degrees.y = 20
 	# couch
 	var couch := Node3D.new()
 	couch.position = Vector3(0.3, 0, -2.85)
@@ -142,10 +180,13 @@ func _fridge_photos() -> void:
 	for m in Game.photos:
 		var path: String = Game.photos[m]
 		var img := Image.load_from_file(path) if FileAccess.file_exists(path) else null
-		var frame := Look.box(self, Vector3(.42, .38, .02), Vector3(3.75 - i * .1, 1.5 - i * .45, -2.585), Color(.98, .98, .96))
-		frame.rotation_degrees.z = -6 + i * 9
+		if i >= 9:
+			break
+		var at := Vector3(3.62 + (i % 3) * .27, 1.75 - int(i / 3) * .3, -2.585)
+		var frame := Look.box(self, Vector3(.25, .23, .02), at, Color(.98, .98, .96))
+		frame.rotation_degrees.z = -6 + (i * 7) % 13
 		if img:
-			var pic := Look.box(frame, Vector3(.34, .26, .01), Vector3(0, .03, .012), Color.WHITE, false)
+			var pic := Look.box(frame, Vector3(.2, .16, .01), Vector3(0, .02, .012), Color.WHITE, false)
 			pic.material_override = Look.toon(Color.WHITE, ImageTexture.create_from_image(img), false)
 		frame.name = "Photo%s" % m
 		i += 1
@@ -200,16 +241,28 @@ func action(id: String) -> Array:
 		[_, "jar"]: return ["COLLEGE\nFUND", "jar", ""]
 		["morning", "door"]: return ["GO TO\nWORK", "leave", ""]
 		["morning", "gym"]: return ["SONNY'S\nGYM", "spent" if spent else "train", ""]
-		["morning", "crib"]: return ["FEED\nOCTAVIA", "spent" if spent else "act", "family"]
+		["morning", "crib"]: return [_kid_label("morning"), "spent" if spent else "act", "family"]
 		["morning", "bag"]: return ["SHADOW\nBOX", "spent" if spent else "act", "strength"]
 		["morning", "couch"]: return ["COFFEE", "spent" if spent else "act", "bond"]
-		["evening", "crib"]: return ["PLAY", "act", "family"]
+		["evening", "crib"]: return [_kid_label("evening"), "act", "family"]
 		["evening", "couch"]: return ["COUCH\nTIME", "act", "bond"]
 		["evening", "bag"]: return ["HIT THE\nBAG", "act", "strength"]
 		["night", "bed"]: return ["SLEEP", "sleep", ""]
-		["night", "crib"]: return ["NIGHT\nFEED", "act", "family"]
+		["night", "crib"]: return [_kid_label("night"), "act", "family"]
 		["night", "bag"]: return ["LATE\nBAG", "act", "strength"]
 	return ["", "", ""]
+
+const KID_LABELS := {
+	"baby": ["FEED\nOCTAVIA", "PLAY", "NIGHT\nFEED"],
+	"toddler": ["CHASE\nHER", "BLOCKS", "STORY\nTIME"],
+	"kid": ["PAN-\nCAKES", "CATCH", "STORY\nTIME"],
+	"big_kid": ["SCHOOL\nRUN", "HOME-\nWORK", "TALK"],
+	"teen": ["DRIVING\nLESSON", "LISTEN", "WAIT\nUP"],
+	"college": ["CALL\nHER", "CARE\nPACKAGE", "TEXT\nHER"],
+}
+
+func _kid_label(slot: String) -> String:
+	return KID_LABELS[Cal.stage(Game.day)][["morning", "evening", "night"].find(slot)]
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
@@ -299,7 +352,11 @@ func _activity(stat: String) -> void:
 			if is_instance_valid(duff):
 				duff.strike("hook", .6)
 				Game.sfx("hit"))
-	Ui.toast(ui, Game.line("activity/%s:%s" % [Game.slot, stat]), Color.WHITE, 2.4)
+	var key := "activity/%s:%s" % [Game.slot, stat]
+	var stage := Cal.stage(Game.day)
+	if stat == "family" and stage != "baby" and Game.line("family_time/%s/%s" % [stage, Game.slot]) != "":
+		key = "family_time/%s/%s" % [stage, Game.slot]
+	Ui.toast(ui, Game.line(key), Color.WHITE, 2.4)
 	Game.do_activity(stat)
 	await get_tree().create_timer(2.7).timeout
 	if not is_inside_tree():
@@ -318,9 +375,10 @@ func _activity(stat: String) -> void:
 func _sleep() -> void:
 	busy = true
 	Game.sfx("whoosh", .8)
+	var bill_list := Economy.bills(Game.day, Game.today())
 	var s := Game.end_day()
 	var lines := []
-	for b in Tune.BILLS:
+	for b in bill_list:
 		lines.append("%s: %s" % [b.name, Economy.money(b.amount)])
 	var body := Game.line("bills") + "\n\n" + "\n".join(lines)
 	body += "\n\nPaid %s. Cash left %s." % [Economy.money(s.paid), Economy.money(Game.cash)]
@@ -329,7 +387,8 @@ func _sleep() -> void:
 	body += "\nOctavia's fund: %s." % Economy.money(Game.fund)
 	main.goto("story", {"pages": [
 		{"title": "BILLS", "body": body, "color": Ui.PLUM},
-		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %d months old." % [Cal.label(Game.day), Cal.octavia_months(Game.day)], "button": "WAKE UP", "color": Ui.TEAL},
+		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
+			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""], "button": "WAKE UP", "color": Ui.TEAL},
 	], "next": "home", "bg": Color(.08, .08, .16)})
 
 # ---------------------------------------------------------------- the jar
@@ -369,11 +428,11 @@ func _jar_info() -> void:
 	var info: Label = jar_panel.find_child("Info", true, false)
 	info.text = "Cash %s   ·   In the jar %s\nNext goal: %s (%s to go)\nBills tonight %s · SPARE keeps that and bus fare" % [
 		Economy.money(Game.cash), Economy.money(Game.fund), Economy.money(nxt), Economy.money(maxf(0, nxt - Game.fund)),
-		Economy.money(Economy.bills_total() + Game.owed)]
+		Economy.money(Game.bills_total() + Game.owed)]
 
 ## What can go in the jar and still cover tonight's bills and tomorrow's bus.
 func spare() -> float:
-	return Economy.spare(Game.cash, Game.owed, Game.perks)
+	return Economy.spare(Game.cash, Game.owed, Game.perks, Game.day, Game.today())
 
 func _deposit(amount: float) -> void:
 	var crossed := Game.deposit(amount)

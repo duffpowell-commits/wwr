@@ -12,6 +12,15 @@ const BILLS := [
 	{"name": "Diapers & formula", "amount": 9.0},
 	{"name": "Phone", "amount": 2.0},
 ]
+## The Octavia line of the bills changes as she grows (M3).
+const STAGE_BILLS := {
+	"baby": {"name": "Diapers & formula", "amount": 9.0},
+	"toddler": {"name": "Diapers, snacks & a lost shoe", "amount": 10.0},
+	"kid": {"name": "School lunches & shoes", "amount": 11.0},
+	"big_kid": {"name": "School stuff & a growth spurt", "amount": 12.0},
+	"teen": {"name": "Phone, gas & 'just twenty bucks'", "amount": 15.0},
+	"college": {"name": "Care packages", "amount": 12.0},
+}
 const TIPS := {"A+": 45.0, "A": 38.0, "B": 28.0, "C": 18.0, "D": 8.0, "F": 0.0}
 const MILESTONES := [100, 500, 1000, 2500, 5000]
 

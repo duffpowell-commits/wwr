@@ -1,4 +1,4 @@
-# Wash, Rinse, Regret (Milestone 1)
+# Wash, Rinse, Regret
 
 3i'd Fox Studios. A life sim inside a 3D street brawler: Duff works the line at The Ninth Round,
 raises Octavia with Madison, and saves every dollar he can for her college fund, in a city where
@@ -28,6 +28,26 @@ One full in-game day, start to finish, then day 2:
 6. **Night**: one last activity or sleep. Bills come out ($35/day; short = owed, carried over),
    calendar moves to day 2 (Tue, Mar 2). Save/load covers day, slot, money, fund, stats, perks, quests,
    milestones and photos.
+
+## Milestone 2: brawler depth
+
+- Fights raise Strength; Sonny Dutton teaches moves in a pad drill at The Ninth Round (the gym bag by
+  the door is the morning activity): COUNTER PUNCH, HAYMAKER, STREET SWEEPER (`scripts/moves.gd`).
+- Weapons: trash can lid, frying pan, folding chair, baby monitor (`Tune.WEAPONS`). Six finishers.
+- Groups up to five; Madison tags in at home (TAG meter, once a fight). Fights come from the morning
+  bus, the alley after the shift and the doorstep (`scripts/encounters.gd`).
+
+## Milestone 3: calendar and family
+
+- Each played day is a day in one month of Octavia's life: day 1 is March, Year 1, she's 6 months, and
+  she starts college on day 211 (`scripts/cal.gd`), about 20 hours at ~6 minutes a day.
+- She grows: baby, toddler, kid, big kid, teen. The crib becomes a play corner, family time changes
+  with her age, and her line of the bills grows (`Tune.STAGE_BILLS`).
+- Family events with choices (`data/family.json`): birthdays, first steps, first word, holidays, date
+  night (bond 3), kindergarten, the tooth, science fair, permit, prom. Some end in a fridge photo, a real
+  capture of the moment; the fridge shows up to nine.
+- Random days (`data/days.json`): from day 3 a twist a day drawn from the run's seed (big tippers,
+  sales, rent hikes, rushes, dead nights, critics, a full moon with an extra fight).
 
 ## Controls
 
@@ -59,7 +79,7 @@ tools/export.sh      # web zip + debug APK
 ## Calls made for M1 (Duff can change any of them)
 
 - Landscape, 960x540 base, stretches to any phone shape.
-- Day 1 is Mon, Mar 1; Octavia starts at 6 months and gains a month every 30 days (growth itself is M3).
+- One played day = one month of Octavia's life (M3), so the story reaches college in about 20 hours.
 - The jar starts at $62 so a decent first day can reach the $100 milestone.
 - Shift is 150 seconds; first ticket is always a Knockout Burger.
 - Sonny Dutton has no model yet (lines only). Octavia is a placeholder primitive baby. Brittany appears

@@ -38,6 +38,8 @@ var speed_bonus := 0.0
 var events: Array = []
 var rng := RandomNumberGenerator.new()
 var length: float = Tune.SHIFT_SECONDS
+var patience_mult := 1.0   ## today's twist (M3): critics wait less
+var every_mult := 1.0      ## today's twist: a rush brings tickets faster
 
 func _init(seed_value := 1) -> void:
 	rng.seed = seed_value
@@ -97,7 +99,7 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 	if next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END:
 		if tickets.size() < Tune.RAIL_MAX:
 			_new_ticket()
-		next_ticket_in = Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)
+		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * every_mult
 
 func _new_ticket() -> void:
 	var dish := "knockout"
@@ -112,7 +114,7 @@ func _new_ticket() -> void:
 				dish = k
 				break
 	ticket_serial += 1
-	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE})
+	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE * patience_mult})
 	events.append("ticket:" + dish)
 
 ## Station the chef can use right now ("" if none in reach). Nearest wins.

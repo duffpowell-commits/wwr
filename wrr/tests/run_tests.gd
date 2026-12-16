@@ -36,15 +36,19 @@ func _init() -> void:
 	test_m2_drill()
 	test_m2_moves_and_plan()
 	test_art_slots()
+	test_m3_family()
 	test_names_guard()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
 func test_calendar() -> void:
-	check(Cal.label(1) == "Mon, Mar 1", "calendar day 1 is Mon, Mar 1")
-	check(Cal.label(2) == "Tue, Mar 2", "calendar day 2 is Tue, Mar 2")
-	check(Cal.label(32) == "Thu, Apr 1", "calendar rolls into April")
-	check(Cal.octavia_months(1) == 6 and Cal.octavia_months(31) == 7, "Octavia grows a month every 30 days")
+	check(Cal.label(1) == "Mon Mar, Year 1", "calendar day 1 is March of Year 1 (%s)" % Cal.label(1))
+	check(Cal.label(2) == "Tue Apr, Year 1", "each played day moves a month on (%s)" % Cal.label(2))
+	check(Cal.year(11) == 2 and Cal.MONTHS[Cal.month(11)] == "Jan", "the year rolls over in January")
+	check(Cal.octavia_months(1) == 6 and Cal.octavia_months(7) == 12, "Octavia is 6 months on day 1 and 1 year on day 7")
+	check(Cal.stage(1) == "baby" and Cal.stage(7) == "toddler" and Cal.stage(31) == "kid" and Cal.stage(67) == "big_kid"
+		and Cal.stage(151) == "teen" and Cal.stage(Cal.college_day()) == "college", "Octavia grows through her stages")
+	check(Cal.college_day() == 211, "college (the credits) is day 211, about 20 hours in")
 	check(Cal.next_slot("night") == "morning" and Cal.next_slot("morning") == "shift", "slot order")
 
 func test_economy() -> void:
@@ -383,6 +387,51 @@ func test_game_day_and_save() -> void:
 	g.cash = 5.0
 	g.end_day()
 	check(g.owed > 0 and g.cash == 0.0, "short on bills: the rest carries over as owed")
+	g.delete_save()
+	g.free()
+	h.free()
+
+func test_m3_family() -> void:
+	check(Family.event_for(7, 0, []).id == "birthday", "Octavia's first birthday lands on day 7 (she's 12 months)")
+	var seen := [Family.event_key(Family.event_for(7, 0, []), 7)]
+	check(Family.event_for(8, 0, seen).id == "first_steps", "first steps come the day after the birthday")
+	check(Family.event_for(19, 0, seen).id == "birthday", "she has a birthday every year")
+	check(Family.event_key(Family.event_for(19, 0, seen), 19) != seen[0], "each birthday is its own event")
+	var nov := 0
+	for d in range(1, 30):
+		if Cal.MONTHS[Cal.month(d)] == "Nov":
+			nov = d
+			break
+	check(Family.event_for(nov, 0, ["first_steps", "first_word"]).id == "thanksgiving", "November brings Thanksgiving")
+	var jun := 4
+	check(Family.event_for(jun, 0, []).is_empty() and Family.event_for(jun, 3, []).id == "anniversary",
+		"date night with Madison needs bond 3")
+	check(Family.today(1, 5).id == "normal" and Family.today(2, 5).id == "normal", "the first two days are plain")
+	check(Family.today(40, 5) == Family.today(40, 5), "random days repeat for the same run")
+	var kinds := {}
+	for d in range(3, 200):
+		kinds[Family.today(d, 77).id] = true
+	check(kinds.size() >= 7, "a run sees most kinds of day (%d kinds)" % kinds.size())
+	var differ := 0
+	for d in range(3, 60):
+		if Family.today(d, 1).id != Family.today(d, 2).id:
+			differ += 1
+	check(differ > 20, "two runs get different days (%d of 57 differ)" % differ)
+	check(Economy.bills_total(1) == 35.0 and Economy.bills_total(160) > Economy.bills_total(1), "bills grow as she does")
+	check(Economy.bills_total(5, {"mods": {"bills": 8}}) == Economy.bills_total(5) + 8, "a rent-hike day adds to tonight's bills")
+	check(Economy.pay("A", 1.5).tips == roundf(Tune.TIPS["A"] * 1.5), "big tippers multiply tips")
+	var g = load("res://scripts/game.gd").new()
+	g.save_path = "user://test_save3.json"
+	g.new_game()
+	g.debug_jump(7)
+	var e: Dictionary = g.family_event()
+	var fund_before: float = g.fund
+	g.choose_family(e, 1)
+	check(g.fund == fund_before + 10 and g.family == 1, "a family choice has its effects (cupcake + $10 in the jar)")
+	check(g.family_event().is_empty(), "the same event doesn't come twice in a day")
+	var h = load("res://scripts/game.gd").new()
+	h.save_path = "user://test_save3.json"
+	check(h.load_game() and h.events_seen == g.events_seen and h.run_seed == g.run_seed, "the save keeps family events and the run seed")
 	g.delete_save()
 	g.free()
 	h.free()

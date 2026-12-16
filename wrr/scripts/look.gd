@@ -181,3 +181,35 @@ static func weapon(kind: String) -> Node3D:
 			cyl(n, .34, .05, Vector3.ZERO, Color(.72, .74, .78))
 			cyl(n, .05, .08, Vector3(0, .06, 0), Color(.5, .5, .55), false)
 	return n
+
+## Octavia at any age (placeholder primitives until the art pass): a baby lies down; from toddler
+## up she stands, taller each stage, hair in pigtails, a pink top.
+static func kid(parent: Node, stage: String, pos: Vector3) -> Node3D:
+	if stage == "baby":
+		return baby(parent, pos)
+	var h: float = {"toddler": .8, "kid": 1.05, "big_kid": 1.3, "teen": 1.6, "college": 1.65}.get(stage, 1.0)
+	var n := Node3D.new()
+	n.name = "Octavia"
+	n.position = pos
+	parent.add_child(n)
+	var skin_col := Color(.96, .78, .64)
+	var leg := CapsuleMesh.new()
+	leg.radius = h * .055
+	leg.height = h * .45
+	for x in [-1, 1]:
+		mesh(n, leg, Vector3(x * h * .06, h * .22, 0), Color(.25, .3, .55))
+	var body := CapsuleMesh.new()
+	body.radius = h * .1
+	body.height = h * .38
+	mesh(n, body, Vector3(0, h * .58, 0), Color(.98, .45, .65))
+	var arm := CapsuleMesh.new()
+	arm.radius = h * .035
+	arm.height = h * .32
+	for x in [-1, 1]:
+		var a := mesh(n, arm, Vector3(x * h * .14, h * .58, 0), skin_col)
+		a.rotation_degrees.z = x * 12
+	ball(n, h * .11, Vector3(0, h * .86, 0), skin_col)
+	ball(n, h * .115, Vector3(0, h * .9, -.02), Color(.35, .22, .12))  # hair
+	for x in [-1, 1]:
+		ball(n, h * .045, Vector3(x * h * .12, h * .88, -.02), Color(.35, .22, .12))
+	return n

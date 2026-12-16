@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -25,6 +25,8 @@ var last_tips := 0.0
 var play_log: Array = []
 var moves: Array = []         ## learned moves (Sonny teaches them)
 var run_seed := 1             ## random days: each run draws its own days from this
+var events_seen: Array = []   ## family events already lived through (M3)
+var twist_day := 0            ## last day whose twist cash was paid out
 
 func new_game() -> void:
 	day = 1
@@ -45,6 +47,9 @@ func new_game() -> void:
 	last_grade = ""
 	last_tips = 0.0
 	moves = []
+	events_seen = []
+	twist_day = 0
+	event_day = 0
 	run_seed = randi() % 1000000 + 1
 	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
 
@@ -82,7 +87,10 @@ func fight_power() -> float:
 	return 1.0
 
 func day_plan() -> Dictionary:
-	return Encounters.plan(day, run_seed)
+	var p := Encounters.plan(day, run_seed)
+	if Family.mod(today(), "fight", 0.0) > 0 and not p.has("evening"):
+		p["evening"] = "porch_pirate"
+	return p
 
 func pay_bus() -> float:
 	var fare := Economy.bus_fare(perks)
@@ -91,8 +99,51 @@ func pay_bus() -> float:
 		note("Bus fare %s." % Economy.money(fare))
 	return fare
 
+func today() -> Dictionary:
+	return Family.today(day, run_seed)
+
+func bills_total() -> float:
+	return Economy.bills_total(day, today())
+
+## Morning: today's twist. Pays any cash twist once. Returns the twist.
+func start_day() -> Dictionary:
+	var t := today()
+	if twist_day != day:
+		twist_day = day
+		var c := Family.mod(t, "cash", 0.0)
+		if c != 0:
+			cash += c
+		if t.id != "normal" or day > 2:
+			note("Today: %s." % t.title)
+		save_game()
+	return t
+
+var event_day := 0            ## one family event a day at most
+
+func family_event() -> Dictionary:
+	if event_day == day:
+		return {}
+	return Family.event_for(day, bond, events_seen)
+
+## Live through a family event with one of its choices. Returns the choice.
+func choose_family(e: Dictionary, i: int) -> Dictionary:
+	var c: Dictionary = e.choices[i]
+	events_seen.append(Family.event_key(e, day))
+	event_day = day
+	for k in c.get("effects", {}):
+		var v = c.effects[k]
+		match k:
+			"family": family += int(v)
+			"bond": bond += int(v)
+			"strength": strength += int(v)
+			"cash": cash = maxf(0.0, cash + float(v)) if float(v) < 0 else cash + float(v)
+			"fund": fund += float(v)
+	note("Family event %s: %s." % [e.id, c.label])
+	save_game()
+	return c
+
 func get_paid(grade: String) -> Dictionary:
-	var p := Economy.pay(grade)
+	var p := Economy.pay(grade, Family.mod(today(), "tips", 1.0))
 	cash += p.total
 	last_grade = grade
 	last_tips = p.tips
@@ -132,7 +183,7 @@ func deposit(amount: float) -> Array:
 
 ## Night: pay the bills, move the calendar on a day. Returns the summary for the card.
 func end_day() -> Dictionary:
-	var due := Economy.bills_total() + owed
+	var due := bills_total() + owed
 	var paid := minf(due, maxf(cash, 0.0))
 	cash -= paid
 	owed = due - paid
@@ -151,7 +202,7 @@ func to_dict() -> Dictionary:
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
-		"moves": moves, "run_seed": run_seed}
+		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day}
 
 func from_dict(d: Dictionary) -> void:
 	day = int(d.get("day", 1))
@@ -175,6 +226,9 @@ func from_dict(d: Dictionary) -> void:
 	last_tips = float(d.get("last_tips", 0.0))
 	moves = Array(d.get("moves", []))
 	run_seed = int(d.get("run_seed", 1))
+	events_seen = Array(d.get("events_seen", []))
+	twist_day = int(d.get("twist_day", 0))
+	event_day = int(d.get("event_day", 0))
 
 func save_game() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
@@ -193,6 +247,14 @@ func load_game() -> bool:
 	from_dict(data)
 	note("Loaded save: day %d, %s." % [day, slot])
 	return true
+
+## Autoplay and tests only: jump the calendar to a day's morning (keeps money and progress).
+func debug_jump(to_day: int) -> void:
+	day = to_day
+	slot = "morning"
+	activity_done = false
+	note("Jumped to day %d (%s, Octavia %s)." % [day, Cal.label(day), Cal.age_text(day)])
+	save_game()
 
 func delete_save() -> void:
 	if has_save():

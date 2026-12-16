@@ -32,7 +32,10 @@ var bot_driven := false   ## autoplay: the bot drives instead of the thumb
 var _rail_key := ""
 
 func _ready() -> void:
-	k = KitchenRules.new(Game.day * 7919 + 3)
+	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
+	var t := Game.today()
+	k.patience_mult = Family.mod(t, "patience", 1.0)
+	k.every_mult = Family.mod(t, "every", 1.0)
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)

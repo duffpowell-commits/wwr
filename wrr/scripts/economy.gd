@@ -13,20 +13,28 @@ const MILESTONE_REWARDS := {
 	},
 }
 
-static func pay(grade: String) -> Dictionary:
-	var wage: float = Tune.WAGE * Tune.SHIFT_HOURS
-	var tips: float = Tune.TIPS.get(grade, 0.0)
+static func pay(grade: String, tips_mult := 1.0, wage_bonus := 0.0) -> Dictionary:
+	var wage: float = (Tune.WAGE + wage_bonus) * Tune.SHIFT_HOURS
+	var tips: float = roundf(Tune.TIPS.get(grade, 0.0) * tips_mult)
 	return {"wage": wage, "tips": tips, "total": wage + tips}
 
-static func bills_total() -> float:
+## Tonight's bills: rent and phone, the Octavia line for her age, and today's twist.
+static func bills(day := 1, day_type := {}) -> Array:
+	var out := [Tune.BILLS[0], Tune.STAGE_BILLS[Cal.stage(day)], Tune.BILLS[2]]
+	var extra := float(day_type.get("mods", {}).get("bills", 0.0))
+	if extra != 0:
+		out.append({"name": day_type.get("title", "Today").capitalize(), "amount": extra})
+	return out
+
+static func bills_total(day := 1, day_type := {}) -> float:
 	var t := 0.0
-	for b in Tune.BILLS:
+	for b in bills(day, day_type):
 		t += b.amount
 	return t
 
 ## Cash that can go in the jar and still cover tonight's bills (plus anything owed) and the next bus.
-static func spare(cash: float, owed: float, perks: Array) -> float:
-	return maxf(0.0, cash - bills_total() - owed - bus_fare(perks))
+static func spare(cash: float, owed: float, perks: Array, day := 1, day_type := {}) -> float:
+	return maxf(0.0, cash - bills_total(day, day_type) - owed - bus_fare(perks))
 
 static func bus_fare(perks: Array) -> float:
 	return 0.0 if perks.has("bus_pass") else Tune.BUS_FARE
