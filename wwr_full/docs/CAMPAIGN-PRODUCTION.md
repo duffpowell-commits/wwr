@@ -133,3 +133,6 @@ Each deposit threshold records Octavia’s actual age for a three-character fami
 
 ## Uptown: The block meeting
 Match three records to requests and decide which two the chain signs. The deferred protection affects management turnout, opening-night board sanitation or the walk-in group, and follows the player to a distinct epilogue. Cold Continue restores evidence and the pending rider. No additional time gate.
+
+## Opening night: call the pass
+Listen to three guest requests on actual plated tickets. Match them to tables; wrong calls get fresh clues. Other orders cannot burn during reading. Preserves the runner’s current tray on Continue and records handoffs without paying twice. Multi-course story shift tips now use the whole service, not the last round.

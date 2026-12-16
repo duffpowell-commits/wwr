@@ -37,6 +37,12 @@ func cook() -> void:
 			press("ticket"+str(i))
 			if cook_sim.needs_clean(): press("Sanitize")
 			press(item.recipe.steps[item.step])
+			if ui.mode=="window":
+				var guest:=0
+				if "steam" in ui.text.text: guest=1
+				if "face" in ui.text.text: guest=2
+				press("seat_"+str(guest))
+				check(ui.mode=="cook","Wrong handoff at the pass")
 			if item.step == item.recipe.steps.size(): seen += 1
 			break
 	check(cook_sim.finished and cook_sim.served == cook_sim.total and seen == cook_sim.total,"Real station buttons did not fill all tickets")
@@ -240,6 +246,7 @@ func run() -> void:
 	var missing: PackedStringArray = []
 	for q in ui.c.quests:
 		if not ui.c.quest_done(q.id): missing.append(q.id)
+	check(ui.c.s.get("window_log",{}).get("guests",0)==3,"No opening service handoffs")
 	check(complete == 14,"Not all quest arcs complete: "+", ".join(missing))
 	for district in ["home","market","river","uptown"]:
 		press("bus")

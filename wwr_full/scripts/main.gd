@@ -656,6 +656,9 @@ func settlement() -> void:
 			var q := quest
 			var shift: bool = c.s.slot == 1
 			var resolved: bool = c.resolve_quest(q,choice,"cook",good)
+			if resolved and q.id=="gentrified":
+				c.s.window_log={"recalls":line.get("recalls",0),"guests":line.get("handoffs",0)}
+				if c.s.window_log.guests==3: c.s.note+=" "+("Three clean calls. Nell turns the printer off with her elbow." if c.s.window_log.recalls==0 else "The bus leaves with every box on board.")
 			if kitchen.portable:
 				var earnings := kitchen.served * (3 if kitchen.walk_up else 2)
 				c.s.wallet += earnings
@@ -663,7 +666,7 @@ func settlement() -> void:
 				c.s.note += "\nFolding-table sales: $%d." % earnings
 			elif shift:
 				var story_note: String = c.s.note
-				c.cook_result(kitchen.served,kitchen.total)
+				c.cook_result(line.served,line.total)
 				if good: c.s.note = story_note+"\n"+c.s.note
 			if not good: notice = "Serve at least half the tickets to complete this quest."
 		notice += ("\n" if not notice.is_empty() else "") + "%d/%d tickets served. %d station mistakes." % [line.served,line.total,line.mistakes]
@@ -752,7 +755,17 @@ func action(kind: String) -> void:
 
 func station_tap(station: String) -> void:
 	if mode != "cook": return
+	var prior:=kitchen.served
 	if kitchen.use(station): arena.work_at(station)
+	if kitchen.served>prior and line.get("quest","")=="gentrified" and line.get("handoffs",0)<3 and prior>=int(kitchen.total*line.get("handoffs",0)/3.0):
+		line.guest=posmod(kitchen.seed+choice+2*line.get("handoffs",0),3)
+		line.recalls=line.get("recalls",0)
+		line.callout=kitchen.message
+		line.correction=false
+		mode="window"
+		store_line()
+		render()
+		return
 	update_live()
 
 func update_live() -> void:
@@ -1126,6 +1139,7 @@ func render() -> void:
 		"fridge","snapshot": album_controls()
 		"call","callback","archive": phone_messages()
 		"bargain": terms_card()
+		"window": window_card()
 		"rota": roster_card()
 		"brunch","meeting": brittany_card()
 		"landing": landing_card()
@@ -1537,7 +1551,7 @@ var line: Dictionary = {}
 var checkpoint_age := 0.0
 
 func store_line() -> void:
-	if mode not in ["cook","briefing","paused_line"] or line.is_empty(): return
+	if mode not in ["cook","briefing","paused_line","window"] or line.is_empty(): return
 	line.status = mode
 	line.kitchen = kitchen.snapshot()
 	c.s.rail = line
@@ -1573,6 +1587,7 @@ func recover_line() -> bool:
 	choice=r.option
 	line=r
 	mode="briefing" if r.status=="briefing" else "paused_line"
+	if r.status=="window" and r.quest=="gentrified" and r.get("guest",-1) in [0,1,2]: mode="window"
 	arena.build_line()
 	render()
 	return true
@@ -2133,3 +2148,29 @@ func sign_terms() -> void:
 	c.s.erase("hearing")
 	save()
 	to_city()
+
+# The runner's clues refer to the room, not to a particular recipe. Stop the
+# rail while the player is reading so the other two tables don't lose tickets.
+const GUESTS := [
+	["Counter · ticket roll","A bus driver counts out exact change. She needs this boxed by the till.","Nobody sits down. Look for the paper roll beside the register."],
+	["Window · bus stop","A kid is tracing route numbers through the steam on the glass.","The last passenger is watching for the number twelve."],
+	["Back booth · mural","An old woman wants to see her own face on the wall while she eats.","She’s under the painting, fixing the color of her hat with a marker."]]
+
+func window_card() -> void:
+	stage_title.text="Call the pass"
+	hud.text="OPENING NIGHT   /   %d of 3   /   Rail held" % (line.get("handoffs",0)+1)
+	text.text=line.callout.trim_suffix(" served.")+" up. "+GUESTS[line.guest][2 if line.correction else 1]
+	work.text="Nell: “Try again. We’ve got time.”" if line.correction else "Nell has the tray. Where’s it going?"
+	for i in 3: btn(rows,"seat_"+str(i),GUESTS[i][0],func(): call_table(i))
+
+func call_table(index: int) -> void:
+	if mode!="window": return
+	if index!=line.guest:
+		line.recalls+=1
+		line.correction=true
+	else:
+		line.handoffs=line.get("handoffs",0)+1
+		mode="cook"
+		kitchen.message="Delivered to "+GUESTS[index][0]+"."
+	store_line()
+	render()
