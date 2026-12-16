@@ -549,7 +549,14 @@ func drill_react(action_id: String) -> void:
 
 func finish_drill() -> void:
 	if not drill.passed(): return
-	if quest.is_empty(): c.train()
+	if quest.is_empty() and not drill.course.is_empty():
+		if not c.s.has("lessons"): c.s.lessons=[]
+		if not drill.course in c.s.lessons: c.s.lessons.append(drill.course)
+		if not drill.course in c.s.moves: c.s.moves.append(drill.course)
+		c.s.xp+=8
+		c.s.note="Sonny: ‘The city’ll give you plenty of practice.’ "+Drill.CURRICULUM[drill.course][1]
+		c.advance()
+	elif quest.is_empty(): c.train()
 	else: c.resolve_quest(quest,choice,"train",true)
 	save()
 	to_city()
@@ -1248,12 +1255,29 @@ func render() -> void:
 			btn(rows,"form_contact","Attach the emergency contact",func(): daycare_form("contact")).disabled = c.s.daycare.contact
 			btn(rows,"form_submit","Submit placement packet",func(): daycare_form("submit")).disabled = not (c.s.daycare.notice and c.s.daycare.contact)
 			btn(rows,"back","Set it aside",to_city)
+		"lessons":
+			stage_title.text="Sonny’s gym"
+			hud.text="CHOOSE A LESSON · One slot when finished"
+			text.text="Sonny: ‘I’m here before prep. So are you. Let’s make a habit of it.’"
+			work.text="Read the pair. Wait for TURN, then answer OPEN. Mistakes reset only that pair."
+			for skill in Drill.CURRICULUM:
+				var label: String=Drill.CURRICULUM[skill][0]+" · "+skill.capitalize()
+				if skill in c.s.get("lessons",[]): label+=" (repeat)"
+				btn(rows,skill,label,func(): drill.begin(false,skill); mode="drill"; render())
+			btn(rows,"back","Leave gym",to_city)
 		"drill":
 			stage_title.text = "Sonny’s corner"
 			hud.text = "LEAGUE QUALIFIER" if not quest.is_empty() else "DEFENSE PRACTICE"
 			var r := pair()
 			btn(r,"drill_dodge","Dodge",func(): drill_react("dodge"))
 			btn(r,"drill_counter","Counter",func(): drill_react("counter"))
+			if not drill.course.is_empty():
+				hud.text=Drill.CURRICULUM[drill.course][0]+" · "+drill.course.capitalize()
+				var r2:=pair()
+				btn(r2,"drill_jab","Jab",func(): drill_react("jab"))
+				btn(r2,"drill_heavy","Heavy",func(): drill_react("heavy"))
+			elif quest.is_empty():
+				btn(rows,"lessons","Choose another lesson",func(): mode="lessons"; render())
 			btn(rows,"finish_drill","Finish practice",finish_drill)
 			btn(rows,"back","Leave practice",to_city)
 			show_drill_status()
