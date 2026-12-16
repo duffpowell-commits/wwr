@@ -191,6 +191,8 @@ func run() -> void:
 				press("serve_coin")
 			if ui.mode=="meeting":
 				for answer in [1,1,2]: press("audit_"+str(answer))
+				check(ui.mode=="fight" and ui.c.quest_done("big_idea"),"Payout must precede refund desk fight")
+				if ui.mode=="fight": fight()
 			if ui.mode=="monitor":
 				for sound in [1,2,0]:
 					press("sound_"+str(sound))

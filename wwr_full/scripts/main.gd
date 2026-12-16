@@ -1934,7 +1934,7 @@ func brittany_card() -> void:
 		var cards: Array=[
 			["The recruiter says the starter kit is free. Page one lists a $42 setup fee. What do you underline?",["The free pen","The setup fee","The logo"],1],
 			["Brittany wants to show how to deal with an oversold promise. Which record do you still have?",["Two refund slips","Three shared plates","A second pancake"],0 if refund else 1],
-			["Two people want their deposits back. Refunds close at noon, in person. The clock reads 11:56.",["Wait for questions","Send an email","Walk to the desk"],2]]
+			["Two people want deposits back. Refunds close at noon in person. It’s 11:56. The recruiter’s crew is lining up for a fight.",["Wait for questions","Send an email","Walk to the desk"],2]]
 		var step: int=c.s.meeting.step
 		var card: Array=cards[step]
 		hud.text=("Whisper to Brittany" if choice==0 else "Address the room")+" · %d/3" % (step+1)
@@ -1966,8 +1966,14 @@ func challenge_pitch(answer: int, correct: int) -> void:
 		return
 	if c.resolve_quest(quest,choice,"errand",true):
 		c.s.erase("meeting")
+		# The signed refund and the stall money are final before any fight.
 		save()
-		to_city()
+		quest={}
+		mode="fight"
+		arena.start_world(c.s.district,true,2 if choice==0 else 3,c.s.plus,c.s.moves,c.s.relation>=2,"",{
+			"location":"Refund desk · noon","mode":"guard","alternate":choice==1,
+			"cue":"Brittany: ‘Money’s in the jar. They’re blocking the exit.’ Hold the marked lane or leave. The refunds stand."})
+		render()
 
 const PICKUP_PLAN := [
 	[[0,"Pick up the spare shirt at the grocer’s lost and found."],[2,"Collect the allergy card from the baker."],[1,"Bring the shirt and card to the daycare cubby."]],

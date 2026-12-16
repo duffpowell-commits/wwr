@@ -67,7 +67,16 @@ func run() -> void:
 		tap("audit_1")
 		tap("audit_0" if opt==0 else "audit_1")
 		tap("audit_2")
-		expect(ui.mode=="city" and ui.c.s.progress.big_idea==3 and ui.c.s.wallet==28 and ui.c.s.fund>=8 and ui.c.s.slot==1,"Deposit not settled")
+		expect(ui.mode=="fight" and ui.c.s.progress.big_idea==3 and ui.c.s.wallet==28 and ui.c.s.fund>=8 and ui.c.s.slot==1,"Recruiter brawl or prior deposit missing")
+		var deposited:int=ui.c.s.fund
+		ui.arena.ended=true
+		ui.arena.won=opt==1
+		ui.settlement()
+		expect(ui.mode=="city" and ui.c.s.slot==1 and ui.c.s.fund==deposited and ui.c.s.wallet==28 and ui.c.s.progress.big_idea==3,"Recruiter altered the deposit")
+		ui.free()
+		launch()
+		tap("continue")
+		expect(ui.mode=="city" and ui.c.s.fund==deposited and not ui.c.s.has("meeting"),"Cold Continue paid twice")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ui.save_path))
 	if failures==0: print("PASS: brunch allocation, cold Continue, relay retry, evidence branch, proceeds into fund once")
 	quit(1 if failures else 0)
