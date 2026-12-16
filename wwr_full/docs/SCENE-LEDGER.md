@@ -28,3 +28,5 @@ Scope: owner interview + brief, rechecked against playthrough and focused scenes
 Automated UI routing advances simulation time without human reading, planning or exploration. It plays the entire 14-arc route, not all mutually exclusive branches. Dedicated tests cover alternative outcomes. It does not establish the requested first-run duration. Keep the clock visible in Family calendar. Measure a no-coach first run from New Game, including district and story counts at credits. Do not count idle time, pad shifts or require all stories to inflate the result.
 
 Cold resume and touch smoke in Web do not establish phone frame times, installation, updates, visual acceptance or external approval. Chase those on an exact-head artifact with the prior signer. Compare no other implementation during the blind build.
+
+The arrival tableau now plays before credits. All three branches separately restore the arrival, credits, and later endless continuation. `tests/check_ending.gd`.

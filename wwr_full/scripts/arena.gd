@@ -700,3 +700,31 @@ func family_print(index: int, age: int, fair := false) -> void:
 	camera.look_at(Vector3(0,.35,3))
 	# A photo stays still, including the idle poses.
 	ended=true
+
+func arrival(ending:String) -> void:
+	# Always stage Octavia at college age, independent of the photo packed.
+	family_print(4,4)
+	var prop:Node3D
+	match ending:
+		"The block shows up":
+			prop=Art.model("college_trolley",Color("#57769e"),Vector3(1.2,.15,.55))
+			for i in 2:
+				Art.box(prop,Vector3(.04,.325+i*.45,0),Vector3(.88,.42,.5),Color("#ce905d"))
+				Art.box(prop,Vector3(.04,.325+i*.45,.26),Vector3(.16,.42,.02),Color("#e9c38a"))
+		"On your own terms":
+			prop=Art.model("college_rota",Color("#fbe2ac"),Vector3(.68,.66,.08))
+			for i in 4:
+				Art.box(prop,Vector3(0,.14+i*.12,.05),Vector3(.5,.045,.02),Color("#5c5874"))
+			Art.box(prop,Vector3(0,.38,.075),Vector3(.59,.052,.015),Color("#be3d29")).rotation.z=.12
+		_:
+			prop=Art.model("college_cake",Color("#d77a6a"),Vector3(.83,.36,.56))
+			for y in [.12,.33]: Art.box(prop,Vector3(0,y,0),Vector3(.86,.07,.57),Color("#fff1c9"))
+			for i in 3: Art.box(prop,Vector3((i-1)*.22,.41,.15),Vector3(.12,.08,.12),Color("#ad3959"))
+	prop.name="Arrival"
+	backdrop.add_child(prop)
+	prop.position=Vector3(-1.60,.07,3.65)
+	if ending!="The block shows up":
+		Art.box(backdrop,Vector3(-1.6,.39,3.65),Vector3(1,.78,.68),Color("#ac7855"))
+		prop.position.y=.79
+	camera.position=Vector3(-.45,1.46,10.9)
+	camera.look_at(Vector3(-.45,.05,3.22))

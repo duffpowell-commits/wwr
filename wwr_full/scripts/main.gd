@@ -217,6 +217,10 @@ func new_run() -> void:
 
 func resume() -> void:
 	if c.load_game(save_path):
+		if c.s.credits and c.s.get("curtain","") in ["epilogue","credits"]:
+			mode=c.s.curtain
+			render()
+			return
 		if recover_line(): return
 		if c.s.has("supper") and Evenings.can_cook(c.s):
 			mode="supper"
@@ -1454,13 +1458,24 @@ func render() -> void:
 			btn(e,"Plate","Plate",func(): station_tap("Plate"))
 			btn(rows,"pause_line","Pause · save tickets",pause_line)
 			update_live()
+		"epilogue":
+			arena.arrival(c.s.ending)
+			stage_title.text=c.s.ending
+			hud.text="OCTAVIA’S FIRST DAY OF COLLEGE"
+			text.text=c.s.note.replace(c.s.ending+"\n\n","")
+			btn(rows,"roll_credits","Roll credits",func():
+				mode="credits"
+				c.s.curtain=mode
+				save()
+				render())
 		"credits":
+			arena.arrival(c.s.ending)
 			stage_title.text = "First Day"
 			hud.text = "OCTAVIA’S FIRST DAY OF COLLEGE"
-			text.text = c.s.note
+			text.text = c.s.ending
 			work.text = "Wash, Rinse, Regret\n3i’d Fox Studios\nCreative direction: Duff Powell"
 			btn(rows,"timecard","View time to college",open_timecard)
-			btn(rows,"endless","Keep playing",to_city)
+			btn(rows,"endless","Keep playing",func(): c.s.erase("curtain");save();to_city())
 			btn(rows,"plus","New Game+",func(): city_action("plus"))
 
 func evening_controls() -> void:
@@ -1536,7 +1551,8 @@ func finish_departure(pick: int) -> void:
 	c.s.departure.goodbye = pick
 	if not c.college_day(): return
 	c.s.note = ("‘Tomorrow, Dad. Today I’m buying.’\n" if pick == 0 else "She gives you the empty box for the ride back.\n")+c.s.note
-	mode = "credits"
+	mode = "epilogue"
+	c.s.curtain=mode
 	save()
 	render()
 

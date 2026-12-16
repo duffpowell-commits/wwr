@@ -72,6 +72,7 @@ func run() -> void:
 	tap("route_2")
 	tap("goodbye_1")
 	expect(ui.c.s.credits and ui.c.s.departure.photo==4 and ui.c.s.departure.packed==[2,1],"Lost album or box")
+	tap("roll_credits")
 	tap("plus")
 	expect(not ui.c.s.has("departure") and not ui.c.s.has("evenings"),"NG+ reused college day")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ui.save_path))

@@ -61,6 +61,7 @@ func run() -> void:
 	tap("route_2")
 	expect(ui.text.text.contains(ui.c.s.inscriptions[0]) and ui.arena.backdrop.has_node("Octavia"),"Dorm lost the old snapshot")
 	tap("goodbye_0")
+	tap("roll_credits")
 	tap("plus")
 	expect(not ui.c.s.has("inscriptions") and not ui.c.s.has("photo_ages"),"Old photos entered NG+")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ui.save_path))

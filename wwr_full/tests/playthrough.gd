@@ -279,6 +279,8 @@ func run() -> void:
 	check(ui.c.s == expected,"Continue changed state")
 	press("college")
 	for key in ["photo_0","pack_0","pack_1","seal_box","route_0","route_2","goodbye_0"]: press(key)
+	check(ui.mode=="epilogue","No branch scene before credits")
+	press("roll_credits")
 	check(ui.mode == "credits" and ui.c.s.credits,"Credits not reached")
 	var moves: Array = ui.c.s.moves.duplicate()
 	press("endless")
