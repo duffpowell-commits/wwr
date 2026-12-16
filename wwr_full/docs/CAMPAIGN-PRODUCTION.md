@@ -154,3 +154,6 @@ New grocery baskets queue in purchase order. In the Ninth Ward, evenings or nigh
 
 ### Enforcers and the regional office
 Clean Hands now fields both inspection enforcers as distinct bosses over two rounds. The regional office puts the area and district managers on separate rounds before opening night. Story choice changes who steps up first. Each lead has a distinct tell and recovery; the contract still adjusts turnout. No household change on loss. `tests/check_pairs.gd`.
+
+### Who called you out?
+Twelve named local regulars start street encounters. A daily seed chooses their swappable model, palette, cue and pace, separate from crowd size. Reloading does not reroll the group. Named story leaders remain separate. `tests/check_challengers.gd` compares the same seed at base difficulty and NG+.

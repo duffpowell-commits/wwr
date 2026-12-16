@@ -59,6 +59,18 @@ const LEADS := {
 	"no_sleep":["Night manager","#795397",88,.94,.87,1.7,16],
 	"daycare":["Director","#747ac4",102,.72,.69,1.65,16]
 }
+const CHALLENGERS := {
+	"home":[["The night baker","#b47743","My shift starts in six minutes."],["The downstairs DJ","#8b68ad","Keep it down. People live here."],["The crossing guard","#eb955c","Not till the light changes."]],
+	"market":[["The coupon queen","#c05186","Two for one. Read the sign."],["The cart wrangler","#438995","I’m on my break."],["The bag checker","#aa6177","Mind the eggs."]],
+	"river":[["The ferry cook","#6c789e","It’s either this or another safety meeting."],["The window cleaner","#5e968a","Careful. I just did those."],["The busker","#b07238","Leave the hat where it is."]],
+	"uptown":[["The doorman","#556f9a","This is dress code compliant."],["The copy clerk","#397f8e","You’ll want a duplicate."],["The parking judge","#9b5980","Let’s hear your appeal."]]
+}
+var caller:Array=[]
+
+static func street_card(block:String, key:int) -> Dictionary:
+	var row:Array=CHALLENGERS[block][key%3]
+	return {"caller":[row[0],row[1],key%3],"cue":row[0]+": “"+row[2]+"” Dodge the warning, then answer."}
+
 var lead := ""
 var birthday_card := false
 var birthday_alt := false
@@ -83,6 +95,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	district = key
 	objective.configure(setup.get("mode","clear"),setup.get("alternate",false))
 	enemy_rank = rank
+	caller=setup.get("caller",[])
 	leaders=setup.get("leaders",[])
 	lead = setup.get("boss","")
 	birthday_card = setup.get("birthday",false)
@@ -180,11 +193,17 @@ func spawn_wave(count: int) -> void:
 	for i in range(count):
 		var boss: bool = i==0 and LEADS.has(lead) and (objective.kind!="rounds" or objective.progress>0 or not leaders.is_empty())
 		var tint := Color(LEADS[lead][1]) if boss else Color("#bf6264").darkened(float(i%3)*.14)
-		var foe := Art.model("street_opponent_"+lead if boss else "street_opponent_%d" % i,tint,Vector3(.55,1.45,.46),true)
+		var instigator:bool=i==0 and not caller.is_empty() and not boss
+		var identity:String=caller[0] if instigator else ""
+		var role:int=caller[2] if instigator else i%3
+		if instigator: tint=Color(caller[1])
+		var slot: String="street_opponent_"+lead if boss else "street_opponent_%d" % i
+		if instigator: slot="street_opponent_"+identity.to_lower().replace(" ","_")
+		var foe := Art.model(slot,tint,Vector3(.55,1.45,.46),true)
 		backdrop.add_child(foe)
 		foe.position = Vector3(float(i-(count-1)/2.0)*2.05,0,-3.0-float(i%2) if objective.progress > 0 else -1.8-float(i%2))
 		var rival := birthday_card and objective.progress == 0
-		var life := (88 if rival else 45+8*(i%3))+10*enemy_rank
+		var life := (88 if rival else 45+8*role)+10*enemy_rank
 		if boss:
 			life = int(LEADS[lead][2])+10*enemy_rank
 			var sign := Label3D.new()
@@ -196,7 +215,7 @@ func spawn_wave(count: int) -> void:
 			sign.outline_size = 12
 			sign.modulate = Color("#ffe0ac")
 			foe.add_child(sign)
-		enemies.append({"boss":boss,"beat":0,"node":foe,"hp":life,"timer":0.0,"state":"seek","role":i%3,"rival":rival})
+		enemies.append({"boss":boss,"beat":0,"node":foe,"hp":life,"timer":0.0,"state":"seek","role":role,"rival":rival,"caller":identity})
 		if rival: foe.scale.x = 1.16
 
 func move_marker() -> void:

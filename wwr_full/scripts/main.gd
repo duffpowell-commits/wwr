@@ -427,6 +427,8 @@ func open_fight(authored: bool) -> void:
 	var qid: String = quest.get("id","")
 	var raw: Dictionary = encounter_specs.get(qid+":"+str(c.s.progress.get(qid,0)),{})
 	var setup := {} if raw.is_empty() else {"mode":raw.mode,"alternate":choice == 1,"cue":raw.b if choice == 1 else raw.a}
+	if not authored:
+		setup=arena.street_card(c.s.district,c.day_key(71))
 	if at_stairs():
 		var landing: Dictionary = LANDINGS[c.s.climb.floor]
 		count = landing.crew
