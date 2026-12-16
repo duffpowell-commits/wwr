@@ -217,6 +217,14 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if c.s.has("hearing") and c.s.progress.get("gentrified",0)==0:
+			for q in c.quests:
+				if q.id=="gentrified" and c.quest_available(q):
+					quest=q
+					choice=c.s.hearing.option
+					mode="bargain"
+					render()
+					return
 		if c.s.has("rota") and c.s.progress.get("rival",0)==0:
 			for q in c.quests:
 				if q.id=="rival" and c.quest_available(q):
@@ -343,6 +351,10 @@ func open_kitchen(authored: bool) -> void:
 		var menu: String = quest.id
 		if menu == "rival" and int(c.s.progress.get("rival",0)) == 1: menu = "grandmas_recipe"
 		kitchen.service(c.day_key(4),count,menu,choice)
+		if menu=="gentrified" and c.s.has("tabled"):
+			kitchen.shared_board=c.s.tabled==1
+			kitchen.service_name="One prep board" if kitchen.shared_board else "Staffed opening"
+			if kitchen.shared_board: kitchen.message="No extra prep cook. Sanitize before cold prep."
 	elif quest.is_empty() and c.quest_done("grandmas_recipe") and c.s.day % 3 == 0:
 		kitchen.service(c.day_key(4),count,"family_special",c.s.choices.get("grandmas_recipe:2",0))
 	else:
@@ -402,7 +414,10 @@ func open_fight(authored: bool) -> void:
 		setup = {"mode":landing.mode,"cue":landing.cue,"alternate":choice==1,"location":landing.title}
 	elif qid == "landlord":
 		setup.location = "Roof · Mint garden"
+	elif qid=="gentrified" and c.s.progress.get(qid,0)==1 and c.s.get("tabled",0)!=0:
+		count=2
 	elif qid == "gentrified" and int(c.s.progress.get(qid,0))==3:
+		if c.s.get("tabled",2)!=2: count=4
 		setup.location = "Walk-in · Opening night"
 	if qid == "league" and int(c.s.progress.get(qid,0)) == 2: setup.birthday = true
 	var final_bouts := {"gentrified":3,"landlord":2,"inspector":2,"rival":3,"no_sleep":1,"daycare":1}
@@ -514,6 +529,12 @@ func stage_choice(option: int) -> void:
 	if quest.id == "inspector" or (quest.id == "grandmas_recipe" and int(c.s.progress.get(quest.id,0)) == 0):
 		begin_case()
 		return
+	if quest.id=="gentrified" and c.s.progress.get("gentrified",0)==0:
+		c.s.hearing={"option":choice,"proven":[],"witness":-1,"omit":-1,"mistake":false}
+		mode="bargain"
+		save()
+		render()
+		return
 	if quest.id=="rival" and c.s.progress.get("rival",0)==0:
 		c.s.rota={"jobs":[],"option":choice}
 		mode="rota"
@@ -611,6 +632,7 @@ func settlement() -> void:
 			var q := quest
 			c.fight_result(true,arena.hits)
 			c.resolve_quest(q,choice,"fight",true)
+			if q.id=="gentrified" and c.quest_done(q.id) and c.s.has("tabled"): c.s.note+=" "+TERMS[c.s.tabled][4]
 		else:
 			c.fight_result(arena.won,arena.hits)
 		notice = "" if arena.won else "You can retry or do something else. No life penalty."
@@ -1103,6 +1125,7 @@ func render() -> void:
 		"journal","story_page": notebook()
 		"fridge","snapshot": album_controls()
 		"call","callback","archive": phone_messages()
+		"bargain": terms_card()
 		"rota": roster_card()
 		"brunch","meeting": brittany_card()
 		"landing": landing_card()
@@ -1271,6 +1294,8 @@ func render() -> void:
 			stage_title.text = quest.title
 			hud.text = stage.title+"   /   "+stage.objective.capitalize()
 			text.text = stage.dialogue
+			if quest.id=="gentrified" and c.s.has("tabled"):
+				work.text="Still pending: "+TERMS[c.s.tabled][0]+". "+TERMS[c.s.tabled][3]
 			btn(rows,"a",stage.a,func(): stage_choice(0))
 			btn(rows,"b",stage.b,func(): stage_choice(1))
 			if quest.id == "daycare" and int(c.s.progress.get("daycare",0)) == 1:
@@ -2054,3 +2079,57 @@ func album_controls() -> void:
 				save()
 				render())
 	btn(rows,"pictures","Back to the photos",func(): mode="fridge"; render())
+
+# A signed rider protects two things. The third stays at the bargaining table.
+const TERMS := [
+	["Independent stalls","The grocer has been told her loading space belongs to a regional office. What proves the space was promised to local stalls?",1,"One more manager at the hearing.","The grocer sells peaches at the curb until her stall comes back."],
+	["Paid prep hours","Nell gets paid from six. The chain wants everything sliced by six. Which record shows who works for free?",2,"One shared board on opening night.","Nell leaves six onions whole. The chef peels them himself."],
+	["Morning bus","A hotel van has taken the first stop. The driver needs proof this was a public route before the chain moved in.",0,"One more guard in the walk-in.","The driver stops at the old corner anyway. Three people get on."]]
+const PROOFS := ["Transit map · dated last spring","Lease · vendor loading clause","Clock slips · first knife at 5:15"]
+
+func terms_card() -> void:
+	var h: Dictionary=c.s.hearing
+	stage_title.text="The block meeting"
+	hud.text="EVIDENCE  %d/3  ·  TWO TERMS LEFT" % h.proven.size()
+	if h.witness>=0:
+		var row: Array=TERMS[h.witness]
+		text.text=row[1]
+		work.text="That doesn't establish it. Try another record." if h.mistake else "Pick a document that backs the request."
+		for j in 3: btn(rows,"proof_"+str(j),PROOFS[j],func(): file_proof(j))
+		return
+	if h.proven.size()<3:
+		text.text="The notices say LOCAL. Check who can still work here." if choice==0 else "Three neighbors bring three requests. The chain will put two in writing."
+		work.text="Hear all three before choosing which two to protect."
+		for j in 3:
+			btn(rows,"proposal_"+str(j),TERMS[j][0],func(): h.witness=j; save(); render()).disabled=j in h.proven
+	elif h.omit==-1:
+		text.text="The chain will sign two. Which request do you leave for later?"
+		work.text="The other two protections take effect immediately."
+		for j in 3: btn(rows,"table_"+str(j),"Defer: "+TERMS[j][0],func(): h.omit=j; save(); render())
+	else:
+		text.text="Kept: "+TERMS[(h.omit+1)%3][0]+" and "+TERMS[(h.omit+2)%3][0]+"."
+		work.text="Deferred: "+TERMS[h.omit][0]+". "+TERMS[h.omit][3]
+		btn(rows,"sign","Sign the rider · one slot",sign_terms)
+		btn(rows,"reconsider","Reconsider",func(): h.omit=-1; save(); render())
+	btn(rows,"stop_meeting","Leave without signing · reset",func(): c.s.erase("hearing"); save(); to_city())
+
+func file_proof(index: int) -> void:
+	if mode!="bargain": return
+	var h: Dictionary=c.s.hearing
+	if h.witness not in [0,1,2]: return
+	h.mistake=index!=TERMS[h.witness][2]
+	if not h.mistake:
+		h.proven.append(h.witness)
+		h.witness=-1
+	save()
+	render()
+
+func sign_terms() -> void:
+	if mode!="bargain": return
+	var h: Dictionary=c.s.hearing
+	if h.proven.size()!=3 or h.omit not in [0,1,2]: return
+	if not c.resolve_quest(quest,choice,"errand",true): return
+	c.s.tabled=h.omit
+	c.s.erase("hearing")
+	save()
+	to_city()

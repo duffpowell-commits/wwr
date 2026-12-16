@@ -130,3 +130,6 @@ The tag lights up in range. Check is her crowd hit; at 35 HP or less Cover trade
 
 ## Fridge prints and Room 204
 Each deposit threshold records Octavia’s actual age for a three-character family picture. Older saves without ages are explicitly marked as such and use the picture index for the fallback figure. Photos and mementos are replaceable art slots. Pick one of two permanent, optional notes on the back of each print. The selected picture and its note reappear in the dorm room. No payment, time or special ending is tied to signing.
+
+## Uptown: The block meeting
+Match three records to requests and decide which two the chain signs. The deferred protection affects management turnout, opening-night board sanitation or the walk-in group, and follows the player to a distinct epilogue. Cold Continue restores evidence and the pending rider. No additional time gate.
