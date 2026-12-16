@@ -136,3 +136,6 @@ Match three records to requests and decide which two the chain signs. The deferr
 
 ## Opening night: call the pass
 Listen to three guest requests on actual plated tickets. Match them to tables; wrong calls get fresh clues. Other orders cannot burn during reading. Preserves the runner’s current tray on Continue and records handoffs without paying twice. Multi-course story shift tips now use the whole service, not the last round.
+
+## Contestant number six
+The rehearsal now uses a live camera. Frame three moments following Octavia’s ribbon or bear, then keep one image on the fridge. Cold Continue restores the lens. The stage-parent fight stays separate; the $30 comes only at the envelope.

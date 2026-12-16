@@ -157,6 +157,8 @@ func run() -> void:
 			if not press(q.id): break
 			var objective: String = ui.c.quest_stage(q).objective
 			press("a" if k%2 == 0 else "b")
+			if ui.mode=="pageant":
+				for action in ["fr_left","shutter","fr_center","closer","shutter","fr_right","shutter","keep_1"]: press(action)
 			if ui.mode=="bargain":
 				for i in 3:
 					press("proposal_"+str(i))

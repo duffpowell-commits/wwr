@@ -631,7 +631,7 @@ func tag_move() -> String:
 			return "Cover" if hp<=35 else "Check"
 	return "Wait"
 
-func family_print(index: int, age: int) -> void:
+func family_print(index: int, age: int, fair := false) -> void:
 	stage_story("no_sleep",0)
 	actor.position.x=-.88
 	speaker.position.x=.88
@@ -650,6 +650,7 @@ func family_print(index: int, age: int) -> void:
 		stool.position=person.position
 		person.position.y=1-size
 	person.rotation.z=.04 if index%2==0 else -.04
+	if fair: return
 	var prop:=Art.model(["memory_tape","memory_camera","memory_ticket","memory_envelope","memory_key"][index],Color(["#d5a343","#445578","#ee8875","#fde2ae","#f9d76c"][index]),Vector3(.19,.11,.04))
 	backdrop.add_child(prop)
 	prop.position=Vector3(.055,person.position.y+.79*size,3.27+.24*size)

@@ -1,5 +1,6 @@
 extends Node
 
+const Pageant = preload("res://scripts/pageant.gd")
 const Outings = preload("res://scripts/outings.gd")
 const Street = preload("res://scripts/street.gd")
 const Evenings = preload("res://scripts/evenings.gd")
@@ -217,6 +218,7 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if Pageant.recover(self): return
 		if c.s.has("hearing") and c.s.progress.get("gentrified",0)==0:
 			for q in c.quests:
 				if q.id=="gentrified" and c.quest_available(q):
@@ -483,6 +485,9 @@ func confirm_payment() -> void:
 func stage_choice(option: int) -> void:
 	if quest.is_empty(): return
 	choice = option
+	if quest.id=="pageant" and c.s.progress.get("pageant",0)==0:
+		Pageant.begin(self)
+		return
 	if quest.id=="big_idea" and int(c.s.progress.get("big_idea",0)) in [1,2]:
 		mode="brunch" if c.s.progress.big_idea==1 else "meeting"
 		if not c.s.has(mode): c.s[mode]={"active":true,"option":choice,"pieces":[0,0,0],"step":0}
@@ -1137,6 +1142,7 @@ func render() -> void:
 		"pickup": pickup_card()
 		"journal","story_page": notebook()
 		"fridge","snapshot": album_controls()
+		"pageant","fair_print": Pageant.controls(self)
 		"call","callback","archive": phone_messages()
 		"bargain": terms_card()
 		"window": window_card()
@@ -2075,6 +2081,7 @@ func album_controls() -> void:
 		for i in 5:
 			if Campaign.FUND[i] in c.s.photos:
 				btn(rows,"picture_"+str(i),"$%d · %s" % [Campaign.FUND[i],"Signed" if i in c.s.get("inscriptions",{}) else "Write a note"],func(): selected_print=i; mode="snapshot"; render())
+		if c.s.has("pageant_photo"): btn(rows,"fair_print","Contestant number six",func(): mode="fair_print"; render())
 		btn(rows,"back","Back to the jar",func(): mode="bank"; render())
 		return
 	var i:=selected_print
