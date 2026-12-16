@@ -10,6 +10,9 @@ var seats := 0
 var perfect := 0
 var sides := 0
 var breakfasts := 0
+var first_funded := 0
+var seatings := {}
+var quiet := 0
 const PLACES := [[2,0,3,1],[2,0,3,1],[2,3,1,0],[0,2,1,3],[1,0,3,2]]
 const RIDES := [[3,4],[0,1,2],[7,4,1],[4,1,0],[8,5,2],[3,6],
 	[5,8,7],[7,8,5],[4,7,8],[4,5,8],[3,6,7,8,5],[3,6,7,8]]
@@ -78,6 +81,8 @@ func service() -> void:
 		var k: RefCounted=ui.kitchen
 		if ui.buttons.has("finish_activity"):
 			seats+=1
+			var title: String=k.service_name if k.service_name!="" else ui.stage_title.text
+			seatings[title]=seatings.get(title,0)+1
 			if not k.breakfast.is_empty(): breakfasts+=1
 			if k.served==k.total: perfect+=1
 			await tap("finish_activity")
@@ -133,6 +138,8 @@ func run() -> void:
 		if s.wallet>=100:
 			await tap("deposit")
 			await tap("deposit_100")
+			if first_funded==0 and ui.c.s.fund>=1000:
+				first_funded=ui.c.s.day+1
 			await tap("back")
 		if s.slot==1:
 			var block: String=s.districts[int(s.day/3.0)%s.districts.size()]
@@ -167,10 +174,14 @@ func run() -> void:
 		elif ui.buttons.has("call"):
 			await tap("call")
 			await tap("reply_"+str(s.day%2))
-		else: await tap("family" if s.slot==2 else "rest")
+		else:
+			if s.slot!=2: quiet+=1
+			await tap("family" if s.slot==2 else "rest")
 		if ui.c.s.day%10==0 and ui.c.s.slot==0 and not ui.buttons.has("callback"): print("Day ",ui.c.s.day," shifts ",shifts)
 	require(ui.c.can_finish() and ui.c.s.bookings.size()==4 and ui.c.s.bus_book.size()==12 and ui.c.s.tables.size()==5,"College and districts")
 	print("At college day ",ui.c.s.day+1," fund ",ui.c.s.fund," shifts ",shifts," perfect seatings ",perfect,"/",seats)
+	print("First $1,000 on day ",first_funded,", Pass time taps ",quiet)
+	print("Seatings by title ",seatings)
 	print("Sides used ",sides,", family breakfasts ",breakfasts)
 	require(sides>0 and breakfasts>0,"Missing ordinary lunch or supper payoff")
 	var moves: Array=ui.c.s.moves.duplicate()
