@@ -1,5 +1,6 @@
 extends Node
 
+const Evenings = preload("res://scripts/evenings.gd")
 const Inspection = preload("res://scripts/inspection.gd")
 const Dispatch = preload("res://scripts/dispatch.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -152,6 +153,14 @@ func new_run() -> void:
 
 func resume() -> void:
 	if c.load_game(save_path):
+		if c.s.has("departure") and c.can_finish():
+			mode = "departure"
+			render()
+			return
+		if c.s.has("evening_plan") and Evenings.ready(c.s):
+			mode = "evening"
+			render()
+			return
 		if c.s.get("trip",{}).get("active",false):
 			for q in c.quests:
 				if q.id == "gig_night" and c.quest_available(q):
@@ -189,7 +198,9 @@ func city_action(id: String) -> void:
 			open_market(false)
 			return
 		"college":
-			if c.college_day(): mode = "credits"
+			if not c.can_finish(): return
+			c.s.departure = {"step":0,"photo":-1,"packed":[],"detours":0}
+			mode = "departure"
 		"plus":
 			if c.new_game_plus():
 				save()
@@ -662,6 +673,8 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"evening": evening_controls()
+		"departure": departure_controls()
 		"ledger": show_ledger()
 		"dispatch": delivery_controls()
 		"receipts": grocery_ledger()
@@ -700,6 +713,8 @@ func render() -> void:
 			var d := pair()
 			btn(d,"deposit","College fund",func(): mode = "bank"; render())
 			btn(d,"family","Family time",func(): city_action("family"))
+			if Evenings.ready(c.s):
+				btn(rows,"date","An evening with Madison",func(): mode="evening"; render())
 			if c.s.district == "home" and c.can_start_home_episode():
 				btn(rows,"apartment","Apartment: "+c.home_episode().title,enter_apartment)
 			var e := pair()
@@ -859,3 +874,76 @@ func render() -> void:
 			work.text = "Wash, Rinse, Regret\n3i’d Fox Studios\nCreative direction: Duff Powell"
 			btn(rows,"endless","Keep playing",to_city)
 			btn(rows,"plus","New Game+",func(): city_action("plus"))
+
+func evening_controls() -> void:
+	var entry: Dictionary = Evenings.NIGHTS[c.s.get("evenings",[]).size()]
+	stage_title.text = entry.title
+	hud.text = "MADISON · One evening"
+	var second: bool = c.s.has("evening_plan")
+	text.text = entry.reply[c.s.evening_plan] if second else entry.prompt
+	for j in range(2):
+		if second:
+			btn(rows,"answer_"+str(j),entry.answers[j],func():
+				if mode == "evening" and Evenings.answer(c,j):
+					save()
+					to_city())
+		else:
+			btn(rows,"plan_"+str(j),entry.plans[j],func():
+				c.s.evening_plan = j
+				save()
+				render())
+	btn(rows,"later","Another evening",func(): c.s.erase("evening_plan"); save(); to_city())
+
+func departure_controls() -> void:
+	var trip: Dictionary = c.s.departure
+	stage_title.text = ["The fridge","One box left","The transfer","The transfer","Room 204"][trip.step]
+	hud.text = "OCTAVIA · MOVE-IN DAY   /   %d of 5" % (trip.step+1)
+	match trip.step:
+		0:
+			text.text = "‘Pick one for the dorm,’ Octavia says. ‘Just one. We have to leave something on the fridge.’"
+			for i in range(Campaign.FUND.size()):
+				if Campaign.FUND[i] in c.s.photos:
+					btn(rows,"photo_"+str(i),c.photo_caption(i),func():
+						trip.photo = i
+						trip.step = 1
+						save()
+						render())
+			btn(rows,"later","Keep packing another day",func(): c.s.erase("departure"); save(); to_city())
+		1:
+			text.text = "Only two things fit beside the picture. Tap again to unpack."
+			for i in range(Evenings.BOX.size()):
+				var packed: bool = trip.packed.has(i)
+				btn(rows,"pack_"+str(i),("✓ " if packed else "")+Evenings.BOX[i],func():
+					if packed: trip.packed.erase(i)
+					elif trip.packed.size() < 2: trip.packed.append(i)
+					save()
+					render()).disabled = not packed and trip.packed.size() >= 2
+			btn(rows,"seal_box","Tape the box shut",func(): trip.step=2;save();render()).disabled = trip.packed.size()!=2
+		2,3:
+			text.text = "Octavia traces the route: ‘Change buses where they sell those rolls. Get off where I’ll be returning overdue books.’"
+			work.text = "Pick the transfer stop." if trip.step == 2 else "At the bakery. Pick the campus stop."
+			if trip.detours > 0: work.text += " The driver points back at the map. No extra fare."
+			for i in range(Evenings.STOPS.size()):
+				btn(rows,"route_"+str(i),Evenings.STOPS[i],func():
+					if i == (0 if trip.step == 2 else 2):
+						trip.step += 1
+						trip.detours = 0
+					else: trip.detours += 1
+					save()
+					render())
+		4:
+			text.text = "On the wall: "+c.photo_caption(trip.photo)+"."
+			for item in trip.packed: text.text += "\n"+Evenings.FOLLOW[item]
+			var dates: int = c.s.get("evenings",[]).size()
+			if dates > 0: work.text = "Madison has tucked a note inside: ‘Ask your dad about "+Evenings.NIGHTS[dates-1].memory+".’"
+			btn(rows,"goodbye_0","Offer to stay for lunch",func(): finish_departure(0))
+			btn(rows,"goodbye_1","Let her unpack on her own",func(): finish_departure(1))
+
+func finish_departure(pick: int) -> void:
+	if mode != "departure" or c.s.departure.step != 4 or not c.can_finish(): return
+	c.s.departure.goodbye = pick
+	if not c.college_day(): return
+	c.s.note = ("‘Tomorrow, Dad. Today I’m buying.’\n" if pick == 0 else "She gives you the empty box for the ride back.\n")+c.s.note
+	mode = "credits"
+	save()
+	render()

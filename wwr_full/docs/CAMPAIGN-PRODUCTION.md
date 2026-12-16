@@ -46,3 +46,7 @@ The Riverside church sale has three clues and a lid deduction, saved independent
 ## Riverside • The Debt
 
 The velvet envelope now opens a payment slip. Preview what remains after an installment, protect the weekly $90 or settle in full after the two collectors. Payment uses one slot, leaving costs nothing. The magician's receipt counter requires holding a clear area, the bus papers require a relay. Neither brawl pays a cent or costs time. Check tests/check_debt.gd and the campaign playthrough. The ledger and three-day story calendar carry across Continue. Remaining work includes later household visits, Uptown and a measured first run.
+
+## Madison and first day
+
+On evenings in the Ninth Ward, relationship 3/8/16 opens three two-part events in order. Each saves the first answer before commitment and uses a single evening on completion. On move-in day choose an earned photo, pack two objects, follow Octavia’s route clues, and say goodbye. The room reflects the box contents and evenings. Credits, endless play and NG+ remain separate; test check_evening and playthrough. This is not yet a measured twenty-hour campaign.
