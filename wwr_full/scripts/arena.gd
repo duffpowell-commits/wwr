@@ -529,13 +529,18 @@ func open_case_room(entry: Dictionary) -> void:
 	for tile in range(-4,5):
 		Art.box(backdrop,Vector3(tile,0,0),Vector3(.023,.01,10),paint)
 		Art.box(backdrop,Vector3(0,0,tile),Vector3(10,.01,.023),paint)
-	for i in range(3):
+	for i in range(entry.points.size()):
 		var at: Vector2 = entry.points[i]
 		var counter := Art.model("case_"+entry.sites[i].to_snake_case(),paint.lightened(.28),Vector3(1.55,.92,.84))
 		backdrop.add_child(counter)
 		counter.position = Vector3(at.x,0,at.y-.58)
 		Art.box(counter,Vector3(0,.95,0),Vector3(1.62,.09,.92),Color("#f1cc93"))
-		Art.box(counter,Vector3(.17,1.02,0),Vector3(.37,.04,.52),Color("#fcf3d3"))
+		if entry.get("shop",false):
+			for n in 4:
+				var goods := Art.model("shelf_"+entry.sites[i].to_lower(),Color(["#d8edef","#ea8c5c","#eac77d","#29364b"][i]),Vector3(.28,.28+.06*(n%2),.3))
+				counter.add_child(goods)
+				goods.position=Vector3(n*.33-.51,1,0)
+		else: Art.box(counter,Vector3(.17,1.02,0),Vector3(.37,.04,.52),Color("#fcf3d3"))
 		var tag := Label3D.new()
 		tag.text = str(i+1)+"  "+entry.sites[i]
 		tag.font_size = 54

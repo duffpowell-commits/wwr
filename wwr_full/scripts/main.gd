@@ -215,6 +215,12 @@ func new_run() -> void:
 func resume() -> void:
 	if c.load_game(save_path):
 		if recover_line(): return
+		if c.s.has("cart"):
+			for q in c.quests:
+				if q.id=="coupon_wars" and c.quest_available(q) and c.s.progress.get(q.id,0)==0:
+					quest=q
+					shop_floor()
+					return
 		if c.s.has("outing") and c.s.outing.block==c.s.district and c.s.outing.age==c.age() and Outings.available(c.s,c.age()):
 			visit_block()
 			return
@@ -369,6 +375,10 @@ func open_fight(authored: bool) -> void:
 	render()
 
 func open_market(authored: bool) -> void:
+	if authored:
+		c.s.cart={"choice":choice,"goods":[],"at":-1}
+		shop_floor()
+		return
 	if not authored: quest = {}
 	market.open(c.day_key(9),c.available_cents(),authored and choice == 1)
 	mode = "market"
@@ -380,6 +390,7 @@ func checkout() -> void:
 	for idx: int in market.basket: names.append(market.products[idx].name)
 	if not c.buy_groceries(market.total(),market.shelf_total(),names,not quest.is_empty()): return
 	if not quest.is_empty():
+		c.s.erase("cart")
 		var deposit_note: String = c.s.note
 		c.resolve_quest(quest,choice,"errand",true)
 		c.s.note += "\n"+deposit_note
@@ -567,6 +578,7 @@ func _process(dt: float) -> void:
 		var key := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		if is_instance_valid(stick): arena.move = stick.vector if key.is_zero_approx() else key.normalized()
 	if mode == "walk": nearby_door()
+	if mode == "aisles": check_aisle()
 	if mode == "apartment": show_apartment_status()
 	if mode == "inquiry": show_case_status()
 	if mode == "drill":
@@ -941,6 +953,9 @@ func render() -> void:
 	hud.text = ""
 	arena.visible = true
 	match mode:
+		"aisles": aisle_controls()
+		"shelf": look_at_shelf()
+		"till": till_controls()
 		"paused_line","briefing": line_controls()
 		"sale": sale_controls()
 		"planning": plan_college()
@@ -1399,3 +1414,85 @@ func line_controls() -> void:
 		btn(rows,"service_a","Double stacks · fast grill service",func(): start_seating(0))
 		btn(rows,"service_b","Grandma’s tin · special menu" if c.quest_done("grandmas_recipe") else "Sunday supper · shared board",func(): start_seating(1))
 	btn(rows,"save_break","Save and title",func(): store_line(); mode="title"; render())
+
+const AISLES := {"sites":["Dairy","Produce","Pantry","Till"],"points":[Vector2(-2.5,-1.7),Vector2(.4,-3),Vector2(2.6,.5),Vector2(-1.95,2.35)],"color":"#4b8486","shop":true}
+var shelf := -1
+
+func shop_floor() -> void:
+	arena.open_case_room(AISLES)
+	var cart: Dictionary = c.s.cart
+	choice=cart.choice
+	market.open(c.day_key(9),c.available_cents(),choice==1)
+	for item in cart.goods: market.toggle(item)
+	if cart.at>=0:
+		var stop: Vector2 = AISLES.points[cart.at]
+		arena.actor.position=Vector3(stop.x,0,stop.y+.48)
+	mode="aisles"
+	save()
+	render()
+
+func check_aisle() -> void:
+	shelf=-1
+	var here: Vector3=arena.actor.position
+	for i in 4:
+		if Vector2(here.x,here.z).distance_to(AISLES.points[i])<=1.1: shelf=i
+	buttons.browse.disabled=shelf<0
+	buttons.browse.text="Browse" if shelf<0 else ("Go to till" if shelf==3 else "Read shelf")
+
+func aisle_controls() -> void:
+	stage_title.text="Fine print"
+	hud.text="Basket %s  /  $%.2f to the jar" % [market.dollars(market.total()),(market.shelf_total()-market.total())/100.0]
+	var names:=PackedStringArray()
+	for i in market.basket: names.append(market.products[i].name)
+	text.text="Pick a dairy, produce and pantry item. Walk to the till to pay."
+	work.text=", ".join(names) if not names.is_empty() else ("Store match: two offers max." if choice else "Choose the apple coupon to save $1.")
+	var hand:=pair()
+	stick=Stick.new()
+	hand.add_child(stick)
+	stick.moved.connect(func(v: Vector2): arena.walk_target=null; arena.move=v)
+	var rack:=VBoxContainer.new()
+	rack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	hand.add_child(rack)
+	for i in [0,2]:
+		var row:=HBoxContainer.new()
+		rack.add_child(row)
+		for j in [i,i+1]:
+			btn(row,"shelf_"+str(j),AISLES.sites[j],func(): arena.walk_to_site(AISLES.points[j]))
+	var bottom:=pair()
+	btn(bottom,"browse","Browse",func():
+		check_aisle()
+		if shelf<0: return
+		c.s.cart.at=shelf
+		mode="till" if shelf==3 else "shelf"
+		save()
+		render())
+	btn(bottom,"cancel_cart","Leave basket",func(): c.s.erase("cart"); save(); to_city())
+	check_aisle()
+
+func look_at_shelf() -> void:
+	stage_title.text=AISLES.sites[shelf]
+	hud.text="Cash "+market.dollars(c.available_cents())
+	text.text="One from each shelf. Tap a different item to replace your pick."
+	for j in [shelf*2,shelf*2+1]:
+		var item: Dictionary = market.products[j]
+		var label: String = item.name+" "+market.dollars(item.cents)
+		if item.saving>0: label+=" · Save "+market.dollars(item.saving)
+		if j in market.basket: label="Remove "+label
+		btn(rows,"pick_"+str(j),label,func():
+			market.toggle(j)
+			c.s.cart.goods=market.basket.duplicate()
+			save()
+			mode="aisles"
+			render())
+	btn(rows,"skip","Back to shopping",func(): mode="aisles"; render())
+
+func till_controls() -> void:
+	stage_title.text="Checkout"
+	hud.text="Cash "+market.dollars(c.available_cents())
+	var discount:=market.shelf_total()-market.total()
+	text.text="Groceries %s + college jar %s = %s" % [market.dollars(market.total()),market.dollars(discount),market.dollars(market.shelf_total())]
+	if market.basket.size()<3: work.text="Choose one item per aisle."
+	elif discount==0: work.text="No discount yet. Check produce for the apple offer."
+	elif market.shelf_total()>c.available_cents(): work.text="Not enough for groceries and savings. Swap an item or leave the basket."
+	btn(rows,"checkout","Pay and bank the savings",checkout).disabled=not market.valid() or discount==0 or market.shelf_total()>c.available_cents()
+	btn(rows,"keep_shopping","Keep shopping",func(): mode="aisles";render())

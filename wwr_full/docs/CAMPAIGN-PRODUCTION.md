@@ -15,7 +15,7 @@ Do not make these numbers hard time locks, repeated busywork or quotas. Prototyp
 ## Set-piece pass under construction
 
 - The League's porch can require a clear zone and the birthday match spawns a second wave.
-- Coupon Wars now has a real basket, changing prices, offer policy and receipt. The aisle fight has a separate space-holding objective. This is not yet a full supermarket navigation route.
+- Coupon Wars now has a real basket, changing prices, offer policy and receipt. The aisle fight has a separate space-holding objective. The story route now has a walkable three-aisle room and checkout.
 - Brittany's portable service needs sanitation, has different capacities and ticket rates, and pays sales rather than the restaurant wage. The pancake scene sends the player through distinct pickup markers; full refund/split branches remain to author.
 - Daycare's interview has multiple rounds. The household form now controls admission independently of the optional spar. A physical timed collection route and full coaching drills are still to build.
 - Other encounter configurations are first-pass objective variation, not finished bespoke sets. No age-duration or studio review claim.
@@ -91,3 +91,6 @@ The private touch run showed a missing glyph and the cook clipped on Prep. Use a
 
 ### Walks with Octavia
 Twenty two-stop outings, one per district and life stage. Follow each clue to a physical doorstep; mistakes cost no time. A cold return remembers the second clue. Finish to spend a single non-shift slot and pin a unique caption in the college fund scrapbook. Exit early without pay or penalties. Read check_outings. More kitchen special glyphs swapped after Web touch validation.
+
+### Walk the offers
+Coupon Wars uses physical aisles with stick or destination buttons. Pick from each shelf, inspect the till, and choose whether to pay. An incomplete basket, missing offer or unaffordable total cannot settle. Continue restores your chosen matching policy, shelf position and basket; quick grocery runs still support the original receipt/reprice workflow. Test check_aisle and playthrough.

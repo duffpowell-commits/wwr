@@ -143,6 +143,14 @@ func run() -> void:
 			if not press(q.id): break
 			var objective: String = ui.c.quest_stage(q).objective
 			press("a" if k%2 == 0 else "b")
+			if ui.mode == "aisles":
+				for aisle in 4:
+					press("shelf_"+str(aisle))
+					for stride in 135: ui.arena.step(.04)
+					ui.check_aisle()
+					press("browse")
+					if aisle<3: press("pick_"+str(aisle*2))
+					else: press("checkout")
 			if ui.mode == "sale":
 				for buyer in range(5): press("offer")
 				press("close_sale")
