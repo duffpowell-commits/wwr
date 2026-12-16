@@ -34,6 +34,7 @@ var message := ""
 var moves: Array = []
 var phase_time := 0.0
 var district := "home"
+var showcase := false
 var indoors := false
 var home_room := false
 var birthday_card := false
@@ -51,6 +52,7 @@ func _ready() -> void:
 	camera.fov = 56.0
 
 func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Array, madison: bool, prop_set := "", setup: Dictionary = {}) -> void:
+	showcase = setup.get("showcase",false)
 	walk_target = null
 	district = key
 	objective.configure(setup.get("mode","clear"),setup.get("alternate",false))
@@ -122,10 +124,6 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	actor = Art.model("duff",Color("#365377"),Vector3(.58,1.55,.45),true)
 	backdrop.add_child(actor)
 	actor.position = Vector3(0,0,3.0)
-	for k in [-1.0,1.0]:
-		Art.box(actor,Vector3(k*.36,.53,.087),Vector3(.162,.28,.025),Color("#463c69"))
-		Art.box(actor,Vector3(k*.246,1.32,.06),Vector3(.055,.08,.058),Color("#e8b365"))
-	Art.box(actor,Vector3(0,1.02,.13),Vector3(.13,.11,.015),Color("#5f4b7e"))
 	if battle:
 		var props := ["Pan","Chair","Baby monitor"]
 		if birthday_card: props = []
@@ -335,6 +333,7 @@ func step(dt: float) -> void:
 		actor.position.x = clampf(actor.position.x,-4.35,4.35)
 		actor.position.z = clampf(actor.position.z,-4.35,4.35)
 	actor.rotation.y = atan2(face.x,face.z)
+	Art.pose(actor,sin(phase_time*12)*.52*input.length(),minf(1.52,cooldown*6.0))
 	update_camera()
 	if not combat: return
 	if break_time > 0:
@@ -352,6 +351,8 @@ func step(dt: float) -> void:
 		var delta: Vector3 = actor.position - e.node.position
 		var distance := delta.length()
 		e.node.rotation.y = atan2(delta.x,delta.z)
+		if e.node.has_node("Warning"): e.node.get_node("Warning").visible = e.state == "tell" or (e.state == "seek" and distance <= 1.12)
+		Art.pose(e.node,.42*sin(phase_time*9) if e.state=="seek" else .0,1.08 if e.state=="tell" else .0)
 		if e.state == "tell":
 			e.node.scale = Vector3(1.12,0.89,1.12)
 			if e.timer <= 0:
@@ -382,9 +383,13 @@ func step(dt: float) -> void:
 		won = false
 
 func update_camera() -> void:
+	if showcase:
+		camera.position = Vector3(1.55,1.52,5.73)
+		camera.look_at(Vector3(0,.445,3.0))
+		return
 	camera.position = actor.position + Vector3(0,5.8,8.0)
 	# Reserve the lower phone panel for actions; keep feet and nearby props visible.
-	camera.look_at(actor.position + (Vector3(0,-1.45,.5) if combat else Vector3(0,-.95,0)))
+	camera.look_at(actor.position + (Vector3(0,-1.16,.35) if combat else Vector3(0,-.95,0)))
 
 func strike(kind: String) -> bool:
 	if not combat or ended: return false

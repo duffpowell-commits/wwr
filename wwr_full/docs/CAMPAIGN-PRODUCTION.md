@@ -73,3 +73,6 @@ Walk the block now connects all fourteen stories via twelve neighborhood venues 
 
 ### Phone interaction pass
 A 450×800 Chromium touch run exposed cropped feet behind the action panel. Reframe action, reset long menu scroll on view changes, shorten the cramped destination shortcut, and replace Leave with the result button when a shift or fight ends. New game now asks before replacing an existing save. Check via tests/check_touch.gd; this is not a physical phone result.
+
+### Moving cast
+Swappable actor fallback built from batched comic blocks: sleeves, ear studs, dark nape mark, apron, different hair and expressions. The stick drives opposing leg and arm strides. The incoming cue temporarily shows a high-contrast exclamation point; the player arm reaches and releases on the existing move cooldown. No imported character art or motion capture. Test check_stage and check_touch.

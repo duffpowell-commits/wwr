@@ -50,7 +50,7 @@ func _ready() -> void:
 		var a := line.split("|")
 		if a.size() == 5: encounter_specs[a[0]+":"+a[1]] = {"mode":a[2],"a":a[3],"b":a[4]}
 	add_child(arena)
-	arena.start_world("home",false,0,0,[],false)
+	arena.start_world("home",false,0,0,[],false,"",{"showcase":true})
 	ui_layer = CanvasLayer.new()
 	add_child(ui_layer)
 	var shell := VBoxContainer.new()
@@ -196,7 +196,7 @@ func to_city() -> void:
 	challenge = -1
 	mode = "city"
 	quest = {}
-	arena.start_world(c.s.district,false,0,0,[],false)
+	arena.start_world(c.s.district,false,0,0,[],false,"",{"showcase":true})
 	render()
 
 func request_new_run() -> void:
