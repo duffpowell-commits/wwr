@@ -142,3 +142,6 @@ The rehearsal now uses a live camera. Frame three moments following Octavia’s 
 
 ## Phone first run
 The first morning explains spending a slot to open Work shift. Family time names its cost before the tap, and the shift warns of foregone wages. Day-one evening points at the first affordable milestone. No extra confirmations, forced scene skips or later-story hints.
+
+### Brittany’s first service · independent Web play follow-up
+Both choices preview ticket counts, price per plate, story threshold and slot cost. Cold and Plate keep their places. Leaving without pay keeps the slot and clears the old paycheck; finishing below threshold pays only sales, consumes time and leaves the story available. Check with `tests/check_guest.gd`.

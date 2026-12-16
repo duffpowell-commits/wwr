@@ -668,7 +668,9 @@ func settlement() -> void:
 				var earnings := kitchen.served * (3 if kitchen.walk_up else 2)
 				c.s.wallet += earnings
 				if shift or not resolved: c.advance()
+				if not resolved: c.s.note = "Brittany: “Let’s try again.” No story progress."
 				c.s.note += "\nFolding-table sales: $%d." % earnings
+				if resolved: c.s.note+=" Brittany returns on day %d." % (c.s.monthly.big_idea+4)
 			elif shift:
 				var story_note: String = c.s.note
 				c.cook_result(line.served,line.total)
@@ -1322,8 +1324,11 @@ func render() -> void:
 			text.text = stage.dialogue
 			if quest.id=="gentrified" and c.s.has("tabled"):
 				work.text="Still pending: "+TERMS[c.s.tabled][0]+". "+TERMS[c.s.tabled][3]
-			btn(rows,"a",stage.a,func(): stage_choice(0))
-			btn(rows,"b",stage.b,func(): stage_choice(1))
+			var stall: bool = quest.id=="big_idea" and c.s.progress.get("big_idea",0)==0
+			if stall:
+				work.text="1 slot · Serve half to advance. Sales only." + (" Replaces your $72 shift." if c.s.slot==1 else " No shift pay.")
+			btn(rows,"a","Cook 10 preorders · $2 each" if stall else stage.a,func(): stage_choice(0))
+			btn(rows,"b","Cook 13 walk-ups · $3 each" if stall else stage.b,func(): stage_choice(1))
 			if quest.id == "daycare" and int(c.s.progress.get("daycare",0)) == 1:
 				btn(rows,"skip_spar","Keep the spot without sparring",func(): daycare_skip_spar(0))
 			btn(rows,"back","Not now",func(): mode = "quests"; render())
@@ -1399,9 +1404,14 @@ func render() -> void:
 			var b := pair()
 			for station in ["Prep","Grill","Fryer"]: btn(b,station,station,func(): station_tap(station))
 			var e := pair()
-			for station in ["Cold","Plate"]: btn(e,station,station,func(): station_tap(station))
+			btn(e,"Cold","Cold",func(): station_tap("Cold"))
 			if kitchen.portable or kitchen.shared_board:
 				btn(e,"Sanitize","Sanitize",func(): kitchen.use("Sanitize"); update_live())
+			else:
+				var space:=Control.new()
+				space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				e.add_child(space)
+			btn(e,"Plate","Plate",func(): station_tap("Plate"))
 			btn(rows,"pause_line","Pause · save tickets",pause_line)
 			update_live()
 		"credits":
@@ -1637,13 +1647,21 @@ func start_seating(option: int) -> void:
 	store_line()
 	render()
 
+func abandon_service() -> void:
+	c.s.note = ("Brittany’s stall" if kitchen.portable else "Service") + " abandoned. No pay, no progress. You still have this time slot."
+	c.s.erase("rail")
+	line={}
+	notice=""
+	save()
+	to_city()
+
 func line_controls() -> void:
 	if mode=="paused_line":
 		stage_title.text = "Rail paused"
 		hud.text = "SEATING %d/%d  ·  %d served" % [line.index+1,line.rounds,line.served+kitchen.served]
 		text.text = "Tickets and station timers are saved. Nothing cooks until you’re back."
 		btn(rows,"return_line","Back on the line",func(): mode="cook"; render())
-		btn(rows,"leave","Abandon service without pay",func(): c.s.erase("rail"); line={}; save(); to_city())
+		btn(rows,"leave","Abandon service without pay",abandon_service)
 		return
 	if line.quest=="rival":
 		var person: int=c.s.get("crew_week",[0,1,2])[line.index]
