@@ -39,7 +39,8 @@ def need(valid, reason):
 def git(cwd, *args):
     try:
         return subprocess.check_output(
-            ["git", "-C", str(cwd), *args], stderr=subprocess.DEVNULL, timeout=8
+            ["git", "-C", str(cwd), *args], stderr=subprocess.DEVNULL, timeout=8,
+            env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         ).decode().strip()
     except (OSError, subprocess.SubprocessError):
         raise Guard("Expected local WRR pilot Git checkout or ref missing.") from None
@@ -156,7 +157,7 @@ def successful(response, head):
             return False
         response = response.get("output")
     return isinstance(response, str) and not re.search(
-        r"(?:exited with code|exit code:)\s+(?!0\b)\d+|still running", response, re.IGNORECASE
+        r"(?:exited with code|exit code)\s*:?\s+(?!0\b)-?\d+|still running", response, re.IGNORECASE
     ) and bool(re.search(r"^WRR_EXPORT_OK " + head + r"[ \t]*$", response, re.MULTILINE))
 
 
@@ -175,7 +176,7 @@ def stage(root, head, anchor):
         for name in ("web.zip", "manifest.json"):
             shutil.copyfile(within(source, name), tmp / name)
         need(check(root, head, tmp) == m, "Checkpoint failed read-back.")
-        need(git(root, "rev-parse", "HEAD") == head, "HEAD changed during checkpoint.")
+        need(scope(root)[1] == head, "Scope or HEAD changed during checkpoint.")
         tmp.rename(dest)
 
 
@@ -211,7 +212,7 @@ def export():
              "artifact": {"path": "web.zip", **digest(proof / "web.zip")}, "license": lic}
         (proof / "manifest.json").write_text(json.dumps(m, sort_keys=True) + "\n", encoding="utf-8")
         check(root, head, proof)
-        need(git(root, "rev-parse", "HEAD") == head and not git(root, "status", "--porcelain", "--untracked-files=normal"),
+        need(scope(root)[1] == head and not git(root, "status", "--porcelain", "--untracked-files=normal"),
              "Source changed during export. Exact export refused.")
         proof.rename(final)
     print("WRR_EXPORT_OK " + head)
@@ -238,7 +239,9 @@ def hook():
         print("{}")
         return
     try:
-        root, head, anchor = scope(event.get("cwd", ""))
+        cwd = event.get("cwd")
+        need(isinstance(cwd, str) and Path(cwd).is_absolute(), "Missing absolute event checkout path.")
+        root, head, anchor = scope(cwd)
         if name == "SessionStart":
             output(name, f"WRR-only pilot: {SCOPE}, {BRANCH}, exact HEAD {head}. "
                    "Base 2a080d95: marked art-only, two saved Kenney CC0 props, both recipe touches verified. Next: durable owner-only receipt when available. Read wrr_full/docs/WRR-HOOKS.md. Never inspect the other entry. "
