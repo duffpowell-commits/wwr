@@ -151,3 +151,6 @@ Ordinary delivery now takes place on foot. Collect two bags from a local kitchen
 
 ### Groceries come home
 New grocery baskets queue in purchase order. In the Ninth Ward, evenings or nights, turn a basket into one of eight home meals with three ingredient steps and a family decision tailored to Octavia’s age. Cookbook under the college fund; last dish comes back at the dorm. Each meal uses the purchased basket and a single family slot, never another cash charge. Older purchase ledgers remain ledgers. `tests/check_supper.gd`.
+
+### Enforcers and the regional office
+Clean Hands now fields both inspection enforcers as distinct bosses over two rounds. The regional office puts the area and district managers on separate rounds before opening night. Story choice changes who steps up first. Each lead has a distinct tell and recovery; the contract still adjusts turnout. No household change on loss. `tests/check_pairs.gd`.

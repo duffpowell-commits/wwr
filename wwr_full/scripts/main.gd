@@ -433,8 +433,12 @@ func open_fight(authored: bool) -> void:
 		setup = {"mode":landing.mode,"cue":landing.cue,"alternate":choice==1,"location":landing.title}
 	elif qid == "landlord":
 		setup.location = "Roof · Mint garden"
-	elif qid=="gentrified" and c.s.progress.get(qid,0)==1 and c.s.get("tabled",0)!=0:
-		count=2
+	elif qid in ["inspector","gentrified"] and c.s.progress.get(qid,0)==1:
+		var bakery:=qid=="inspector"
+		var leaders:=["seal","scale"] if bakery else ["area","district"]
+		if choice==1: leaders.reverse()
+		if not bakery and c.s.get("tabled",0)!=0: count=2
+		setup={"mode":"rounds","leaders":leaders,"location":"Bakery · inspection crew" if bakery else "Regional office","cue":Arena.LESSON[leaders.front()]}
 	elif qid == "gentrified" and int(c.s.progress.get(qid,0))==3:
 		if c.s.get("tabled",2)!=2: count=4
 		setup.location = "Walk-in · Opening night"

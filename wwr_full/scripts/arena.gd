@@ -38,7 +38,18 @@ var showcase := false
 var indoors := false
 var home_room := false
 ## Lead profile: role, tint, stamina, warning seconds, recovery, reach, damage.
+const LESSON := {
+	"seal":"The seal clerk takes a long windup but recovers fast.",
+	"scale":"The scale clerk reaches farther. Watch the second step.",
+	"area":"The area manager backs off after every miss.",
+	"district":"The district manager pauses after every second swing."
+}
+var leaders:Array=[]
 const LEADS := {
+	"seal":["Seal clerk","#c18254",78,.93,.49,1.64,14],
+	"scale":["Scale clerk","#529697",83,.76,.86,2.05,12],
+	"area":["Area manager","#8775bb",82,.68,.84,1.64,12],
+	"district":["District manager","#bc565a",90,.71,.72,1.86,15],
 	"gentrified":["CEO","#d5b255",115,.83,.79,2.0,18],
 	"landlord":["Landlord","#bc8eae",105,.84,1.0,1.8,21],
 	"inspector":["Inspector","#58aa99",93,.62,.95,1.7,13],
@@ -72,6 +83,7 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	district = key
 	objective.configure(setup.get("mode","clear"),setup.get("alternate",false))
 	enemy_rank = rank
+	leaders=setup.get("leaders",[])
 	lead = setup.get("boss","")
 	birthday_card = setup.get("birthday",false)
 	birthday_alt = setup.get("alternate",false)
@@ -161,11 +173,12 @@ func start_world(key: String, battle: bool, count: int, rank: int, unlocked: Arr
 	update_camera()
 
 func spawn_wave(count: int) -> void:
+	if not leaders.is_empty(): lead=leaders[mini(int(objective.progress),leaders.size()-1)]
 	for defeated: Dictionary in enemies:
 		defeated.node.queue_free()
 	enemies.clear()
 	for i in range(count):
-		var boss: bool = i==0 and LEADS.has(lead) and (objective.kind!="rounds" or objective.progress>0)
+		var boss: bool = i==0 and LEADS.has(lead) and (objective.kind!="rounds" or objective.progress>0 or not leaders.is_empty())
 		var tint := Color(LEADS[lead][1]) if boss else Color("#bf6264").darkened(float(i%3)*.14)
 		var foe := Art.model("street_opponent_"+lead if boss else "street_opponent_%d" % i,tint,Vector3(.55,1.45,.46),true)
 		backdrop.add_child(foe)
@@ -384,7 +397,7 @@ func step(dt: float) -> void:
 		break_time = maxf(0,break_time-dt)
 		if break_time == 0:
 			spawn_wave((3 if birthday_alt else 2) if birthday_card else maxi(2,wave_count-1))
-			message = "The seconds step in. Clear the card and go home for cake." if birthday_card else "Second round. Keep your space."
+			message = "The seconds step in. Clear the card and go home for cake." if birthday_card else LESSON.get(lead,"Second round. Keep your space.")
 		return
 	if objective.kind in ["guard","relay"]:
 		check_objective(dt)
@@ -417,6 +430,12 @@ func step(dt: float) -> void:
 				if e.boss:
 					e.beat += 1
 					match lead:
+						"area":
+							if not connected: e.node.position-=delta.normalized()*.62
+						"district":
+							if e.beat%2==0: e.timer=1.45
+						"scale":
+							if e.beat%2==1: e.node.position+=delta.normalized()*.26
 						"inspector": flow = maxi(0,flow-4) if connected else flow
 						"rival": e.node.position -= delta.normalized()*.54
 						"landlord":
