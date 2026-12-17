@@ -14,7 +14,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot
@@ -29,7 +29,8 @@ jobs:
         # A parse error makes a scene hang instead of failing, so check them all.
         run: |
           fail=0
-          for f in $(git ls-files '*.gd' | grep -v '^tools/recovery/'); do
+          # Standalone 3D templates are parsed in their staged project below, not the production root.
+          for f in $(git ls-files '*.gd' | grep -v -E '^(tools/recovery/|tools/after_work/(three_d|full_day)/)'); do
             if godot --headless --path . --check-only --script "$f" 2>&1 | grep -E "Parse Error|SCRIPT ERROR"; then
               echo "::error file=$f::parse error"; fail=1
             fi
@@ -51,6 +52,38 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null   # update first: a stale runner index 404s (Nov 25)
           xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/smoke.tscn --fixed-fps 30 --quit-after 600 2>&1 | tee smoke.log
           ! grep -E "SCRIPT ERROR|Parse Error" smoke.log
+
+      - name: Stage and verify isolated 3D full-day preview
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          pinned=24499b58f2af8e1834f660cd9e18e63fcd69b069
+          git fetch --no-tags --depth=1 origin "$pinned"
+          git cat-file -e "$pinned^{commit}"
+          preview="$(mktemp -d)/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          timeout 600 godot --headless --path "$preview" --import 2>&1 | tee preview-import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" preview-import.log
+          # Parse every isolated template in the root where its res:// dependencies actually exist.
+          for f in $(git ls-files 'tools/after_work/three_d/*.gd' 'tools/after_work/full_day/*.gd'); do
+            staged="$preview/$(basename "$f")"
+            test -f "$staged"
+            timeout 120 godot --headless --path "$preview" --check-only --script "$staged" 2>&1 | tee preview-parse.log
+            ! grep -E "SCRIPT ERROR|Parse Error" preview-parse.log
+          done
+          for f in tools/after_work/test_loop.gd tools/after_work/test_full_day.gd; do
+            timeout 120 godot --headless --path . --script "$f" 2>&1 | tee preview-model.log
+            ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-model.log
+            grep -q "^PASS " preview-model.log
+          done
+          for f in test_3d.gd test_day_scene.gd; do
+            timeout 600 godot --headless --path "$preview" --resolution 844x390 --script "$f" 2>&1 | tee preview-touch.log
+            ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-touch.log
+            grep -q "^PASS " preview-touch.log
+          done
+          xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution 844x390 --script test_day_scene.gd 2>&1 | tee preview-render.log
+          ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-render.log
+          grep -Fq "PASS uninterrupted and interrupted UI day identical" preview-render.log
 
   export:
     needs: test
