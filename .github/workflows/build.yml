@@ -138,3 +138,47 @@ jobs:
         with:
           name: apk
           path: build/android/${{ env.APK }}
+
+  # Web build of the same game, for the playtester harness (it plays web builds) and a fresh build to
+  # compare against the itch page. Separate job: needs no secrets and never touches the keystone, so the
+  # Android job above and its fail-closed signing are unchanged. Uses the existing "Web" preset in
+  # wrr/export_presets.cfg (no threads, so no SharedArrayBuffer/COOP headers needed). Debug export,
+  # same as wrr/tools/export.sh. Publishes nothing: the build is a run artifact only.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot + export templates
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          godot --version | grep -q "^4\.8\." || { echo "Godot must be 4.8.x, got $(godot --version)"; exit 1; }
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+      - name: Web preset declared
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          grep -q '^config/features=.*"4\.8"' project.godot || { echo "::error::$PROJECT/project.godot does not declare Godot 4.8"; exit 1; }
+          grep -q '^name="Web"$' export_presets.cfg || { echo "::error::$PROJECT/export_presets.cfg has no preset named \"Web\""; exit 1; }
+      - name: Import
+        run: timeout 600 godot --headless --path "$PROJECT" --import || true
+      - name: Export Web build
+        run: |
+          set -o pipefail
+          # Output goes outside the project folder, or Godot imports the exported files (wrr/docs/HANDOFF.md).
+          mkdir -p build/web
+          godot --headless --path "$PROJECT" --export-debug "Web" "$GITHUB_WORKSPACE/build/web/index.html" 2>&1 | tee web-export.log
+          grep -A8 "configuration errors" web-export.log || true
+          for f in index.html index.js index.wasm index.pck; do
+            [ -s "build/web/$f" ] || { echo "::error::web export is missing or empty: $f"; exit 1; }
+          done
+          ls -la build/web
+          sha256sum build/web/index.pck build/web/index.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: build/web/
+          if-no-files-found: error
