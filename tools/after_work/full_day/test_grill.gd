@@ -49,8 +49,8 @@ func open_at_grill() -> void:
 	s.player.position = s.DAY_SPOTS.grill[1]; await physics_frame; await physics_frame
 	s.nearest = s.nearest_spot(); s.refresh(); await frames(2)
 	check("grill prompt visible",s.prompt.visible and s.prompt.text == "Use Grill")
-	await tap(s.prompt); check("grill card opens",s.pending == "grill" and s.card.visible)
-	await tap(s.confirm); await frames(3)
+	await tap(s.prompt); check("one tap on Use opens the grill",s.grill_open and s.pending.is_empty() and not s.card.visible); await frames(3)
+	while s.station_shield > 0.0: await physics_frame
 func new_scene() -> void:
 	var p: PackedScene = load("res://day_scene.tscn"); s = p.instantiate(); s.storage_path = "user://full_day_preview_test.json"; s.clock_seconds_per_minute = 99999; root.add_child(s)
 	for i in 60:
@@ -105,6 +105,7 @@ func run() -> void:
 	var misses: int = g.misses
 	await tap_patty()
 	check("early flip is a miss, patty stays on side 1",g.stage == g.Stage.SIDE1 and g.misses == misses + 1 and g.shake > 0.0 and g.hint.text == g.EARLY[0])
+	check("an early tap on the patty itself is never queued (direct play keeps its timing)",not g.queued and g.tap_button.text == g.TAP_TEXT[1] and g.cook < g.BAND.x)
 	await wait_cook(g.BAND.x + .03)
 	check("gold band reached",g.in_band() and g.stage == g.Stage.SIDE1)
 	await snap("grill-03-band")
@@ -175,10 +176,8 @@ func run() -> void:
 	check("foreground stays paused",s.paused_preview and s.loop.state == before)
 	var pos: Vector3 = s.player.position
 	s.queue_free(); await frames(2); await new_scene()
-	check("cold resume: grill still pending, one patty plated",s.loop.state == before and s.loop.grill_plated == 1 and not s.grill_open and s.player.position.distance_to(pos) < .12)
-	s.player.position = s.DAY_SPOTS.grill[1]; await physics_frame; s.nearest = s.nearest_spot(); s.open_prompt(); await frames(2)
-	check("resume card says keep grilling",s.confirm.text == "Keep grilling" and s.card_body.text.contains("1 plated")); s.close_prompt(); await frames(2)
-	await open_at_grill()
+	check("cold resume reopens the grill where it left off: grill still pending, one patty plated",s.loop.state == before and s.loop.grill_plated == 1 and s.grill_open and s.player.position.distance_to(pos) < .12)
+	while s.station_shield > 0.0: await physics_frame # the reopened station shields its opening tap too
 	g = s.grill
 	check("cold resume starts a fresh patty on the tray",s.grill_open and g.plated == 1 and g.stage == g.Stage.TRAY and g.cook == 0.0)
 	# A system-cancelled touch (gesture nav, incoming call) over the grate is not a drop.
@@ -214,8 +213,25 @@ func run() -> void:
 	await tap(g.tap_button); taps += 1
 	Engine.time_scale = 4.0
 	until = Time.get_ticks_msec() + 15000
-	while s.grill_open and Time.get_ticks_msec() < until: await process_frame
+	while s.loop.history.count("grill") == 0 and Time.get_ticks_msec() < until: await process_frame
 	Engine.time_scale = 1.0
+	check("reward lands at once and ORDER UP stays up a beat",s.loop.state.phase == "fryer" and s.grill_open and g.visible and g.title.text == "ORDER UP")
+	# App backgrounded during the hold (Android focus loss, not the pause button): the reward is already
+	# saved, the hold freezes, and ORDER UP is back after resume.
+	s.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	var bg_until := Time.get_ticks_msec() + 1600
+	while Time.get_ticks_msec() < bg_until: await physics_frame
+	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://full_day_preview_test.json"))
+	check("background during the hold freezes it and the reward is saved",s.paused_preview and s.grill_open and s.station_closing == "grill" and saved is Dictionary and saved.history.has("grill"))
+	s.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	# The OS bringing the app back is not a tap: the game stays paused and the hold stays frozen until Resume.
+	var fg_until := Time.get_ticks_msec() + 1600
+	while Time.get_ticks_msec() < fg_until: await physics_frame
+	check("foreground without a tap stays paused and keeps the hold",s.paused_preview and s.pause_sheet.visible and s.grill_open and s.station_closing == "grill")
+	await tap(s.pause_resume); await frames(3)
+	check("back from background shows ORDER UP again",not s.paused_preview and s.grill_open and g.visible and g.title.text == "ORDER UP")
+	until = Time.get_ticks_msec() + 5000
+	while s.grill_open and Time.get_ticks_msec() < until: await process_frame
 	print("GRILL_TAPS patty2=",taps)
 	check("patty 2 completes by taps alone",taps <= 3 and not s.grill_open)
 	check("finishing completes grill exactly once",not s.grill_open and s.loop.state.phase == "fryer" and s.loop.history.count("grill") == 1)
@@ -223,7 +239,7 @@ func run() -> void:
 	var after: Dictionary = s.loop.state.duplicate(true)
 	s.grill_finished(); g.finished.emit(); g.tap(); s.open_grill(); await frames(2)
 	check("repeat completion is a no-op",s.loop.state == after and not s.grill_open and not s.loop.choose("grill"))
-	check("fryer is next and instant",s.active_spots().has("fryer") and s.loop.reason("fryer") == "")
+	check("fryer is next",s.active_spots().has("fryer") and s.loop.reason("fryer") == "")
 	s.queue_free(); await frames(2); await new_scene()
 	check("resume after completion keeps it done",s.loop.state == after and s.loop.grill_plated == 0)
 	s.reset_preview(); quit(1 if fails else 0)

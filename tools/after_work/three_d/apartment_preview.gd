@@ -302,11 +302,13 @@ func layout_hud() -> void:
 	var n: Control = hud.get_node("NoticePanel"); n.position = Vector2(174,size.y-68); n.size = Vector2(maxf(220,size.x-422),58); notice.size = n.size-Vector2(24,8)
 	card.position = Vector2((size.x-450)/2,(size.y-270)/2); card.size = Vector2(450,270)
 	journal.position = Vector2((size.x-540)/2,(size.y-390)/2); journal.size = Vector2(540,390)
+## Daylight in the window: here only the finished night's morning. The full-day preview also wakes at 7 AM.
+func daylight() -> bool: return loop.state.finished
 func refresh() -> void:
 	if not hud or not journal: return
 	var s: Dictionary = loop.state
-	if morning_light != s.finished:
-		morning_light = s.finished
+	if morning_light != daylight():
+		morning_light = daylight()
 		room_environment.ambient_light_color = Color("#c0c7d0") if morning_light else Color("#c1b4ae")
 		key_light.light_color = Color("#cfdfff") if morning_light else Color("#ead7c1")
 		key_light.light_energy = .48 if morning_light else .26

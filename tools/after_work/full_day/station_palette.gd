@@ -43,6 +43,10 @@ const CHAR := Color("#3a2416")
 # Grill: raw meat (towel/red, lightened) and the fire bed glow (red/amber mix).
 const RAW_MEAT := Color("#b86a5c")
 const EMBER := Color("#b4502c")
+# Fryer: cut potato (ivory/amber mix), fryer oil (amber darkened) and old oil (grease darkened).
+const POTATO := Color("#e4cea9")
+const OIL := Color("#5e3e19")
+const OIL_DEEP := Color("#3a2a10")
 
 static func hc(c: Color, contrast: bool, role := "line") -> Color:
 	if not contrast: return c
@@ -133,3 +137,24 @@ static func cast_iron() -> Texture2D:
 			img.set_pixel(x, y, c)
 	_textures.iron = ImageTexture.create_from_image(img)
 	return _textures.iron
+
+## Fried potato: a neutral luminance map for one fry, long axis along v. Starchy speckle, faint
+## lengthwise ridges from the cutter and a few darker blisters, multiplied by a doneness colour so one
+## tiny texture covers raw, blanched, golden and overdone fries.
+static func fry_grain() -> Texture2D:
+	if _textures.has("fry"): return _textures.fry
+	var rng := RandomNumberGenerator.new(); rng.seed = 23
+	var noise := FastNoiseLite.new(); noise.seed = 23; noise.frequency = .12
+	var img := Image.create(24, 96, false, Image.FORMAT_RGB8)
+	for y in 96:
+		for x in 24:
+			var ridge := .04 * sin(x * 1.3)
+			var v := clampf(.82 + noise.get_noise_2d(x * 2.0, y * .5) * .1 + ridge + rng.randf_range(-.04, .04), .4, 1.0)
+			img.set_pixel(x, y, Color(v, v, v))
+	for i in 40:
+		# Blisters: small darker bubbles in the crust.
+		var bx := rng.randi_range(1, 22); var by := rng.randi_range(1, 94)
+		for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			var c := img.get_pixel(bx + d.x, by + d.y); img.set_pixel(bx + d.x, by + d.y, c.darkened(rng.randf_range(.18, .32)))
+	_textures.fry = ImageTexture.create_from_image(img)
+	return _textures.fry

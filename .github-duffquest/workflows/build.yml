@@ -14,7 +14,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 50 # the grill polish branch renders before/after at three sizes
+    timeout-minutes: 70 # preview branches render several stations at three sizes plus footage
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot
@@ -84,7 +84,7 @@ jobs:
             ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-model.log
             grep -q "^PASS " preview-model.log
           done
-          for f in test_3d.gd test_day_scene.gd test_motion.gd test_dish_sink.gd test_grill.gd; do
+          for f in test_3d.gd test_day_scene.gd test_motion.gd test_dish_sink.gd test_grill.gd test_fryer.gd test_prep.gd test_salad.gd test_pass.gd; do
             timeout 600 godot --headless --path "$preview" --resolution 844x390 --script "$f" 2>&1 | tee preview-touch.log
             ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-touch.log
             grep -q "^PASS " preview-touch.log
@@ -102,6 +102,22 @@ jobs:
             xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_grill.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-grill-$size.log"
             if grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-grill-$size.log"; then exit 1; fi
             grep -Fq "PASS finishing completes grill exactly once" "preview-grill-$size.log"
+            # Fryer: real touches for completion, deliberate misses, cancel, pause, background, cold resume, rotation and layout.
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_fryer.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-fryer-$size.log"
+            if grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-fryer-$size.log"; then exit 1; fi
+            grep -Fq "PASS finishing completes fryer exactly once" "preview-fryer-$size.log"
+            # Prep (FIFO stock rotation): drag-swap, tap-to-swap, cancelled touch, button path, pause, background, cold resume, rotation, layout.
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_prep.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-prep-$size.log"
+            if grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-prep-$size.log"; then exit 1; fi
+            grep -Fq "PASS finishing completes prep exactly once" "preview-prep-$size.log"
+            # Salad (cold orders from a ticket): right/wrong bin, drag into the bowl, cancelled touch, button path, pause, background, cold resume, rotation, layout.
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_salad.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-salad-$size.log"
+            if grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-salad-$size.log"; then exit 1; fi
+            grep -Fq "PASS finishing completes salad exactly once" "preview-salad-$size.log"
+            # Pass (plate dinner tickets and ring the bell): right/wrong item, early bell, drag onto the plate, cancelled touch, button path, pause, background, cold resume, rotation, layout.
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_pass.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-pass-$size.log"
+            if grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-pass-$size.log"; then exit 1; fi
+            grep -Fq "PASS finishing completes pass exactly once" "preview-pass-$size.log"
           done
           # Dish-pit gameplay footage at a human pace, both orientations. The movie writer records the
           # project window size, so a throwaway copy of project.godot sets it per orientation.
@@ -236,6 +252,67 @@ jobs:
             for size in 390x844 844x390; do
               xvfb-run -a timeout 300 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script bench_grill.gd 2>&1 | grep -E 'mean=' | sed "s/^/$size /" | tee -a preview-renders/grill/bench.txt
               xvfb-run -a timeout 300 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script bench_sink.gd 2>&1 | grep -E 'mean=' | sed "s/^/$size /" | tee -a preview-renders/grill/bench.txt
+            done
+          fi
+          # Fryer minigame: grill untouched and dish pit only added to (cancel guard), touch geometry identical vs the grill-polish candidate, plus fryer footage and perf.
+          if [[ "$GITHUB_REF" == refs/heads/ccr-c3daa19f-39sgdn || "${GITHUB_HEAD_REF:-}" == ccr-c3daa19f-39sgdn || "$GITHUB_REF" == refs/heads/art/wrr-kitchen-visual-pass || "${GITHUB_HEAD_REF:-}" == art/wrr-kitchen-visual-pass ]]; then
+            grill_sha=dfcc670498fad35e8ad054babca4abef369b698c
+            git fetch --no-tags --depth=1 origin "$grill_sha"
+            # grill_station.gd byte-identical; dish_sink.gd only gains the cancelled-touch guard (geometry dump below must match).
+            git diff --exit-code "$grill_sha" HEAD -- tools/after_work/full_day/grill_station.gd
+            grill_src="$(mktemp -d)/source"; git worktree add --detach "$grill_src" "$grill_sha"
+            grill_project="$(mktemp -d)/project"
+            (cd "$grill_src" && bash tools/after_work/prepare_full_day.sh "$grill_project")
+            if ! timeout 600 godot --headless --path "$grill_project" --import > preview-fryer-base-import.log 2>&1; then
+              grep -q "loading_editor_layout" preview-fryer-base-import.log
+              test -d "$grill_project/.godot/imported"
+              echo "::warning::grill base import exited non-zero during editor shutdown after completing; continuing"
+            fi
+            if grep -E "SCRIPT ERROR|Parse Error" preview-fryer-base-import.log; then exit 1; fi
+            for size in 360x800 390x844 844x390; do
+              for v in before after; do
+                project="$grill_project"; [[ "$v" == before ]] || project="$preview"
+                xvfb-run -a timeout 300 godot --path "$project" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script dump_sink_geometry.gd 2>&1 | grep '^SINK_GEOMETRY' > "preview-fryer-sinkgeo-$v-$size.txt"
+                xvfb-run -a timeout 300 godot --path "$project" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script dump_grill_geometry.gd 2>&1 | grep '^GRILL_GEOMETRY' > "preview-fryer-grillgeo-$v-$size.txt"
+              done
+              test -s "preview-fryer-sinkgeo-after-$size.txt"; test -s "preview-fryer-grillgeo-after-$size.txt"
+              cmp "preview-fryer-sinkgeo-before-$size.txt" "preview-fryer-sinkgeo-after-$size.txt"
+              cmp "preview-fryer-grillgeo-before-$size.txt" "preview-fryer-grillgeo-after-$size.txt"
+              xvfb-run -a timeout 300 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script dump_fryer_geometry.gd 2>&1 | grep '^FRYER_GEOMETRY' | tee "preview-fryer-geo-$size.txt"
+              test -s "preview-fryer-geo-$size.txt"
+            done
+            mkdir -p preview-renders/fryer
+            for o in landscape:844:390 portrait:390:844; do
+              IFS=: read -r name w h <<< "$o"
+              sed "s/^window\/size\/window_width_override=.*/window\/size\/window_width_override=$w/;s/^window\/size\/window_height_override=.*/window\/size\/window_height_override=$h/" "$RUNNER_TEMP/project.godot.orig" > "$preview/project.godot"
+              xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/preview-renders/fryer/$name.avi" --script capture_fryer.gd -- "$name" 2>&1 | tee "preview-fryer-footage-$name.log"
+              cp "$RUNNER_TEMP/project.godot.orig" "$preview/project.godot"
+              if grep -E "SCRIPT ERROR|Parse Error" "preview-fryer-footage-$name.log"; then exit 1; fi
+              grep -Eq "FRYER_PACED_SECONDS .* phase=salad fryers=1" "preview-fryer-footage-$name.log"
+              if command -v ffmpeg >/dev/null; then ffmpeg -loglevel error -y -i "preview-renders/fryer/$name.avi" -c:v libx264 -pix_fmt yuv420p -crf 23 "preview-renders/fryer/$name.mp4" && rm "preview-renders/fryer/$name.avi"; fi
+              sed "s/^window\/size\/window_width_override=.*/window\/size\/window_width_override=$w/;s/^window\/size\/window_height_override=.*/window\/size\/window_height_override=$h/" "$RUNNER_TEMP/project.godot.orig" > "$preview/project.godot"
+              xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/preview-renders/fryer/prep-$name.avi" --script capture_prep.gd -- "$name" 2>&1 | tee "preview-prep-footage-$name.log"
+              cp "$RUNNER_TEMP/project.godot.orig" "$preview/project.godot"
+              if grep -E "SCRIPT ERROR|Parse Error" "preview-prep-footage-$name.log"; then exit 1; fi
+              grep -Eq "PREP_PACED_SECONDS .* phase=wash preps=1" "preview-prep-footage-$name.log"
+              if command -v ffmpeg >/dev/null; then ffmpeg -loglevel error -y -i "preview-renders/fryer/prep-$name.avi" -c:v libx264 -pix_fmt yuv420p -crf 23 "preview-renders/fryer/prep-$name.mp4" && rm "preview-renders/fryer/prep-$name.avi"; fi
+              sed "s/^window\/size\/window_width_override=.*/window\/size\/window_width_override=$w/;s/^window\/size\/window_height_override=.*/window\/size\/window_height_override=$h/" "$RUNNER_TEMP/project.godot.orig" > "$preview/project.godot"
+              xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/preview-renders/fryer/salad-$name.avi" --script capture_salad.gd -- "$name" 2>&1 | tee "preview-salad-footage-$name.log"
+              cp "$RUNNER_TEMP/project.godot.orig" "$preview/project.godot"
+              if grep -E "SCRIPT ERROR|Parse Error" "preview-salad-footage-$name.log"; then exit 1; fi
+              grep -Eq "SALAD_PACED_SECONDS .* phase=pass salads=1" "preview-salad-footage-$name.log"
+              if command -v ffmpeg >/dev/null; then ffmpeg -loglevel error -y -i "preview-renders/fryer/salad-$name.avi" -c:v libx264 -pix_fmt yuv420p -crf 23 "preview-renders/fryer/salad-$name.mp4" && rm "preview-renders/fryer/salad-$name.avi"; fi
+              sed "s/^window\/size\/window_width_override=.*/window\/size\/window_width_override=$w/;s/^window\/size\/window_height_override=.*/window\/size\/window_height_override=$h/" "$RUNNER_TEMP/project.godot.orig" > "$preview/project.godot"
+              xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/preview-renders/fryer/pass-$name.avi" --script capture_pass.gd -- "$name" 2>&1 | tee "preview-pass-footage-$name.log"
+              cp "$RUNNER_TEMP/project.godot.orig" "$preview/project.godot"
+              if grep -E "SCRIPT ERROR|Parse Error" "preview-pass-footage-$name.log"; then exit 1; fi
+              grep -Eq "PASS_PACED_SECONDS .* phase=close passes=1" "preview-pass-footage-$name.log"
+              if command -v ffmpeg >/dev/null; then ffmpeg -loglevel error -y -i "preview-renders/fryer/pass-$name.avi" -c:v libx264 -pix_fmt yuv420p -crf 23 "preview-renders/fryer/pass-$name.mp4" && rm "preview-renders/fryer/pass-$name.avi"; fi
+            done
+            for size in 390x844 844x390; do
+              for b in bench_pass bench_salad bench_prep bench_fryer bench_grill bench_sink; do
+                xvfb-run -a timeout 300 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script $b.gd 2>&1 | grep -E 'mean=' | sed "s/^/$size /" | tee -a preview-renders/fryer/bench.txt
+              done
             done
           fi
           # Before/after both use the same capture script and real Godot renderer.
@@ -580,8 +657,148 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  full-day-fryer-apk:
+    # Owner-approved artifact-only packaging; never deploy or use production signing.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Godot and templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          TRES
+          cp ~/.config/godot/editor_settings-4.7.tres ~/.config/godot/editor_settings-4.tres
+      - name: Export and sign separate one-time fryer test app
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin 24499b58f2af8e1834f660cd9e18e63fcd69b069 2f0df832b92bf51ff59286dc851ee9f8051240b9
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          preview="$work/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          old=com.duffpowell.duffquest.fulldaypreview
+          new=com.duffpowell.duffquest.fulldaypreview.fryertest
+          grep -Fx "package/unique_name=\"$old\"" "$preview/export_presets.cfg"
+          sed -i "s/^package\/unique_name=\"$old\"$/package\/unique_name=\"$new\"/;s/WRR Full Day Preview/WRR Full Day Fryer Test/g" "$preview/export_presets.cfg" "$preview/project.godot"
+          grep -Fx "package/unique_name=\"$new\"" "$preview/export_presets.cfg"
+          # The launcher label says what it is; the package id (and so the install and its saves) is unchanged.
+          sed -i 's/^package\/name="WRR Full Day Fryer Test"$/package\/name="WRR Full Day Preview"/' "$preview/export_presets.cfg"
+          grep -Fx 'package/name="WRR Full Day Preview"' "$preview/export_presets.cfg"
+          grep -Fx 'package/signed=false' "$preview/export_presets.cfg"
+          mkdir -p "$PWD/preview-fryer-test"
+          godot --headless --path "$preview" --import 2>&1 | tee preview-fryer-test/import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" preview-fryer-test/import.log
+          godot --headless --path "$preview" --export-debug Android "$work/unsigned.apk" 2>&1 | tee preview-fryer-test/export.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Export failed" preview-fryer-test/export.log
+          SDK="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          # Use the existing fail-closed preview authority repair, scoped to the new test package only.
+          for f in sign_preview.sh repair_preview_manifest.py; do
+            sed "s/com.duffpowell.duffquest.fulldaypreview/$new/g" "tools/after_work/$f" > "$work/$f"
+          done
+          export WRR_PREVIEW_DEBUG_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$work/test.keystore" -storepass:env WRR_PREVIEW_DEBUG_PASSWORD -keypass:env WRR_PREVIEW_DEBUG_PASSWORD -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=WRR isolated one-time fryer test, O=3 Eyed Fox Studios"
+          bash "$work/sign_preview.sh" "${SDK%/}" "$work/unsigned.apk" "$work/test.keystore" "$PWD/preview-fryer-test/wrr-full-day-preview.apk" | tee preview-fryer-test/signature.txt
+          unset WRR_PREVIEW_DEBUG_PASSWORD
+          "${SDK}aapt" dump badging preview-fryer-test/wrr-full-day-preview.apk > preview-fryer-test/badging.txt
+          grep -F "package: name='$new'" preview-fryer-test/badging.txt
+          grep -q '^application-debuggable' preview-fryer-test/badging.txt
+          grep -F "application-label:'WRR Full Day Preview'" preview-fryer-test/badging.txt
+          unzip -tq preview-fryer-test/wrr-full-day-preview.apk
+          printf '%s\n' "$(git rev-parse HEAD)" > preview-fryer-test/source-commit.txt
+          printf '%s\n' 'WRR full-day preview: the whole day (apartment, all six kitchen stations, clock-out, evening, next morning). Its package id still ends in .fryertest so an earlier test install is replaced, not duplicated. One-time isolated test install. Original app/save untouched. Not upgrade-compatible; no retained test signing key.' > preview-fryer-test/INSTALL.txt
+          (cd preview-fryer-test && sha256sum wrr-full-day-preview.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrr-full-day-preview-apk-${{ github.sha }}
+          path: preview-fryer-test/
+          if-no-files-found: error
+          retention-days: 7
+
+  full-day-fryer-web:
+    # Artifact-only browser ZIP of the isolated full-day preview, for play reviews (Duff's OK, Dec 1).
+    # Same staged source as the fryer test APK. No Pages, itch, release, production export or signing.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install Godot and the stock web template
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          T=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p "$T"
+          unzip -q -j -o tpl.tpz templates/web_nothreads_release.zip templates/version.txt -d "$T"
+          rm tpl.tpz
+      - name: Export the isolated preview for the browser
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin 24499b58f2af8e1834f660cd9e18e63fcd69b069 2f0df832b92bf51ff59286dc851ee9f8051240b9
+          work="$(mktemp -d)"
+          preview="$work/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          cat tools/after_work/full_day/web_preview_preset.cfg >> "$preview/export_presets.cfg"
+          out="$PWD/preview-fryer-web"; mkdir -p "$out/site"
+          if ! timeout 600 godot --headless --path "$preview" --import > "$out/import.log" 2>&1; then
+            grep -q "loading_editor_layout" "$out/import.log"
+            test -d "$preview/.godot/imported"
+            echo "::warning::preview import exited non-zero during editor shutdown after completing; continuing"
+          fi
+          if grep -E "SCRIPT ERROR|Parse Error" "$out/import.log"; then exit 1; fi
+          godot --headless --path "$preview" --export-release Web "$out/site/index.html" 2>&1 | tee "$out/export.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Export failed" "$out/export.log"; then exit 1; fi
+          for f in index.html index.js index.wasm index.pck; do test -s "$out/site/$f"; done
+          (cd "$out/site" && zip -qr ../wrr-full-day-preview-web.zip .)
+          printf '%s\n' "$GITHUB_SHA" > "$out/source-commit.txt"
+          printf '%s\n' 'Isolated full-day preview: every kitchen station is interactive (prep, dish pit, grill, fryer, salad, pass). Unzip and serve the folder over http (e.g. python3 -m http.server), then open index.html. Review shortcut: index.html?station=pass (or prep, wash, grill, fryer, salad, close, home, evening) starts a fresh day at that station once; the address then drops the parameter, so reloading keeps your progress. Not the live game; no saves shared with it.' > "$out/HOW-TO-PLAY.txt"
+          (cd "$out" && sha256sum wrr-full-day-preview-web.zip > SHA256SUMS)
+          rm -rf "$out/site"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrr-full-day-preview-web-${{ github.sha }}
+          path: preview-fryer-web/
+          if-no-files-found: error
+          retention-days: 7
+
   export:
-    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3'
+    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3' && github.ref != 'refs/heads/ccr-c3daa19f-39sgdn' && github.head_ref != 'ccr-c3daa19f-39sgdn' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.head_ref != 'art/wrr-kitchen-visual-pass'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -821,7 +1038,7 @@ jobs:
           gh release edit dev --notes "Rebuilt on every push to main. Last: ${GITHUB_SHA::7}"
       - name: Publish a branch preview of the web build (pushes off main)
         # So a session can boot-test a branch on throttled 4G (artifact storage is not reachable from sessions).
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -833,7 +1050,7 @@ jobs:
         # Same game exported on the 3D web engine (release web-template-3d-preview), each file a separate asset of
         # release web3d-preview so a static host can pull them by URL (a phone test link; 3D stays a setting, the
         # URL hash #3d turns it on). Never runs on main.
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && hashFiles('scripts/view3d/view3d.gd') != ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && hashFiles('scripts/view3d/view3d.gd') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

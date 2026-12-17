@@ -198,3 +198,367 @@ Same branch as the grill (`ccr-27ed726e-asiij3`, PR #244), on top of the reviewe
 - Perf (llvmpipe, 120 warmed frames, two rounds): with the grill open, draws go 65 → 71 in portrait and 78 → 84 in landscape, about +530 primitives. Mean frame time is +0.4–1.5 ms in portrait and +2.7–3.7 ms in landscape. The kitchen-only frames, which are unchanged, swing up to 2.7 ms between rounds on this software renderer. This is not an S26 number.
 
 CI renders the same before/after comparison and diffs the grill geometry on this branch. It packages **`com.duffpowell.duffquest.fulldaypreview.grillpolishtest`** ("WRR Full Day Grill Polish Test") with a disposable key, so it installs beside the first grill test. No production export, release, itch or pages.
+
+## Fryer minigame (Dec 1)
+
+Branch `ccr-c3daa19f-39sgdn` (PR #245), stacked on grill-polish PR #244 at its exact head `dfcc670498fad35e8ad054babca4abef369b698c` (Duff's fryer brief, Dec 1). Only the fryer station changed. `dish_sink.gd` and `grill_station.gd` are byte-identical to `dfcc670`, and their touch-geometry dumps are identical at 360×800, 390×844 and 844×390. Movement, walk/apron, pay, energy, rapport, day order and every other station are untouched.
+
+**What it is.** Confirming the fryer opens a short station instead of finishing instantly: two baskets, each lower → watch the meter → lift → drain → plate.
+- Lower: drag the basket of cut fries from the rack into the oil. Dropped anywhere else, it slides back.
+- Meter: PALE, then the gold LIFT band (60–85 %), then a hatched overdone zone. Bell + flash when the band opens. The oil roils hard at first and calms as the fries crisp (a real fry cook's cue).
+- Lift: tap the basket. While it fries it stays hooked in the oil, so a drag can't pull it out early.
+- Drain: it hangs over the oil and drips for 1.4 s (drip bar under the meter, gold when done), then drag it to the paper-lined red fry basket. Salt lands with the fries; "+1 CRISPY" / "+1 SALTED, PROBABLY".
+- Misses never touch the reward: an early lift or plating while it drips buzzes, shakes and says so, and the basket stays put. Forgotten past the meter it burns, is dumped, and a fresh basket waits. Lifting in the overdone zone still works ("Extra dark...").
+- Tap-only alternative: the full-width button lowers, lifts and plates. Early taps are held ("Lift held for the band", "Plate held until it drips dry"): 3 taps a basket, no timing, no dragging. E/Space too. Large text + high contrast reach it.
+- Look and sound, all procedural (no assets, nothing paid): worn brushed-steel well, back wall with hanger rail and a 350°F thermostat with a pilot light, amber oil darkening with depth, meniscus, shimmer and glowing elements, foam crown and rising bubbles, drips, steam. Chunky square-cut fries on a baked `P.fry_grain()` texture, browning raw → pale → golden → deep brown → burnt with a fried sheen. The basket is drawn bigger while hooked in the well than on the rack. Bubbling loop, drop hiss, band bell, miss buzz, paper rustle. `station_palette.gd` gains `POTATO`, `OIL`, `OIL_DEEP` (derived tones) and `fry_grain()`; nothing existing there changed.
+- Pace: 9 s to burnt for basket 1, 8 s for basket 2. `capture_fryer.gd` (basket 1 by drag with one early-lift miss and ~0.4 s reactions, basket 2 by the button) prints `FRYER_PACED_SECONDS`: 17.2 s landscape, 17.0 s portrait.
+
+**Reward and safety rules (same as the dish pit and grill).**
+- The existing `fryer` action is the only reward (+60 min, `pickles` + `fryer` records), applied once on the last basket via the unchanged `Day.choose("fryer")`. Repeats are no-ops.
+- Interim progress is whole plated baskets (`fryer_plated`), capped at 1 of 2, saved only in the `fryer` phase. Tampered, junk or out-of-phase counts are clamped or ignored; a rejected save keeps live progress; older saves load as 0.
+- Step away closes with no reward; the basket in play is kept for the session and doesn't fry while closed. Cold restart keeps plated baskets and starts a fresh one. Pause, background and Escape freeze, hide and checkpoint. Rotation re-seats the basket from its stage. A long frame is capped so a hitch can't skip the band.
+
+**Tests.** `test_full_day.gd` +14 fryer rule checks (123 total). New `test_fryer.gd` with real injected touches: completion by drag + basket tap and by the button alone; misses (off-well drop, early lift, plate while dripping, burn); a drag can't pull the basket from the oil; cancel, pause, background, cold resume, cancelled touch, long frame, rotation, layout and touch sizes, once-only completion. `test_day_scene.gd` plays the fryer by taps on the full route. `test_grill.gd`'s last check now reads "fryer is next" (it was "next and instant"; same condition). New tests were seen failing: three deliberate breaks gave 6, 28 and 1 failures. Also `capture_fryer.gd`, `bench_fryer.gd`, `dump_fryer_geometry.gd`.
+
+**Local verification (Dec 1, Godot 4.7.2):** root `tools/test.sh` ALL PASS; `test_full_day` 123. Staged headless: `test_3d` 66, `test_day_scene` 151, `test_motion` 11, `test_dish_sink` 42, `test_grill` 50, `test_fryer` 53. Rendered at all three sizes: `test_fryer` 87, `test_grill` 81, `test_dish_sink` 67, `test_day_scene` 332 each. Perf (llvmpipe, 120 warmed frames, not an S26 number): fryer open 85 draws / 33.8 ms portrait and 97 / 36.3 ms landscape, vs grill 71 / 33.3 ms and 84 / 35.3 ms. Stills, footage, bench and geometry: `docs/renders/full-day-preview/fryer/`.
+
+CI runs `test_fryer.gd` headless and rendered on every branch that stages the preview. On this branch only it also diffs the sink and grill against `dfcc670`, records fryer footage and a bench, and packages only **`com.duffpowell.duffquest.fulldaypreview.fryertest`** ("WRR Full Day Fryer Test") with a disposable key and its own app data. No production export, release, itch or pages. Not upgrade-compatible.
+
+### Review fixes on #245 (Dec 1, from Blitzo's code review of build 1337)
+- **Dish pit cancelled touch:** `dish_sink.gd` `_gui_input` now treats a system-cancelled touch (gesture nav, incoming call) as letting go, never as a drop, so it can't rack a plate. The grill and fryer already did this. This is the only change to `dish_sink.gd`, and its touch-geometry dump is still identical to `dfcc670`.
+- **Done card holds:** after the last plate, patty or basket, the sink, grill and fryer apply and save their reward at once, then stay up for `STATION_HOLD` (1 s) so RACK FULL, ORDER UP or FRIES UP is readable before they close (`close_station` in `day_scene.gd`). Repeat finishes during the hold are no-ops, and a reset during the hold cancels the close. `grill_station.gd` is still byte-identical to `dfcc670`.
+- **New checks, seen failing on the old code first:** "cancelled touch over the rack doesn't rack the plate" and "reward lands at once and RACK FULL / ORDER UP / FRIES UP stays up a beat". The route test now taps the dish pit until the wash lands, then waits for the close.
+- **Local results at all three sizes:** `test_fryer` 88, `test_grill` 82, `test_dish_sink` 70, `test_day_scene` 332. Headless: `test_dish_sink` 45, `test_grill` 51, `test_fryer` 54, `test_day_scene` 151. `test_full_day` 123, and root ALL PASS.
+- **Hold is pause-aware (Blitzo, build 1341):** the 1 s hold counts down in `_physics_process` only while unpaused (`station_hold_left`), so pausing during it no longer eats the done card. The HUD refreshes as soon as the reward lands; only the close waits. Checks "pause during the hold keeps the station for after resume" and "resume shows FRIES UP again" failed on the old timer first. Rendered: `test_fryer` 90 at all three sizes; `test_grill` 82, `test_dish_sink` 70, `test_day_scene` 332 at 390×844.
+- **Background during the hold (Blitzo, build 1343):** `test_grill.gd` backgrounds the app (Android focus loss) during the ORDER UP hold. The hold freezes, the reward is already in the save, and the card is back after resume. Both checks failed on `2f8df4c`'s timer. `test_grill` now has 53 checks headless and 84 rendered at each size.
+- **Duff's calls applied (Dec 1, relayed via Vig's board 11:13 UTC, "Do it, knock em out"):**
+  - **Early taps:** a direct tap on the patty or basket before the gold band stays a miss. It gives early feedback (buzz, shake, the EARLY line), takes no action and queues nothing, so direct play keeps its timing skill. The big button is the accessible no-timing path: early presses are held and fire when allowed. New checks "an early tap on the patty/basket itself is never queued" in `test_grill.gd` and `test_fryer.gd` fail if a direct tap ever queues (seen failing with a queueing mutant).
+  - **Foreground without a tap:** the OS bringing the app back during the ORDER UP hold keeps the game paused and the hold frozen until Resume.
+  - **Browser ZIP (artifact only):** CI job `full-day-fryer-web` exports the same staged preview with `web_preview_preset.cfg` (stock non-threaded web template, Compatibility) and uploads `wrr-full-day-preview-web-<sha>`: the zip, `source-commit.txt`, `HOW-TO-PLAY.txt`, `SHA256SUMS`. No Pages, itch, release, production export or signing. Local check: the export boots in headless Chromium at 390×844 with touch and 0 console errors.
+  - **Grade:** proposal only, posted on #245 for Duff. Nothing changed.
+
+## Prep minigame: FIFO stock rotation (Dec 1)
+
+Same branch and PR as the fryer (#245, `ccr-c3daa19f-39sgdn`). This session can only push this branch, so the instant stations land here one increment at a time. Duff's order (relayed via Vig's board, Dec 1): prep, then salad, then the pass. Only the prep station is new. The other stations, the route, pay and saves are untouched.
+
+**What it is.** Confirming Cold prep opens a short station instead of finishing instantly: two shelves of three dated deli tubs. Line each shelf up oldest-first, with the oldest at the USE FIRST end on the left, the way a real walk-in works.
+- Each tub has a tape label (item) and a day dot: SAT green, SUN amber, MON red. The day and date are written on the dot, so colour is never the only cue.
+- **Drag** a tub onto another slot to swap them. **Tap** one tub (it pulses gold), then another, to swap them. Tap the same tub again to un-pick it. Touch targets are the fixed slots, and a grabbed tub follows the finger from its slot even while it's still gliding after a swap.
+- A green tick shows under each tub that's in its right place. When the whole shelf is right: a chime, "+1 ROTATED", 0.7 s with green outlines, then the next shelf slides in.
+- **Tap-only alternative:** the big button fixes the leftmost misplaced tub, one swap per tap. There's no timing and nothing can be missed (at most 2 taps a shelf). E/Space does the same. Large text and high contrast reach it.
+- No misses. Every swap is legal and the shelf just isn't done until it's in order. `swaps` is counted for the grade proposal only.
+- Procedural only: brushed-steel walk-in wall, wire shelf, translucent tubs with food flecks, tape labels. Sounds: a plastic-scrape slide, a tick when a tub lands in place, a two-note chime. No assets, nothing paid.
+- Pace: `capture_prep.gd` (shelf 1 by one drag and one tap-swap, shelf 2 by the button) prints `PREP_PACED_SECONDS` 7.4 landscape and 6.6 portrait.
+
+**Rules (same as the other stations).** The existing `prep` action is the only reward (+60 min, the `quiz` record), applied once on the last shelf via the unchanged `Day.choose("prep")`, then the 1 s pause-aware hold shows FIFO DONE. Interim progress is whole shelves (`prep_done`), capped at 1 of 2 and saved only in the `prep` phase, with the same clamp/tamper/reject rules. Step away keeps the shelf for the session. A cold restart keeps finished shelves and redoes the current one. Pause, background and rotation are handled as in the other stations.
+
+**Tests.**
+- `test_full_day.gd` +13 prep rule checks (136 total).
+- New `test_prep.gd`: real injected touches covering a drag back onto its own slot, drag-swap, a cancelled touch, tap-to-swap, the lined-up beat ignoring taps, shelf progress saved, joystick ignored, the button fix, Step away, reopen, pause, background, cold resume, rotation, a long frame, layout and touch sizes, once-only completion and the reward.
+- `test_day_scene.gd` plays prep by taps on the full route.
+- **Seen failing:** finishing on shelf 1 gave 18 FAIL. Dropping the cancelled-touch guard gave 2 FAIL, which also exposed and fixed the grab-while-gliding bug.
+
+**Local (Godot 4.7.2):**
+- Rendered: `test_prep` 67 at 360×800, 390×844 and 844×390. `test_day_scene` 337 at 390×844.
+- Headless: `test_prep` 42, `test_day_scene` 155, `test_fryer` 57, `test_grill` 55, `test_dish_sink` 45, `test_3d` 66, `test_motion` 11.
+- Stills and footage: `docs/renders/full-day-preview/prep/`.
+
+CI runs `test_prep.gd` headless and rendered at all three sizes, records prep footage both orientations and adds `bench_prep` to the fryer branch's bench. The isolated fryer test APK and the browser ZIP on this branch now include prep.
+
+## Salad minigame: cold orders from a ticket (Dec 1)
+
+Same branch and PR (#245). This is the second of Duff's three instant-station increments (prep → salad → pass). Only the salad station is new.
+
+**What it is.** Confirming Cold orders opens a short station instead of finishing instantly: two cold orders, each built from its thermal ticket in order (greens, then topping, then dressing).
+- HOUSE SALAD is romaine, tomato and ranch. CHEF SALAD is spring mix, cheddar and vinaigrette.
+- There are six labelled 1/6 pans on the rail, two per step.
+- The ticket highlights the next item in gold, ticks and strikes through each one added, and the title says which step is next.
+- **Tap the right bin, or drag from it into the bowl.**
+  - A wrong bin buzzes, shakes and says so ("Not on the ticket."), and adds nothing.
+  - A drag that misses the bowl adds nothing.
+  - A system-cancelled touch adds nothing.
+- Each item shows in the bowl as its own layer: leafy greens, then topping bits, then a dressing drizzle spiral. The last one lands with a small bounce.
+- When the bowl is complete: a chime, "+1 HOUSE SALAD UP", a 0.7 s green rim, then the next ticket.
+- **Tap-only alternative:** the big button adds the next item on the ticket ("Tap: add tomato"), so nothing can be missed and each bowl takes 3 taps. E/Space does the same. Large text and high contrast reach it.
+- Procedural only: steel counter, pans with food flecks, a ticket clipped to the rail, a thud-and-rustle plop, buzz and chime.
+- Pace: `capture_salad.gd` (bowl 1 with one wrong bin, a tap and a drag; bowl 2 by the button) prints `SALAD_PACED_SECONDS` 8.2 landscape and 7.9 portrait.
+
+**Rules (same as the other stations).**
+- The existing `salad` action is the only reward (+45 min, the `salad` record), applied once on the last bowl via the unchanged `Day.choose("salad")`. Then the pause-aware 1 s hold shows ORDERS UP.
+- Interim progress is whole bowls (`salad_done`), capped at 1 of 2 and saved only in the `salad` phase, with the same clamp, tamper and reject rules.
+- Step away keeps the bowl for the session. A cold restart keeps finished bowls and redoes the current one.
+- Pause, background, rotation and a long frame are handled as elsewhere.
+- `misses` is counted for the grade proposal only.
+
+**Tests.**
+- `test_full_day.gd`: +13 salad rule checks (149 total).
+- New `test_salad.gd` with real injected touches. It covers a wrong bin, the right bin, a drag that misses, a cancelled touch, a drag into the bowl, the bowl-up beat ignoring taps, bowl progress saved, joystick, the button, Step away, reopen, pause, background, cold resume, rotation, a long frame, layout and touch sizes, once-only completion and the reward.
+- `test_day_scene.gd` plays the salad by taps on the full route.
+- **Seen failing:** accepting any bin gave 7 FAIL. Finishing after bowl 1 gave 22. No cancelled-touch guard gave 1.
+
+**Local (Godot 4.7.2):**
+- Rendered: `test_salad` 64 at 360×800, 390×844 and 844×390. `test_day_scene` 342 at 390×844.
+- Headless: `test_salad` 42, `test_day_scene` 159, `test_prep` 42, `test_fryer` 57, `test_grill` 55, `test_dish_sink` 45.
+- Stills and footage are in `docs/renders/full-day-preview/salad/`.
+
+CI runs `test_salad.gd` headless and rendered at all three sizes, records salad footage and benches it. The `test` job timeout is now 70 min, since this branch renders five stations at three sizes plus footage.
+
+## Pass minigame: plate dinner tickets and ring the bell (Dec 1)
+
+Same branch and PR (#245). This is the last of the three instant-station increments. With it, **every kitchen station in the full day is interactive**: prep, dish pit, grill, fryer, salad and pass. Only the pass station is new here.
+
+**What it is.** Confirming the Pass opens a short station instead of finishing instantly: two dinner tickets.
+- For each ticket, plate the right sandwich, then the right garnish, from the heat-lamp shelf. Then ring the brass service bell to send it.
+- TABLE 4 is a club with a pickle. TABLE 7 is a melt with slaw.
+- The ticket highlights the next step in gold and ticks off each step as it's done. The bell glows when it's the next step.
+- **Tap the right item, or drag it onto the plate. Then tap the bell.**
+  - A wrong item buzzes and adds nothing ("Wrong plate. Table 4 will riot.").
+  - Ringing the bell before the plate is complete buzzes and sends nothing ("Plate's not done.").
+  - A drag that misses the plate adds nothing, and so does a system-cancelled touch. A drag can never ring the bell.
+- When the bell rings: a bright bell sound, "+1 TABLE 4 SENT", the plate nudges toward the dining room with a green rim, then the next ticket comes up.
+- **Tap-only alternative:** the big button does the next step ("Tap: plate pickle", "Tap: ring the bell"). Nothing can be missed, and each ticket takes 3 taps. E/Space does the same. Large text and high contrast reach it.
+- **Look and sound:** all procedural. Steel pass under amber heat lamps, a plated sandwich cut on the diagonal with the filling showing, garnish at the side, and a brass bell that swings when rung.
+- **Pace:** `capture_pass.gd` (ticket 1 with one wrong item, a tap, a drag and the bell; ticket 2 by the button) prints `PASS_PACED_SECONDS` 8.0 in landscape and 8.3 in portrait.
+
+**Rules (same as the other stations).**
+- The existing `pass` action is the only reward: +90 min and the `sandwich` + `garnish` records. It's applied once on the last ticket via the unchanged `Day.choose("pass")`, then SERVICE DONE holds for a pause-aware 1 s.
+- Interim progress is whole sent tickets (`pass_done`), capped at 1 of 2, saved only in the `pass` phase, with the same clamp, tamper and reject rules.
+- Close/pay is still the fixed Grade A fixture ($72, 8 station records). See the grade proposal on #245.
+
+**Tests.**
+- `test_full_day.gd`: +13 pass rule checks (162 total).
+- New `test_pass.gd`: wrong item, empty-plate bell, right item, missed drag, cancelled touch, drag onto the plate, bell send, the sent beat ignoring taps, ticket progress saved, joystick, button, Step away, reopen, pause, background, cold resume, rotation, long frame, layout and touch sizes (bell included), once-only, reward, and clock out next.
+- `test_day_scene.gd` plays the pass by taps on the full route, so the whole two-pass route test now plays **all six kitchen stations**.
+- Seen failing first: bell rings early → 7 FAIL; any item accepted → 8; done after ticket 1 → 24.
+
+**Local results (Godot 4.7.2):**
+
+| Run | Results |
+|---|---|
+| Rendered, 360×800, 390×844 and 844×390 | `test_pass` 66 at each size |
+| Rendered, 390×844 | `test_day_scene` 347 |
+| Headless | `test_pass` 44, `test_salad` 42, `test_prep` 42, `test_fryer` 57, `test_grill` 55, `test_dish_sink` 45, `test_day_scene` 163, `test_3d` 66, `test_motion` 11 |
+| Rules | `test_full_day` 162 |
+
+Stills and footage are in `docs/renders/full-day-preview/pass/`.
+
+**Still open for WRR-COMPLETION** (Vig's board, Dec 1):
+- Blitzo's actual play of the browser ZIP.
+- Two consecutive in-game days from a fresh save. `test_day_scene` plays one full day, saves and reloads at prep, close and eat, then replays it with uninterrupted vs resumed parity. It does not yet play day 2 straight after day 1.
+- Duff's phone check and the fresh-eyes review on the exact head.
+
+### Review batch after Blitzo's actual play and fresh-eyes PASS on `cdbe1b9` (Dec 1)
+All of these go in one commit, so there's one CI run and one re-review.
+- **Web save lost on a quick reload (Blitzo's item 1, real and confirmed).**
+  - In the browser build, `user://` lives in IndexedDB and Godot flushes it asynchronously. In headless Chromium, reloading 50 ms after a save brought back the earlier state (7:00 instead of 7:30). After 4 s the save was kept.
+  - Fix in `day.gd`: on web only, every save is also mirrored to `localStorage`, which writes synchronously, under `wrr_full_day:<path>`. `resume()` restores the mirror when it's newer than the file (by `saved_ms`). `reset()` clears it.
+  - Re-tested on a rebuilt web export: the 50 ms reload now keeps 7:30 AM. Phone builds are unaffected (`OS.has_feature("web")` guard).
+  - This predates the PR: every station's progress used the same path.
+- **Salad and pass: Step away during the 0.7 s UP/SENT beat kept nothing.** The finished bowl or ticket is now kept, like prep keeps a lined-up shelf (`keep` no longer requires an unfinished round). New checks "reopening keeps the finished bowl" and "reopening keeps the sent ticket". The salad check failed on `cdbe1b9`. The pass check could not run against `cdbe1b9` (the new test uses new helpers), but the fresh-eyes re-review restored the old keep condition as a mutation and got 20 FAIL in `test_pass`.
+- **Pass miss line:** "Wrong plate. Table 4 will riot." now names the ticket in hand (`wrong_lines()`), so Table 7 says Table 7.
+- **HOW-TO-PLAY.txt** in the web ZIP lists all six stations and the review shortcut.
+- **Review shortcut (Blitzo's item 4):** `index.html?station=pass` (also `prep`, `wash`, `grill`, `fryer`, `salad`, `close`) starts a fresh day at that station.
+  - It goes through the normal `Day.choose` path only, so the state is exactly what playing there gives.
+  - Tested in `test_pass.gd`: unknown ids are rejected, the jumped state equals a direct replay, and it resumes after a reload. In the browser, `?station=pass` lands at the pass at 4:15 PM with 0 page errors.
+  - It's web-only (it reads the page URL) and reachable only from the isolated preview's URL.
+- **Noted, not fixed here:** the web build probably doesn't auto-pause stations on a tab switch (`day_scene.gd` only listens for `NOTIFICATION_APPLICATION_PAUSED`). This predates the PR and needs its own small change.
+- **Local results:**
+  - Rendered `test_salad` 68 and `test_pass` 74 at all three sizes. `test_day_scene` passes every gameplay check at 390×844.
+  - Headless: salad 46, pass 52, prep 42, fryer 57, grill 55, dish pit 45, day scene 163, 3d 66, motion 11.
+  - `test_full_day` 162.
+
+### Reliability batch after Blitzo's play of build 1355 (Dec 1)
+In one commit. Performance grading (approved by Duff, 16:42 UTC via Vig) comes separately, with its own review.
+- **Opening tap shielded.** For 0.3 s after any station opens, a full-screen shield (`StationShield` in `day_scene.gd`, `STATION_SHIELD`) swallows touches, and E/Space are ignored. The tap that opened the station, or a lagged double tap, can never land on a bin, plate or tub. This matters because misses are about to count toward the grade.
+  - Checked in `test_pass.gd`: a tap during the shield is neither a miss nor an add, and the shield lifts on its own.
+  - The station tests wait out the shield after Confirm, as a real next tap would.
+  - Seen failing: a zero-length shield gave 39 FAIL.
+- **`?station=` is one-shot.** After jumping, the page URL drops the parameter (`history.replaceState`), so a reload resumes the day instead of starting another. Checked in Chromium.
+- **New shortcut stops:** `home` (the Service door after clock-out) and `evening`.
+- **Shortcut days are marked.** A shortcut day sets `Day.shortcut`, which is saved and survives a reload. The clock-out card then says "Review shortcut: earlier stations auto-completed."
+- **Clock-out card shows the rapport cost** ("-5 rapport (late night)"). It was always applied (`day.gd` close action) but never shown.
+- **The Service door is reachable by touch.** `test_pass.gd` walks there with the joystick from the pass after clock-out (about 7 s) and gets "Use Service door". Blitzo's trouble reaching it was input lag on that box.
+- **Reset, then an instant reload, on web:** `reset()` leaves a dated "cleared" marker in the localStorage mirror instead of removing it. A file older than that marker is dropped on resume, so the old day can't come back while the async IndexedDB delete is still pending. Checked in Chromium: Restart, then a reload 50 ms later, gave a fresh 7:00 AM.
+- **Tab switch pauses on web.** `NOTIFICATION_APPLICATION_FOCUS_OUT` pauses the preview when `pause_on_focus_loss` is set, which is on for web builds only, since phones already pause through the OS. Checked in `test_pass.gd`.
+- **The Table 7 miss line is now tested.** Two wrong items on ticket 2 must name Table 7 and never Table 4.
+- **Seen failing** (deliberate breaks):
+  - Removing the rapport text failed the card check.
+  - Removing the focus-out line failed the tab-pause check.
+  - A whitelist without `home` failed the jump, walk and evening checks.
+
+### Performance grading (Dec 1, approved by Duff 16:42 UTC via Vig; separate commit, separate review)
+The close card's grade now comes from how the six kitchen stations actually went. Pay stays the fixed $72 whatever the grade.
+- **Score per station.** Each station reports its result once, when it finishes (`Day.record_station_result`, called by the scene's `*_finished` just before the unchanged `Day.choose`). The score is `clamp(1.0 - minor_cost × slips - 0.15 × burns, 0.55, 1.0)`.
+
+| Station | What counts | Cost each |
+|---|---|---|
+| Dish pit | Plate *carried during the rack step* and let go short of the rack (new `misses` counter). Lifting after holding the plate under the tap, or a plain tap on the plate, is never a slip (fixed after the fresh-eyes BLOCK on `fdd9375`). | 0.05 |
+| Grill | Early flip/plate | 0.06 |
+| Grill | Burnt patty | 0.15, charged once as a burn |
+| Fryer | Early lift / plating while dripping | 0.06 |
+| Fryer | Burnt batch | 0.15, charged once as a burn |
+| Salad | Wrong bin | 0.06 |
+| Pass | Wrong item or early bell | 0.06 |
+| Prep | Nothing can go wrong (any swap is legal) | always 1.0 |
+
+  The big-button path can't miss, so it only loses points if food burns.
+- **Grade.** The grade is the plain average of the six station scores (per station, never per reward record, so the fryer's and pass's two records don't double their weight), run through the existing `Shift.grade_for` thresholds: S ≥ 0.92, A ≥ 0.8, B ≥ 0.65, C ≥ 0.5.
+  - A clean day is S. One burn plus a few slips is still A.
+  - A station with no result (shortcut day, older save) counts as the old 0.86 fixture, so such a day stays A.
+- **Pay** is `Shift.compute_pay(... "A" ...)`, so it's fixed at $72. Energy and rapport are unchanged.
+- **Close card:** "Grade S (100%) | 8 station records", then the roughest station ("Roughest: Fryer (1 burnt, 2 slips).") or "Clean shift.", then "+$72 pay (fixed) | -20 energy | -5 rapport (late night)".
+- **Saves.** Raw counts are saved (`results`) and scores are recomputed on load. Results for stations not yet finished in the replayed history, or with junk values or unknown ids, are ignored. After a reload at or past clock-out the grade is recomputed, because the history replay grades the close before the results load. The resume-parity route test caught that.
+- **No double penalties.** A result is accepted once per station and only in its own phase. A new day or a replay clears them.
+  - Known leniency: a cold restart mid-station starts that station's counters at 0, so slips made before the restart don't count. They can't count twice.
+- **Tests.**
+  - `test_full_day.gd`: +20 grading checks (182 total).
+  - `test_pass.gd`: the pass files its real misses, and the summary names it.
+  - `test_day_scene.gd`: a clean big-button day grades S from six stations with pay still $72.
+  - Seen failing:
+    - Letting pay follow the grade: 3 FAIL.
+    - Charging a burn as a slip too: 1 FAIL.
+    - No regrade after reload: 1 FAIL. The route parity test also failed without it.
+- **Local results.**
+  - Rendered: `test_pass` 88 at all three sizes; route 349 at 390×844 (close card screenshot `09-close`); dish pit 70.
+  - Headless: route 165, pass 66, dish pit 45.
+
+**Fix after the fresh-eyes BLOCK on `fdd9375`:**
+- **Dish pit false slips.** A correct rinse (hold under the tap, then lift) and a plain tap on the plate during RACK were each counted as a slip. The fix only counts a pickup that began in RACK and moved more than 26 px (`rack_drag_from`, `rack_drag_far`). New checks: "lifting after a held rinse is not a slip", "a plain tap on the plate is not a slip" and "a real carry that misses the rack is one slip". All three failed on `fdd9375`.
+- **Rejected resume.** A rejected resume now restores the live `station_results` and `shortcut`, like the interim counters. New check "a rejected save keeps the live results" failed on `fdd9375`.
+- **Local:** rendered `test_dish_sink` 73 at all three sizes and route 323 at 390×844 (gameplay checks). Headless route 165, `test_full_day` 183.
+
+**Station mistakes across Replay and reload (Vig's 19:01 flag, reproduced first):**
+- **Replay carried penalties.** A station's `misses`/`burns` were never reset, so after a dirty day, Replay's dish pit and grill started with the old slips, misses and burns and graded the new day down.
+- **Cold reload lost mistakes.** A cold reload mid-station came back with 0 mistakes, which graded the day too kindly.
+- **The fix:** mistakes for the open station now live in the day loop as `station_marks`. They are kept on every checkpoint, step-away and background, saved as `marks` only while that station's phase is open, and loaded back into the station on open. `choose()` clears them when the phase moves on, so a new day or a Replay starts clean. Reset clears them, a rejected resume keeps the live ones, and tampered values are ignored or clamped to 0–99.
+- **Checks:** `test_day_scene` "a replayed day opens the dish pit with no old slips", "a cold reload mid-station keeps the slips already made" and "a cold reload after backgrounding keeps grill misses and burns" all failed on `0812ec70`. `test_full_day` has 8 checks for the save rules; on `0812ec70` that test can't even load, because `record_station_marks` doesn't exist there.
+
+**Blitzo's play review on `b89e231` (8/10):**
+- **A dish-pit slip was counted but never shown** (the other stations already show a line on every counted mistake). Now a slip shows "Missed the rack: that's a slip. Drag it on." with a low clink. Checks:
+  - "a counted slip says so on screen": failed first; it can't run against the old code because `SLIP_LINE` doesn't exist there.
+  - "the slip line fits without clipping" and "the slip line fits in large text".
+  - Renders: `docs/renders/full-day-preview/grading/dish-slip-line*.png`.
+- **Prep can't lower the grade, on purpose.** The FIFO prep station is a swap puzzle: drag a tub onto another slot, or tap two tubs, to swap them. Every swap is allowed, so there is no wrong move to count; the only cost is time. Its score is always 1.0 (`MINOR_COST.prep` is 0). If prep ever gets real mistakes, give it a cost then.
+- **Shortcut money:** `?station=X` starts a fresh day and plays every step before X through `choose()`. So `?station=evening` arrives after clock-out with $80 and 38 energy, the same as a real day at that point.
+- **Checking a real grade in play without a full day:** use `?station=salad` or `?station=pass`, then make mistakes there. Stations skipped by the shortcut use the fixture score, so the close card names the station you played as "Roughest", with your counts.
+
+**7 AM wake showed the night skyline (lane B found it, Dec 1):**
+- **Cause:** `apartment_preview.gd` was written for the evening-only After Work preview. There, the only morning is the finished night, so it swapped to `morning_window` only when `state.finished` was true. The full day reuses it and starts at 7 AM, which isn't a finished night. This isn't a staged-vs-pinned difference: the staged copy matches the repo file.
+- **Fix:** `apartment_preview.gd` gets an overridable `daylight()` that returns `state.finished`, so the After Work preview behaves exactly as before. `day_scene.gd` overrides it to `finished or phase in ["ready","travel"]`: morning light from waking until the bus, night after the late shift, and morning again the next day.
+- **Checks in `test_day_scene`:**
+  - "the 7 AM wake shows the morning window, not the night skyline": failed on `d41e90e7`.
+  - "replay wakes to the morning window"
+  - "after the late shift the window is night again"
+  - "the next morning shows the morning window"
+- **Renders:** `docs/renders/full-day-preview/wake/` (before and after, 390×844).
+
+**Grade card evidence in the exported web build (real touches):**
+- **How:** `web_grade_check.js` drives Chromium at 390×844 with CDP touch events only; no direct calls. Taps are scaled from the 540-wide UI canvas. The full step list is in the script header.
+- **Results**, each from `?station=salad`:
+  - **Clean:** "Grade A (91%) / Clean shift."
+  - **3 wrong salad picks:** "Grade A (88%) / Roughest: Salad (3 slips)."
+  - **8 wrong salad + 8 wrong pass picks:** "Grade B (76%) / Roughest: Salad (8 slips)."
+  - Pay is $72 every time ($8 → $80).
+- **Shots:** `docs/renders/full-day-preview/grade-web/`.
+- **Why 3 slips is still an A:** with a shortcut, the 4 skipped stations score the 0.86 fixture, so going below A from `?station=salad` takes about 8 mistakes at both salad and pass. A full day from a fresh save has no fixtures.
+
+**Blitzo's combined-head play (b2fbd4b, 6.5/10) — the fix batch:**
+- **Getting out of the apartment (blocker).** After "get ready", the notice only said "Front door • Saved" and the door could be off-screen. Now:
+  - The notice always opens with what's next (`GOALS`, e.g. "Next: Head to work: walk to the front door"); "Saved" no longer replaces it.
+  - A gold arrow with the spot's name points at the next spot. It sits over the spot when it's on screen, or is pinned to the screen edge toward it when it isn't (`update_goal_guide`). It hides at the spot (its Use prompt takes over), in a station, a card or Settings.
+  - Checks "after ready the notice says what's next", "an arrow shows the way to the Front door", "the arrow points toward…" and "…stay on screen", plus the same for the dish sink. All failed on `b2fbd4b`.
+- **One tap on Use opens a station.** For prep, the dish pit, grill, fryer, salad and pass, Use opens the station directly (`ONE_TAP`). The confirm card stays only for actions with a cost or reward: get ready, travel, clock out, going home and bed. On desktop a single click already opened the card; the confusing part was the notice reading "• Saved".
+- **Mid-station reload.**
+  - A mistake is saved the moment it happens (`marks_changed()` → checkpoint), since a browser reload sends no background notice.
+  - The save records which station was open (`Day.open_station`, saved as `open`, phase-gated). A reload reopens that station at its saved round, and the hint says "Picked up where you left off: 3 slips so far."
+  - A half-built bowl or ticket restarts that round; finished rounds are kept.
+  - Checks: each station test's "cold resume reopens the … where it left off", and for the fryer, salad and pass, "a cold reload keeps the … slips (and burns)" plus "the reopened station says what was kept". These failed when the mistake save or the reopen was removed (mutation run).
+- **Text size and contrast are findable:** the top button is now "Settings" (it still pauses the shift), and the sheet reads "SHIFT ON HOLD • SETTINGS".
+- **QA minors:**
+  - "reset clears marks" now resets real marks first.
+  - New loop checks cover the open station: saved, phase-gated, junk ignored, cleared on finish.
+  - The APK artifact is now `wrr-full-day-preview-apk-<sha>` with `wrr-full-day-preview.apk`, and its INSTALL.txt says it's the whole-day preview. The package id is unchanged, so an earlier test install is replaced.
+- **A fresh-save full day in the web build, real touches only:** `web_full_day_check.js` plays a whole day from a fresh save in Chromium at 390×844, with no shortcuts: get ready, travel, all six stations, clock out, home, bed, the next morning.
+  - **Walks** replay `full_day_route.json`. `record_route.gd` records it in the staged preview using the route test's pathfinding with 20 cm of extra clearance, and it is excluded from the export.
+  - **Steering:** each walk stops as soon as the "Use <spot>" prompt shows (its gold border, read from screenshot pixels). If the replay drifted, it steers toward the game's own guide arrow, then falls back to a small square search.
+  - **Stations** open with one tap on Use, then the big button until done. Optional wrong picks at salad and pass show grading on a full day.
+
+**Blitzo's play on combined 2f32163 (6/10): the flow batch.**
+- **Walking on a slow device.** Godot runs at most 8 physics steps per drawn frame, so below ~7.5 fps both walking and the clock slowed down: about 60% speed at 3 fps for the stick and the keyboard alike. `day_scene._ready` raises `Engine.max_physics_steps_per_frame` to 30, which keeps real-time speed down to 2 fps. Check: "at 3 fps the stick/keyboard still walks at full speed", measured in wall time, headless (1.04 of 2.61 m before, 2.56 after).
+- **Tap-to-walk.** Tapping the gold arrow or its name (`goal_tap`) walks you there: `walk_to` finds a path on a 20 cm grid with a cell of clearance, and `follow_walk` drives the stick along it. Any thumb on the stick, a key, a card or arriving stops it. Check: "tapping the Front door / Dish sink arrow walks there".
+- **Every station reopens after a reload.** Opening a station now saves straight away, so a reload before any progress reopens it. Before, only progress or a mistake saved it, which is why the grill came back closed and prep didn't. Check: "a cold reload right after opening <station> reopens it" for all six.
+- **No stale message line.** The last action's quip shows for 6 s, then the line says "Tap the gold arrow to walk there." A reload starts with that line. Check: "after a reload the message line says how to get there".
+- **The first tap acts.** The station opens on the release of the Use tap, so the opening-tap shield only has to cover that same gesture. It is now 0.12 s of real time; before, it counted 0.3 s of physics time, which a slow device stretched over the player's first real tap.
+- **Every counted mistake is visible.** A slips chip next to Settings shows "No slips yet", then "1 slip" or "1 burnt, 2 slips", and flashes on each new one at every graded station. It reads the station's own counter, so it covers every `misses += 1`. The pass and salad already said a line per wrong pick, but repeated lines were easy to miss. Checks in test_pass (wrong burger, a real tap) and test_salad.
+- **Nits:** `record_route.gd` is excluded from the web preset too. The fryer-test APK's launcher label is "WRR Full Day Preview" (CI checks the badging); its package id is unchanged.
+
+**Blitzo's play on ab6f6fa (7/10, his first full fresh-save day):**
+- **Card and line agree on the grade.** The clock-out line was hard-coded "Clock out. Grade A…" from before grading existed, while the card showed S (96%). It's now `Day.close_line()`, built from `grade_summary()`, and resume rewrites it after the results load. Checks: the line names the card's grade (clean, 2-2 tie, rough B), and still does after a reload.
+- **Per-station breakdown on the close card** (`Day.breakdown()`): e.g. "Salad 2 slips, Pass 2 slips, others clean." or "Fryer 3 burnt, 6 slips, …". A tie no longer reads as if one station was clean. Stations a review shortcut skipped aren't listed. The grade curve is unchanged (Duff's call): 4 slips is still S at 96%.
+- **A reload mid-round says what was lost.** The reopened station says e.g. "Picked up where you left off (3 slips so far). The patty on the grill was lost; start this one again." (`LOST_ON_RELOAD`). Finished rounds and slips are kept; the cook step itself isn't saved (lead's call for this round).
+- **Stale lines.**
+  - After the pass, the notice says "Next: Clock out at the Pass" with the Use prompt.
+  - The slips chip hides as soon as a station closes.
+  - A finished round's quip ("Table 4 out…", "One shelf rotated…") shows for 2.5 s, then the next round's own hint returns (`QUIP_SECONDS` in prep, dish pit, fryer, salad and pass; the grill stays byte-identical to dfcc670 by gate, and its quip already ends with the next step's hint).
+- **The web full-day check now also taps Replay day on the next-morning card.**
+
+**Grade curve tightened (Duff's Dec 2 approval, via the studio board):**
+- **Targets:** a clean day = S, 4 minor slips = A, 16 deliberate wrong picks = B or lower, and burns weigh more.
+- **What changed** (`day.gd`):
+
+| Constant | Before | Now |
+|---|---|---|
+| `MINOR_COST`, per slip | 0.06 (dish pit 0.05) | **0.13** (dish pit 0.10; prep still 0) |
+| `BURN_COST` | 0.15 | **0.30** |
+| `STATION_FLOOR` | 0.55 | **0.30** |
+
+- **What stayed the same:** `Shift.grade_for`'s thresholds, which are shared with the main game (S ≥ .92, A ≥ .80, B ≥ .65, C ≥ .50); pay, fixed at $72; and the save format.
+- **0.13, not 0.12:** at 0.12, 4 slips lands exactly on .92 and rounding decides between S and A.
+
+| Example day (all six stations played) | Score | Grade |
+|---|---|---|
+| Clean | 100.0% | S |
+| 1 slip | 97.8% | S |
+| 4 slips (2 salad + 2 pass) | 91.3% | **A** |
+| 4 slips at one station | 91.3% | A |
+| 8 slips (4 + 4) | 82.7% | A |
+| 16 wrong picks (8 salad + 8 pass) | 76.7% | **B** |
+| 1 burn | 95.0% | S |
+| 2 burns (grill + fryer) | 90.0% | A |
+| Mixed: 2 burns, 3 salad slips, 2 dish-pit slips | 80.2% | A |
+
+- **Checks:** `test_full_day` asserts each row through the real result path, plus "a burn costs more than a slip" and pay of $72 in every case. A shortcut day still scores skipped stations at the 0.86 fixture.
+
+**The rest of this batch:**
+- **Evening:** the line says "Next: Sleep at the bed when you're done", a gold arrow points to the Bed, and tap-to-walk takes you there. At the bed the line says "You're here: tap Use Bed". Checked in `test_day_scene`.
+- **Close card:**
+  - "6 stations graded" replaces "8 station records".
+  - "-5 rapport (long shift)" replaces "(late night)" (the lead approved; it's 5:45 PM).
+- **Slips chip:** in portrait it sits inside the opaque top bar, so it no longer covers the kitchen's "ORDER UP" sign. Checked in `test_pass`.
+- **Feedback lines:** a station saying something new (`say()`, the dish-pit slip line) cancels the round-quip timer, so a slip or early-lift line is no longer replaced early. This was the fresh-eyes note.
+- **Settings:** Text and Contrast each change only their own setting. Checked in `test_day_scene`.
+
+**Grade on total mistakes, wherever they land.** This supersedes the table above; the lead picked option (b) from the fresh-eyes flag on 66d5b42.
+- **The flaw:** averaging six station scores, each floored at 0.30, meant one station could cost the day at most 11.7%. Piling every mistake on one station never dropped the day below A (4 dish-pit slips = S; 16 picks at the salad = A).
+- **Now:** `day = 1 - total mistake cost / DAY_SCALE (5)`, clamped to 0–1, with no day floor.
+  - Costs: a slip is 0.13 (dish pit 0.11, prep 0); a burn is 0.30, charged once as a burn.
+  - A station a review shortcut skipped adds the cost that makes a fully skipped day 0.86, as before.
+  - `Shift.grade_for` thresholds are unchanged, and pay stays $72.
+  - The close card still names the roughest station; `station_score`'s 0.30 floor is used only for that.
+
+| Example day | Score | Grade |
+|---|---|---|
+| Clean | 100% | S |
+| 1 slip | 97.4% | S |
+| 4 slips spread (2 salad + 2 pass) | 89.6% | **A** |
+| 4 slips at one station (salad or grill) | 89.6% | **A** |
+| 4 dish-pit slips | 91.2% | **A** |
+| 8 slips (4 + 4) | 79.2% | B |
+| 16 wrong picks spread (8 + 8) | 58.4% | **C** |
+| 16 wrong picks at one station (salad or pass) | 58.4% | **C** |
+| 1 burn | 94.0% | S |
+| 2 burns (grill + fryer) | 88.0% | A |
+| 5 burns at the fryer | 70.0% | **B** |
+| Mixed: 2 burns, 3 salad slips, 2 dish-pit slips | 75.8% | B |
+
+- **Checks:** `test_full_day` asserts every row through the real result path, with pay $72 in each. It also checks that 4 mistakes at one station cost the same as 4 spread, and that a burn costs more than a slip.

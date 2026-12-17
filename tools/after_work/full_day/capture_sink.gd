@@ -50,7 +50,7 @@ func run() -> void:
 		if d.length() < .12: break
 		var g := InputEventScreenDrag.new(); g.index = 1; g.position = root.get_final_transform()*(origin+d.normalized()*58); Input.parse_input_event(g); Input.flush_buffered_events(); await frames(1)
 	e.pressed = false; Input.parse_input_event(e); Input.flush_buffered_events(); await frames(15)
-	await tap(s.prompt); await frames(25); await tap(s.confirm)
+	await tap(s.prompt); await frames(25) # one tap on Use opens the station
 	var opened := ticks
 	await frames(20) # read the header
 	await plate_by_drag()

@@ -59,8 +59,8 @@ func open_at_sink() -> void:
 	s.player.position = s.DAY_SPOTS.wash[1]; await physics_frame; await physics_frame
 	s.nearest = s.nearest_spot(); s.refresh(); await frames(2)
 	check("sink prompt visible",s.prompt.visible and s.prompt.text == "Use Dish sink")
-	await tap(s.prompt); check("wash card opens",s.pending == "wash" and s.card.visible)
-	await tap(s.confirm); await frames(3)
+	await tap(s.prompt); check("one tap on Use opens the dish pit",s.sink_open and s.pending.is_empty() and not s.card.visible); await frames(3)
+	while s.station_shield > 0.0: await physics_frame
 func new_scene() -> void:
 	var p: PackedScene = load("res://day_scene.tscn"); s = p.instantiate(); s.storage_path = "user://full_day_preview_test.json"; s.clock_seconds_per_minute = 99999; root.add_child(s)
 	for i in 60:
@@ -166,10 +166,8 @@ func run() -> void:
 	check("foreground stays paused",s.paused_preview and s.loop.state == before)
 	var pos: Vector3 = s.player.position
 	s.queue_free(); await frames(2); await new_scene()
-	check("cold resume: wash still pending, one plate racked",s.loop.state == before and s.loop.wash_racked == 1 and not s.sink_open and s.player.position.distance_to(pos) < .12)
-	s.player.position = s.DAY_SPOTS.wash[1]; await physics_frame; s.nearest = s.nearest_spot(); s.open_prompt(); await frames(2)
-	check("resume card says keep washing",s.confirm.text == "Keep washing" and s.card_body.text.contains("1 racked")); s.close_prompt(); await frames(2)
-	await open_at_sink()
+	check("cold resume reopens the dish pit where it left off: wash still pending, one plate racked",s.loop.state == before and s.loop.wash_racked == 1 and s.sink_open and s.player.position.distance_to(pos) < .12)
+	while s.station_shield > 0.0: await physics_frame # the reopened station shields its opening tap too
 	check("resume card offers to keep washing",s.sink_open and s.sink.racked == 1 and s.sink.clean_fraction() < .001 and s.sink.step == s.sink.Step.SCRUB)
 	k = s.sink
 	# Plate 2: tap alternative only.
@@ -185,7 +183,41 @@ func run() -> void:
 		await layout_checks("rotated"); await snap("sink-06-rotated")
 		root.size = old; DisplayServer.window_set_size(old); await frames(8)
 	var clock_before: int = s.loop.state.day_clock
-	await scrub_by_drag(); await rinse_and_rack_by_drag(); await frames(2)
+	# Slips already made this shift (plate 1 was dropped short of the rack) survive the cold resume.
+	var base: int = k.misses
+	check("slips made before the cold resume are kept",base == 1)
+	await scrub_by_drag()
+	# Hold the plate under the running tap until it's rinsed, then lift: a correct rinse is never a slip.
+	var held_at: Vector2 = k.plate_pos; var under := Vector2(k.stream_x,k.plate_pos.y)
+	touch(held_at,true); await process_frame
+	for i in 8: await drag_to(held_at.lerp(under,float(i+1)/8))
+	var rinse_until := Time.get_ticks_msec() + 6000
+	while k.step == k.Step.RINSE and Time.get_ticks_msec() < rinse_until: await drag_to(under)
+	touch(under,false); await frames(2)
+	check("plate 3 rinsed and ready to rack",k.step == k.Step.RACK and k.racked == 2)
+	check("lifting after a held rinse is not a slip",k.misses == base)
+	var tp: Vector2 = k.plate_pos; touch(tp,true); await frames(2); touch(tp,false); await frames(2)
+	check("a plain tap on the plate is not a slip",k.misses == base)
+	await carry(k.plate_pos + Vector2(0,-k.radius*.6))
+	check("a real carry that misses the rack is one slip",k.misses == base + 1 and k.step == k.Step.RACK and k.racked == 2)
+	check("a counted slip says so on screen",k.hint.text == k.SLIP_LINE)
+	await frames(2); check("the slip line fits without clipping",k.hint.get_visible_line_count() >= k.hint.get_line_count())
+	if out != "": await snap("sink-07-slip-line")
+	k.set_accessibility(true,false); k.hint.text = k.SLIP_LINE; await frames(3) # the toggle redraws the step hint; measure the slip line itself
+	check("the slip line fits in large text",k.hint.get_visible_line_count() >= k.hint.get_line_count())
+	if out != "": await snap("sink-08-slip-line-large")
+	k.set_accessibility(false,false); await frames(2)
+	# A system-cancelled touch (gesture nav, incoming call) over the rack is not a drop.
+	var cp: Vector2 = k.plate_pos
+	touch(cp,true); await process_frame
+	for i in 6: await drag_to(cp.lerp(k.rack.get_center(),float(i+1)/6))
+	check("plate picked up before the cancel",k.holding and k.pointer == 2)
+	var ce := InputEventScreenTouch.new(); ce.index = 2; ce.pressed = false; ce.canceled = true; ce.position = to_screen(k.rack.get_center()); Input.parse_input_event(ce); Input.flush_buffered_events(); await frames(2)
+	check("cancelled touch over the rack doesn't rack the plate",k.racked == 2 and k.step == k.Step.RACK and k.pointer == -99 and not k.holding and s.sink_open and s.loop.history.count("wash") == 0)
+	await carry(k.rack.get_center()); await frames(2)
+	check("reward lands at once and RACK FULL stays up a beat",s.loop.history.count("wash") == 1 and s.loop.state.phase == "grill" and s.sink_open and k.visible and k.title.text == "RACK FULL")
+	var hold_until := Time.get_ticks_msec() + 5000
+	while s.sink_open and Time.get_ticks_msec() < hold_until: await process_frame
 	check("finishing completes wash exactly once",not s.sink_open and s.loop.state.phase == "grill" and s.loop.history.count("wash") == 1)
 	check("wash reward unchanged",s.loop.state.day_clock == clock_before + 45 and s.loop.state.stations.size() == 2 and s.loop.state.cash == before.cash and s.loop.state.energy == before.energy and s.loop.state.relationship == before.relationship)
 	var after: Dictionary = s.loop.state.duplicate(true)
