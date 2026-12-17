@@ -6,6 +6,7 @@ signal progressed(racked: int)
 signal finished
 signal cancelled
 const UI = preload("res://scripts/ui_style.gd")
+const P = preload("res://station_palette.gd")
 const PLATES := 3
 const GRID := 9
 const SCRUB_DONE := .9 # fraction of the plate's grime removed before it can be rinsed
@@ -20,7 +21,8 @@ const HINTS := ["Drag back and forth across the grime", "Drag the plate under th
 const TAP_TEXT := ["Tap: scrub", "Tap: rinse", "Tap: rack"]
 const QUIPS := ["One down. The sponge remains undefeated.", "Two. Somewhere a server is stacking more.", "Rack's full. Hands smell like lemon and regret."]
 # Plate grime looks: ketchup smear, grease ring, baked-on cheese (two stubborn cells).
-const GRIME_COLORS := [Color("#7a3a22"), Color("#5c4a2a"), Color("#8a6a2a")]
+const GRIME_COLORS := [P.KETCHUP, P.GREASE, P.CHEESE]
+const RACK_TAGS := ["CLEAN-ISH", "HEALTH CODE ADJACENT", "GOOD ENOUGH FOR THE LINE"]
 var racked := 0
 var step := Step.SCRUB
 var grime := PackedFloat32Array()
@@ -60,6 +62,12 @@ var scrub_sound: AudioStreamPlayer
 var clink: AudioStreamPlayer
 var scrub_cooldown := 0.0
 var water_level := 0.0
+# Visual-only state (never read by gameplay): sponge under the finger, food flakes, rack drop.
+var vfx := RandomNumberGenerator.new()
+var sponge_at := Vector2.INF
+var sponge_t := 0.0
+var flakes: Array = [] # [pos, velocity, life, colour]
+var rack_anim := 0.0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -242,6 +250,8 @@ func tap() -> void:
 				if grime[k] > 0.0:
 					grime[k] = maxf(0.0, grime[k] - grime_start[k] * TAP_SCRUB)
 					if k % 3 == racked % 3: add_suds(cell_pos(k))
+					if k % 5 == 0: flake(cell_pos(k))
+			sponge_at = plate_pos + Vector2(vfx.randf_range(-.4, .4), vfx.randf_range(-.3, .3)) * radius; sponge_t = .45
 			play_scrub(); check_scrub()
 		Step.RINSE:
 			plate_goal = Vector2(stream_x, plate_pos.y); rinse += TAP_RINSE; spray(); check_rinse()
@@ -267,7 +277,7 @@ func _gui_input(e: InputEvent) -> void:
 
 func press(id: int, p: Vector2) -> void:
 	if step == Step.SCRUB and on_plate(p):
-		pointer = id; last_point = p; scrub_sample(p)
+		pointer = id; last_point = p; sponge_at = p; scrub_sample(p)
 	elif step in [Step.RINSE, Step.RACK] and on_plate(p):
 		pointer = id; holding = true; grab = plate_pos - p
 	queue_redraw()
@@ -279,7 +289,7 @@ func move_to(p: Vector2) -> void:
 		var n := int(d / STROKE_STEP)
 		# Distance-based, so duplicated or emulated events at one point add nothing.
 		for i in n: scrub_sample(last_point.lerp(p, float(i + 1) / maxf(1, n)))
-		if n > 0: last_point = p; play_scrub(); check_scrub()
+		if n > 0: last_point = p; sponge_at = p; play_scrub(); check_scrub()
 	elif holding:
 		plate_pos = (p + grab).clamp(area.position, area.end); plate_goal = plate_pos
 	queue_redraw()
@@ -297,6 +307,8 @@ func scrub_sample(p: Vector2) -> void:
 		var d := cell_pos(k).distance_to(p)
 		if d < brush:
 			grime[k] = maxf(0.0, grime[k] - STROKE_BITE * (1.0 - d / brush * .6))
+			if vfx.randf() < .05: flake(cell_pos(k))
+	sponge_t = .3
 	if rng.randf() < .35: add_suds(p + Vector2(rng.randf_range(-brush, brush), rng.randf_range(-brush, brush)) * .6)
 
 func add_suds(at: Vector2) -> void:
@@ -313,7 +325,7 @@ func check_rinse() -> void:
 
 func rack_plate() -> void:
 	if step != Step.RACK or completed: return
-	racked += 1; clink.pitch_scale = 1.0 + racked * .06; clink.play()
+	racked += 1; rack_anim = 1.0; clink.pitch_scale = 1.0 + racked * .06; clink.play()
 	hint.text = QUIPS[racked - 1]
 	if racked >= PLATES:
 		completed = true; step = Step.DONE; update_text(); water.stop(); queue_redraw()
@@ -325,6 +337,11 @@ func rack_plate() -> void:
 func play_scrub() -> void:
 	if scrub_cooldown > 0.0: return
 	scrub_cooldown = .09; scrub_sound.pitch_scale = rng.randf_range(.85, 1.25); scrub_sound.play()
+
+func flake(at: Vector2) -> void:
+	if flakes.size() < 40:
+		var tint: Color = GRIME_COLORS[racked % GRIME_COLORS.size()]
+		flakes.append([at, Vector2(vfx.randf_range(-120, 120), vfx.randf_range(-170, -40)), 1.0, tint.darkened(vfx.randf_range(0, .3))])
 
 func spray() -> void:
 	for i in 3: drops.append([Vector2(stream_x + rng.randf_range(-radius * .2, radius * .2), plate_pos.y), Vector2(rng.randf_range(-90, 90), rng.randf_range(-160, -40)), 1.0])
@@ -341,102 +358,266 @@ func _process(delta: float) -> void:
 			check_rinse()
 		water_level = lerpf(water_level, 1.0 if rinsing else .25, minf(1.0, delta * 6.0))
 		water.volume_db = linear_to_db(maxf(.001, water_level)) - 15.0
-		for s in suds: s[2] -= delta * (1.6 if rinsing else 0.0)
+		for s in suds:
+			s[2] -= delta * (1.6 if rinsing else 0.0)
+			if rinsing: s[0].y += 70.0 * delta # suds slide off under the tap
 		suds = suds.filter(func(s): return s[2] > 0.0)
 	for d in drops:
 		d[1].y += 520.0 * delta; d[0] += d[1] * delta; d[2] -= delta * 2.2
 	drops = drops.filter(func(d): return d[2] > 0.0)
+	for f in flakes:
+		f[1].y += 600.0 * delta; f[0] += f[1] * delta; f[2] -= delta * 2.0
+	flakes = flakes.filter(func(f): return f[2] > 0.0)
+	sponge_t = maxf(0.0, sponge_t - delta); rack_anim = maxf(0.0, rack_anim - delta * 1.4)
 	queue_redraw()
 
-## Many small circles become one triangle-array draw per layer (phone draw-call budget).
+## Batched geometry: many small shapes become one triangle-array draw per layer (phone draw budget).
 var _pts := PackedVector2Array()
 var _cols := PackedColorArray()
 var _idx := PackedInt32Array()
-func bcircle(c: Vector2, r: float, col: Color) -> void:
-	var base := _pts.size(); _pts.append(c); _cols.append(col)
-	for i in 10:
-		var a := TAU * i / 10.0; _pts.append(c + Vector2(cos(a), sin(a)) * r); _cols.append(col)
-	for i in 10: _idx.append_array([base, base + 1 + i, base + 1 + (i + 1) % 10])
+func bdisc(c: Vector2, r: float, inner: Color, outer: Color, seg := 10, squash := Vector2.ONE) -> void:
+	var base := _pts.size(); _pts.append(c); _cols.append(inner)
+	for i in seg:
+		var a := TAU * i / seg; _pts.append(c + Vector2(cos(a) * squash.x, sin(a) * squash.y) * r); _cols.append(outer)
+	for i in seg: _idx.append_array([base, base + 1 + i, base + 1 + (i + 1) % seg])
+func bcircle(c: Vector2, r: float, col: Color) -> void: bdisc(c, r, col, col)
+## Ring or arc band; `taper` fades the ends (crescent highlights).
+func bring(c: Vector2, r0: float, r1: float, c0: Color, c1: Color, a0 := 0.0, a1 := TAU, seg := 24, taper := false) -> void:
+	var base := _pts.size()
+	for i in seg + 1:
+		var t := float(i) / seg; var a := lerpf(a0, a1, t); var d := Vector2(cos(a), sin(a))
+		var f := sin(PI * t) if taper else 1.0
+		_pts.append(c + d * r0); _cols.append(Color(c0, c0.a * f)); _pts.append(c + d * r1); _cols.append(Color(c1, c1.a * f))
+	for i in seg:
+		var k := base + i * 2; _idx.append_array([k, k + 1, k + 3, k, k + 3, k + 2])
+## Rect with a vertical (or horizontal) gradient.
+func bquad(r: Rect2, c0: Color, c1: Color, vertical := true) -> void:
+	var base := _pts.size()
+	_pts.append_array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	_cols.append_array([c0, c1 if not vertical else c0, c1, c0 if vertical else c1])
+	_idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 func flush() -> void:
 	if not _idx.is_empty(): RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _idx, _pts, _cols)
 	_pts.clear(); _cols.clear(); _idx.clear()
+
 func _draw() -> void:
-	var panel := Color.BLACK if contrast else Color("#1b1715", .96)
-	draw_rect(Rect2(Vector2.ZERO, size), panel)
-	draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE if contrast else Color("#b08a4f"), false, 2.0)
-	# Step progress bar under the header.
+	var hc := contrast
+	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK if hc else Color(P.PANEL, .96))
+	draw_rect(Rect2(Vector2.ZERO, size), P.hc(P.BORDER, hc), false, 2.0)
 	var bar := Rect2(16, area.position.y - 12, size.x - 32, 8)
-	draw_rect(bar, Color("#3a302a")); draw_rect(Rect2(bar.position, Vector2(bar.size.x * step_progress(), bar.size.y)), Color("#e1b66b") if not contrast else Color.WHITE)
-	# Worn steel basin: rim, scuffed bowl, drain, grey dishwater with foam, a tired sponge.
-	draw_rect(basin, Color("#6d7270")); draw_rect(basin.grow(-5), Color("#2b3033")); draw_rect(basin.grow(-9), Color("#3b4144"))
-	for i in 7: draw_line(basin.position + Vector2(basin.size.x * (.08 + i * .13), basin.size.y * (.18 + .05 * (i % 3))), basin.position + Vector2(basin.size.x * (.15 + i * .13), basin.size.y * (.22 + .05 * (i % 3))), Color("#596063"), 1.0)
-	var water_top := basin.end.y - basin.size.y * .24
-	draw_rect(Rect2(Vector2(basin.position.x + 9, water_top), Vector2(basin.size.x - 18, basin.end.y - 9 - water_top)), Color("#56625d", .85))
-	for i in int(basin.size.x / 14.0):
-		bcircle(Vector2(basin.position.x + 14 + i * 14, water_top + sin(i * 1.3 + time * 1.5) * 1.5), 4.0 + (i * 7 % 5), Color("#c9c9bd", .35))
-	draw_circle(Vector2(basin.get_center().x, basin.end.y - basin.size.y * .1), 9, Color("#1f2224")); draw_arc(Vector2(basin.get_center().x, basin.end.y - basin.size.y * .1), 9, 0, TAU, 16, Color("#8a8f8c"), 2.0)
-	var sponge := Rect2(basin.position + Vector2(14, 14), Vector2(radius * .55, radius * .32))
-	draw_rect(sponge, Color("#b3a33a")); draw_rect(Rect2(sponge.position, Vector2(sponge.size.x, sponge.size.y * .38)), Color("#3f5a2e"))
-	for i in 4: bcircle(sponge.position + Vector2(sponge.size.x * (.2 + i * .2), sponge.size.y * .7), 1.6, Color("#5a4f22"))
+	bquad(bar, Color("#2a231f"), Color("#3a302a"))
+	bquad(Rect2(bar.position, Vector2(bar.size.x * step_progress(), bar.size.y)), P.hc(P.GOLD, hc, "accent"), P.hc(P.AMBER, hc, "accent"))
 	flush()
-	# Faucet from the back-right wall: pipe, handle, spout.
-	var spout := Vector2(stream_x, basin.position.y + 10)
-	draw_line(Vector2(basin.end.x - 6, spout.y + 2), spout + Vector2(0, 2), Color("#9a9e9b"), 9.0)
-	draw_rect(Rect2(spout + Vector2(-9, -2), Vector2(18, 20)), Color("#b9bcb8")); draw_rect(Rect2(spout + Vector2(-9, 14), Vector2(18, 4)), Color("#6d7270"))
-	draw_rect(Rect2(Vector2(basin.end.x - 26, spout.y - 8), Vector2(10, 22)), Color("#8e4834"))
-	var stream_bottom := water_top
-	var flow := .35 + .65 * water_level
-	for i in 4:
-		var x := stream_x - 7 + i * 4.5 + sin(time * 9.0 + i) * 1.5
-		draw_line(Vector2(x, spout.y + 18), Vector2(x, stream_bottom), Color("#a9cfdc", .25 + .3 * flow), 2.0 + flow)
-	draw_circle(Vector2(stream_x, stream_bottom), 6.0 + 5.0 * flow, Color("#d8e6e8", .35 * flow))
-	# Wire drying rack: frame, rails, tines; racked plates stand edge-on, the next slot glows.
-	draw_rect(rack, Color("#221f1c")); draw_rect(rack, Color("#8a8f8c"), false, 3.0)
-	draw_string(UI.display, rack.position + Vector2(10, 24), "DRYING RACK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#b4a69c") if not contrast else Color.WHITE)
-	var horizontal := rack.size.x > rack.size.y
-	for i in PLATES:
-		var slot := rack.position + (Vector2(rack.size.x * (i + .5) / PLATES, rack.size.y * .6) if horizontal else Vector2(rack.size.x * .5, rack.size.y * (.18 + (i + .5) * .82 / PLATES)))
-		var plate_box := Rect2(slot - Vector2(radius * .16, radius * .7), Vector2(radius * .32, radius * 1.4)) if horizontal else Rect2(slot - Vector2(radius * .9, radius * .14), Vector2(radius * 1.8, radius * .28))
-		if i < racked:
-			draw_rect(plate_box, Color("#e9dfc6")); draw_rect(plate_box, Color("#c2b597"), false, 2.0)
-		elif i == racked and step == Step.RACK:
-			draw_rect(plate_box, Color("#e1b66b", .25 + .25 * sin(time * 6.0)))
-		var tine := Color("#8a8f8c")
-		if horizontal:
-			for t in [-1, 1]: draw_line(slot + Vector2(t * radius * .26, -radius * .55), slot + Vector2(t * radius * .26, radius * .75), tine, 2.0)
-		else:
-			for t in [-1, 1]: draw_line(slot + Vector2(-radius, t * radius * .22), slot + Vector2(radius, t * radius * .22), tine, 2.0)
-	if horizontal: draw_line(Vector2(rack.position.x + 8, rack.end.y - 14), Vector2(rack.end.x - 8, rack.end.y - 14), Color("#6f7472"), 3.0)
-	else: draw_line(Vector2(rack.position.x + rack.size.x * .5 - radius * 1.1, rack.position.y + 34), Vector2(rack.position.x + rack.size.x * .5 - radius * 1.1, rack.end.y - 8), Color("#6f7472"), 3.0)
-	if step == Step.RACK: draw_rect(rack.grow(4), Color("#e1b66b", .5 + .4 * sin(time * 6.0)), false, 3.0)
-	if step == Step.RINSE: draw_line(Vector2(stream_x, basin.position.y + 30), Vector2(stream_x, stream_bottom), Color("#e1b66b", .18 + .14 * sin(time * 6.0)), radius * 1.1)
+	draw_basin(hc)
+	draw_faucet(hc)
+	draw_rack(hc)
+	if step == Step.RINSE: draw_line(Vector2(stream_x, basin.position.y + 30), Vector2(stream_x, basin.end.y - basin.size.y * .24), Color(P.GOLD, .14 + .12 * sin(time * 6.0)), radius * 1.1)
+	if not (sponge_t > 0.0 and step == Step.SCRUB): draw_sponge(basin.position + Vector2(14 + radius * .3, 12 + radius * .2), -.12, 1.0, hc)
 	if completed: return
-	# The plate: rim, glaze, grime, suds, sparkle.
-	draw_circle(plate_pos + Vector2(4, 6), radius, Color(0, 0, 0, .35))
-	draw_circle(plate_pos, radius, Color("#d8ccb0")); draw_circle(plate_pos, radius * .74, Color("#e9dfc6"))
-	draw_arc(plate_pos, radius * .74, 0, TAU, 40, Color("#c2b597"), 2.0)
-	var tint: Color = GRIME_COLORS[racked % GRIME_COLORS.size()]
-	var cell := radius * 1.7 / GRID
-	for k in grime.size():
-		if grime[k] > 0.0:
-			# Two offset blobs per cell read as smeared food rather than dots.
-			var a := minf(.9, grime[k] * .8)
-			bcircle(cell_pos(k) + Vector2(sin(k * 1.7), cos(k * 2.3)) * cell * .18, cell * (.5 + .25 * minf(1.0, grime[k])), Color(tint, a))
-			bcircle(cell_pos(k) + Vector2(cos(k * 3.1), sin(k * .7)) * cell * .3, cell * .32, Color(tint.darkened(.35), a * .8))
-	for s in suds: bcircle(plate_pos + s[0], s[1], Color(1, 1, 1, .55 * minf(1.0, s[2])))
-	flush()
-	if sparkle > 0.0:
-		for i in 4:
-			var a := TAU * i / 4.0 + time
-			var q := plate_pos + Vector2(cos(a), sin(a)) * radius * .55
-			draw_line(q - Vector2(0, 7), q + Vector2(0, 7), Color(1, 1, 1, sparkle), 2.0); draw_line(q - Vector2(7, 0), q + Vector2(7, 0), Color(1, 1, 1, sparkle), 2.0)
-	if step == Step.RINSE and in_stream():
-		# Tap water lands on the plate: stream over the glaze, a splash ring, flying drops.
-		var top := basin.position.y + 28
-		for i in 4: draw_line(Vector2(stream_x - 7 + i * 4.5 + sin(time * 9.0 + i) * 1.5, top), Vector2(stream_x - 7 + i * 4.5, plate_pos.y), Color("#bfe0ea", .55), 3.0)
-		draw_arc(Vector2(stream_x, plate_pos.y), 10 + 8 * fmod(time * 3.0, 1.0), 0, TAU, 18, Color(1, 1, 1, .6 * (1.0 - fmod(time * 3.0, 1.0))), 2.0)
-	for d in drops: bcircle(d[0], 3.5, Color("#d6eef4", minf(1.0, d[2])))
-	flush()
+	draw_plate(hc)
+	if sponge_t > 0.0 and step == Step.SCRUB and sponge_at != Vector2.INF:
+		var wob := sin(time * 40.0) * .12
+		draw_sponge(sponge_at, -.3 + wob, 1.0 - .12 * absf(sin(time * 40.0)), hc)
 	if step == Step.SCRUB and clean_fraction() < .05:
 		var t := fmod(time, 1.6) / 1.6
 		draw_circle(plate_pos + Vector2(lerpf(-.5, .5, absf(t * 2.0 - 1.0)) * radius, radius * .1), 10, Color("#f2d28c", .6))
+
+func draw_basin(hc: bool) -> void:
+	var steel := P.brushed_steel()
+	# Worn brushed rim (kitchen steel recipe) around a darker, scuffed bowl.
+	draw_texture_rect(steel, basin, true, Color.WHITE if hc else P.STEEL.lerp(Color.WHITE, .1))
+	# Bowl: the same steel stretched 3x along the brushing and darkened, so streaks read as grain.
+	draw_set_transform(basin.position + Vector2(8, 8), 0, Vector2(3, 1))
+	draw_texture_rect(steel, Rect2(Vector2.ZERO, (basin.size - Vector2(16, 16)) / Vector2(3, 1)), true, Color(.14, .14, .14) if hc else Color(.3, .32, .33))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	var bowl := basin.grow(-8)
+	var water_top := basin.end.y - basin.size.y * .24
+	# Bowl depth: shade the back wall, a lit lip and side falloff.
+	bquad(Rect2(bowl.position, Vector2(bowl.size.x, bowl.size.y * .35)), Color(0, 0, 0, .45), Color(0, 0, 0, 0))
+	bquad(Rect2(bowl.position, Vector2(18, bowl.size.y)), Color(0, 0, 0, .35), Color(0, 0, 0, 0), false)
+	bquad(Rect2(Vector2(bowl.end.x - 18, bowl.position.y), Vector2(18, bowl.size.y)), Color(0, 0, 0, 0), Color(0, 0, 0, .35), false)
+	bquad(Rect2(basin.position, Vector2(basin.size.x, 3)), Color(1, 1, 1, .35), Color(1, 1, 1, .05))
+	# Years of waterline and rust freckles.
+	bquad(Rect2(Vector2(bowl.position.x, water_top - 9), Vector2(bowl.size.x, 9)), Color(P.RUST, 0), Color(P.RUST, .35))
+	for i in 9: bcircle(bowl.position + Vector2(bowl.size.x * fmod(i * .37 + .05, 1.0), bowl.size.y * (.3 + fmod(i * .23, .35))), 1.5 + i % 3, Color(P.RUST, .35))
+	# Grey dishwater: gradient body, floating grease sheen, foam that drifts.
+	bquad(Rect2(Vector2(bowl.position.x, water_top), Vector2(bowl.size.x, bowl.end.y - water_top)), Color(P.DISHWATER.lightened(.12), .9), Color(P.DISHWATER.darkened(.35), .95))
+	for i in 3: bdisc(Vector2(bowl.position.x + bowl.size.x * (.2 + i * .3) + sin(time * .4 + i) * 12, water_top + (bowl.end.y - water_top) * .55), radius * .35, Color(P.AMBER, .12), Color(P.AMBER, 0), 12, Vector2(1.6, .35))
+	var drain := Vector2(basin.get_center().x, basin.end.y - basin.size.y * .1)
+	bdisc(drain, 11, Color("#0d0f10"), Color("#1f2224"), 14); bring(drain, 10, 13, P.hc(P.CHROME, hc), P.STEEL_WORN, 0, TAU, 16)
+	var n := int(bowl.size.x / 13.0)
+	for i in n:
+		var x := bowl.position.x + 6 + i * 13 + sin(time * .7 + i * 2.1) * 3
+		var r := 3.5 + (i * 7 % 5) * (1.0 + .12 * sin(time * 3.0 + i))
+		bcircle(Vector2(x, water_top + sin(i * 1.3 + time * 1.5) * 1.5), r, Color(P.FOAM, .45))
+		bcircle(Vector2(x - r * .3, water_top - r * .35 + sin(i * 1.3 + time * 1.5) * 1.5), r * .3, Color(1, 1, 1, .5))
+	flush()
+	# Ripple line on the water and fine scuffs on the steel.
+	var ripple := PackedVector2Array()
+	for i in 25:
+		var x := lerpf(bowl.position.x, bowl.end.x, i / 24.0); ripple.append(Vector2(x, water_top + 6 + sin(x * .08 + time * 2.4) * 1.6))
+	draw_polyline(ripple, Color(1, 1, 1, .18 if not hc else .6), 1.5)
+	var scuffs := PackedVector2Array()
+	for i in 8:
+		var a := bowl.position + Vector2(bowl.size.x * (.06 + i * .12), bowl.size.y * (.15 + .07 * (i % 3)))
+		scuffs.append_array([a, a + Vector2(bowl.size.x * .06, bowl.size.y * .03)])
+	scuffs.append_array([drain - Vector2(9, 0), drain + Vector2(9, 0), drain - Vector2(0, 9), drain + Vector2(0, 9)])
+	draw_multiline(scuffs, Color(1, 1, 1, .12) if not hc else Color.WHITE, 1.0)
+	if hc: draw_rect(basin, Color.WHITE, false, 3.0)
+
+func draw_faucet(hc: bool) -> void:
+	var spout := Vector2(stream_x, basin.position.y + 10)
+	var pipe_a := Vector2(basin.end.x - 6, spout.y + 2)
+	# Chrome pipe: shadow, body, highlight. Red kitchen handle with a worn brass collar.
+	draw_line(pipe_a + Vector2(0, 3), spout + Vector2(0, 5), Color(0, 0, 0, .45), 9.0)
+	draw_line(pipe_a, spout + Vector2(0, 2), P.hc(P.CHROME.darkened(.15), hc), 9.0)
+	draw_line(pipe_a + Vector2(0, -2), spout + Vector2(0, -1), Color(1, 1, 1, .55), 2.0)
+	bquad(Rect2(spout + Vector2(-9, -3), Vector2(18, 20)), P.CHROME.lightened(.2), P.STEEL_WORN, false)
+	bquad(Rect2(spout + Vector2(-9, 14), Vector2(18, 4)), P.STEEL_DARK, P.STEEL_DARK)
+	bquad(Rect2(Vector2(basin.end.x - 28, spout.y - 12), Vector2(12, 26)), P.hc(P.RED.lightened(.15), hc, "accent"), P.RED.darkened(.3), false)
+	bquad(Rect2(Vector2(basin.end.x - 30, spout.y + 10), Vector2(16, 5)), P.BRASS, P.BRASS.darkened(.3))
+	# Running water: translucent column, highlights that flow downward, a splash ring at the surface.
+	var bottom := basin.end.y - basin.size.y * .24
+	var flow := .35 + .65 * water_level
+	var w := 5.0 + 5.0 * flow
+	bquad(Rect2(Vector2(stream_x - w * .5, spout.y + 18), Vector2(w, bottom - spout.y - 18)), Color(P.WATER, .25 + .25 * flow), Color(P.WATER, .45 + .3 * flow), false)
+	var length := bottom - spout.y - 18
+	for i in 6:
+		var y := spout.y + 18 + fmod(time * 260.0 + i * length / 6.0, length)
+		bquad(Rect2(Vector2(stream_x - w * .25, y), Vector2(w * .3, 10 + 6 * flow)), Color(1, 1, 1, .5 * flow), Color(1, 1, 1, .5 * flow))
+	var ph := fmod(time * 2.5, 1.0)
+	bring(Vector2(stream_x, bottom), 6 + 14 * ph, 8 + 14 * ph, Color(1, 1, 1, .5 * (1.0 - ph) * flow), Color(1, 1, 1, 0), PI, TAU, 14)
+	bdisc(Vector2(stream_x, bottom), 6.0 + 5.0 * flow, Color(P.FOAM, .55 * flow), Color(P.FOAM, 0), 12, Vector2(1.4, .5))
+	flush()
+
+func draw_rack(hc: bool) -> void:
+	var horizontal := rack.size.x > rack.size.y
+	# Rubber drip tray under a chrome wire rack.
+	bquad(rack, Color("#1d1a18"), Color("#2a2622"))
+	var tray := Rect2(Vector2(rack.position.x + 6, rack.end.y - 16), Vector2(rack.size.x - 12, 10))
+	bquad(tray, P.RUBBER.lightened(.1), P.RUBBER.darkened(.4))
+	for i in 3: bdisc(tray.position + Vector2(tray.size.x * (.2 + i * .3) + sin(time + i) * 4, 5), 6 + i, Color(P.WATER, .25), Color(P.WATER, 0), 10, Vector2(1.6, .4))
+	var slots: Array = []
+	for i in PLATES: slots.append(rack.position + (Vector2(rack.size.x * (i + .5) / PLATES, rack.size.y * .6) if horizontal else Vector2(rack.size.x * .5, rack.size.y * (.18 + (i + .5) * .82 / PLATES))))
+	for i in PLATES:
+		var slot: Vector2 = slots[i]
+		var drop := 0.0
+		if i == racked - 1 and rack_anim > 0.0: drop = -radius * 1.1 * pow(rack_anim, 2.0) + sin(rack_anim * PI * 3.0) * 4.0 * rack_anim
+		if i < racked:
+			var r := Rect2(slot - Vector2(radius * .16, radius * .7), Vector2(radius * .32, radius * 1.4)) if horizontal else Rect2(slot - Vector2(radius * .9, radius * .14), Vector2(radius * 1.8, radius * .28))
+			r.position.y += drop
+			# Edge-on ceramic: lit face, shaded rim, the red diner stripe and a falling drip.
+			bquad(r, P.IVORY, P.CERAMIC_SHADE, not horizontal)
+			bquad(Rect2(r.position + (Vector2(r.size.x * .42, 0) if horizontal else Vector2(0, r.size.y * .42)), Vector2(r.size.x * .16, r.size.y) if horizontal else Vector2(r.size.x, r.size.y * .16)), Color(P.RED, .55), Color(P.RED, .55))
+			var dy := fmod(time * 90.0 + i * 37.0, rack.end.y - 16 - (r.end.y))
+			bcircle(Vector2(r.get_center().x, r.end.y + dy), 2.2, Color(P.WATER, .7))
+		elif i == racked and step == Step.RACK:
+			var g := Rect2(slot - Vector2(radius * .16, radius * .7), Vector2(radius * .32, radius * 1.4)) if horizontal else Rect2(slot - Vector2(radius * .9, radius * .14), Vector2(radius * 1.8, radius * .28))
+			bquad(g, Color(P.GOLD, .2 + .2 * sin(time * 6.0)), Color(P.GOLD, .05))
+	flush()
+	# Wires in three passes, each one draw: shadow, chrome, highlight.
+	var wires := PackedVector2Array()
+	for s in slots:
+		if horizontal:
+			for t in [-1, 1]: wires.append_array([s + Vector2(t * radius * .26, -radius * .55), s + Vector2(t * radius * .26, radius * .75)])
+		else:
+			for t in [-1, 1]: wires.append_array([s + Vector2(-radius, t * radius * .22), s + Vector2(radius, t * radius * .22)])
+	if horizontal:
+		# Base rails only: tines rise from them like a real dish rack, no fence grid.
+		for y in [.86, .93]: wires.append_array([Vector2(rack.position.x + 8, rack.position.y + rack.size.y * y), Vector2(rack.end.x - 8, rack.position.y + rack.size.y * y)])
+		for s in slots: wires.append_array([s + Vector2(-radius * .26, radius * .75), Vector2(s.x - radius * .26, rack.position.y + rack.size.y * .86), s + Vector2(radius * .26, radius * .75), Vector2(s.x + radius * .26, rack.position.y + rack.size.y * .86)])
+	else:
+		for x in [.5 - radius * 1.1 / rack.size.x, .5 + radius * 1.1 / rack.size.x]: wires.append_array([Vector2(rack.position.x + rack.size.x * x, rack.position.y + 34), Vector2(rack.position.x + rack.size.x * x, rack.end.y - 20)])
+	var shadow := PackedVector2Array(); var shine := PackedVector2Array()
+	for v in wires: shadow.append(v + Vector2(2, 2)); shine.append(v + Vector2(-.6, -.6))
+	draw_multiline(shadow, Color(0, 0, 0, .5), 2.5)
+	draw_multiline(wires, P.hc(P.CHROME.darkened(.25), hc), 2.5)
+	draw_multiline(shine, Color(1, 1, 1, .35 if not hc else .9), 1.0)
+	# Rubber-capped tine tips.
+	for s in slots:
+		for t in [-1, 1]: bcircle(s + (Vector2(t * radius * .26, -radius * .55) if horizontal else Vector2(-radius - 2, t * radius * .22)), 3.0, P.hc(P.RUBBER.lightened(.15), hc))
+	flush()
+	draw_rect(rack, P.hc(P.STEEL_WORN, hc), false, 3.0)
+	draw_string(UI.display, rack.position + Vector2(10, 24), "DRYING RACK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, P.hc(P.MUTED, hc))
+	if step == Step.RACK: draw_rect(rack.grow(4), Color(P.hc(P.GOLD, hc, "accent"), .5 + .4 * sin(time * 6.0)), false, 3.0)
+	if rack_anim > 0.0 and racked > 0:
+		draw_rect(Rect2(rack.position + Vector2(4, 30 - 10 * (1.0 - rack_anim)), Vector2(rack.size.x - 8, 22)), Color(0, 0, 0, .75 * minf(1.0, rack_anim * 1.6)))
+		draw_string(UI.display, rack.position + Vector2(10, 46 - 10 * (1.0 - rack_anim)), "+1  " + RACK_TAGS[(racked - 1) % RACK_TAGS.size()], HORIZONTAL_ALIGNMENT_LEFT, rack.size.x - 16, 15, Color(P.hc(P.GOLD, hc, "accent"), minf(1.0, rack_anim * 1.6)))
+
+func draw_sponge(at: Vector2, angle: float, squish: float, hc: bool) -> void:
+	var sz := Vector2(radius * .62, radius * .38 * squish)
+	bdisc(at + Vector2(4, sz.y * .5 + 3), sz.x * .55, Color(0, 0, 0, .35), Color(0, 0, 0, 0), 12, Vector2(1, .35))
+	flush()
+	draw_set_transform(at, angle, Vector2.ONE)
+	draw_texture_rect(P.sponge(), Rect2(-sz * .5, sz), false, Color(1.25, 1.25, 1.25) if hc else Color.WHITE)
+	if hc: draw_rect(Rect2(-sz * .5, sz), Color.WHITE, false, 2.0)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+func draw_plate(hc: bool) -> void:
+	var r := radius; var c := plate_pos
+	# Soft drop shadow, glazed rim, a recessed well and the red diner stripe.
+	bdisc(c + Vector2(5, 8), r * 1.04, Color(0, 0, 0, .45), Color(0, 0, 0, 0), 24)
+	bdisc(c, r, P.IVORY, P.CERAMIC_RIM.darkened(.12), 32)
+	bring(c, r * .84, r * .88, Color(P.RED, .7), Color(P.RED, .7), 0, TAU, 32)
+	bdisc(c + Vector2(r * .03, r * .04), r * .74, P.CERAMIC_SHADE, P.CERAMIC_SHADE.darkened(.08), 28)
+	bdisc(c - Vector2(r * .05, r * .06), r * .68, P.IVORY.lightened(.08), P.IVORY.darkened(.04), 28)
+	# Chipped rim (it's survived worse).
+	var chip := c + Vector2(cos(2.3), sin(2.3)) * r * .97
+	bdisc(chip, r * .07, P.CERAMIC_SHADE.darkened(.25), P.CERAMIC_SHADE.darkened(.1), 8)
+	# Food grime: ketchup smears (glossy), translucent grease ring, crusted cheese with char.
+	var kind := racked % GRIME_COLORS.size()
+	var tint: Color = GRIME_COLORS[kind]
+	var cell := r * 1.7 / GRID
+	for k in grime.size():
+		var g := grime[k]
+		if g <= 0.0: continue
+		var at := cell_pos(k)
+		var a := minf(.92, g * .85)
+		match kind:
+			0:
+				bdisc(at + Vector2(sin(k * 1.7), cos(k * 2.3)) * cell * .18, cell * (.55 + .2 * minf(1.0, g)), Color(tint.lightened(.08), a), Color(tint.darkened(.3), a * .7), 9)
+				if k % 3 == 0: bcircle(at + Vector2(-cell * .15, -cell * .2), cell * .14, Color(1, .85, .8, .5 * a))
+			1:
+				# Congealed grease: amber-brown film with a darker edge and an oily sheen.
+				bdisc(at, cell * (.72 + .22 * minf(1.0, g)), Color(tint.lightened(.1), a * .8), Color(tint.darkened(.35), a * .45), 9)
+				if k % 4 == 1: bring(at, cell * .22, cell * .38, Color(P.GOLD, .45 * a), Color(P.WATER, .35 * a), 0, PI, 6)
+			_:
+				bdisc(at + Vector2(cos(k * 3.1), sin(k * .7)) * cell * .15, cell * (.5 + .22 * minf(1.0, g)), Color(tint.lightened(.1), a), Color(P.TOAST, a * .9), 9)
+				if g > .85 or k % 5 == 0: bcircle(at + Vector2(sin(k), cos(k)) * cell * .25, cell * .16, Color(P.CHAR, a))
+	# Reflection: a glaze crescent that slides with the plate, brighter under the tap.
+	var shine_angle := -2.3 + clampf((plate_pos.x - stream_x) / maxf(1.0, size.x), -.5, .5)
+	var lit := 1.0 if step == Step.RINSE and in_stream() else .55
+	bring(c, r * .5, r * .62, Color(1, 1, 1, .0), Color(1, 1, 1, .5 * lit), shine_angle - .7, shine_angle + .7, 16, true)
+	bring(c, r * .9, r * .97, Color(1, 1, 1, .4 * lit), Color(1, 1, 1, 0), shine_angle - .5, shine_angle + .5, 12, true)
+	bcircle(c + Vector2(cos(shine_angle), sin(shine_angle)) * r * .4, r * .05, Color(1, 1, 1, .6 * lit))
+	# Suds that wobble, with a bright rim, popping as they rinse away.
+	for i in suds.size():
+		var s: Array = suds[i]
+		var life := minf(1.0, s[2])
+		var rad: float = s[1] * (1.0 + .1 * sin(time * 7.0 + i * 1.7))
+		var p: Vector2 = c + s[0]
+		bdisc(p, rad, Color(1, 1, 1, .25 * life), Color(1, 1, 1, .7 * life), 10)
+		bcircle(p - Vector2(rad * .35, rad * .35), rad * .25, Color(1, 1, 1, .9 * life))
+		if s[2] < .3: bring(p, rad * 1.2, rad * 1.5, Color(1, 1, 1, s[2] * 2.0), Color(1, 1, 1, 0), 0, TAU, 10)
+	if step == Step.RINSE and in_stream():
+		# Water sheets over the glaze; splash ring where the stream lands.
+		var top := basin.position.y + 28
+		bquad(Rect2(Vector2(stream_x - 6, top), Vector2(12, c.y - top)), Color(P.WATER, .55), Color(Color("#e8f4f6"), .75), false)
+		var ph := fmod(time * 3.0, 1.0)
+		bring(Vector2(stream_x, c.y), 8 + 12 * ph, 11 + 12 * ph, Color(1, 1, 1, .7 * (1.0 - ph)), Color(1, 1, 1, 0), 0, TAU, 18)
+		bdisc(Vector2(stream_x, c.y), r * .45, Color(P.WATER, .3), Color(P.WATER, 0), 16)
+	for f in flakes: bcircle(f[0], 2.2, Color(f[3], minf(1.0, f[2])))
+	for d in drops: bcircle(d[0], 3.2, Color("#d6eef4", minf(1.0, d[2])))
+	flush()
+	if hc: draw_arc(c, r, 0, TAU, 40, Color.WHITE, 3.0)
+	# Hairline crazing in the glaze, plus the clean sparkle.
+	var lines := PackedVector2Array()
+	for i in 3:
+		var a0 := 0.6 + i * 1.9
+		lines.append_array([c + Vector2(cos(a0), sin(a0)) * r * .9, c + Vector2(cos(a0 + .12), sin(a0 + .12)) * r * .62])
+	if sparkle > 0.0:
+		for i in 4:
+			var a := TAU * i / 4.0 + time
+			var q := c + Vector2(cos(a), sin(a)) * r * .55
+			lines.append_array([q - Vector2(0, 8), q + Vector2(0, 8), q - Vector2(8, 0), q + Vector2(8, 0)])
+	draw_multiline(lines, Color(P.CERAMIC_SHADE.darkened(.2), .6) if sparkle <= 0.0 else Color(1, 1, 1, maxf(.35, sparkle)), 1.5)

@@ -117,9 +117,13 @@ func run() -> void:
 	drag_frames = 0
 	var p0: Vector2 = s.sink.plate_pos
 	touch(p0,true); await process_frame; await drag_to(p0 + Vector2(30,0)); var once: float = s.sink.clean_fraction()
+	if s.sink.get("sponge_at") != null:
+		check("sponge follows the finger while scrubbing",s.sink.sponge_t > 0.0 and s.sink.sponge_at.distance_to(p0 + Vector2(30,0)) < 1.0)
 	for i in 20: await drag_to(p0 + Vector2(30,0))
 	touch(p0 + Vector2(30,0),false); await process_frame
 	check("repeated touch at one point adds no scrubbing",once > 0.0 and is_equal_approx(s.sink.clean_fraction(),once))
+	if s.sink.get("sponge_at") != null:
+		check("station palette textures build",s.sink.P.brushed_steel() is Texture2D and s.sink.P.sponge() is Texture2D)
 	var strokes := await scrub_by_drag()
 	print("SINK_STROKES plate1=",strokes)
 	check("drag scrubbing reaches rinse",s.sink.step == s.sink.Step.RINSE and s.sink.clean_fraction() == 1.0)
@@ -134,6 +138,7 @@ func run() -> void:
 	await carry(k.basin.get_center() + Vector2(-k.radius,0))
 	check("dropping outside the rack does not rack",k.step == k.Step.RACK and k.racked == 0)
 	await carry(k.rack.get_center())
+	if k.get("rack_anim") != null: check("racking starts the rack drop animation",k.rack_anim > 0.0 and k.racked == 1)
 	check("drag to rack racks plate 1",k.racked == 1 and k.step == k.Step.SCRUB and s.loop.wash_racked == 1 and s.loop.state.phase == "wash")
 	check("plate progress saved, no reward yet",s.loop.state == before and D_saved_racked() == 1)
 	await snap("sink-04-racked")

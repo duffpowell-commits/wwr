@@ -109,3 +109,35 @@ CI adds the sink test at 360×800, 390×844 and 844×390, records portrait and l
 - Footage: `docs/renders/full-day-preview/dish-pit/{landscape,portrait}.mp4`, actual engine recording. Video only, because the sandbox audio driver is a dummy. Stills are in the same folder.
 - Perf (llvmpipe software GL, 844×390, 120 warmed frames, sequential runs). The kitchen and apartment are unchanged against `775a5f6`: same draws (57 / 46) and primitives (64,503 / 28,533), and kitchen mean 37.2–37.5 ms vs 38.6–38.7 ms baseline (noise). Standing at the sink adds the small sink geometry: 60 draws, about 36–38 ms. With the dish pit open and animating it's 80 draws, +628 primitives, about 40–42 ms mean and p95 47–51 ms. Small circles are batched into one triangle array per layer (it was 201 draws before batching). Portrait: 30.6 → 34 ms. The extra ~4 ms is mostly software fill of the full-screen panel, so a desktop CPU rasterizer is not an S26 number. Physical S26 frame pacing is still Duff's check.
 - Not claimed: physical device install, touch feel, audio levels on the phone, old-save upgrade.
+
+## Dish pit visual polish (Nov 30)
+
+Branch `preview/full-day-dish-pit-polish`, starts at dish-pit PR #242 head `082f5c6b6bcef838b3f090b8d2397f9a997e5bc6`. Duff likes the gameplay, so this pass is visual only, and only on the dish-pit screen. The next station hasn't been started.
+
+**What changed (in `dish_sink.gd` `_draw` and helpers):**
+- **Steel:** brushed, worn steel rim, plus a darker bowl stretched along the grain. Back-wall shading, a lit lip, a rusty waterline, rust freckles, scuffs, and a chrome-ringed drain with a cross.
+- **Faucet and water:** chrome pipe with shadow and highlight, a red kitchen handle with a brass collar. The running water has flowing highlights and a splash ring. The grey dishwater has a gradient, drifting grease sheen, wobbling foam and a ripple line.
+- **Ceramic plate:** glazed rim, recessed well, red diner stripe, a chipped rim, hairline crazing, and a glaze reflection that slides with the plate and brightens under the tap.
+- **Food grime, one look per plate:** glossy ketchup smears, a congealed grease ring with an oily sheen, and crusted cheese with char specks.
+- **Sponge:** textured, with porous foam, a worn green scour pad and a greasy corner. It sits on the rim, follows the finger while scrubbing and squishes as it moves. Accessible taps make it hop around the plate.
+- **Feedback:** suds wobble and pop, and slide off under the tap. Food flakes fly while scrubbing. Water sheets over the plate when rinsing. Racked plates drop in with a bounce, show the red stripe edge-on and drip into a rubber tray. A fading tag reads "+1 CLEAN-ISH", "+1 HEALTH CODE ADJACENT" or "+1 GOOD ENOUGH FOR THE LINE".
+- **High contrast:** black and white steel, white plate and rack outlines, yellow accents.
+
+**Reusable palette: `station_palette.gd`.** It holds the approved kitchen material colours from `kitchen_preview.gd` @ `24499b58` (steel, dark, ivory, red, wood, green, chrome, rubber, brass, amber, toast, patty, towel), the preview HUD colours, and derived station tones and food colours. It also has `hc()` for the high-contrast swap and two cached procedural textures: `brushed_steel()` (the kitchen `weather()` recipe) and `sponge()`. Later stations should take colours and textures from here rather than adding new hues.
+
+**Assets.** Foxboard's shared library was checked (140 items). It has no sink, plate, sponge, rack, suds or water art, and its kitchen items are 3D Meshy thumbnails that don't fit a 2D station. Everything here is procedural: no new asset files, no paid tools.
+
+**Unchanged, and how it's checked:**
+- Touch geometry and tuning: `dump_sink_geometry.gd` prints the plate, stream, rack, buttons and every tuning constant. Output is identical to `082f5c6b` at 360×800, 390×844 and 844×390, and CI fails if it differs.
+- Input code, timing, rewards, save/resume, walk/apron and every other station.
+- Visual-only state uses its own RNG, so the gameplay RNG sequence is untouched.
+
+**Local verification (Dec 1, Godot 4.7.2).**
+- Root: `tools/test.sh` 609 / ALL PASS. `test_full_day` 96. `test_loop` 36. `test_ui` 19. Porch smoke 159.
+- Staged headless: `test_3d` 66, `test_motion` 11, `test_day_scene` 143, `test_dish_sink` 42 (39 + 3 visual-feedback checks).
+- Rendered at 360×800, 390×844 and 844×390: `test_day_scene` 322 each. That covers the full two-day route with the sink played by taps, pause, high contrast and large text, and uninterrupted vs resumed day identical. `test_dish_sink` 67 each, covering drag and tap, Step away, pause, background, cold resume, rotation, high contrast and touch sizes. All exit 0.
+- Paced footage still finishes in 21.5 s landscape and 21.1 s portrait, the same as before (`phase=grill washes=1`).
+- Before/after engine renders: `docs/renders/full-day-preview/dish-pit-polish/` (BEFORE = `082f5c6b`, AFTER = this branch; scrub, rinse, racked, high contrast and rotated, portrait and landscape) plus after-footage in both orientations. Before-footage is `docs/renders/full-day-preview/dish-pit/`.
+- Perf (llvmpipe, 120 warmed frames, two sequential rounds):
+  - Sink open: draws drop 80 → 74 in landscape and 67 → 61 in portrait, since more shapes now share one batch. Primitives are +~700, and mean frame time is 39.8–41.5 ms vs 39.8–40.9 ms before (portrait 33.3–34.1 vs 33.8–35.4), which is noise.
+  - Kitchen and apartment: draws and primitives are identical to before. This is a desktop software renderer, not an S26 number.
