@@ -96,6 +96,115 @@ jobs:
             preview-renders/
             preview-*.log
 
+
+  full-day-preview-apk:
+    # Owner-approved artifact-only packaging; never deploy or use production signing.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/preview/full-day-s26-polish'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41d56f5855cb80b06689c2192416d2ab5517ca18
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Godot and templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          TRES
+          cp ~/.config/godot/editor_settings-4.7.tres ~/.config/godot/editor_settings-4.tres
+      - name: Stage exact candidate and export unsigned APK
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 41d56f5855cb80b06689c2192416d2ab5517ca18
+          git cat-file -e 24499b58f2af8e1834f660cd9e18e63fcd69b069^{commit}
+          git cat-file -e 2f0df832b92bf51ff59286dc851ee9f8051240b9^{commit}
+          preview="$(mktemp -d)/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          grep -Fx 'package/unique_name="com.duffpowell.duffquest.fulldaypreview"' "$preview/export_presets.cfg"
+          grep -Fx 'package/signed=false' "$preview/export_presets.cfg"
+          mkdir -p "$PWD/preview-apk"
+          godot --headless --path "$preview" --import 2>&1 | tee preview-apk/import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" preview-apk/import.log
+          godot --headless --path "$preview" --export-debug Android "$PWD/preview-apk/wrr-full-day-unsigned.apk" 2>&1 | tee preview-apk/export.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Export failed" preview-apk/export.log
+          test -s preview-apk/wrr-full-day-unsigned.apk
+          unzip -tq preview-apk/wrr-full-day-unsigned.apk
+          SDK="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          "${SDK}aapt" dump badging preview-apk/wrr-full-day-unsigned.apk > preview-apk/badging.txt
+          grep -F "package: name='com.duffpowell.duffquest.fulldaypreview'" preview-apk/badging.txt
+          grep -q '^application-debuggable' preview-apk/badging.txt
+          printf '%s\n' "$(git rev-parse HEAD)" > preview-apk/source-commit.txt
+          (cd preview-apk && sha256sum wrr-full-day-unsigned.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrr-full-day-unsigned-41d56f5
+          path: preview-apk/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Export and sign separate one-time S26 test app
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 41d56f5855cb80b06689c2192416d2ab5517ca18
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          preview="$work/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          old=com.duffpowell.duffquest.fulldaypreview
+          new=com.duffpowell.duffquest.fulldaypreview.s26test
+          grep -Fx "package/unique_name=\"$old\"" "$preview/export_presets.cfg"
+          sed -i "s/^package\/unique_name=\"$old\"$/package\/unique_name=\"$new\"/;s/WRR Full Day Preview/WRR Full Day S26 Test/g" "$preview/export_presets.cfg" "$preview/project.godot"
+          grep -Fx "package/unique_name=\"$new\"" "$preview/export_presets.cfg"
+          grep -Fx 'package/signed=false' "$preview/export_presets.cfg"
+          mkdir -p "$PWD/preview-s26-test"
+          godot --headless --path "$preview" --import 2>&1 | tee preview-s26-test/import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" preview-s26-test/import.log
+          godot --headless --path "$preview" --export-debug Android "$work/unsigned.apk" 2>&1 | tee preview-s26-test/export.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Export failed" preview-s26-test/export.log
+          SDK="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          # Use the existing fail-closed preview authority repair, scoped to the new test package only.
+          for f in sign_preview.sh repair_preview_manifest.py; do
+            sed "s/com.duffpowell.duffquest.fulldaypreview/$new/g" "tools/after_work/$f" > "$work/$f"
+          done
+          export WRR_PREVIEW_DEBUG_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$work/test.keystore" -storepass:env WRR_PREVIEW_DEBUG_PASSWORD -keypass:env WRR_PREVIEW_DEBUG_PASSWORD -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=WRR isolated one-time S26 test, O=3 Eyed Fox Studios"
+          bash "$work/sign_preview.sh" "${SDK%/}" "$work/unsigned.apk" "$work/test.keystore" "$PWD/preview-s26-test/wrr-full-day-s26-test.apk" | tee preview-s26-test/signature.txt
+          unset WRR_PREVIEW_DEBUG_PASSWORD
+          "${SDK}aapt" dump badging preview-s26-test/wrr-full-day-s26-test.apk > preview-s26-test/badging.txt
+          grep -F "package: name='$new'" preview-s26-test/badging.txt
+          grep -q '^application-debuggable' preview-s26-test/badging.txt
+          unzip -tq preview-s26-test/wrr-full-day-s26-test.apk
+          printf '%s\n' "$(git rev-parse HEAD)" > preview-s26-test/source-commit.txt
+          printf '%s\n' 'One-time isolated test install. Original app/save untouched. Not upgrade-compatible; no retained test signing key.' > preview-s26-test/INSTALL.txt
+          (cd preview-s26-test && sha256sum wrr-full-day-s26-test.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrr-full-day-s26-test-41d56f5
+          path: preview-s26-test/
+          if-no-files-found: error
+          retention-days: 7
+
   export:
     if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish'
     needs: test
