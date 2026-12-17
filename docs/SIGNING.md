@@ -31,8 +31,15 @@ a warning (that APK can't update an installed copy).
   encryption (AES-256, PBKDF2 200k) + passphrase is the real lock.
 
 ## wwr (Wash, Rinse, Regret) specifics
-- The game project lives in `town_3d/` (the repo root has no project.godot). `.github/workflows/build.yml`
-  exports `town_3d` to `wwr.apk`, package `com.duffpowell.wwr`.
+- The game is the project in `wrr/` (merged in PR #2; the repo root has no project.godot).
+  `.github/workflows/build.yml` runs on changes to `wrr/**`, `signing/**` or the workflow, and exports the
+  `Android` preset of `wrr/export_presets.cfg` to `wrr.apk`.
+- App identity comes from the game, never from CI: the workflow reads `package/unique_name`
+  (`com.duffpowell.wrr`), `version/code` and `version/name` from that preset and does not rewrite them.
+  It fails if the preset doesn't declare `package/signed=true`, and after export it checks with `aapt2`
+  that the APK's package and versionCode equal the declared ones. Bump `version/code` in the preset
+  for each build meant to update an installed copy.
+- The other projects in this repo (`town_3d/`, `duffquest_3d/`, etc.) are not built or signed by CI.
 - **Fails closed** (stricter than the template): if `KEYSTONE_PASS` is missing or doesn't unlock the
   keystone, the build stops with no APK. There is no throwaway-key fallback in this repo.
 - After export, CI checks the APK's signing certificate with `apksigner` and fails unless its SHA-256
