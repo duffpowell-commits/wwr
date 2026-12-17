@@ -1,0 +1,157 @@
+extends Node3D
+## Sonny Dutton's training at The Ninth Round (a morning activity): a pad drill. Sonny calls JAB,
+## HOOK or SLIP; hit LIGHT, HEAVY or DODGE before the ring closes. Training always builds Strength;
+## pass the drill and Sonny teaches the next move Strength allows.
+
+const RigActor = preload("res://rig_actor.gd")
+const Pad = preload("res://scripts/pad_button.gd")
+const CALL_COLORS := {"light": Ui.YELLOW, "heavy": Ui.RED, "dodge": Ui.TEAL}
+
+var main: Node
+var data := {}
+var dr: DrillRules
+var duff: Node3D
+var sonny: Node3D
+var ui: Control
+var prompt: Control
+var score: Label
+var started := false
+var finished := false
+var btn := {}
+var learned := {}
+
+func _ready() -> void:
+	dr = DrillRules.new(Game.day * 31 + Game.run_seed)
+	Look.world(self, Color(.1, .08, .1), Color(.75, .7, .72), .6)
+	Look.sun(self, -55, -30, Color(1, .95, .88), 1.0)
+	Look.lamp(self, Vector3(0, 3.6, 0), Color(1, .9, .7), 1.4, 8)
+	_build_ring()
+	duff = Art.actor(self, "duff")
+	duff.position = Vector3(-.75, .5, 0)
+	duff.face(-PI / 2)
+	sonny = Art.actor(self, "sonny")
+	sonny.position = Vector3(.85, .5, 0)
+	sonny.face(PI / 2)
+	for hand in ["LeftHand", "RightHand"]:
+		var pad := Node3D.new()
+		Look.box(pad, Vector3(.12, .2, .07), Vector3.ZERO, Ui.RED)
+		add_child(pad)
+		sonny.attach(hand, pad, Transform3D(Basis.IDENTITY, Vector3(0, .08, .02)))
+	var cam := Camera3D.new()
+	cam.fov = 42
+	cam.position = Vector3(0, 2.4, 5.2)
+	add_child(cam)
+	cam.look_at(Vector3(0, 1.3, 0))
+	_build_ui()
+	Game.music("mus_edm_kitchen")
+	Ui.card(ui, "SONNY'S GYM", Game.line("sonny_training/intro") + "\n\nJAB = LIGHT   ·   HOOK = HEAVY   ·   SLIP = DODGE",
+		[["GLOVES ON", func():
+			started = true
+			Game.sfx("tele"), Ui.RED]], Ui.RED)
+
+func _build_ring() -> void:
+	Look.box(self, Vector3(14, .2, 10), Vector3(0, -.1, 0), Color(.3, .22, .18), false)
+	Look.box(self, Vector3(14, 5, .3), Vector3(0, 2.5, -3.6), Color(.62, .18, .16))
+	var sign_lbl := Look.label(self, "THE NINTH ROUND · EST. BY A GUY WHO LOST THE EIGHTH", Vector3(0, 3.2, -3.4), 50, Ui.YELLOW)
+	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	Look.box(self, Vector3(5, .5, 4), Vector3(0, .25, 0), Color(.25, .45, .75))
+	Look.box(self, Vector3(4.8, .02, 3.8), Vector3(0, .51, 0), Color(.92, .9, .85), false)
+	for x in [-2.4, 2.4]:
+		for z in [-1.9, 1.9]:
+			Look.cyl(self, .07, 1.5, Vector3(x, 1.25, z), Color(.9, .9, .92))
+	for i in 3:
+		var col: Color = [Ui.RED, Color.WHITE, Ui.TEAL][i]
+		var r := Look.cyl(self, .025, 4.8, Vector3(0, .85 + i * .3, -1.9), col, false)
+		r.rotation_degrees.z = 90
+		var side := Look.cyl(self, .025, 3.8, Vector3(-2.4, .85 + i * .3, 0), col, false)
+		side.rotation_degrees.x = 90
+	# a dining table pushed against the wall: it's still a restaurant
+	Look.box(self, Vector3(1.4, .75, .9), Vector3(-5, .37, -2.5), Color(.5, .32, .2))
+	Look.cyl(self, .3, .05, Vector3(-5, .8, -2.5), Color(.98, .98, .98))
+
+func _build_ui() -> void:
+	ui = Ui.layer(self)
+	var top := Ui.top_bar(ui)
+	Ui.refresh_top(top)
+	score = Ui.label(ui, "", 26, Color.WHITE, 8)
+	score.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
+	score.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	prompt = Control.new()
+	prompt.set_anchors_preset(Control.PRESET_FULL_RECT)
+	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt.draw.connect(_draw_prompt)
+	ui.add_child(prompt)
+	for s in [["light", "JAB", Ui.YELLOW, 70, Vector2(118, 118)], ["heavy", "HOOK", Ui.RED, 58, Vector2(262, 84)],
+			["dodge", "SLIP", Ui.TEAL, 56, Vector2(100, 262)]]:
+		var b = Pad.new()
+		b.setup(s[1], s[2], s[3])
+		b.dock = s[4]
+		ui.add_child(b)
+		b.pressed.connect(press.bind(s[0]))
+		btn[s[0]] = b
+
+func press(action: String) -> void:
+	if not started or finished:
+		return
+	var call := dr.current()
+	var r := dr.press(action)
+	if r == "":
+		return
+	duff.strike({"light": "jab", "heavy": "hook", "dodge": "dodge"}[action], .45)
+	if r == "hit":
+		Game.sfx("hit", 1.2)
+		sonny.strike("hit", .4)
+		Ui.toast(ui, Game.line("sonny_training/hit"), CALL_COLORS[call], .6, .62)
+	else:
+		Game.sfx("bonk")
+		sonny.strike("jab", .5)
+		Ui.toast(ui, Game.line("sonny_training/miss"), Color.WHITE, .7, .62)
+
+func _process(dt: float) -> void:
+	if started and not finished:
+		for a in ["light", "heavy", "dodge"]:
+			if Input.is_action_just_pressed(a):
+				press(a)
+		var before := dr.misses + dr.hits
+		dr.step(dt)
+		if dr.misses + dr.hits > before and dr.events.size() > 0 and dr.events[-1] == "miss" and dr.current() == "":
+			Ui.toast(ui, Game.line("sonny_training/miss"), Color.WHITE, .7, .62)
+		dr.events.clear()
+		if dr.done():
+			_finish()
+	score.text = "PADS %d / %d" % [dr.hits, Tune.DRILL_COUNT]
+	prompt.queue_redraw()
+
+func _draw_prompt() -> void:
+	var c := dr.current()
+	if c == "" or finished:
+		return
+	var center := Vector2(prompt.size.x * .2, prompt.size.y * .42)
+	var col: Color = CALL_COLORS[c]
+	prompt.draw_circle(center, 92, Color(0, 0, 0, .55))
+	prompt.draw_arc(center, 40 + 50 * dr.left(), 0, TAU, 48, col, 10)
+	var text: String = DrillRules.CALLS[c]
+	var fs := 56
+	var w := Ui.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	prompt.draw_string_outline(Ui.FONT, center + Vector2(-w / 2, 20), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, Ui.INK)
+	prompt.draw_string(Ui.FONT, center + Vector2(-w / 2, 20), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+func _finish() -> void:
+	finished = true
+	Game.do_activity("strength")
+	var title := "DRILL DONE"
+	var body := ""
+	if dr.passed():
+		learned = Game.learn_next()
+		if learned.is_empty():
+			body = Game.line("sonny_training/nothing")
+		else:
+			Game.sfx("achievement")
+			title = "NEW MOVE: " + learned.name
+			body = Game.line("sonny_training/pass") + "\n\n" + learned.how
+	else:
+		Game.sfx("sting_ko")
+		body = Game.line("sonny_training/fail")
+	body += "\n\nPads %d / %d. Strength %d." % [dr.hits, Tune.DRILL_COUNT, Game.strength]
+	Game.note("Training: %d/%d pads, learned %s." % [dr.hits, Tune.DRILL_COUNT, learned.get("id", "nothing")])
+	Ui.card(ui, title, body, [["TO THE KITCHEN", func(): main.advance(), Ui.TEAL]], Ui.GREEN.darkened(.2) if not learned.is_empty() else Ui.PLUM)

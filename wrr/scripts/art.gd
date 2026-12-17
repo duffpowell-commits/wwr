@@ -1,0 +1,50 @@
+class_name Art
+## Every character, prop and portrait the game draws comes through here, read from data/art.json,
+## so the art pass can swap a placeholder for a real model or picture without touching code.
+
+static var _data := {}
+
+static func data() -> Dictionary:
+	if _data.is_empty():
+		_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/art.json"))
+	return _data
+
+static func character(id: String) -> Dictionary:
+	return data().characters.get(id, {"model": id, "height": 1.78})
+
+## A rigged, cel-shaded character (Duff, Madison, Sonny, a foe...). Returns the rig_actor node.
+static func actor(parent: Node3D, id: String, outline_px := 2.6) -> Node3D:
+	var c := character(id)
+	var a: Node3D
+	if c.has("scene"):
+		a = (load(c.scene) as PackedScene).instantiate()
+		parent.add_child(a)
+	else:
+		a = load("res://rig_actor.gd").make(parent, c.get("model", id), float(c.get("height", 1.78)))
+		Look.skin(a, outline_px, load(c.skin) if c.has("skin") else null)
+	a.name = id.capitalize()
+	return a
+
+## A prop: the art pass's scene if there is one, else the built-in placeholder.
+static func prop(id: String) -> Node3D:
+	var p: Dictionary = data().props.get(id, {})
+	if p.has("scene"):
+		return (load(p.scene) as PackedScene).instantiate()
+	return Look.weapon(id)
+
+## A 2D portrait texture, or null while it's still a placeholder.
+static func portrait(id: String) -> Texture2D:
+	var p: Dictionary = data().portraits.get(id, {})
+	return load(p.texture) if p.has("texture") else null
+
+## Every slot still marked placeholder, for the art pass list.
+static func placeholders() -> Array:
+	var out := []
+	for group in ["characters", "props", "portraits"]:
+		for id in data()[group]:
+			var v = data()[group][id]
+			if typeof(v) == TYPE_DICTIONARY and v.has("placeholder"):
+				out.append("%s/%s: %s" % [group, id, v.placeholder])
+	if data().title_card.has("placeholder"):
+		out.append("title_card: " + data().title_card.placeholder)
+	return out

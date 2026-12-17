@@ -1,0 +1,605 @@
+extends Node
+## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
+## and the play log. Scenes read and change this; it never touches nodes in a scene.
+
+const SAVE_VERSION := 6
+
+var save_path := "user://wrr_save.json"
+var day := 1
+var slot := "morning"
+var activity_done := false   ## the current slot's one activity is spent
+var cash: float = Tune.START_CASH
+var fund: float = Tune.START_FUND
+var owed := 0.0              ## bills you couldn't cover carry over
+var strength := 0
+var family := 0
+var bond := 0
+var perks: Array = []
+var quests: Array = []
+var milestones: Array = []
+var photos := {}             ## "100" -> user:// png path
+var fights_won := 0
+var fights_lost := 0
+var last_grade := ""
+var last_tips := 0.0
+var play_log: Array = []
+var moves: Array = []         ## learned moves (Sonny teaches them)
+var run_seed := 1             ## random days: each run draws its own days from this
+var events_seen: Array = []   ## family events already lived through (M3)
+var twist_day := 0            ## last day whose twist cash was paid out
+
+func new_game() -> void:
+	day = 1
+	slot = "morning"
+	activity_done = false
+	cash = Tune.START_CASH
+	fund = Tune.START_FUND
+	owed = 0.0
+	strength = 0
+	family = 0
+	bond = 0
+	perks = []
+	quests = []
+	milestones = []
+	photos = {}
+	fights_won = 0
+	fights_lost = 0
+	last_grade = ""
+	last_tips = 0.0
+	moves = []
+	events_seen = []
+	twist_day = 0
+	event_day = 0
+	quest_state = {}
+	flags = []
+	districts = ["downtown"]
+	wage_bonus = 0.0
+	credits_seen = false
+	ng_level = 0
+	done_today = []
+	pending_moments = []
+	photo_failed = []  # a new run retries every keepsake
+	run_seed = randi() % 1000000 + 1
+	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
+
+func note(text: String) -> void:
+	var line := "[Day %d %s] %s" % [day, slot, text]
+	play_log.append(line)
+	print("LOG: " + line)
+
+# ---------------------------------------------------------------- the day
+func set_slot(s: String) -> void:
+	slot = s
+	activity_done = false
+	save_game()
+
+## One slot's activity. `next_slot` moves the day on in the same save (evening -> night), so a
+## reload can never hand out the same slot twice.
+func do_activity(stat: String, next_slot := "") -> void:
+	match stat:
+		"strength": strength += Tune.ACTIVITY_GAIN
+		"family": family += Tune.ACTIVITY_GAIN
+		"bond": bond += Tune.ACTIVITY_GAIN
+	activity_done = true
+	note("Activity: +1 %s." % stat)
+	if next_slot != "":
+		slot = next_slot
+		activity_done = false
+	save_game()
+
+var done_today: Array = []    ## things that happen once a day ("paid", "fight:<id>"), saved
+
+## Where a loaded save picks up: the kitchen, the walk home after payroll, or home.
+func resume_target() -> String:
+	if slot == "shift":
+		return "after_shift" if done_today.has("paid") else "kitchen"
+	return "home"
+
+## Leave for work: the fare and the slot change land in one save. With no money for the bus,
+## Duff walks (cash never goes below zero). Returns the fare paid, or -1 for walking.
+func start_shift() -> float:
+	var fare := Economy.bus_fare(perks)
+	var paid := fare
+	if cash < fare:
+		paid = -1.0
+		note("No bus fare. Walked to work.")
+	else:
+		cash -= fare
+		if fare > 0:
+			note("Bus fare %s." % Economy.money(fare))
+	slot = "shift"
+	activity_done = false
+	save_game()
+	return paid
+
+## Sonny teaches the next move Strength allows. Returns the move ({} if nothing to teach yet).
+func learn_next() -> Dictionary:
+	var m := Moves.next_teachable(moves, strength)
+	if not m.is_empty():
+		moves.append(m.id)
+		note("Learned %s." % m.name)
+		save_game()
+	return m
+
+## How hard the town hits back: tougher as the calendar runs, and again in each New Game+.
+func fight_power() -> float:
+	return (1.0 + minf(day, Tune.CALENDAR_HARDER) / Tune.CALENDAR_HARDER) * (1.0 + Tune.NG_PLUS_POWER * ng_level)
+
+## This run's prices (each run shuffles them a little).
+func price_mult() -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = run_seed * 2654435761
+	return 1.0 + rng.randf_range(-Tune.PRICE_SWING, Tune.PRICE_SWING)
+
+# ---------------------------------------------------------------- New Game+ and settings (M6)
+const META_PATH := "user://wrr_meta.json"
+var ng_level := 0
+var meta := {"finished": 0, "best_fund": 0.0, "endings": [], "lite": false, "music": true, "sfx": true}
+
+func load_meta() -> void:
+	if FileAccess.file_exists(META_PATH):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+		if typeof(d) == TYPE_DICTIONARY:
+			for k in d:
+				meta[k] = d[k]
+	Look.lite = bool(meta.lite)
+	muted = not bool(meta.music)
+
+func save_meta() -> void:
+	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(meta, "\t"))
+
+## The credits rolled: remember it for New Game+.
+func record_finish(ending: String) -> void:
+	meta.finished = int(meta.finished) + 1
+	meta.best_fund = maxf(float(meta.best_fund), fund)
+	if not Array(meta.endings).has(ending):
+		meta.endings.append(ending)
+	meta["ng_moves"] = moves
+	meta["ng_strength"] = strength
+	meta["ng_level"] = ng_level + 1
+	save_meta()
+
+func can_new_game_plus() -> bool:
+	return int(meta.finished) > 0
+
+## New Game+: a fresh calendar and jar, but Duff keeps his moves and Strength; fights hit harder.
+func new_game_plus() -> void:
+	new_game()
+	ng_level = int(meta.get("ng_level", 1))
+	moves = Array(meta.get("ng_moves", []))
+	strength = int(meta.get("ng_strength", 0))
+	note("New Game+ %d: kept %d moves and Strength %d." % [ng_level, moves.size(), strength])
+
+func day_plan() -> Dictionary:
+	var p := Encounters.plan(day, run_seed)
+	if Family.mod(today(), "fight", 0.0) > 0 and not p.has("evening"):
+		p["evening"] = "porch_pirate"
+	return p
+
+## A bus ride outside the shift (quests across town). Never takes cash below zero.
+func pay_bus() -> float:
+	var fare := Economy.bus_fare(perks)
+	if cash < fare:
+		note("No bus fare. Walked.")
+		return -1.0
+	cash -= fare
+	if fare > 0:
+		note("Bus fare %s." % Economy.money(fare))
+	return fare
+
+func today() -> Dictionary:
+	return Family.today(day, run_seed)
+
+## Tonight's bills as lines (name, amount): this run's prices, Octavia's age, today's twist, perks.
+func bill_lines() -> Array:
+	var pm := price_mult()
+	var out := []
+	for b in Economy.bills(day, today()):
+		var amt: float = b.amount
+		if b.name == Tune.BILLS[0].name:
+			if perks.has("no_rent"):
+				continue
+			if perks.has("tenant_union"):
+				amt -= Tune.TENANT_UNION_RENT
+		out.append({"name": b.name, "amount": roundf(amt * pm)})
+	if perks.has("daycare"):
+		out.append({"name": "Little Lambs daycare", "amount": Tune.DAYCARE_BILL})
+	if perks.has("coupon_binder"):
+		out.append({"name": "The Queen's coupons", "amount": -Tune.COUPON_SAVINGS})
+	return out
+
+func bills_total() -> float:
+	var t := 0.0
+	for b in bill_lines():
+		t += b.amount
+	return t
+
+# ---------------------------------------------------------------- quests (M4)
+func quest_step(id: String) -> Dictionary:
+	var q := Quests.get_quest(id)
+	var i := int(quest_state.get(id, {"step": 0}).step)
+	return q.steps[i] if i < q.steps.size() else {}
+
+## Applies a reward dict (cash, fund, strength, family, bond, perk, flag, district, wage, quest).
+func give(r: Dictionary) -> Array:
+	var lines := []
+	for k in r:
+		var v = r[k]
+		match k:
+			"cash":
+				cash += float(v)
+				lines.append("+%s cash" % Economy.money(float(v)))
+			"fund":
+				deposit_gift(float(v))
+				lines.append("+%s in the jar" % Economy.money(float(v)))
+			"strength":
+				strength += int(v)
+				lines.append("+%d Strength" % int(v))
+			"family":
+				family += int(v)
+			"bond":
+				bond += int(v)
+			"perk":
+				if not perks.has(v):
+					perks.append(v)
+					lines.append("PERK: " + Tune.PERK_NAMES.get(v, v))
+			"flag":
+				if not flags.has(v):
+					flags.append(v)
+			"district":
+				if not districts.has(v):
+					districts.append(v)
+					lines.append("NEW DISTRICT: " + Quests.district(v).name)
+			"wage":
+				wage_bonus += float(v)
+				lines.append("+%s an hour" % Economy.money(float(v)))
+			"clear_owed":
+				if owed > 0:
+					lines.append("Debt cleared: %s" % Economy.money(owed))
+				owed = 0.0
+			"quest":
+				if not quests.has(v):
+					quests.append(v)
+					lines.append("NEW QUEST: " + Quests.get_quest(v).get("name", v))
+	return lines
+
+## Milestone moments (family photo + perk + unlock) not yet shown. Saved, so a quit before the
+## photo is taken shows the moment again on the next load.
+var pending_moments: Array = []
+
+## Money that goes straight into the jar (quest payouts, family gifts). Milestones still count.
+func deposit_gift(amount: float) -> Array:
+	fund += amount
+	return catch_up_milestones()
+
+## Every milestone the jar has reached that hasn't been given yet (lowest first), applied now.
+func catch_up_milestones() -> Array:
+	var due := []
+	for m in Tune.MILESTONES:
+		if fund >= m and not milestones.has(m):
+			due.append(m)
+	for m in due:
+		_apply_milestone(m)
+	return due
+
+## Milestones whose photo failed this session (not saved): they wait for the next load instead
+## of replaying straight away.
+var photo_failed: Array = []
+
+## A photo moment finished. `path` is the saved PNG, or "" if capture or writing failed. On success
+## the photo is recorded and a milestone's moment cleared in one save; on failure nothing is
+## cleared, so the moment comes back on a later load. `m` is 0 for family-event photos.
+func photo_taken(m: int, key: String, path: String) -> bool:
+	if path == "" or not FileAccess.file_exists(path):
+		if m > 0 and not photo_failed.has(m):
+			photo_failed.append(m)
+		note("Photo for %s didn't save; it'll be retried." % key)
+		return false
+	photos[key] = path
+	if m > 0:
+		pending_moments.erase(m)
+		photo_failed.erase(m)
+	save_game()
+	return true
+
+## The milestone moment to show now (lowest waiting one that hasn't failed this session), or 0.
+func moment_to_show() -> int:
+	for m in pending_moments:
+		if not photo_failed.has(m):
+			return m
+	return 0
+
+## Finish the current step of a quest: rewards, then the next step's wait.
+func finish_step(id: String, r: Dictionary) -> Array:
+	var st: Dictionary = quest_state.get(id, {"step": 0, "next_day": 0})
+	var step := quest_step(id)
+	st.step = int(st.step) + 1
+	st.next_day = day + int(step.get("gap", 1))
+	quest_state[id] = st
+	var lines := give(r)
+	note("Quest %s step %d done. %s" % [id, int(st.step), ", ".join(lines)])
+	if Quests.done(self, id):
+		note("Quest %s complete." % id)
+	save_game()
+	return lines
+
+## Quests that open on a date (No Sleep, The Debt).
+func refresh_unlocks() -> void:
+	for q in Quests.data().quests:
+		var u: Dictionary = q.get("unlock", {})
+		if u.has("day") and day >= int(u.day) and not quests.has(q.id):
+			if q.id == "no_sleep" and Cal.octavia_months(day) >= 30:
+				continue
+			quests.append(q.id)
+			note("New quest: %s." % q.name)
+
+## Morning: today's twist. Pays any cash twist once. Returns the twist.
+func start_day() -> Dictionary:
+	refresh_unlocks()
+	var t := today()
+	if twist_day != day:
+		twist_day = day
+		var c := Family.mod(t, "cash", 0.0)
+		if c != 0:
+			cash += c
+		if perks.has("daycare"):
+			cash += Tune.DAYCARE_INCOME
+			note("Madison's shift pay: %s." % Economy.money(Tune.DAYCARE_INCOME))
+		if t.id != "normal" or day > 2:
+			note("Today: %s." % t.title)
+		save_game()
+	return t
+
+var event_day := 0            ## one family event a day at most
+var quest_state := {}         ## quest id -> {"step", "next_day"} (M4)
+var flags: Array = []         ## story choices that steer the endings
+var districts: Array = ["downtown"]
+var wage_bonus := 0.0
+var last_fight_won := false
+var last_cook_grade := ""
+var credits_seen := false
+
+func family_event() -> Dictionary:
+	if event_day == day:
+		return {}
+	return Family.event_for(day, bond, events_seen)
+
+## Live through a family event with one of its choices. Returns the choice.
+func choose_family(e: Dictionary, i: int) -> Dictionary:
+	var c: Dictionary = e.choices[i]
+	events_seen.append(Family.event_key(e, day))
+	event_day = day
+	for k in c.get("effects", {}):
+		var v = c.effects[k]
+		match k:
+			"family": family += int(v)
+			"bond": bond += int(v)
+			"strength": strength += int(v)
+			"cash": cash = maxf(0.0, cash + float(v)) if float(v) < 0 else cash + float(v)
+			"fund": deposit_gift(float(v))
+	note("Family event %s: %s." % [e.id, c.label])
+	save_game()
+	return c
+
+func get_paid(grade: String) -> Dictionary:
+	var tips := Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
+		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0)
+	var p := Economy.pay(grade, tips, wage_bonus)
+	cash += p.total
+	last_grade = grade
+	last_tips = p.tips
+	if not done_today.has("paid"):
+		done_today.append("paid")
+	note("Shift grade %s: wage %s + tips %s." % [grade, Economy.money(p.wage), Economy.money(p.tips)])
+	save_game()
+	return p
+
+func fight_over(won: bool, key := "") -> void:
+	last_fight_won = won
+	if key != "" and not done_today.has("fight:" + key):
+		done_today.append("fight:" + key)
+	if won:
+		fights_won += 1
+		strength += 1
+	else:
+		fights_lost += 1
+	note("Street fight %s. Strength %d. (Cash still %s: fights don't touch money.)" % [
+		"won" if won else "lost", strength, Economy.money(cash)])
+	save_game()
+
+## Move cash into Octavia's jar. Returns the milestones crossed (rewards already applied).
+func deposit(amount: float) -> Array:
+	amount = clampf(amount, 0.0, cash)
+	if amount <= 0:
+		return []
+	cash -= amount
+	fund += amount
+	note("Deposit %s. Fund %s." % [Economy.money(amount), Economy.money(fund)])
+	var crossed := catch_up_milestones()
+	save_game()
+	return crossed
+
+func _apply_milestone(m: int) -> void:
+	milestones.append(m)
+	if not pending_moments.has(m):
+		pending_moments.append(m)
+	var r := Economy.reward(m)
+	if r.perk != "" and not perks.has(r.perk):
+		perks.append(r.perk)
+	if r.quest != "":
+		for qid in r.quest.split(","):
+			if not quests.has(qid):
+				quests.append(qid)
+	if r.get("district", "") != "" and not districts.has(r.district):
+		districts.append(r.district)
+	note("MILESTONE %s: perk %s, quest %s." % [Economy.money(m), r.perk, r.quest])
+
+## Night: pay the bills, move the calendar on a day. Returns the summary for the card.
+func end_day() -> Dictionary:
+	var due := bills_total() + owed
+	var paid := minf(due, maxf(cash, 0.0))
+	cash -= paid
+	owed = due - paid
+	var summary := {"day": day, "due": due, "paid": paid, "owed": owed, "cash": cash, "fund": fund}
+	note("Bills %s paid of %s. Owed %s." % [Economy.money(paid), Economy.money(due), Economy.money(owed)])
+	day += 1
+	slot = "morning"
+	activity_done = false
+	done_today = []
+	note("Day %d begins: %s." % [day, Cal.label(day)])
+	save_game()
+	return summary
+
+# ---------------------------------------------------------------- save
+func to_dict() -> Dictionary:
+	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
+		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
+		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
+		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
+		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day,
+		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
+		"credits_seen": credits_seen, "ng_level": ng_level, "done_today": done_today, "pending_moments": pending_moments}
+
+func from_dict(d: Dictionary) -> void:
+	day = int(d.get("day", 1))
+	slot = str(d.get("slot", "morning"))
+	activity_done = bool(d.get("activity_done", false))
+	cash = float(d.get("cash", Tune.START_CASH))
+	fund = float(d.get("fund", Tune.START_FUND))
+	owed = float(d.get("owed", 0.0))
+	strength = int(d.get("strength", 0))
+	family = int(d.get("family", 0))
+	bond = int(d.get("bond", 0))
+	perks = Array(d.get("perks", []))
+	quests = Array(d.get("quests", []))
+	milestones = []
+	for m in d.get("milestones", []):
+		milestones.append(int(m))
+	photos = Dictionary(d.get("photos", {}))
+	fights_won = int(d.get("fights_won", 0))
+	fights_lost = int(d.get("fights_lost", 0))
+	last_grade = str(d.get("last_grade", ""))
+	last_tips = float(d.get("last_tips", 0.0))
+	moves = Array(d.get("moves", []))
+	run_seed = int(d.get("run_seed", 1))
+	events_seen = Array(d.get("events_seen", []))
+	twist_day = int(d.get("twist_day", 0))
+	event_day = int(d.get("event_day", 0))
+	quest_state = {}
+	var qs: Dictionary = d.get("quest_state", {})
+	for k in qs:
+		quest_state[k] = {"step": int(qs[k].get("step", 0)), "next_day": int(qs[k].get("next_day", 0))}
+	flags = Array(d.get("flags", []))
+	districts = Array(d.get("districts", ["downtown"]))
+	wage_bonus = float(d.get("wage_bonus", 0.0))
+	credits_seen = bool(d.get("credits_seen", false))
+	ng_level = int(d.get("ng_level", 0))
+	done_today = Array(d.get("done_today", []))
+	pending_moments = []
+	for m in d.get("pending_moments", []):
+		pending_moments.append(int(m))
+
+func save_game() -> void:
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(to_dict(), "\t"))
+
+func has_save() -> bool:
+	return FileAccess.file_exists(save_path)
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	from_dict(data)
+	photo_failed = []  # a load (CONTINUE) retries any keepsake whose photo failed earlier
+	note("Loaded save: day %d, %s." % [day, slot])
+	if not catch_up_milestones().is_empty():  # a jar that passed a milestone in an older save
+		save_game()
+	return true
+
+## Autoplay and tests only: jump the calendar to a day's morning (keeps money and progress).
+func debug_jump(to_day: int) -> void:
+	day = to_day
+	slot = "morning"
+	activity_done = false
+	done_today = []
+	note("Jumped to day %d (%s, Octavia %s)." % [day, Cal.label(day), Cal.age_text(day)])
+	save_game()
+
+func delete_save() -> void:
+	if has_save():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+# ---------------------------------------------------------------- sound, lines, input
+var lines := {}
+var _music: AudioStreamPlayer
+var _music_name := ""
+var _sfx: Array = []
+var muted := false
+
+func _ready() -> void:
+	lines = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	_music = AudioStreamPlayer.new()
+	_music.volume_db = -12
+	add_child(_music)
+	for i in 6:
+		var p := AudioStreamPlayer.new()
+		p.volume_db = -4
+		add_child(p)
+		_sfx.append(p)
+	setup_inputs()
+	load_meta()
+
+func line(key: String) -> String:
+	var v = lines
+	for part in key.split("/"):
+		if typeof(v) != TYPE_DICTIONARY or not v.has(part):
+			return ""
+		v = v[part]
+	if typeof(v) == TYPE_ARRAY:
+		return v[randi() % v.size()]
+	return str(v)
+
+func sfx(name: String, pitch := 1.0) -> void:
+	if not bool(meta.get("sfx", true)) or not ResourceLoader.exists("res://audio/%s.wav" % name):
+		return
+	for p in _sfx:
+		if not p.playing:
+			p.stream = load("res://audio/%s.wav" % name)
+			p.pitch_scale = pitch
+			p.play()
+			return
+
+func music(name: String) -> void:
+	if name == _music_name:
+		return
+	_music_name = name
+	if name == "" or muted:
+		_music.stop()
+		return
+	var s = load("res://audio/%s.ogg" % name)
+	if s is AudioStreamOggVorbis:
+		s.loop = true
+	_music.stream = s
+	_music.play()
+
+func setup_inputs() -> void:
+	var keys := {
+		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
+		"use": [KEY_E, KEY_ENTER], "light": [KEY_J], "heavy": [KEY_K], "dodge": [KEY_SPACE, KEY_L],
+		"grab": [KEY_E], "finisher": [KEY_F],
+	}
+	for action in keys:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for k in keys[action]:
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(action, e)

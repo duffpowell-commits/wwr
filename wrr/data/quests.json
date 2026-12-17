@@ -1,0 +1,1677 @@
+{
+  "_note": "Quests (M4 batch 1, M5 batch 2). Placeholder writing by Claude; lines marked [needs Duff's OK] involve Madison. Step keys: title, pages [{title, body}], need {birthday, age_lt, age_ge, bond, flag, strength}, gap (days before the next step), fight (encounter id) + win/lose {pages, reward}, choice {prompt, options [{label, cost, flag, pages, reward, fight, outcomes [{weight, pages, reward, fight}]}]}, reward. Reward keys: cash, fund, strength, family, bond, perk, flag, district, wage.",
+  "districts": {
+    "downtown": {
+      "name": "DOWNTOWN",
+      "blurb": "Home, The Ninth Round, Brittany's garage.",
+      "color": [
+        0.91,
+        0.25,
+        0.17
+      ]
+    },
+    "eastside": {
+      "name": "EASTSIDE",
+      "blurb": "The Pit, Price Pharaoh grocery, Little Lambs daycare.",
+      "color": [
+        0.13,
+        0.68,
+        0.66
+      ]
+    },
+    "uptown": {
+      "name": "UPTOWN",
+      "blurb": "Glass towers, Flambé Nation HQ, the civic center.",
+      "color": [
+        0.47,
+        0.25,
+        0.55
+      ]
+    },
+    "oldtown": {
+      "name": "OLD TOWN",
+      "blurb": "The Landlord's tower, garage sales every weekend.",
+      "color": [
+        0.55,
+        0.4,
+        0.2
+      ]
+    },
+    "strip": {
+      "name": "THE STRIP",
+      "blurb": "Neon, delivery bikes and customers who rate with fists.",
+      "color": [
+        0.9,
+        0.3,
+        0.6
+      ]
+    }
+  },
+  "quests": [
+    {
+      "id": "brittanys_big_idea",
+      "name": "BRITTANY'S BIG IDEA",
+      "district": "downtown",
+      "place": "Brittany's garage",
+      "about": "Every month Brittany has a business plan. Every month it's 'mostly legal'.",
+      "steps": [
+        {
+          "title": "THE FOOD TRUCK",
+          "gap": 4,
+          "pages": [
+            {
+              "title": "BRITTANY'S BIG IDEA",
+              "body": "BRITTANY: A food truck. You cook, I drive, we park outside the fight club. They come out hungry. It's science."
+            }
+          ],
+          "choice": {
+            "prompt": "Put money in?",
+            "options": [
+              {
+                "label": "IN FOR $30",
+                "cost": 30,
+                "outcomes": [
+                  {
+                    "weight": 1,
+                    "pages": [
+                      {
+                        "title": "IT WORKED?!",
+                        "body": "Twelve burgers, nine fights, one very good night. Your cut goes straight in the jar."
+                      }
+                    ],
+                    "reward": {
+                      "fund": 70,
+                      "flag": "truck_paid"
+                    }
+                  },
+                  {
+                    "weight": 2,
+                    "pages": [
+                      {
+                        "title": "IT DID NOT WORK",
+                        "body": "The fight club came out hungry AND angry. Somebody wanted extra pickles."
+                      }
+                    ],
+                    "fight": "scheme_brawl"
+                  }
+                ]
+              },
+              {
+                "label": "PASS",
+                "pages": [
+                  {
+                    "title": "PASS",
+                    "body": "BRITTANY: Your loss. (It was your loss. She sold the truck for a profit.)"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE CRYPTO COIN",
+          "gap": 5,
+          "pages": [
+            {
+              "title": "BRITTANY'S BIG IDEA",
+              "body": "BRITTANY: FistCoin. Every punch thrown in this city mints a coin. We'd be billionaires by Thursday."
+            }
+          ],
+          "choice": {
+            "prompt": "Put money in?",
+            "options": [
+              {
+                "label": "IN FOR $20",
+                "cost": 20,
+                "outcomes": [
+                  {
+                    "weight": 1,
+                    "pages": [
+                      {
+                        "title": "TO THE MOON",
+                        "body": "FistCoin hits two cents. You sell at the top like a genius."
+                      }
+                    ],
+                    "reward": {
+                      "fund": 60
+                    }
+                  },
+                  {
+                    "weight": 3,
+                    "pages": [
+                      {
+                        "title": "TO THE CURB",
+                        "body": "FistCoin is now worth one punch. The other investors would like theirs."
+                      }
+                    ],
+                    "fight": "scheme_brawl"
+                  }
+                ]
+              },
+              {
+                "label": "PASS",
+                "pages": [
+                  {
+                    "title": "PASS",
+                    "body": "BRITTANY: Fine. When I'm rich I'm buying Octavia a pony and not you."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE ESSENTIAL OILS",
+          "gap": 5,
+          "pages": [
+            {
+              "title": "BRITTANY'S BIG IDEA",
+              "body": "BRITTANY: It's not a pyramid. It's a triangle of opportunity. You'd be under me. Way under me."
+            }
+          ],
+          "choice": {
+            "prompt": "Join the triangle?",
+            "options": [
+              {
+                "label": "JOIN ($25)",
+                "cost": 25,
+                "outcomes": [
+                  {
+                    "weight": 3,
+                    "pages": [
+                      {
+                        "title": "DOWNLINE",
+                        "body": "Your downline is Madison. She is not buying. [needs Duff's OK]"
+                      }
+                    ],
+                    "fight": "scheme_brawl"
+                  },
+                  {
+                    "weight": 1,
+                    "pages": [
+                      {
+                        "title": "UPLINE",
+                        "body": "You sell a case to Sonny. He uses it as fryer oil. You get paid anyway."
+                      }
+                    ],
+                    "reward": {
+                      "fund": 55
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "PASS",
+                "pages": [
+                  {
+                    "title": "PASS",
+                    "body": "You pass. Brittany unfriends you for six hours."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE BIG ONE",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "BRITTANY'S BIG IDEA",
+              "body": "BRITTANY: Last one, I swear. A college fund... for other people's kids. We charge a fee. It's the only honest scam in town."
+            }
+          ],
+          "choice": {
+            "prompt": "Last chance:",
+            "options": [
+              {
+                "label": "BACK HER",
+                "flag": "backed_brittany",
+                "pages": [
+                  {
+                    "title": "PARTNERS",
+                    "body": "It actually works. Brittany puts the first check in Octavia's jar herself. Don't tell anybody."
+                  }
+                ],
+                "reward": {
+                  "fund": 150,
+                  "flag": "backed_brittany"
+                }
+              },
+              {
+                "label": "TALK HER OUT OF IT",
+                "pages": [
+                  {
+                    "title": "FRIENDS",
+                    "body": "You talk her into a real job. She hates it. She's great at it. She buys you lunch for a year."
+                  }
+                ],
+                "reward": {
+                  "cash": 60,
+                  "flag": "real_job_brittany"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "the_league",
+      "name": "THE LEAGUE",
+      "district": "eastside",
+      "place": "The Pit",
+      "about": "The city's underground ranking. Brittany's your corner. Win the belt on Octavia's birthday and make it home for cake.",
+      "steps": [
+        {
+          "title": "RANK 10: THE TRYOUT",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE LEAGUE",
+              "body": "The Pit. A parking garage with a ring in it. BRITTANY: I'm your corner. I brought a stool and a juice box. Win and you're ranked."
+            }
+          ],
+          "fight": "league_10",
+          "win": {
+            "pages": [
+              {
+                "title": "RANKED",
+                "body": "You're number 10 in the city. Brittany drinks the juice box in celebration."
+              }
+            ],
+            "reward": {
+              "fund": 40,
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "UNRANKED",
+                "body": "BRITTANY: Shake it off. They'll let you try again. They let everybody try again. It's a business."
+              }
+            ]
+          }
+        },
+        {
+          "title": "RANK 7: THE TWINS",
+          "gap": 3,
+          "pages": [
+            {
+              "title": "THE LEAGUE",
+              "body": "Rank 7 is a set of twins and their cousin. BRITTANY: They tag in. You can't. Hit them before they hug."
+            }
+          ],
+          "fight": "league_7",
+          "win": {
+            "pages": [
+              {
+                "title": "RANK 7",
+                "body": "Number 7. People in the Pit know your name now. They spell it wrong."
+              }
+            ],
+            "reward": {
+              "fund": 60,
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "BRITTANY: Next month. I'll bring two juice boxes."
+              }
+            ]
+          }
+        },
+        {
+          "title": "RANK 3: THE GAUNTLET",
+          "gap": 3,
+          "pages": [
+            {
+              "title": "THE LEAGUE",
+              "body": "Rank 3 is four guys and a referee who's also fighting. BRITTANY: That's illegal. Also everything here is illegal."
+            }
+          ],
+          "fight": "league_3",
+          "win": {
+            "pages": [
+              {
+                "title": "RANK 3",
+                "body": "Number 3. The Champ sends a note: 'See you on the big day.' Brittany checks the calendar. It's Octavia's birthday."
+              }
+            ],
+            "reward": {
+              "fund": 90,
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "You'll get them. BRITTANY: I believe in you. I also bet against you. Hedging."
+              }
+            ]
+          }
+        },
+        {
+          "title": "TITLE FIGHT",
+          "gap": 1,
+          "need": {
+            "birthday": true
+          },
+          "pages": [
+            {
+              "title": "TITLE FIGHT",
+              "body": "Octavia's birthday. The cake's at home. The Champ is in the ring. BRITTANY: Win fast. The candles are already lit."
+            }
+          ],
+          "fight": "league_title",
+          "win": {
+            "pages": [
+              {
+                "title": "CHAMPION",
+                "body": "You win the belt and make it home before the candles burn down. Octavia blows them out. The belt goes on the fridge next to the photos."
+              }
+            ],
+            "reward": {
+              "fund": 300,
+              "strength": 2,
+              "perk": "champ_belt",
+              "flag": "league_champ"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NEXT YEAR",
+                "body": "You lose, but you make it home for cake. Octavia doesn't care about belts. Next birthday, the Champ gets another shot at you."
+              }
+            ],
+            "reward": {
+              "family": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "coupon_wars",
+      "name": "COUPON WARS",
+      "district": "eastside",
+      "place": "Price Pharaoh grocery",
+      "about": "Grocery runs at Price Pharaoh turn into aisle fights with extreme couponers. Savings go in the jar.",
+      "steps": [
+        {
+          "title": "AISLE 4",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "COUPON WARS",
+              "body": "Formula is buy-one-get-one. There's one left. Three couponers have binders. Big binders."
+            }
+          ],
+          "fight": "coupon_aisle",
+          "win": {
+            "pages": [
+              {
+                "title": "SAVED",
+                "body": "You got the formula AND the coupon. Savings in the jar."
+              }
+            ],
+            "reward": {
+              "fund": 40
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "CLIPPED",
+                "body": "They took the last one. You pay full price like an animal."
+              }
+            ]
+          }
+        },
+        {
+          "title": "DOUBLE COUPON DAY",
+          "gap": 3,
+          "pages": [
+            {
+              "title": "COUPON WARS",
+              "body": "Double coupon day. The parking lot is a war zone. Somebody brought a shopping cart with spikes on it."
+            }
+          ],
+          "fight": "coupon_lot",
+          "win": {
+            "pages": [
+              {
+                "title": "DOUBLED",
+                "body": "Double savings. The cashier gives you a nod. She's seen things."
+              }
+            ],
+            "reward": {
+              "fund": 70
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "HALVED",
+                "body": "You get home with half the list and a sticker that says 'I SAVED'."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE COUPON QUEEN",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "COUPON WARS",
+              "body": "The Coupon Queen holds every coupon in the city. She's never paid full price for anything. Including fights."
+            }
+          ],
+          "fight": "coupon_queen",
+          "win": {
+            "pages": [
+              {
+                "title": "DETHRONED",
+                "body": "The Queen hands over her binder. A lifetime of savings. You give half of it back. You're not a monster."
+              }
+            ],
+            "reward": {
+              "fund": 150,
+              "perk": "coupon_binder",
+              "flag": "coupon_king"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "LONG LIVE THE QUEEN",
+                "body": "She clips you. Literally. Try again next month."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "daycare_waitlist",
+      "name": "DAYCARE WAITLIST",
+      "district": "eastside",
+      "place": "Little Lambs Academy",
+      "about": "Little Lambs is the good daycare. The waitlist is two years long. The director's interview is a fight.",
+      "steps": [
+        {
+          "title": "THE TOUR",
+          "gap": 2,
+          "need": {
+            "age_lt": 60
+          },
+          "pages": [
+            {
+              "title": "DAYCARE WAITLIST",
+              "body": "Little Lambs Academy. Organic snacks, a French teacher, a waitlist longer than Duff's rap sheet. The tour guide is armed with a clipboard."
+            }
+          ],
+          "choice": {
+            "prompt": "How do you get on the list?",
+            "options": [
+              {
+                "label": "BE CHARMING",
+                "flag": "daycare_charm",
+                "pages": [
+                  {
+                    "title": "CHARMED",
+                    "body": "You compliment the finger paintings. All of them. You're on the list. At number 212."
+                  }
+                ],
+                "reward": {
+                  "family": 1
+                }
+              },
+              {
+                "label": "VOLUNTEER",
+                "flag": "daycare_volunteer",
+                "pages": [
+                  {
+                    "title": "VOLUNTEERED",
+                    "body": "You sign up to cook the Friday snacks. The kids love you. The list moves up to 40."
+                  }
+                ],
+                "reward": {
+                  "family": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE OTHER PARENTS",
+          "gap": 2,
+          "need": {
+            "age_lt": 60
+          },
+          "pages": [
+            {
+              "title": "DAYCARE WAITLIST",
+              "body": "Three parents ahead of you on the list meet you in the parking lot. They brought their own snacks."
+            }
+          ],
+          "fight": "daycare_parents",
+          "win": {
+            "pages": [
+              {
+                "title": "MOVING UP",
+                "body": "Number 3 on the list. The other parents choose a different daycare. Quickly."
+              }
+            ],
+            "reward": {
+              "family": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "STILL WAITING",
+                "body": "They hold their spots. You hold an ice pack."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE INTERVIEW",
+          "gap": 1,
+          "need": {
+            "age_lt": 60
+          },
+          "pages": [
+            {
+              "title": "DAYCARE WAITLIST",
+              "body": "The director, Ms. Prim, conducts every interview personally. With her fists. 'Show me you can protect a child.'"
+            }
+          ],
+          "fight": "daycare_director",
+          "win": {
+            "pages": [
+              {
+                "title": "ACCEPTED",
+                "body": "Octavia's in. Madison can pick up shifts now. More money every day, and a little more in the bills. [needs Duff's OK]"
+              }
+            ],
+            "reward": {
+              "perk": "daycare",
+              "flag": "little_lambs"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "REJECTED",
+                "body": "Ms. Prim: 'Reapply next month.' She stamps your hand. It's a skull."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "no_sleep",
+      "name": "NO SLEEP",
+      "district": "downtown",
+      "place": "Octavia's room, 3 AM",
+      "about": "Octavia won't sleep. Neither will Duff. The bosses get stranger every night.",
+      "steps": [
+        {
+          "title": "NIGHT ONE",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "NO SLEEP",
+              "body": "3 AM. Octavia's screaming. Duff hasn't slept in four days. The shadows in the hallway have started throwing hands."
+            }
+          ],
+          "fight": "nosleep_1",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The shadows retreat. Octavia sleeps for forty minutes. A record."
+              }
+            ],
+            "reward": {
+              "family": 1,
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          },
+          "need": {
+            "age_lt": 30
+          }
+        },
+        {
+          "title": "NIGHT NINE",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "NO SLEEP",
+              "body": "Night nine. The ceiling fan has a face now. It wants to fight. So does the giant sheep from the mobile."
+            }
+          ],
+          "fight": "nosleep_2",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The sheep goes down. Octavia giggles in her sleep. Madison finds you asleep standing up. [needs Duff's OK]"
+              }
+            ],
+            "reward": {
+              "family": 1,
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          },
+          "need": {
+            "age_lt": 30
+          }
+        },
+        {
+          "title": "THE SANDMAN",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "NO SLEEP",
+              "body": "The Sandman himself. He's seven feet tall, made of sleep debt, and he's been waiting for you."
+            }
+          ],
+          "fight": "nosleep_boss",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Octavia sleeps through the night. All of it. You stand over the crib at 6 AM like you won the title."
+              }
+            ],
+            "reward": {
+              "family": 2,
+              "perk": "full_night",
+              "flag": "slept_through"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          },
+          "need": {
+            "age_lt": 30
+          }
+        }
+      ],
+      "unlock": {
+        "day": 2
+      }
+    },
+    {
+      "id": "the_rival",
+      "name": "THE RIVAL",
+      "district": "downtown",
+      "place": "Across from The Ninth Round",
+      "about": "Vic Vargas, your old line partner, opens a restaurant across the street and poaches Sonny's crew.",
+      "steps": [
+        {
+          "title": "GRAND OPENING",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE RIVAL",
+              "body": "Vic Vargas: VARGAS VORACIOUS, right across the street. He hired away the dishwasher, both servers and Sonny's cat. His new crew is waiting outside."
+            }
+          ],
+          "fight": "rival_crew",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "His crew limps back across the street. Sonny gets the cat back."
+              }
+            ],
+            "reward": {
+              "strength": 1,
+              "quest": "grandmas_recipe"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE CHALLENGE",
+          "gap": 3,
+          "pages": [
+            {
+              "title": "THE RIVAL",
+              "body": "VIC: Cook-off. Saturday. Winner gets the block's lunch crowd. Loser gets a fist sandwich. Judges are the neighborhood. (Grandma's recipe would help.)"
+            }
+          ],
+          "cook": {
+            "need": "B",
+            "bonus_flag": "grandmas_recipe"
+          },
+          "fight": "rival_cookoff",
+          "win": {
+            "pages": [
+              {
+                "title": "COOK-OFF",
+                "body": "The judges pick you. Vic flips the table. The cook-off becomes a brawl. You win that too."
+              }
+            ],
+            "reward": {
+              "fund": 200,
+              "flag": "won_cookoff"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "COOK-OFF",
+                "body": "The brawl goes his way. Next Saturday, same street."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE AFTERMATH",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE RIVAL",
+              "body": "Vic sits on the curb holding a bag of frozen peas to his face. 'You're good, man. You were always good.'"
+            }
+          ],
+          "choice": {
+            "prompt": "What now?",
+            "options": [
+              {
+                "label": "PARTNER UP",
+                "pages": [
+                  {
+                    "title": "PARTNERS",
+                    "body": "You and Vic go in on a lunch window together. Sonny grumbles. Sonny takes a cut."
+                  }
+                ],
+                "reward": {
+                  "wage": 1.5,
+                  "flag": "rival_partner"
+                }
+              },
+              {
+                "label": "RUN HIM OUT",
+                "pages": [
+                  {
+                    "title": "CLOSED",
+                    "body": "Vargas Voracious closes. The crew comes back to The Ninth Round. Sonny gives you a raise and a look."
+                  }
+                ],
+                "reward": {
+                  "wage": 1.0,
+                  "flag": "rival_crushed"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "grandmas_recipe",
+      "name": "GRANDMA'S RECIPE",
+      "district": "downtown",
+      "place": "Grandma's old house",
+      "about": "Somewhere in the family is the recipe that wins cook-offs. Everybody wants it.",
+      "steps": [
+        {
+          "title": "THE PHONE TREE",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GRANDMA'S RECIPE",
+              "body": "The recipe was Grandma's. Nobody's seen the card since the funeral. Time to call the family."
+            }
+          ],
+          "choice": {
+            "prompt": "Who do you call first?",
+            "options": [
+              {
+                "label": "YOUR MOM",
+                "flag": "called_mom",
+                "pages": [
+                  {
+                    "title": "MOM",
+                    "body": "Mom says it's in the attic. Then she talks for an hour about your cousin's divorce. Worth it."
+                  }
+                ],
+                "reward": {
+                  "family": 1
+                }
+              },
+              {
+                "label": "THE COUSINS",
+                "flag": "called_cousins",
+                "pages": [
+                  {
+                    "title": "THE COUSINS",
+                    "body": "The cousins say they don't have it. They say it too fast."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE ATTIC",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GRANDMA'S RECIPE",
+              "body": "Grandma's attic. Boxes, dust, and the cousins, who definitely knew it was up here."
+            }
+          ],
+          "fight": "cousins",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The card was in a coffee can marked 'NOT RECIPES'. Grandma was smart."
+              }
+            ],
+            "reward": {
+              "flag": "grandmas_recipe",
+              "family": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "the_inspector",
+      "name": "THE INSPECTOR",
+      "district": "downtown",
+      "place": "The Ninth Round",
+      "about": "A crooked health inspector shakes down every kitchen in town. His enforcers are bosses.",
+      "steps": [
+        {
+          "title": "THE SHAKEDOWN",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE INSPECTOR",
+              "body": "Inspector Grimes clipboards his way in. 'Nice kitchen. Shame if it failed.' He wants $50 a month. Sonny looks at you."
+            }
+          ],
+          "choice": {
+            "prompt": "What do you do?",
+            "options": [
+              {
+                "label": "PAY ($50)",
+                "cost": 50,
+                "flag": "inspector_paid",
+                "pages": [
+                  {
+                    "title": "PAID",
+                    "body": "Grimes leaves. Sonny doesn't speak to you for a day. He's not mad. He's disappointed. Worse."
+                  }
+                ]
+              },
+              {
+                "label": "SAY NO",
+                "flag": "inspector_refused",
+                "pages": [
+                  {
+                    "title": "NO",
+                    "body": "Grimes smiles. 'My associates will be in touch.' They're in touch by the dumpster that night."
+                  }
+                ],
+                "fight": "inspector_goons"
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE ENFORCERS",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE INSPECTOR",
+              "body": "Grimes' enforcers come for every kitchen that said no. The one in the hairnet is the worst."
+            }
+          ],
+          "fight": "inspector_enforcers",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The enforcers go down. Three other kitchens send you a thank-you fruit basket."
+              }
+            ],
+            "reward": {
+              "strength": 1,
+              "fund": 100
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "MID-INSPECTION",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE INSPECTOR",
+              "body": "Grimes himself, mid-inspection, in the middle of the lunch rush. He's taking his jacket off. He's done this before."
+            }
+          ],
+          "fight": "inspector_boss",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Grimes is exposed. The city fires him. The Ninth Round gets an A sticker. A real one."
+              }
+            ],
+            "reward": {
+              "fund": 250,
+              "flag": "inspector_exposed",
+              "perk": "a_sticker"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "the_debt",
+      "name": "THE DEBT",
+      "district": "downtown",
+      "place": "Your front door",
+      "about": "A loan shark bought Duff's old bills. Every month a weirder collector knocks. It ends when the balance hits zero.",
+      "steps": [
+        {
+          "title": "COLLECTOR #1",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE DEBT",
+              "body": "Knock knock. A guy in a velvet tracksuit: 'Mr. Silk bought your bills. Mr. Silk would like them paid. Mr. Silk would like them paid now.'"
+            }
+          ],
+          "fight": "debt_1",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The collector leaves with a fat lip and a note: 'Balance reduced. Mr. Silk respects a hard head.'"
+              }
+            ],
+            "reward": {
+              "clear_owed": 1,
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "COLLECTOR #2",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE DEBT",
+              "body": "This month's collector is a clown. Not a metaphor. A professional birthday clown with a second job."
+            }
+          ],
+          "fight": "debt_2",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The clown honks his horn in defeat. Balance down again."
+              }
+            ],
+            "reward": {
+              "clear_owed": 1,
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "MR. SILK",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE DEBT",
+              "body": "Mr. Silk comes himself. Silk robe, silk gloves, silk-wrapped brass knuckles. 'Final payment, Duff.'"
+            }
+          ],
+          "fight": "debt_boss",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Mr. Silk tears up the ledger. 'Paid in full.' He leaves his card. 'If you ever want work.' You don't."
+              }
+            ],
+            "reward": {
+              "clear_owed": 1,
+              "fund": 150,
+              "flag": "debt_free"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        }
+      ],
+      "unlock": {
+        "day": 12
+      }
+    },
+    {
+      "id": "gentrified",
+      "name": "GENTRIFIED",
+      "district": "uptown",
+      "place": "Flambé Nation HQ",
+      "about": "Celebrity chef Blaze Bellamy's chain, Flambé Nation, is buying the whole block. Fight up the corporate ladder.",
+      "steps": [
+        {
+          "title": "HR DEPARTMENT",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GENTRIFIED",
+              "body": "Flambé Nation HQ, floor 3: Human Resources. They want to discuss your 'culture fit'. With their fists."
+            }
+          ],
+          "fight": "gent_hr",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "HR files a report about you. You tear it up. Floor 3 cleared."
+              }
+            ],
+            "reward": {
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "MIDDLE MANAGEMENT",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GENTRIFIED",
+              "body": "Floor 12: middle management. Lanyards. Synergy. Folding chairs in a circle."
+            }
+          ],
+          "fight": "gent_managers",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Middle management is restructured. By you. With a chair."
+              }
+            ],
+            "reward": {
+              "strength": 1,
+              "fund": 100
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "OPENING NIGHT",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GENTRIFIED",
+              "body": "Opening night of Flambé Nation across from The Ninth Round. Blaze Bellamy waits in the walk-in freezer. 'Let's settle this cold.'"
+            }
+          ],
+          "fight": "gent_ceo",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Blaze Bellamy is out cold in his own freezer. The lease is on the table."
+              }
+            ],
+            "reward": {
+              "strength": 2
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE LEASE",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "GENTRIFIED",
+              "body": "Bellamy's lawyer slides a check across the table. 'Sell us The Ninth Round's corner of the block, and this goes straight into your daughter's fund.' Sonny is watching."
+            }
+          ],
+          "choice": {
+            "prompt": "Sell?",
+            "options": [
+              {
+                "label": "SELL ($2,000)",
+                "pages": [
+                  {
+                    "title": "SOLD",
+                    "body": "The check clears. The jar is happy. Sonny moves The Ninth Round two blocks over. It's smaller. It still has a ring."
+                  }
+                ],
+                "reward": {
+                  "fund": 2000,
+                  "flag": "sold_out"
+                }
+              },
+              {
+                "label": "KEEP THE BLOCK",
+                "pages": [
+                  {
+                    "title": "KEPT",
+                    "body": "You tear up the check. Sonny pretends he isn't moved. The block throws a party. Everybody fights at it, lovingly."
+                  }
+                ],
+                "reward": {
+                  "flag": "kept_block",
+                  "bond": 1,
+                  "wage": 1.0
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cutest_baby_pageant",
+      "name": "CUTEST BABY PAGEANT",
+      "district": "uptown",
+      "place": "The civic center",
+      "about": "Prize money for the fund. The stage parents are the fighters.",
+      "steps": [
+        {
+          "title": "THE PRELIMS",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "CUTEST BABY PAGEANT",
+              "body": "The Cutest Baby Pageant, preliminary round. Octavia is cute. The other parents are terrifying."
+            }
+          ],
+          "fight": "pageant_prelims",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Octavia advances. She bites a judge. The judges love it."
+              }
+            ],
+            "reward": {
+              "fund": 50
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          },
+          "need": {
+            "age_lt": 48
+          }
+        },
+        {
+          "title": "THE FINALS",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "CUTEST BABY PAGEANT",
+              "body": "The finals. Stage moms, stage dads, a stage grandpa with a cane he doesn't need."
+            }
+          ],
+          "fight": "pageant_finals",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Octavia wins Cutest Baby. The prize goes in the jar. The sash goes on the fridge."
+              }
+            ],
+            "reward": {
+              "fund": 300,
+              "flag": "pageant_winner",
+              "family": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          },
+          "need": {
+            "age_lt": 48
+          }
+        }
+      ]
+    },
+    {
+      "id": "the_landlord",
+      "name": "THE LANDLORD",
+      "district": "oldtown",
+      "place": "The Landlord's tower",
+      "about": "One landlord owns the town. Climb his building floor by floor. The deed is on the roof.",
+      "steps": [
+        {
+          "title": "THE LOBBY",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE LANDLORD",
+              "body": "The Landlord's tower. The doorman is a former linebacker. The concierge is a former doorman."
+            }
+          ],
+          "fight": "landlord_lobby",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Lobby cleared. The elevator is out of order. Of course it is."
+              }
+            ],
+            "reward": {
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "FLOOR 20",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE LANDLORD",
+              "body": "Floor 20. The Landlord's lawyers. They bill by the punch."
+            }
+          ],
+          "fight": "landlord_lawyers",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The lawyers settle. Out of court. On the floor."
+              }
+            ],
+            "reward": {
+              "strength": 1,
+              "fund": 150
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE ROOF",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "THE LANDLORD",
+              "body": "The roof. The Landlord himself, in a bathrobe, holding the deed to every building in town."
+            }
+          ],
+          "fight": "landlord_boss",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The Landlord drops the deed. It's in your hands. The whole town is in your hands."
+              }
+            ],
+            "reward": {
+              "strength": 2
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE DEED",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "THE LANDLORD",
+              "body": "The deed to the whole town. What do you do with it?"
+            }
+          ],
+          "choice": {
+            "prompt": "Choose:",
+            "options": [
+              {
+                "label": "KEEP YOUR BUILDING",
+                "pages": [
+                  {
+                    "title": "LANDLORD DUFF",
+                    "body": "You keep your own building and nothing else. No more rent. The neighbors bring you casseroles. Some of them are bribes."
+                  }
+                ],
+                "reward": {
+                  "perk": "no_rent",
+                  "flag": "own_building"
+                }
+              },
+              {
+                "label": "GIVE IT TO THE TENANTS",
+                "pages": [
+                  {
+                    "title": "TENANT UNION",
+                    "body": "You hand the deeds to the tenants. Rent drops for everybody. The town throws you a parade. Somebody fights at the parade."
+                  }
+                ],
+                "reward": {
+                  "perk": "tenant_union",
+                  "flag": "tenant_union",
+                  "bond": 2
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "garage_sale_gauntlet",
+      "name": "GARAGE SALE GAUNTLET",
+      "district": "oldtown",
+      "place": "Your lawn, every weekend",
+      "about": "Sell old stuff for the fund. In this town hagglers settle prices with fists.",
+      "steps": [
+        {
+          "title": "THE BABY CLOTHES",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GARAGE SALE GAUNTLET",
+              "body": "Octavia outgrew everything. Box of onesies: $20. Three hagglers want it for $2. They brought gloves."
+            }
+          ],
+          "fight": "garage_1",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Sold at full price. The jar thanks you."
+              }
+            ],
+            "reward": {
+              "fund": 60
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE OLD CRIB",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GARAGE SALE GAUNTLET",
+              "body": "The old crib. A collector's item, apparently. Four bidders, one crib, zero manners."
+            }
+          ],
+          "fight": "garage_2",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "The crib goes to the last one standing. It's a fair price. You made sure."
+              }
+            ],
+            "reward": {
+              "fund": 120,
+              "flag": "garage_king"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gig_night",
+      "name": "GIG NIGHT",
+      "district": "strip",
+      "place": "The Strip",
+      "about": "Delivery and rideshare shifts where the customers start fights. Tips go in the bank.",
+      "steps": [
+        {
+          "title": "FIRST DELIVERY",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GIG NIGHT",
+              "body": "Order #1: twelve tacos for a bachelor party. They'd like to rate you in person."
+            }
+          ],
+          "fight": "gig_1",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Five stars. One of them was written on your forehead. Tips in the jar."
+              }
+            ],
+            "reward": {
+              "fund": 80
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "SURGE PRICING",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GIG NIGHT",
+              "body": "Surge pricing on the Strip. Everybody wants a ride. Everybody wants to fight about the price."
+            }
+          ],
+          "fight": "gig_2",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "Surge tips. The jar is very happy."
+              }
+            ],
+            "reward": {
+              "fund": 120
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE BIG TIPPER",
+          "gap": 2,
+          "pages": [
+            {
+              "title": "GIG NIGHT",
+              "body": "A whale: a guy in a gold suit who tips in hundreds. If you can beat his bodyguards to prove the delivery was 'tough enough'."
+            }
+          ],
+          "fight": "gig_boss",
+          "win": {
+            "pages": [
+              {
+                "title": "WON",
+                "body": "He tips $400 and a gold tooth. The tooth you return."
+              }
+            ],
+            "reward": {
+              "fund": 400,
+              "flag": "gig_legend"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
