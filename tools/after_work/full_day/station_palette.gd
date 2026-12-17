@@ -40,6 +40,9 @@ const KETCHUP := Color("#9a2f1c")
 const GREASE := Color("#8a6a2a")
 const CHEESE := Color("#d08a2a")
 const CHAR := Color("#3a2416")
+# Grill: raw meat (towel/red, lightened) and the fire bed glow (red/amber mix).
+const RAW_MEAT := Color("#b86a5c")
+const EMBER := Color("#b4502c")
 
 static func hc(c: Color, contrast: bool, role := "line") -> Color:
 	if not contrast: return c
@@ -87,3 +90,46 @@ static func sponge() -> Texture2D:
 			img.set_pixel(x, y, c)
 	_textures.sponge = ImageTexture.create_from_image(img)
 	return _textures.sponge
+
+## Ground beef: a neutral luminance map (lean ~0.6, pale fat strands ~1.0, dark pits), meant to be
+## multiplied by a doneness colour, so one tiny texture covers raw, browned and seared meat.
+static func ground_beef() -> Texture2D:
+	if _textures.has("beef"): return _textures.beef
+	var rng := RandomNumberGenerator.new(); rng.seed = 88
+	var noise := FastNoiseLite.new(); noise.seed = 88; noise.frequency = .09
+	var img := Image.create(96, 96, false, Image.FORMAT_RGB8)
+	for y in 96:
+		for x in 96:
+			var n := noise.get_noise_2d(x, y)
+			var v := .66 + n * .12 + rng.randf_range(-.05, .05)
+			img.set_pixel(x, y, Color(v, v, v))
+	# Mince: short curly strands of pale fat, then a scatter of dark pits between them.
+	for i in 220:
+		var p := Vector2(rng.randf() * 96, rng.randf() * 96); var a := rng.randf() * TAU
+		for k in rng.randi_range(3, 7):
+			var fat := rng.randf_range(.9, 1.0)
+			img.set_pixel(int(p.x) % 96, int(p.y) % 96, Color(fat, fat * .97, fat * .95))
+			a += rng.randf_range(-.9, .9); p += Vector2(cos(a), sin(a)) * 1.1
+			p = Vector2(fposmod(p.x, 96), fposmod(p.y, 96))
+	for i in 520:
+		var x := rng.randi_range(0, 95); var y := rng.randi_range(0, 95)
+		var c := img.get_pixel(x, y); img.set_pixel(x, y, c.darkened(rng.randf_range(.3, .5)))
+	_textures.beef = ImageTexture.create_from_image(img)
+	return _textures.beef
+
+## Worn cast iron: dark, pitted and grainy, with rust freckles and a seasoned sheen in the middle.
+static func cast_iron() -> Texture2D:
+	if _textures.has("iron"): return _textures.iron
+	var rng := RandomNumberGenerator.new(); rng.seed = 19
+	var noise := FastNoiseLite.new(); noise.seed = 19; noise.frequency = .06
+	var img := Image.create(128, 16, false, Image.FORMAT_RGB8)
+	for y in 16:
+		for x in 128:
+			var n := noise.get_noise_2d(x, y * 3.0)
+			var v := clampf(.78 + n * .16 + rng.randf_range(-.08, .08), .4, 1.0)
+			var c := Color(v, v * .98, v * .96)
+			if rng.randf() < .05: c = c.darkened(.45) # casting pits
+			if n > .32 and rng.randf() < .35: c = c.lerp(Color(.95, .62, .42), .35) # rust freckles
+			img.set_pixel(x, y, c)
+	_textures.iron = ImageTexture.create_from_image(img)
+	return _textures.iron

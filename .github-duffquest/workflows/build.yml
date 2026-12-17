@@ -14,7 +14,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50 # the grill polish branch renders before/after at three sizes
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot
@@ -63,8 +63,15 @@ jobs:
           git fetch --no-tags --depth=1 origin 2f0df832b92bf51ff59286dc851ee9f8051240b9
           preview="$(mktemp -d)/project"
           bash tools/after_work/prepare_full_day.sh "$preview"
-          timeout 600 godot --headless --path "$preview" --import 2>&1 | tee preview-import.log
-          ! grep -E "SCRIPT ERROR|Parse Error" preview-import.log
+          # Godot can abort in editor shutdown (Android adb poller, exit 134) after a finished import
+          # (runs 46543047637, 46552704301). Accept that exit only when the import provably completed.
+          if ! timeout 600 godot --headless --path "$preview" --import > preview-import.log 2>&1; then
+            grep -q "loading_editor_layout" preview-import.log
+            test -d "$preview/.godot/imported"
+            echo "::warning::preview import exited non-zero during editor shutdown after completing; continuing"
+          fi
+          # `! grep` never trips set -e, so fail explicitly on script errors.
+          if grep -E "SCRIPT ERROR|Parse Error" preview-import.log; then exit 1; fi
           # Parse every isolated template in the root where its res:// dependencies actually exist.
           for f in $(git ls-files 'tools/after_work/three_d/*.gd' 'tools/after_work/full_day/*.gd'); do
             staged="$preview/$(basename "$f")"
@@ -77,7 +84,7 @@ jobs:
             ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-model.log
             grep -q "^PASS " preview-model.log
           done
-          for f in test_3d.gd test_day_scene.gd test_motion.gd test_dish_sink.gd; do
+          for f in test_3d.gd test_day_scene.gd test_motion.gd test_dish_sink.gd test_grill.gd; do
             timeout 600 godot --headless --path "$preview" --resolution 844x390 --script "$f" 2>&1 | tee preview-touch.log
             ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-touch.log
             grep -q "^PASS " preview-touch.log
@@ -91,6 +98,10 @@ jobs:
             xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_dish_sink.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-sink-$size.log"
             ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-sink-$size.log"
             grep -Fq "PASS finishing completes wash exactly once" "preview-sink-$size.log"
+            # Grill: real touches for completion, deliberate misses, cancel, pause, background, cold resume and layout.
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_grill.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-grill-$size.log"
+            if grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-grill-$size.log"; then exit 1; fi
+            grep -Fq "PASS finishing completes grill exactly once" "preview-grill-$size.log"
           done
           # Dish-pit gameplay footage at a human pace, both orientations. The movie writer records the
           # project window size, so a throwaway copy of project.godot sets it per orientation.
@@ -151,6 +162,80 @@ jobs:
                 project="$base_project"; [[ "$v" == before ]] || project="$preview"
                 xvfb-run -a timeout 300 godot --path "$project" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script bench_sink.gd 2>&1 | grep -E 'mean=' | sed "s/^/$v $size /" | tee -a preview-renders/dish-pit-polish/bench.txt
               done
+            done
+          fi
+          # Grill minigame: dish pit provably untouched vs its tested base, plus grill footage and perf.
+          if [[ "$GITHUB_REF" == refs/heads/ccr-27ed726e-asiij3 || "${GITHUB_HEAD_REF:-}" == ccr-27ed726e-asiij3 ]]; then
+            base_sha=160254671e31c34fb68ee84541fc993d99df007b
+            git fetch --no-tags --depth=1 origin "$base_sha"
+            git diff --exit-code "$base_sha" HEAD -- tools/after_work/full_day/dish_sink.gd
+            base_src="$(mktemp -d)/source"; git worktree add --detach "$base_src" "$base_sha"
+            base_project="$(mktemp -d)/project"
+            (cd "$base_src" && bash tools/after_work/prepare_full_day.sh "$base_project")
+            if ! timeout 600 godot --headless --path "$base_project" --import > preview-grill-base-import.log 2>&1; then
+              grep -q "loading_editor_layout" preview-grill-base-import.log
+              test -d "$base_project/.godot/imported"
+              if grep -E "SCRIPT ERROR|Parse Error" preview-grill-base-import.log; then exit 1; fi
+              echo "::warning::base import exited non-zero during editor shutdown after completing; continuing"
+            fi
+            for size in 360x800 390x844 844x390; do
+              for v in before after; do
+                project="$base_project"; [[ "$v" == before ]] || project="$preview"
+                xvfb-run -a timeout 300 godot --path "$project" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script dump_sink_geometry.gd 2>&1 | grep '^SINK_GEOMETRY' > "preview-grill-sinkgeo-$v-$size.txt"
+              done
+              test -s "preview-grill-sinkgeo-after-$size.txt"
+              cmp "preview-grill-sinkgeo-before-$size.txt" "preview-grill-sinkgeo-after-$size.txt"
+            done
+            mkdir -p preview-renders/grill
+            for o in landscape:844:390 portrait:390:844; do
+              IFS=: read -r name w h <<< "$o"
+              sed "s/^window\/size\/window_width_override=.*/window\/size\/window_width_override=$w/;s/^window\/size\/window_height_override=.*/window\/size\/window_height_override=$h/" "$RUNNER_TEMP/project.godot.orig" > "$preview/project.godot"
+              xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/preview-renders/grill/$name.avi" --script capture_grill.gd -- "$name" 2>&1 | tee "preview-grill-footage-$name.log"
+              cp "$RUNNER_TEMP/project.godot.orig" "$preview/project.godot"
+              if grep -E "SCRIPT ERROR|Parse Error" "preview-grill-footage-$name.log"; then exit 1; fi
+              grep -Eq "GRILL_PACED_SECONDS .* phase=fryer grills=1" "preview-grill-footage-$name.log"
+              if command -v ffmpeg >/dev/null; then ffmpeg -loglevel error -y -i "preview-renders/grill/$name.avi" -c:v libx264 -pix_fmt yuv420p -crf 23 "preview-renders/grill/$name.mp4" && rm "preview-renders/grill/$name.avi"; fi
+            done
+            # Grill visual polish: same touch geometry, timing band and pacing as the reviewed grill
+            # (fb867e29), plus before/after footage and stills from the same scripts.
+            polish_sha=fb867e29d8599a16982ebbb96654deaab780fcbd
+            git fetch --no-tags --depth=1 origin "$polish_sha"
+            polish_src="$(mktemp -d)/source"; git worktree add --detach "$polish_src" "$polish_sha"
+            polish_project="$(mktemp -d)/project"
+            (cd "$polish_src" && bash tools/after_work/prepare_full_day.sh "$polish_project")
+            cp "$preview/dump_grill_geometry.gd" "$polish_project/"
+            if ! timeout 600 godot --headless --path "$polish_project" --import > preview-grill-polish-base-import.log 2>&1; then
+              grep -q "loading_editor_layout" preview-grill-polish-base-import.log
+              test -d "$polish_project/.godot/imported"
+              echo "::warning::grill base import exited non-zero during editor shutdown after completing; continuing"
+            fi
+            if grep -E "SCRIPT ERROR|Parse Error" preview-grill-polish-base-import.log; then exit 1; fi
+            mkdir -p preview-renders/grill-polish
+            for size in 360x800 390x844 844x390; do
+              for v in before after; do
+                project="$polish_project"; [[ "$v" == before ]] || project="$preview"
+                xvfb-run -a timeout 300 godot --path "$project" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script dump_grill_geometry.gd 2>&1 | grep '^GRILL_GEOMETRY' > "preview-grill-geo-$v-$size.txt"
+                xvfb-run -a timeout 900 godot --path "$project" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_grill.gd -- "$PWD/preview-renders/grill-polish/$v-$size" > "preview-grill-polish-$v-$size.log" 2>&1
+                if grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-grill-polish-$v-$size.log"; then exit 1; fi
+              done
+              test -s "preview-grill-geo-after-$size.txt"
+              cmp "preview-grill-geo-before-$size.txt" "preview-grill-geo-after-$size.txt"
+            done
+            cp "$polish_project/project.godot" "$RUNNER_TEMP/grill-base.project.godot.orig"
+            for o in landscape:844:390 portrait:390:844; do
+              IFS=: read -r name w h <<< "$o"
+              sed "s/^window\/size\/window_width_override=.*/window\/size\/window_width_override=$w/;s/^window\/size\/window_height_override=.*/window\/size\/window_height_override=$h/" "$RUNNER_TEMP/grill-base.project.godot.orig" > "$polish_project/project.godot"
+              xvfb-run -a timeout 600 godot --path "$polish_project" --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/preview-renders/grill-polish/before-$name.avi" --script capture_grill.gd -- "$name" 2>&1 | tee "preview-grill-polish-footage-before-$name.log"
+              cp "$RUNNER_TEMP/grill-base.project.godot.orig" "$polish_project/project.godot"
+              grep -Eq "GRILL_PACED_SECONDS .* phase=fryer grills=1" "preview-grill-polish-footage-before-$name.log"
+              if command -v ffmpeg >/dev/null; then ffmpeg -loglevel error -y -i "preview-renders/grill-polish/before-$name.avi" -c:v libx264 -pix_fmt yuv420p -crf 23 "preview-renders/grill-polish/before-$name.mp4" && rm "preview-renders/grill-polish/before-$name.avi"; fi
+            done
+            for size in 390x844 844x390; do
+              xvfb-run -a timeout 300 godot --path "$polish_project" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script bench_grill.gd 2>&1 | grep -E 'mean=' | sed "s/^/before $size /" | tee -a preview-renders/grill/bench.txt
+            done
+            for size in 390x844 844x390; do
+              xvfb-run -a timeout 300 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script bench_grill.gd 2>&1 | grep -E 'mean=' | sed "s/^/$size /" | tee -a preview-renders/grill/bench.txt
+              xvfb-run -a timeout 300 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --script bench_sink.gd 2>&1 | grep -E 'mean=' | sed "s/^/$size /" | tee -a preview-renders/grill/bench.txt
             done
           fi
           # Before/after both use the same capture script and real Godot renderer.
@@ -416,8 +501,87 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  full-day-grill-apk:
+    # Owner-approved artifact-only packaging; never deploy or use production signing.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ccr-27ed726e-asiij3'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Godot and templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          TRES
+          cp ~/.config/godot/editor_settings-4.7.tres ~/.config/godot/editor_settings-4.tres
+      - name: Export and sign separate one-time grill polish test app
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin 24499b58f2af8e1834f660cd9e18e63fcd69b069 2f0df832b92bf51ff59286dc851ee9f8051240b9
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          preview="$work/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          old=com.duffpowell.duffquest.fulldaypreview
+          new=com.duffpowell.duffquest.fulldaypreview.grillpolishtest
+          grep -Fx "package/unique_name=\"$old\"" "$preview/export_presets.cfg"
+          sed -i "s/^package\/unique_name=\"$old\"$/package\/unique_name=\"$new\"/;s/WRR Full Day Preview/WRR Full Day Grill Polish Test/g" "$preview/export_presets.cfg" "$preview/project.godot"
+          grep -Fx "package/unique_name=\"$new\"" "$preview/export_presets.cfg"
+          grep -Fx 'package/signed=false' "$preview/export_presets.cfg"
+          mkdir -p "$PWD/preview-grill-polish-test"
+          godot --headless --path "$preview" --import 2>&1 | tee preview-grill-polish-test/import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" preview-grill-polish-test/import.log
+          godot --headless --path "$preview" --export-debug Android "$work/unsigned.apk" 2>&1 | tee preview-grill-polish-test/export.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Export failed" preview-grill-polish-test/export.log
+          SDK="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          # Use the existing fail-closed preview authority repair, scoped to the new test package only.
+          for f in sign_preview.sh repair_preview_manifest.py; do
+            sed "s/com.duffpowell.duffquest.fulldaypreview/$new/g" "tools/after_work/$f" > "$work/$f"
+          done
+          export WRR_PREVIEW_DEBUG_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$work/test.keystore" -storepass:env WRR_PREVIEW_DEBUG_PASSWORD -keypass:env WRR_PREVIEW_DEBUG_PASSWORD -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=WRR isolated one-time grill polish test, O=3 Eyed Fox Studios"
+          bash "$work/sign_preview.sh" "${SDK%/}" "$work/unsigned.apk" "$work/test.keystore" "$PWD/preview-grill-polish-test/wrr-full-day-grill-polish-test.apk" | tee preview-grill-polish-test/signature.txt
+          unset WRR_PREVIEW_DEBUG_PASSWORD
+          "${SDK}aapt" dump badging preview-grill-polish-test/wrr-full-day-grill-polish-test.apk > preview-grill-polish-test/badging.txt
+          grep -F "package: name='$new'" preview-grill-polish-test/badging.txt
+          grep -q '^application-debuggable' preview-grill-polish-test/badging.txt
+          unzip -tq preview-grill-polish-test/wrr-full-day-grill-polish-test.apk
+          printf '%s\n' "$(git rev-parse HEAD)" > preview-grill-polish-test/source-commit.txt
+          printf '%s\n' 'One-time isolated test install. Original app/save untouched. Not upgrade-compatible; no retained test signing key.' > preview-grill-polish-test/INSTALL.txt
+          (cd preview-grill-polish-test && sha256sum wrr-full-day-grill-polish-test.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrr-full-day-grill-polish-test-${{ github.sha }}
+          path: preview-grill-polish-test/
+          if-no-files-found: error
+          retention-days: 7
+
   export:
-    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish'
+    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3'
     needs: test
     runs-on: ubuntu-latest
     permissions:

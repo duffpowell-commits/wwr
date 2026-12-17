@@ -70,6 +70,7 @@ func action(id: String, capture_name := "") -> bool:
 	if s.confirm.disabled: await tap(s.cancel); return false
 	await tap(s.confirm)
 	if id == "wash": return await play_sink(capture_name)
+	if id == "grill": return await play_grill(capture_name)
 	return s.pending.is_empty()
 ## Dish pit: real taps on the accessible button until the sink closes; the wash completes once.
 func play_sink(capture_name: String) -> bool:
@@ -79,6 +80,18 @@ func play_sink(capture_name: String) -> bool:
 	while s.sink_open and taps < 40: await tap(s.sink.tap_button); taps += 1
 	check("dish pit completes by %d accessible taps" % taps,not s.sink_open and s.loop.state.phase == "grill" and s.loop.history.count("wash") == 1)
 	return s.pending.is_empty() and not s.sink_open
+## Grill: real taps on the forgiving button (early taps are held for the band); the grill completes once.
+func play_grill(capture_name: String) -> bool:
+	check("grill opens the grill station without reward",s.grill_open and s.loop.state.phase == "grill")
+	if capture_name != "": await snap(capture_name+"-station")
+	# Bounded by game frames (fixed-fps renders) or wall time (headless), whichever is longer.
+	var taps := 0; var n := 0; var until := Time.get_ticks_msec() + 90000
+	while s.grill_open and (n < 2700 or Time.get_ticks_msec() < until):
+		if not s.grill.queued and not s.grill.tap_button.disabled and taps < 12: await tap(s.grill.tap_button); taps += 1
+		else: await phys(1)
+		n += 1
+	check("grill completes by %d accessible taps" % taps,not s.grill_open and s.loop.state.phase == "fryer" and s.loop.history.count("grill") == 1)
+	return s.pending.is_empty() and not s.grill_open
 func new_scene() -> void:
 	var p: PackedScene = load("res://day_scene.tscn"); s = p.instantiate(); s.storage_path = "user://full_day_preview_test.json"; s.clock_seconds_per_minute = 99999; root.add_child(s)
 	for i in 60:
