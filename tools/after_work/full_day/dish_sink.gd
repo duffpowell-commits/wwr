@@ -203,6 +203,12 @@ func layout() -> void:
 	# Narrow (portrait) screens put the hint under the header row, full width, two lines.
 	hint.position = Vector2(16, 80) if narrow else Vector2(16, 42 + big)
 	hint.size = Vector2(size.x - 32 if narrow else size.x - 196, (48 + big * 2) if narrow else 34 + big)
+	# Large portrait headings have their own row at every phase and zoom level.
+	if narrow and large:
+		title.position = Vector2(16, cancel_button.position.y + cancel_button.size.y + 4)
+		title.size = Vector2(size.x - 32, title.get_line_height())
+		hint.position.y = title.position.y + title.size.y + 4
+		head = hint.position.y + hint.size.y
 	# Reserve the tallest between-plate hint before positioning the basin.
 	if narrow:
 		for quip in QUIPS.slice(0, PLATES - 1):

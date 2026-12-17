@@ -154,6 +154,12 @@ func layout() -> void:
 	title.position = Vector2(16, 8 if not narrow else 20); title.size = Vector2(size.x - 196, 34 + big)
 	hint.position = Vector2(16, 80) if narrow else Vector2(16, 42 + big)
 	hint.size = Vector2(size.x - 32 if narrow else size.x - 196, (48 + big * 2) if narrow else 34 + big)
+	# Large portrait headings have their own row at every phase and zoom level.
+	if narrow and large:
+		title.position = Vector2(16, cancel_button.position.y + cancel_button.size.y + 4)
+		title.size = Vector2(size.x - 32, title.get_line_height())
+		hint.position.y = title.position.y + title.size.y + 4
+		head = hint.position.y + hint.size.y
 	tap_button.position = Vector2(14, size.y - 80); tap_button.size = Vector2(size.x - 28, 72)
 	area = Rect2(14, head + 14, size.x - 28, size.y - head - 14 - foot)
 	# One wire shelf across the play area; three slots, oldest end ("USE FIRST") on the left.

@@ -31,9 +31,8 @@ func run() -> void:
 			station.hint.text = station.QUIPS[0] + "  " + station.HINTS[0]
 		await process_frame
 		await RenderingServer.frame_post_draw
-		if file in ["fryer_station", "salad_station"]:
-			check(not station.title.get_rect().intersects(station.cancel_button.get_rect()), file + " title clear of Step away")
-			check(station.title.get_minimum_size().x <= station.title.size.x and station.title.get_rect().end.x <= station.size.x, file + " complete phase fits")
+		check(not station.title.get_rect().intersects(station.cancel_button.get_rect()), file + " title clear of Step away")
+		check(station.title.get_minimum_size().x <= station.title.size.x and station.title.get_rect().end.x <= station.size.x, file + " complete phase fits")
 		if file == "dish_sink":
 			check(station.hint.get_rect().end.y + 4 <= station.area.position.y, "post-plate status clears canvas")
 		if file == "prep_station":
