@@ -14,7 +14,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot
@@ -29,7 +29,8 @@ jobs:
         # A parse error makes a scene hang instead of failing, so check them all.
         run: |
           fail=0
-          for f in $(git ls-files '*.gd' | grep -v '^tools/recovery/'); do
+          # Standalone 3D templates are parsed in their staged project below, not the production root.
+          for f in $(git ls-files '*.gd' | grep -v -E '^(tools/recovery/|tools/after_work/(three_d|full_day)/)'); do
             if godot --headless --path . --check-only --script "$f" 2>&1 | grep -E "Parse Error|SCRIPT ERROR"; then
               echo "::error file=$f::parse error"; fail=1
             fi
@@ -48,11 +49,248 @@ jobs:
       - name: Smoke test (boot, new game, walk, phone)
         run: |
           set -o pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null   # update first: a stale runner index 404s (Nov 25)
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick >/dev/null   # update first: a stale runner index 404s (Nov 25)
           xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/smoke.tscn --fixed-fps 30 --quit-after 600 2>&1 | tee smoke.log
           ! grep -E "SCRIPT ERROR|Parse Error" smoke.log
 
+      - name: Stage and verify isolated 3D full-day preview
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          pinned=24499b58f2af8e1834f660cd9e18e63fcd69b069
+          git fetch --no-tags --depth=1 origin "$pinned"
+          git cat-file -e "$pinned^{commit}"
+          git fetch --no-tags --depth=1 origin 2f0df832b92bf51ff59286dc851ee9f8051240b9
+          preview="$(mktemp -d)/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          timeout 600 godot --headless --path "$preview" --import 2>&1 | tee preview-import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" preview-import.log
+          # Parse every isolated template in the root where its res:// dependencies actually exist.
+          for f in $(git ls-files 'tools/after_work/three_d/*.gd' 'tools/after_work/full_day/*.gd'); do
+            staged="$preview/$(basename "$f")"
+            test -f "$staged"
+            timeout 120 godot --headless --path "$preview" --check-only --script "$staged" 2>&1 | tee preview-parse.log
+            ! grep -E "SCRIPT ERROR|Parse Error" preview-parse.log
+          done
+          for f in tools/after_work/test_loop.gd tools/after_work/test_full_day.gd tools/after_work/test_ui.gd; do
+            timeout 120 godot --headless --path . --script "$f" 2>&1 | tee preview-model.log
+            ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-model.log
+            grep -q "^PASS " preview-model.log
+          done
+          for f in test_3d.gd test_day_scene.gd test_motion.gd test_dish_sink.gd; do
+            timeout 600 godot --headless --path "$preview" --resolution 844x390 --script "$f" 2>&1 | tee preview-touch.log
+            ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-touch.log
+            grep -q "^PASS " preview-touch.log
+          done
+          for size in 360x800 390x844 844x390; do
+            mkdir -p "$PWD/preview-renders/$size"
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_day_scene.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-render-$size.log"
+            ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-render-$size.log"
+            grep -Fq "PASS uninterrupted and interrupted UI day identical" "preview-render-$size.log"
+            # Dish pit: real touches for completion, cancel, pause, background, cold resume and layout.
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_dish_sink.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-sink-$size.log"
+            ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-sink-$size.log"
+            grep -Fq "PASS finishing completes wash exactly once" "preview-sink-$size.log"
+          done
+          # Dish-pit gameplay footage at a human pace, both orientations. The movie writer records the
+          # project window size, so a throwaway copy of project.godot sets it per orientation.
+          mkdir -p preview-renders/dish-pit
+          cp "$preview/project.godot" "$RUNNER_TEMP/project.godot.orig"
+          for o in landscape:844:390 portrait:390:844; do
+            IFS=: read -r name w h <<< "$o"
+            sed "s/^window\/size\/window_width_override=.*/window\/size\/window_width_override=$w/;s/^window\/size\/window_height_override=.*/window\/size\/window_height_override=$h/" "$RUNNER_TEMP/project.godot.orig" > "$preview/project.godot"
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/preview-renders/dish-pit/$name.avi" --script capture_sink.gd -- "$name" 2>&1 | tee "preview-sink-footage-$name.log"
+            ! grep -E "SCRIPT ERROR|Parse Error" "preview-sink-footage-$name.log"
+            grep -Eq "SINK_PACED_SECONDS .* phase=grill washes=1" "preview-sink-footage-$name.log"
+            if command -v ffmpeg >/dev/null; then ffmpeg -loglevel error -y -i "preview-renders/dish-pit/$name.avi" -c:v libx264 -pix_fmt yuv420p -crf 23 "preview-renders/dish-pit/$name.mp4" && rm "preview-renders/dish-pit/$name.avi"; fi
+          done
+          cp "$RUNNER_TEMP/project.godot.orig" "$preview/project.godot"
+          # Before/after both use the same capture script and real Godot renderer.
+          if [[ "$GITHUB_REF" == refs/heads/preview/full-day-walk-apron || "${GITHUB_HEAD_REF:-}" == preview/full-day-walk-apron ]]; then
+            baseline=41d56f5855cb80b06689c2192416d2ab5517ca18
+            git fetch --no-tags --depth=1 origin "$baseline"
+            base_dir="$(mktemp -d)/source"
+            git worktree add --detach "$base_dir" "$baseline"
+            base_project="$(mktemp -d)/project"
+            (cd "$base_dir" && bash tools/after_work/prepare_full_day.sh "$base_project")
+            cp "$preview/capture_motion.gd" "$base_project/"
+            timeout 600 godot --headless --path "$base_project" --import > preview-baseline-import.log 2>&1
+            mkdir -p preview-renders/motion
+            for version in before after; do
+              project="$base_project"; [[ "$version" == before ]] || project="$preview"
+              xvfb-run -a timeout 600 godot --path "$project" --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/preview-renders/motion/$version.avi" --script capture_motion.gd 2>&1 | tee "preview-motion-$version.log"
+              ! grep -E "SCRIPT ERROR|Parse Error" "preview-motion-$version.log"
+              test -s "preview-renders/motion/$version.avi"
+            done
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-day-preview-renders
+          path: |
+            preview-renders/
+            preview-*.log
+
+  full-day-preview-apk:
+    # Owner-approved artifact-only packaging; never deploy or use production signing.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/preview/full-day-walk-apron'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Godot and templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          TRES
+          cp ~/.config/godot/editor_settings-4.7.tres ~/.config/godot/editor_settings-4.tres
+      - name: Export and sign separate one-time walk/apron test app
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin 24499b58f2af8e1834f660cd9e18e63fcd69b069 2f0df832b92bf51ff59286dc851ee9f8051240b9
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          preview="$work/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          old=com.duffpowell.duffquest.fulldaypreview
+          new=com.duffpowell.duffquest.fulldaypreview.walkaprontest
+          grep -Fx "package/unique_name=\"$old\"" "$preview/export_presets.cfg"
+          sed -i "s/^package\/unique_name=\"$old\"$/package\/unique_name=\"$new\"/;s/WRR Full Day Preview/WRR Full Day Walk Apron Test/g" "$preview/export_presets.cfg" "$preview/project.godot"
+          grep -Fx "package/unique_name=\"$new\"" "$preview/export_presets.cfg"
+          grep -Fx 'package/signed=false' "$preview/export_presets.cfg"
+          mkdir -p "$PWD/preview-walk-apron-test"
+          godot --headless --path "$preview" --import 2>&1 | tee preview-walk-apron-test/import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" preview-walk-apron-test/import.log
+          godot --headless --path "$preview" --export-debug Android "$work/unsigned.apk" 2>&1 | tee preview-walk-apron-test/export.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Export failed" preview-walk-apron-test/export.log
+          SDK="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          # Use the existing fail-closed preview authority repair, scoped to the new test package only.
+          for f in sign_preview.sh repair_preview_manifest.py; do
+            sed "s/com.duffpowell.duffquest.fulldaypreview/$new/g" "tools/after_work/$f" > "$work/$f"
+          done
+          export WRR_PREVIEW_DEBUG_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$work/test.keystore" -storepass:env WRR_PREVIEW_DEBUG_PASSWORD -keypass:env WRR_PREVIEW_DEBUG_PASSWORD -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=WRR isolated one-time walk/apron test, O=3 Eyed Fox Studios"
+          bash "$work/sign_preview.sh" "${SDK%/}" "$work/unsigned.apk" "$work/test.keystore" "$PWD/preview-walk-apron-test/wrr-full-day-walk-apron-test.apk" | tee preview-walk-apron-test/signature.txt
+          unset WRR_PREVIEW_DEBUG_PASSWORD
+          "${SDK}aapt" dump badging preview-walk-apron-test/wrr-full-day-walk-apron-test.apk > preview-walk-apron-test/badging.txt
+          grep -F "package: name='$new'" preview-walk-apron-test/badging.txt
+          grep -q '^application-debuggable' preview-walk-apron-test/badging.txt
+          unzip -tq preview-walk-apron-test/wrr-full-day-walk-apron-test.apk
+          printf '%s\n' "$(git rev-parse HEAD)" > preview-walk-apron-test/source-commit.txt
+          printf '%s\n' 'One-time isolated test install. Original app/save untouched. Not upgrade-compatible; no retained test signing key.' > preview-walk-apron-test/INSTALL.txt
+          (cd preview-walk-apron-test && sha256sum wrr-full-day-walk-apron-test.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrr-full-day-walk-apron-test-${{ github.sha }}
+          path: preview-walk-apron-test/
+          if-no-files-found: error
+          retention-days: 7
+
+  full-day-dish-pit-apk:
+    # Owner-approved artifact-only packaging; never deploy or use production signing.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ccr-47c2c211-847imp'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Godot and templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          TRES
+          cp ~/.config/godot/editor_settings-4.7.tres ~/.config/godot/editor_settings-4.tres
+      - name: Export and sign separate one-time dish-pit test app
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin 24499b58f2af8e1834f660cd9e18e63fcd69b069 2f0df832b92bf51ff59286dc851ee9f8051240b9
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          preview="$work/project"
+          bash tools/after_work/prepare_full_day.sh "$preview"
+          old=com.duffpowell.duffquest.fulldaypreview
+          new=com.duffpowell.duffquest.fulldaypreview.dishpittest
+          grep -Fx "package/unique_name=\"$old\"" "$preview/export_presets.cfg"
+          sed -i "s/^package\/unique_name=\"$old\"$/package\/unique_name=\"$new\"/;s/WRR Full Day Preview/WRR Full Day Dish Pit Test/g" "$preview/export_presets.cfg" "$preview/project.godot"
+          grep -Fx "package/unique_name=\"$new\"" "$preview/export_presets.cfg"
+          grep -Fx 'package/signed=false' "$preview/export_presets.cfg"
+          mkdir -p "$PWD/preview-dish-pit-test"
+          godot --headless --path "$preview" --import 2>&1 | tee preview-dish-pit-test/import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" preview-dish-pit-test/import.log
+          godot --headless --path "$preview" --export-debug Android "$work/unsigned.apk" 2>&1 | tee preview-dish-pit-test/export.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Export failed" preview-dish-pit-test/export.log
+          SDK="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          # Use the existing fail-closed preview authority repair, scoped to the new test package only.
+          for f in sign_preview.sh repair_preview_manifest.py; do
+            sed "s/com.duffpowell.duffquest.fulldaypreview/$new/g" "tools/after_work/$f" > "$work/$f"
+          done
+          export WRR_PREVIEW_DEBUG_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$work/test.keystore" -storepass:env WRR_PREVIEW_DEBUG_PASSWORD -keypass:env WRR_PREVIEW_DEBUG_PASSWORD -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=WRR isolated one-time dish-pit test, O=3 Eyed Fox Studios"
+          bash "$work/sign_preview.sh" "${SDK%/}" "$work/unsigned.apk" "$work/test.keystore" "$PWD/preview-dish-pit-test/wrr-full-day-dish-pit-test.apk" | tee preview-dish-pit-test/signature.txt
+          unset WRR_PREVIEW_DEBUG_PASSWORD
+          "${SDK}aapt" dump badging preview-dish-pit-test/wrr-full-day-dish-pit-test.apk > preview-dish-pit-test/badging.txt
+          grep -F "package: name='$new'" preview-dish-pit-test/badging.txt
+          grep -q '^application-debuggable' preview-dish-pit-test/badging.txt
+          unzip -tq preview-dish-pit-test/wrr-full-day-dish-pit-test.apk
+          printf '%s\n' "$(git rev-parse HEAD)" > preview-dish-pit-test/source-commit.txt
+          printf '%s\n' 'One-time isolated test install. Original app/save untouched. Not upgrade-compatible; no retained test signing key.' > preview-dish-pit-test/INSTALL.txt
+          (cd preview-dish-pit-test && sha256sum wrr-full-day-dish-pit-test.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrr-full-day-dish-pit-test-${{ github.sha }}
+          path: preview-dish-pit-test/
+          if-no-files-found: error
+          retention-days: 7
+
   export:
+    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -292,7 +530,7 @@ jobs:
           gh release edit dev --notes "Rebuilt on every push to main. Last: ${GITHUB_SHA::7}"
       - name: Publish a branch preview of the web build (pushes off main)
         # So a session can boot-test a branch on throttled 4G (artifact storage is not reachable from sessions).
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -304,7 +542,7 @@ jobs:
         # Same game exported on the 3D web engine (release web-template-3d-preview), each file a separate asset of
         # release web3d-preview so a static host can pull them by URL (a phone test link; 3D stays a setting, the
         # URL hash #3d turns it on). Never runs on main.
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && hashFiles('scripts/view3d/view3d.gd') != ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && hashFiles('scripts/view3d/view3d.gd') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
