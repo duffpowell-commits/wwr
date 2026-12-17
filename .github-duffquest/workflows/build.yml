@@ -292,7 +292,7 @@ jobs:
           gh release edit dev --notes "Rebuilt on every push to main. Last: ${GITHUB_SHA::7}"
       - name: Publish a branch preview of the web build (pushes off main)
         # So a session can boot-test a branch on throttled 4G (artifact storage is not reachable from sessions).
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/candidate/android-launcher-icons'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -304,7 +304,7 @@ jobs:
         # Same game exported on the 3D web engine (release web-template-3d-preview), each file a separate asset of
         # release web3d-preview so a static host can pull them by URL (a phone test link; 3D stays a setting, the
         # URL hash #3d turns it on). Never runs on main.
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && hashFiles('scripts/view3d/view3d.gd') != ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/candidate/android-launcher-icons' && hashFiles('scripts/view3d/view3d.gd') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
