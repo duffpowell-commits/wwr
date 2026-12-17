@@ -258,4 +258,24 @@ func run() -> void:
 	s.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); await frames(2)
 	check("focus loss pauses when enabled (web tab switch)",s.paused_preview)
 	await tap(s.pause_resume); await frames(2)
+	await check_unfinished_ticket_reload()
 	s.reset_preview(); quit(1 if fails else 0)
+## Owner, Dec 3 (#253 retest): a reload with a half-plated ticket and no wrong pick clears that plate but never adds a
+## slip, and the pass then files zero slips for the grade.
+func check_unfinished_ticket_reload() -> void:
+	check("jump to the pass for the unfinished-ticket reload",s.jump_to("pass"))
+	await open_at_pass()
+	var k = s.pass_ui
+	await tap(k.tap_button); await frames(3) # one right item on ticket 1, then stop: the ticket is unfinished
+	check("ticket 1 half-plated with no slips",k.bowl == 0 and k.added.size() == 1 and k.misses == 0 and s.slip_label.text == "No slips yet")
+	s.queue_free(); await frames(2); await new_scene()
+	while s.station_shield > 0.0: await physics_frame
+	k = s.pass_ui; await frames(2)
+	check("a reload with an unfinished ticket adds no slip",s.pass_open and k.bowl == 0 and k.added.is_empty() and k.misses == 0 and s.slip_label.text == "No slips yet" and s.loop.station_marks.misses == 0)
+	var until := Time.get_ticks_msec() + 20000
+	while s.loop.history.count("pass") == 0 and Time.get_ticks_msec() < until:
+		if k.settle <= 0.0 and not k.tap_button.disabled: await tap(k.tap_button)
+		else: await process_frame
+	check("the pass then files zero slips for the grade",s.loop.history.count("pass") == 1 and s.loop.station_results.get("pass",{}).get("misses",-1) == 0)
+	until = Time.get_ticks_msec() + 5000
+	while s.pass_open and Time.get_ticks_msec() < until: await process_frame

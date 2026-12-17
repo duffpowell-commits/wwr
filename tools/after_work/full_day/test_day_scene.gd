@@ -425,3 +425,43 @@ func check_settings_persist() -> void:
 	check("tests without a settings path stay in memory",tests_default.settings_path == "")
 	tests_default.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	await check_settings_survive_lost_flush()
+## Blitzo, build 1455 (b2b9ef0): on web the file write only reaches IndexedDB on a later async flush, so a ?station=
+## link or reload right after the tap loaded the old file (reproduced in Chromium: navigate <1.5 s after the tap, or a
+## 6x-throttled CPU). The taps must also land in a synchronous mirror (localStorage on web; a Dictionary stands in here)
+## that wins when it is newer. Simulated by deleting the file after the taps: the flush that never landed.
+func check_settings_survive_lost_flush() -> void:
+	const PATH := "user://full_day_preview_settings_test.cfg"
+	var mirror := {}
+	var p: PackedScene = load("res://day_scene.tscn")
+	var make := func() -> Node:
+		var n: Node = p.instantiate(); n.storage_path = "user://full_day_preview_test.json"; n.settings_path = PATH; n.set("settings_mirror", mirror); n.clock_seconds_per_minute = 99999; return n
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	s.reset_preview(); s.queue_free(); await frames(2)
+	s = make.call(); root.add_child(s); await phys(5)
+	s.toggle_pause(); await frames(2); await tap(s.large_button); await tap(s.contrast_button); await tap(s.pause_resume)
+	check("the Settings taps reach the synchronous mirror too",not mirror.is_empty())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH)) # the IndexedDB flush never landed
+	s.queue_free(); await frames(2)
+	s = make.call(); root.add_child(s); await phys(5)
+	check("text and contrast survive a reload whose file write was lost",s.large_text and s.high_contrast and s.contrast_button.text == "Contrast: high" and s.large_button.text == "Text: large")
+	check("...and a ?station= link right after",s.jump_to("grill") and s.large_text and s.high_contrast)
+	# Turn both off; the file keeps the old "on" (lost flush again): the newer mirror still wins.
+	s.toggle_pause(); await frames(2); await tap(s.large_button); await tap(s.contrast_button); await tap(s.pause_resume)
+	var old := ConfigFile.new(); old.set_value("accessibility","large_text",true); old.set_value("accessibility","high_contrast",true); old.set_value("accessibility","saved_ms",1); old.save(PATH)
+	s.queue_free(); await frames(2)
+	s = make.call(); root.add_child(s); await phys(5)
+	check("turning them off survives a lost flush too",not s.large_text and not s.high_contrast)
+	# A newer file beats an older mirror (e.g. localStorage full or blocked on a later write).
+	var newer := ConfigFile.new(); newer.set_value("accessibility","large_text",true); newer.set_value("accessibility","high_contrast",false); newer.set_value("accessibility","saved_ms",int(Time.get_unix_time_from_system() * 1000.0) + 60000); newer.save(PATH)
+	s.queue_free(); await frames(2)
+	s = make.call(); root.add_child(s); await phys(5)
+	check("a newer file beats an older mirror",s.large_text and not s.high_contrast)
+	# Junk in the mirror is ignored, never a crash or a forced setting.
+	for k in mirror.keys(): mirror[k] = "{not json"
+	s.queue_free(); await frames(2)
+	s = make.call(); root.add_child(s); await phys(5)
+	check("a junk mirror falls back to the file",s.large_text and not s.high_contrast)
+	check("settings never touch the day save",not FileAccess.get_file_as_string("user://full_day_preview_test.json").contains("contrast"))
+	s.reset_preview()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

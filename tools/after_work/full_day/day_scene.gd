@@ -51,6 +51,11 @@ var high_contrast := false
 ## Only the real preview persists them; tests stay in memory unless they set a path.
 const SETTINGS_SAVE := "user://full_day_preview_settings.cfg"
 var settings_path := ""
+## Web: a user:// write reaches IndexedDB only on a later async flush, so a reload or ?station= link right after a
+## tap could load the old file (Blitzo, build 1455 b2b9ef0). Like the day save (day.gd), the taps also go to
+## localStorage, which writes synchronously, and the newer copy wins. Tests pass a Dictionary in its place.
+const SETTINGS_MIRROR := "wrr_full_day:settings"
+var settings_mirror = null
 var portrait := false
 var camera_player := Vector3.INF
 ## Dish-pit minigame replaces only the instant wash confirmation.
@@ -428,16 +433,31 @@ func update_goal_guide(delta: float) -> void:
 	goal_guide.show()
 func load_settings() -> void:
 	if settings_path == "": return
+	var best := {}
 	var cfg := ConfigFile.new()
-	if cfg.load(settings_path) != OK: return
-	var lt = cfg.get_value("accessibility","large_text",false); var hc = cfg.get_value("accessibility","high_contrast",false)
-	large_text = lt if lt is bool else false
-	high_contrast = hc if hc is bool else false
+	if cfg.load(settings_path) == OK:
+		best = {"large_text": cfg.get_value("accessibility","large_text",false), "high_contrast": cfg.get_value("accessibility","high_contrast",false), "saved_ms": cfg.get_value("accessibility","saved_ms",0)}
+	var raw := mirror_get(); var json := JSON.new()
+	var mirrored = json.data if raw != "" and json.parse(raw) == OK else null # quiet: junk never logs an engine error
+	if mirrored is Dictionary and mirrored.get("saved_ms") is float and (best.is_empty() or not best.saved_ms is int or mirrored.saved_ms > float(best.saved_ms)): best = mirrored
+	if best.is_empty(): return
+	large_text = best.get("large_text") is bool and best.large_text
+	high_contrast = best.get("high_contrast") is bool and best.high_contrast
 func save_settings() -> void:
 	if settings_path == "": return
+	var ms := int(Time.get_unix_time_from_system() * 1000.0)
+	mirror_set(JSON.stringify({"large_text": large_text, "high_contrast": high_contrast, "saved_ms": ms}))
 	var cfg := ConfigFile.new()
-	cfg.set_value("accessibility","large_text",large_text); cfg.set_value("accessibility","high_contrast",high_contrast)
+	cfg.set_value("accessibility","large_text",large_text); cfg.set_value("accessibility","high_contrast",high_contrast); cfg.set_value("accessibility","saved_ms",ms)
 	cfg.save(settings_path)
+func mirror_get() -> String:
+	if settings_mirror is Dictionary: return str(settings_mirror.get(SETTINGS_MIRROR, ""))
+	if not OS.has_feature("web"): return ""
+	var raw = JavaScriptBridge.eval("(function(){try{return localStorage.getItem(%s)||''}catch(e){return ''}})()" % JSON.stringify(SETTINGS_MIRROR), true)
+	return raw if raw is String else ""
+func mirror_set(value: String) -> void:
+	if settings_mirror is Dictionary: settings_mirror[SETTINGS_MIRROR] = value; return
+	if OS.has_feature("web"): JavaScriptBridge.eval("try{localStorage.setItem(%s,%s)}catch(e){}" % [JSON.stringify(SETTINGS_MIRROR), JSON.stringify(value)], true)
 func apply_accessibility() -> void:
 	if not pause_sheet: return
 	large_button.text = "Text: large" if large_text else "Text: standard"
