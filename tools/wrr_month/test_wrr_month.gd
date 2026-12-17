@@ -23,6 +23,7 @@ func _initialize() -> void:
 	test_endings(data)
 	test_pay(data)
 	test_seed_precision(data)
+	test_terminal_day(data)
 	print("WRR MONTH: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
 
@@ -169,3 +170,26 @@ func test_seed_precision(data: Dictionary) -> void:
 	check(ok and M.pick_for(s, 1) == M.pick_for(r, 1), "seed precision: a seed above 2^53 is held to 31 bits and survives JSON (day 1 identical)")
 	var neg: Dictionary = M.new_run(data, -5)
 	check(int(neg.seed) >= 0 and int(neg.seed) <= M.SEED_MASK, "seed precision: a negative seed is held to 31 bits too")
+
+## Repeated input and JSON reloads after the gala must preserve the entire ending.
+func test_terminal_day(data: Dictionary) -> void:
+	var s := play(data, 7)
+	var final_day := int(data.days)
+	check(int(s.day) == final_day and M.pick_for(s, final_day).get("gala", false), "day 30 closes on the gala")
+	var verdict := M.ending(data, s)
+	for attempt in 2:
+		if attempt == 1:
+			s = M.from_save(JSON.parse_string(JSON.stringify(M.to_save(s))))
+		var before := s.duplicate(true)
+		var accepted := false
+		for day in [final_day, final_day + 1, final_day + 1]:
+			M.wake(data, s, day)
+			if M.choose(data, s, day, "stop_by"): accepted = true
+			if M.take_extra_shift(data, s, day): accepted = true
+			M.end_day(data, s, day)
+		check(not accepted and s == before and M.ending(data, s) == verdict,
+			"completed month is immutable, replay/reload pass %d" % attempt)
+	var fresh := M.fresh_run(data, s)
+	M.wake(data, fresh, 1)
+	M.end_day(data, fresh, 1)
+	check(int(fresh.day) == 1 and int(fresh.income_lines.shift) == 72, "fresh month earns its first ordinary shift")

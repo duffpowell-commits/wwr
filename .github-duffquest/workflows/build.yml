@@ -45,6 +45,8 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/xdg" timeout 900 godot --headless --path . --script tools/test_daily.gd 2>&1 | tee daily.log
           grep -q "ALL PASS (0 failed)" daily.log
           ! grep -E "SCRIPT ERROR|Parse Error" daily.log
+      - name: Verify November month rules
+        run: godot --headless --path . --script tools/wrr_month/test_wrr_month.gd -- 3000
       - name: Smoke test (boot, new game, walk, phone)
         run: |
           set -o pipefail
@@ -53,6 +55,8 @@ jobs:
           ! grep -E "SCRIPT ERROR|Parse Error" smoke.log
 
   export:
+    # This pure-module review branch only needs tests.
+    if: github.ref != 'refs/heads/codex/wrr-terminal-day' && github.head_ref != 'codex/wrr-terminal-day'
     needs: test
     runs-on: ubuntu-latest
     permissions:
