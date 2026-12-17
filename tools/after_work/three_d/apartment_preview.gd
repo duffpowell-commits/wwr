@@ -190,10 +190,10 @@ func _physics_process(delta: float) -> void:
 		player.velocity.x = direction.x * SPEED; player.velocity.z = direction.y * SPEED; player.velocity.y = -1.5
 		player.move_and_slide()
 		if direction.length() > .1: actor.turn_to(atan2(-direction.x,-direction.y))
-		actor.move_at(Vector2(player.get_real_velocity().x,player.get_real_velocity().z).length())
+		update_locomotion(Vector2(player.get_real_velocity().x,player.get_real_velocity().z).length())
 		nearest = nearest_spot()
 		if nearest != last_nearest: last_nearest = nearest; refresh()
-	else: actor.move_at(0)
+	else: update_locomotion(0)
 	# Time continues even while a choice is being read; revalidate on every minute.
 	if not loop.state.finished:
 		clock_accum += delta
@@ -202,6 +202,8 @@ func _physics_process(delta: float) -> void:
 			loop.elapse(1); checkpoint()
 			if loop.state.minutes == 0: finish_evening()
 			else: update_card(); refresh()
+func update_locomotion(speed: float) -> void:
+	actor.move_at(speed)
 func _input(e: InputEvent) -> void:
 	if not active: return
 	if e is InputEventScreenTouch:

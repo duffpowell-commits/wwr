@@ -26,22 +26,38 @@ static func apply(actor) -> void:
 			mat.set_shader_parameter("original_tex", base.albedo_texture)
 			originals.append([mesh_instance,surface,mesh_instance.get_surface_override_material(surface)])
 			mesh_instance.set_surface_override_material(surface, mat)
-	# Waist apron: separate curved cloth surface attached to the hips in the existing rig.
+	# A low-poly skinned apron, in the existing skeleton's rest space. The waist
+	# spans the lower torso, and the lower panels follow their corresponding hip/thigh.
 	var cloth := MeshInstance3D.new()
+	cloth.name = "LineCookApron"
+	var skeleton: Skeleton3D = actor.skeleton
+	var to_skeleton: Transform3D = skeleton.global_transform.affine_inverse() * actor.global_transform
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 12:
-		var a := -1.0 + 2.0 * i / 12.0
-		var b := -1.0 + 2.0 * (i + 1) / 12.0
-		var tl := Vector3(a*.235, .95, -.33 + .10*a*a)
-		var tr := Vector3(b*.235, .95, -.33 + .10*b*b)
-		var bl := Vector3(a*.255, .60 + .015*a*a, -.43 + .075*a*a)
-		var br := Vector3(b*.255, .60 + .015*b*b, -.43 + .075*b*b)
-		for v in [tl, bl, tr, tr, bl, br]:
-			st.set_uv(Vector2(v.x / .52 + .5, (.95-v.y)/.35))
-			st.add_vertex(v)
+	var hips := skeleton.find_bone("Hips")
+	var spine := skeleton.find_bone("Spine02")
+	var left := skeleton.find_bone("LeftUpLeg")
+	var right := skeleton.find_bone("RightUpLeg")
+	for row in 8:
+		for col in 16:
+			for corner in [Vector2i(0,0),Vector2i(0,1),Vector2i(1,0),Vector2i(1,0),Vector2i(0,1),Vector2i(1,1)]:
+				var u := float(col+corner.x)/16.0
+				var v := float(row+corner.y)/8.0
+				var x := u*2.0-1.0
+				var pos := Vector3(x*lerpf(.205,.245,v),lerpf(.99,.60,v)+.015*x*x*v,lerpf(-.205,-.265,v)+.085*x*x)
+				var torso := .25*(1.0-smoothstep(0.0,.35,v))
+				var thigh := .70*smoothstep(.15,1.0,v)
+				var side := smoothstep(.30,.70,u)
+				st.set_bones(PackedInt32Array([hips,spine,left,right]))
+				st.set_weights(PackedFloat32Array([1.0-torso-thigh,torso,thigh*(1.0-side),thigh*side]))
+				st.set_uv(Vector2(u,v))
+				st.add_vertex(to_skeleton*pos)
 	st.generate_normals()
 	cloth.mesh = st.commit()
+	cloth.skin = skeleton.create_skin_from_rest_transforms()
+	# The skeleton-relative mesh and rest skin use the same coordinate system.
+	skeleton.add_child(cloth)
+	cloth.skeleton = NodePath("..")
 	var apron_shader := Shader.new()
 	apron_shader.code = """shader_type spatial;
 	render_mode cull_disabled;
@@ -61,14 +77,8 @@ static func apply(actor) -> void:
 	var fabric := ShaderMaterial.new()
 	fabric.shader = apron_shader
 	cloth.material_override = fabric
-	actor.add_child(cloth)
-	var attachment := BoneAttachment3D.new()
-	attachment.name = "LineCookApronSocket"
-	attachment.bone_name = "Hips"
-	actor.skeleton.add_child(attachment)
-	cloth.reparent(attachment, true)
 	actor.set_meta("line_cook_materials",originals)
-	actor.set_meta("line_cook_apron",attachment)
+	actor.set_meta("line_cook_apron",cloth)
 
 static func remove(actor) -> void:
 	if not actor.has_meta("line_cook_apron"): return

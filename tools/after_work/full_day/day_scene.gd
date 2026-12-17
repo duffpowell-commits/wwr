@@ -102,9 +102,15 @@ func update_camera() -> void:
 	camera_player = player.position
 func _physics_process(delta: float) -> void:
 	if paused_preview:
-		actor.move_at(0); return
+		update_locomotion(0); return
 	super._physics_process(delta)
 	if portrait and player.position.distance_squared_to(camera_player) > .000004: update_camera()
+# Full-day navigation is walking, not the combat rig's run threshold.
+# Match cadence to actual displacement (including partial stick and collisions).
+func update_locomotion(speed: float) -> void:
+	var moving := speed > (.08 if actor.current == "walking" else .12)
+	actor.play("walking" if moving else "idle")
+	actor.player.speed_scale = speed / maxf(.01,actor.ground["walking"]) if moving else 1.0
 func _input(e: InputEvent) -> void:
 	if paused_preview:
 		if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE: toggle_pause()
