@@ -151,6 +151,12 @@ func layout() -> void:
 	title.position = Vector2(16, 8 if not narrow else 20); title.size = Vector2(size.x - 196, 34 + big)
 	hint.position = Vector2(16, 80) if narrow else Vector2(16, 42 + big)
 	hint.size = Vector2(size.x - 32 if narrow else size.x - 196, (48 + big * 2) if narrow else 34 + big)
+	if narrow and large:
+		# Give the ticket its own row below Step away at phone widths.
+		title.position = Vector2(16, cancel_button.get_rect().end.y + 4)
+		title.size = Vector2(size.x - 32, title.get_line_height())
+		hint.position.y = title.get_rect().end.y + 4
+		head = hint.position.y + maxf(hint.size.y, hint.get_minimum_size().y)
 	tap_button.position = Vector2(14, size.y - 80); tap_button.size = Vector2(size.x - 28, 72)
 	area = Rect2(14, head + 14, size.x - 28, size.y - head - 14 - foot)
 	bins.clear()

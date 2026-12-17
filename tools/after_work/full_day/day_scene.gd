@@ -524,6 +524,10 @@ func layout_hud() -> void:
 		if salad: salad.position = sink.position; salad.size = sink.size
 		if pass_ui: pass_ui.position = sink.position; pass_ui.size = sink.size
 	notice.size = n.size-Vector2(24,12)
+	if portrait:
+		n.size.y = maxf(82, notice.get_minimum_size().y + 16)
+		n.position.y = joy.position.y - 12 - n.size.y
+		notice.size.y = n.size.y - 16
 	for sheet in [card,journal,pause_sheet]:
 		var width := minf(sz.x-24,(520 if portrait else 680) if sheet == journal else 480)
 		card_body.custom_minimum_size.x = minf(385,sz.x-70)

@@ -60,6 +60,10 @@ func layout_checks(tag: String) -> void:
 		var physical := root.get_final_transform().basis_xform(b.size)
 		check(tag+" touch size "+b.text,physical.x >= 44 and physical.y >= 44 and Rect2(Vector2.ZERO,k.size).encloses(b.get_rect()))
 	check(tag+" buttons separate",not k.tap_button.get_rect().intersects(k.cancel_button.get_rect()))
+	if s.portrait and k.large:
+		var heading: Rect2 = k.title.get_rect()
+		check(tag+" ticket heading fits the station",Rect2(Vector2.ZERO,k.size).encloses(heading))
+		check(tag+" ticket heading clears Step away and hint",not heading.intersects(k.cancel_button.get_rect()) and not heading.intersects(k.hint.get_rect()))
 	var play := Rect2(Vector2.ZERO,k.size); var ok: bool = play.encloses(k.ticket_rect) and play.encloses(k.bowl_rect) and not k.ticket_rect.intersects(k.bowl_rect)
 	ok = ok and play.encloses(k.bell_rect) and not k.bell_rect.intersects(k.bowl_rect) and not k.bell_rect.intersects(k.ticket_rect)
 	for r in k.bins: ok = ok and play.encloses(r) and not r.intersects(k.bowl_rect) and not r.intersects(k.ticket_rect) and not r.intersects(k.bell_rect) and r.end.y < k.tap_button.position.y

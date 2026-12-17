@@ -659,7 +659,7 @@ jobs:
 
   full-day-fryer-apk:
     # Owner-approved artifact-only packaging; never deploy or use production signing.
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass' || github.ref == 'refs/heads/integration/wrr-consolidation' || github.ref == 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass' || github.ref == 'refs/heads/integration/wrr-consolidation' || github.ref == 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' || github.ref == 'refs/heads/codex/wrr-large-text-layout')
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -759,7 +759,7 @@ jobs:
   full-day-fryer-web:
     # Artifact-only browser ZIP of the isolated full-day preview, for play reviews (Duff's OK, Dec 1).
     # Same staged source as the fryer test APK. No Pages, itch, release, production export or signing.
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass' || github.ref == 'refs/heads/integration/wrr-consolidation' || github.ref == 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass' || github.ref == 'refs/heads/integration/wrr-consolidation' || github.ref == 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' || github.ref == 'refs/heads/codex/wrr-large-text-layout')
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -814,7 +814,7 @@ jobs:
           retention-days: 7
 
   export:
-    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3' && github.ref != 'refs/heads/ccr-c3daa19f-39sgdn' && github.head_ref != 'ccr-c3daa19f-39sgdn' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.head_ref != 'art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.head_ref != 'integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.head_ref != 'claude/wrr-253-contrast-text-reset-ngyurm'
+    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3' && github.ref != 'refs/heads/ccr-c3daa19f-39sgdn' && github.head_ref != 'ccr-c3daa19f-39sgdn' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.head_ref != 'art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.head_ref != 'integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout' && github.head_ref != 'claude/wrr-253-contrast-text-reset-ngyurm' && github.head_ref != 'codex/wrr-large-text-layout'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -1054,7 +1054,7 @@ jobs:
           gh release edit dev --notes "Rebuilt on every push to main. Last: ${GITHUB_SHA::7}"
       - name: Publish a branch preview of the web build (pushes off main)
         # So a session can boot-test a branch on throttled 4G (artifact storage is not reachable from sessions).
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1066,7 +1066,7 @@ jobs:
         # Same game exported on the 3D web engine (release web-template-3d-preview), each file a separate asset of
         # release web3d-preview so a static host can pull them by URL (a phone test link; 3D stays a setting, the
         # URL hash #3d turns it on). Never runs on main.
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && hashFiles('scripts/view3d/view3d.gd') != ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout' && hashFiles('scripts/view3d/view3d.gd') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

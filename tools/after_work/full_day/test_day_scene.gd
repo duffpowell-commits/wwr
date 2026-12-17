@@ -350,6 +350,10 @@ func run() -> void:
 			if not await action(id,"%02d-%s" % [route.find(id)+1,id] if replay_index == 0 else ""):
 				check("full route action "+id,false); s.reset_preview(); quit(1); return
 			check("full route action "+id,true)
+			if s.portrait and s.large_text and id in ["ready","wash","close"]:
+				var hint_rect: Rect2 = s.notice.get_global_rect()
+				check(id + " hint fits the panel",s.hud.get_node("NoticePanel").get_global_rect().encloses(hint_rect))
+				check(id + " hint clears MOVE",not hint_rect.intersects(s.joy.get_global_rect()))
 			if id == "ready": await check_goal_guide("travel","Front door","Head to work")
 			if id == "prep": await check_goal_guide("wash","Dish sink","Dish sink")
 			if id == "travel":
