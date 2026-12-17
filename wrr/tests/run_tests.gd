@@ -727,6 +727,31 @@ func test_save_boundaries() -> void:
 	h.free()
 	k2.free()
 	k3.free()
+	# the same running game (the autoload) after a failed photo: CONTINUE and NEW GAME retry it
+	var a = _fresh("user://test_save10.json")
+	a.cash = 100.0
+	a.deposit(60)
+	a.photo_taken(100, "100", "")
+	check(a.moment_to_show() == 0, "same game: a failed photo isn't replayed straight away")
+	a.save_game()
+	check(a.load_game() and a.moment_to_show() == 100, "same game: CONTINUE (load) offers the keepsake again")
+	a.photo_taken(100, "100", "")
+	a.new_game()
+	a.cash = 100.0
+	a.deposit(60)
+	check(a.moment_to_show() == 100, "same game: a NEW GAME's $100 keepsake isn't skipped by an old failure")
+	var img2 := Image.create(8, 8, false, Image.FORMAT_RGB8)
+	img2.save_png("user://test_photo_100b.png")
+	var perks_before: Array = a.perks.duplicate()
+	var quests_before: Array = a.quests.duplicate()
+	check(a.photo_taken(100, "100", "user://test_photo_100b.png"), "same game: the retry saves the photo")
+	a.save_game()
+	a.load_game()
+	check(a.photos.size() == 1 and a.pending_moments.is_empty() and a.milestones == [100] and a.perks == perks_before
+		and a.quests == quests_before, "the retry keeps one photo, clears the queue and grants nothing twice")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_photo_100b.png"))
+	a.delete_save()
+	a.free()
 	f.delete_save()
 	f.free()
 	# 5. a spent evening stays spent through a reload

@@ -58,6 +58,7 @@ func new_game() -> void:
 	ng_level = 0
 	done_today = []
 	pending_moments = []
+	photo_failed = []  # a new run retries every keepsake
 	run_seed = randi() % 1000000 + 1
 	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
 
@@ -515,6 +516,7 @@ func load_game() -> bool:
 	if typeof(data) != TYPE_DICTIONARY:
 		return false
 	from_dict(data)
+	photo_failed = []  # a load (CONTINUE) retries any keepsake whose photo failed earlier
 	note("Loaded save: day %d, %s." % [day, slot])
 	if not catch_up_milestones().is_empty():  # a jar that passed a milestone in an older save
 		save_game()
