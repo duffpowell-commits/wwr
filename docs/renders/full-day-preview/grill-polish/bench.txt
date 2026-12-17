@@ -1,0 +1,16 @@
+before 390x844 r1 kitchen_at_grill mean=27.947425 median=27.954 p95=32.137 draws=47.0 primitives=60939.0
+before 390x844 r1 grill_open_cooking mean=32.324375 median=31.912 p95=37.569 draws=65.0 primitives=60799.0
+after 390x844 r1 kitchen_at_grill mean=29.8373416666667 median=29.167 p95=35.738 draws=47.0 primitives=60939.0
+after 390x844 r1 grill_open_cooking mean=33.8208916666667 median=33.133 p95=40.37 draws=71.0 primitives=61331.0
+before 390x844 r2 kitchen_at_grill mean=29.6307166666667 median=29.397 p95=33.818 draws=47.0 primitives=60939.0
+before 390x844 r2 grill_open_cooking mean=32.752175 median=32.256 p95=38.966 draws=65.0 primitives=60799.0
+after 390x844 r2 kitchen_at_grill mean=29.5654166666667 median=29.004 p95=35.275 draws=47.0 primitives=60939.0
+after 390x844 r2 grill_open_cooking mean=33.1713333333333 median=32.79 p95=37.922 draws=71.0 primitives=61331.0
+before 844x390 r1 kitchen_at_grill mean=35.6719666666666 median=35.225 p95=40.656 draws=60.0 primitives=65007.0
+before 844x390 r1 grill_open_cooking mean=38.6711083333333 median=38.099 p95=45.673 draws=78.0 primitives=64857.0
+after 844x390 r1 kitchen_at_grill mean=38.3633083333333 median=38.31 p95=44.04 draws=60.0 primitives=65007.0
+after 844x390 r1 grill_open_cooking mean=42.3671 median=42.006 p95=48.988 draws=84.0 primitives=65377.0
+before 844x390 r2 kitchen_at_grill mean=36.628925 median=36.154 p95=44.679 draws=60.0 primitives=65007.0
+before 844x390 r2 grill_open_cooking mean=37.3920416666667 median=36.981 p95=44.007 draws=78.0 primitives=64863.0
+after 844x390 r2 kitchen_at_grill mean=36.34285 median=36.216 p95=44.123 draws=60.0 primitives=65007.0
+after 844x390 r2 grill_open_cooking mean=40.11425 median=39.973 p95=47.382 draws=84.0 primitives=65389.0
