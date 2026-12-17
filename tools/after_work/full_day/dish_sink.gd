@@ -203,6 +203,12 @@ func layout() -> void:
 	# Narrow (portrait) screens put the hint under the header row, full width, two lines.
 	hint.position = Vector2(16, 80) if narrow else Vector2(16, 42 + big)
 	hint.size = Vector2(size.x - 32 if narrow else size.x - 196, (48 + big * 2) if narrow else 34 + big)
+	# Reserve the tallest between-plate hint before positioning the basin.
+	if narrow:
+		for quip in QUIPS.slice(0, PLATES - 1):
+			var message: String = quip + "  " + HINTS[0]
+			var extent := UI.body.get_multiline_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, hint.size.x, 19 + big)
+			head = maxf(head, hint.position.y + extent.y + hint.get_theme_constant("line_spacing") * ceilf(extent.y / hint.get_line_height()))
 	tap_button.position = Vector2(14, size.y - 80); tap_button.size = Vector2(size.x - 28, 72)
 	area = Rect2(14, head + 14, size.x - 28, size.y - head - 14 - foot)
 	if area.size.x >= area.size.y * 1.15:

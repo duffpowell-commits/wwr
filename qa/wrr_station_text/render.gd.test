@@ -1,0 +1,47 @@
+extends SceneTree
+## Run externally against a staged full-day project. "huge" magnifies Large by 25%.
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL ", label)
+
+func run() -> void:
+	var args := OS.get_cmdline_user_args()
+	load("res://scripts/ui_style.gd").install()
+	root.content_scale_size = Vector2i(540, 960)
+	root.content_scale_factor = 1.25 if args[0] == "huge" else 1.0
+	for file in ["prep_station", "fryer_station", "salad_station", "dish_sink"]:
+		var station = load("res://" + file + ".gd").new()
+		root.add_child(station)
+		station.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		station.set_accessibility(true, true)
+		station.begin(1 if file == "dish_sink" else 0)
+		if file == "fryer_station":
+			station.stage = station.Stage.DRAIN
+			station.update_text()
+		if file == "salad_station":
+			station.added = [0, 1]
+			station.update_text()
+		if file == "dish_sink":
+			station.hint.text = station.QUIPS[0] + "  " + station.HINTS[0]
+		await process_frame
+		await RenderingServer.frame_post_draw
+		if file in ["fryer_station", "salad_station"]:
+			check(not station.title.get_rect().intersects(station.cancel_button.get_rect()), file + " title clear of Step away")
+			check(station.title.get_minimum_size().x <= station.title.size.x and station.title.get_rect().end.x <= station.size.x, file + " complete phase fits")
+		if file == "dish_sink":
+			check(station.hint.get_rect().end.y + 4 <= station.area.position.y, "post-plate status clears canvas")
+		if file == "prep_station":
+			var available: float = station.tub_size.x - 14
+			for word in ["DICED", "TOMATO"]:
+				check(station.UI.body.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x <= available, word + " fits tape")
+		var path := "%s/%d-%s-%s.png" % [args[1], root.size.x, args[0], file]
+		check(root.get_texture().get_image().save_png(path) == OK, "capture " + file)
+		station.free()
+	print("STATION LAYOUT: %d failures" % failures)
+	quit(1 if failures else 0)

@@ -376,8 +376,15 @@ func draw_tub(i: int, hc: bool) -> void:
 	# Tape label: item, then the day dot with the day and date written on it (colour is never the only cue).
 	var fs := 13 + (3 if large else 0)
 	var tape := Rect2(r.position + Vector2(3, r.size.y * .08), Vector2(r.size.x - 6, fs + 6))
+	var lines := PackedStringArray([item])
+	if UI.body.get_string_size(item, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1).x > tape.size.x - 8:
+		lines = item.split(" ")
+	var line_height := UI.body.get_height(fs - 1)
+	tape.size.y += (lines.size() - 1) * line_height
 	draw_rect(tape, Color.WHITE if hc else P.IVORY.lightened(.1))
-	draw_string(UI.body, tape.position + Vector2(4, fs + 1), item, HORIZONTAL_ALIGNMENT_LEFT, tape.size.x - 8, fs - 1, Color.BLACK)
+	for line in lines:
+		draw_string(UI.body, tape.position + Vector2(4, fs + 1), line, HORIZONTAL_ALIGNMENT_LEFT, tape.size.x - 8, fs - 1, Color.BLACK)
+		tape.position.y += line_height
 	var dr := minf(r.size.x * .3, 30.0 + (4 if large else 0))
 	var dc := Vector2(r.get_center().x, r.position.y + r.size.y * .58)
 	draw_circle(dc, dr + 2, Color.BLACK)
