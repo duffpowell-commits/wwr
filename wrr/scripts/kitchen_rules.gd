@@ -1,0 +1,274 @@
+class_name KitchenRules
+extends RefCounted
+## The cooking shift at The Ninth Round as pure rules (no nodes), Overcooked style:
+## grab ingredients from crates, cook or chop them, build plates, serve them at the pass
+## before the ticket runs out. The 3D scene only draws this and feeds it the stick + USE.
+
+const MENU := {
+	"knockout": {"name": "Knockout Burger", "needs": ["bun", "patty"]},
+	"ringside": {"name": "Ringside Fries", "needs": ["fries"]},
+	"main_event": {"name": "The Main Event", "needs": ["bun", "lettuce", "patty"]},
+	"corner": {"name": "Corner Salad", "needs": ["lettuce"]},
+}
+const DISH_WEIGHTS := {"knockout": 4, "ringside": 3, "main_event": 2, "corner": 2}
+const PLATEABLE := ["bun", "patty", "fries", "lettuce"]
+const ITEM_NAMES := {
+	"bun": "BUN", "patty_raw": "RAW PATTY", "patty": "PATTY", "patty_burnt": "BURNT PATTY",
+	"fries_raw": "RAW FRIES", "fries": "FRIES", "fries_burnt": "BURNT FRIES",
+	"lettuce_raw": "LETTUCE", "lettuce": "CHOPPED LETTUCE", "plate": "PLATE",
+}
+
+## Floor the chef walks on; stations sit on its edges.
+const FLOOR := Rect2(-3.4, -2.2, 6.8, 4.4)
+
+var stations := {}
+var chef := Vector2(0, 0.6)
+var facing := Vector2(0, -1)
+var held := ""
+var held_plate: Array = []
+var tickets: Array = []
+var time := 0.0
+var next_ticket_in := 0.0
+var ticket_serial := 0
+var served := 0
+var missed := 0
+var burnt := 0
+var wrong := 0
+var speed_bonus := 0.0
+var events: Array = []
+var rng := RandomNumberGenerator.new()
+var length: float = Tune.SHIFT_SECONDS
+var patience_mult := 1.0   ## today's twist (M3): critics wait less
+var every_mult := 1.0      ## today's twist: a rush brings tickets faster
+
+func _init(seed_value := 1) -> void:
+	rng.seed = seed_value
+	_add("crate_bun", "crate", Vector2(-3.0, -3.0), "bun")
+	_add("crate_patty", "crate", Vector2(-1.6, -3.0), "patty_raw")
+	_add("crate_fries", "crate", Vector2(-0.2, -3.0), "fries_raw")
+	_add("crate_lettuce", "crate", Vector2(1.2, -3.0), "lettuce_raw")
+	_add("grill", "grill", Vector2(4.2, -1.3), "")
+	_add("fryer", "fryer", Vector2(4.2, 0.5), "")
+	_add("board", "board", Vector2(-4.2, -0.6), "")
+	_add("trash", "trash", Vector2(-4.2, 1.6), "")
+	_add("plate_a", "plate", Vector2(-1.6, 3.0), "")
+	_add("plate_b", "plate", Vector2(0.0, 3.0), "")
+	_add("pass", "pass", Vector2(2.4, 3.0), "")
+	next_ticket_in = 0.0
+
+func _add(id: String, kind: String, pos: Vector2, gives: String) -> void:
+	stations[id] = {"id": id, "kind": kind, "pos": pos, "gives": gives, "item": "", "t": 0.0,
+		"chop": 0.0, "plate": []}
+
+func done() -> bool:
+	return time >= length
+
+## Advance the shift. `move` is the stick (length 0..1).
+func step(dt: float, move := Vector2.ZERO) -> void:
+	if done():
+		return
+	time += dt
+	if move.length() > 0.05:
+		var m := move.limit_length(1.0)
+		facing = m.normalized()
+		chef += m * Tune.CHEF_SPEED * dt
+		chef.x = clampf(chef.x, FLOOR.position.x, FLOOR.end.x)
+		chef.y = clampf(chef.y, FLOOR.position.y, FLOOR.end.y)
+	for id in ["grill", "fryer"]:
+		var s: Dictionary = stations[id]
+		if s.item == "":
+			continue
+		s.t += dt
+		var cook: float = Tune.GRILL_COOK if id == "grill" else Tune.FRYER_COOK
+		var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
+		var base: String = s.item.split("_")[0]
+		if s.item.ends_with("_raw") and s.t >= cook:
+			s.item = base
+			events.append("cooked:" + id)
+		elif s.item == base and s.t >= burn:
+			s.item = base + "_burnt"
+			burnt += 1
+			events.append("burnt:" + id)
+	for tk in tickets.duplicate():
+		tk.age += dt
+		if tk.age >= tk.patience:
+			tickets.erase(tk)
+			missed += 1
+			events.append("missed:" + tk.dish)
+	next_ticket_in -= dt
+	if next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END:
+		if tickets.size() < Tune.RAIL_MAX:
+			_new_ticket()
+		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * every_mult
+
+func _new_ticket() -> void:
+	var dish := "knockout"
+	if ticket_serial > 0:
+		var total := 0
+		for k in DISH_WEIGHTS:
+			total += DISH_WEIGHTS[k]
+		var roll := rng.randi_range(1, total)
+		for k in DISH_WEIGHTS:
+			roll -= DISH_WEIGHTS[k]
+			if roll <= 0:
+				dish = k
+				break
+	ticket_serial += 1
+	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE * patience_mult})
+	events.append("ticket:" + dish)
+
+## Station the chef can use right now ("" if none in reach). Nearest wins.
+func nearest_station() -> String:
+	var best := ""
+	var best_d := Tune.REACH
+	for id in stations:
+		var d: float = _reach_point(stations[id].pos).distance_to(chef)
+		if d <= best_d:
+			best_d = d
+			best = id
+	return best
+
+## Stations stand just outside the floor; reach is measured to the floor edge in front of them.
+func _reach_point(p: Vector2) -> Vector2:
+	return Vector2(clampf(p.x, FLOOR.position.x, FLOOR.end.x), clampf(p.y, FLOOR.position.y, FLOOR.end.y))
+
+## What USE would do now, for the button label.
+func hint() -> String:
+	var id := nearest_station()
+	if id == "":
+		return ""
+	var s: Dictionary = stations[id]
+	match s.kind:
+		"crate":
+			return "GRAB " + ITEM_NAMES[s.gives] if held == "" else ""
+		"grill", "fryer":
+			if held == "" and s.item != "":
+				return "TAKE " + ITEM_NAMES[s.item]
+			if held != "" and s.item == "" and held == ("patty_raw" if s.kind == "grill" else "fries_raw"):
+				return "COOK"
+		"board":
+			if held == "lettuce_raw" and s.item == "":
+				return "PUT DOWN"
+			if held == "" and s.item == "lettuce_raw":
+				return "CHOP"
+			if held == "" and s.item == "lettuce":
+				return "TAKE LETTUCE"
+		"plate":
+			if held in PLATEABLE and not s.plate.has(held):
+				return "PLATE IT"
+			if held == "" and not s.plate.is_empty():
+				return "PICK UP PLATE"
+			if held == "plate" and s.plate.is_empty():
+				return "SET PLATE"
+		"pass":
+			if held == "plate":
+				return "SERVE"
+		"trash":
+			if held != "":
+				return "TOSS"
+	return ""
+
+## The USE button. Returns what happened ("" = nothing).
+func interact() -> String:
+	if done():
+		return ""
+	var id := nearest_station()
+	if id == "":
+		return ""
+	var s: Dictionary = stations[id]
+	var r := ""
+	match s.kind:
+		"crate":
+			if held == "":
+				held = s.gives
+				r = "grab:" + held
+		"grill", "fryer":
+			var raw := "patty_raw" if s.kind == "grill" else "fries_raw"
+			if held == raw and s.item == "":
+				s.item = raw
+				s.t = 0.0
+				held = ""
+				r = "cook:" + id
+			elif held == "" and s.item != "":
+				held = s.item
+				s.item = ""
+				r = "take:" + held
+		"board":
+			if held == "lettuce_raw" and s.item == "":
+				s.item = "lettuce_raw"
+				s.chop = 0.0
+				held = ""
+				r = "place:board"
+			elif held == "" and s.item == "lettuce_raw":
+				s.chop += Tune.CHOP_PER_TAP
+				r = "chop"
+				if s.chop >= 0.999:
+					s.item = "lettuce"
+					r = "chopped"
+			elif held == "" and s.item == "lettuce":
+				held = "lettuce"
+				s.item = ""
+				r = "take:lettuce"
+		"plate":
+			if held in PLATEABLE and not s.plate.has(held):
+				s.plate.append(held)
+				s.plate.sort()
+				held = ""
+				r = "plated:" + id
+			elif held == "" and not s.plate.is_empty():
+				held = "plate"
+				held_plate = s.plate.duplicate()
+				s.plate = []
+				r = "pickup:" + id
+			elif held == "plate" and s.plate.is_empty():
+				s.plate = held_plate.duplicate()
+				held = ""
+				held_plate = []
+				r = "setdown:" + id
+		"pass":
+			if held == "plate":
+				r = _serve()
+		"trash":
+			if held != "":
+				r = "toss:" + held
+				held = ""
+				held_plate = []
+	if r != "":
+		events.append(r)
+	return r
+
+func _serve() -> String:
+	var plate := held_plate.duplicate()
+	plate.sort()
+	var best = null
+	for tk in tickets:
+		if MENU[tk.dish].needs == plate and (best == null or tk.age > best.age):
+			best = tk
+	if best == null:
+		wrong += 1
+		return "wrong"
+	tickets.erase(best)
+	served += 1
+	speed_bonus += clampf(1.0 - best.age / best.patience, 0.0, 1.0)
+	held = ""
+	held_plate = []
+	return "served:" + best.dish
+
+## 0..1 share of the shift's work done well. Tickets still up at the end count half.
+func rating() -> float:
+	var total := served + missed + tickets.size() * 0.5
+	if total <= 0:
+		return 0.0
+	return clampf(served / total - burnt * Tune.BURN_PENALTY, 0.0, 1.0)
+
+func grade() -> String:
+	var r := rating()
+	for cut in Tune.GRADE_CUTS:
+		if r >= cut[0]:
+			return cut[1]
+	return "F"
+
+func take_events() -> Array:
+	var out := events
+	events = []
+	return out

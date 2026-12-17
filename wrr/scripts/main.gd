@@ -1,0 +1,119 @@
+extends Node
+## Scene router. Every screen is a script under res://scenes/ built in code; `goto` swaps them.
+## `--autoplay=<dir>` (after `--`) runs the whole day by itself and saves screenshots there.
+
+var current: Node
+var autoplay: Node
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--autoplay"):
+			var dir := a.get_slice("=", 1) if a.contains("=") else "user://autoplay"
+			autoplay = load("res://tools/autoplay.gd").new()
+			autoplay.out_dir = dir
+			autoplay.main = self
+			add_child(autoplay)
+	goto("title")
+
+# Perf guard (M6): if a 3D screen runs under Tune.LITE_FPS in its first seconds, LITE mode turns on.
+var _perf_t := 0.0
+var _perf_frames := 0
+
+func _process(dt: float) -> void:
+	if Look.lite or not (current is Node3D) or Engine.time_scale != 1.0:
+		return
+	_perf_t += dt
+	_perf_frames += 1
+	if _perf_t >= 4.0:
+		var fps := _perf_frames / _perf_t
+		if fps < Tune.LITE_FPS and _perf_frames > 20:
+			Look.lite = true
+			Game.meta.lite = true
+			Game.save_meta()
+			Game.note("LITE mode on (%.0f FPS)." % fps)
+		_perf_t = -INF
+
+func goto(scene: String, data := {}) -> void:
+	_perf_t = -1.0
+	_perf_frames = 0
+	if current:
+		remove_child(current)  # out of the tree now, so the next screen can reuse its name
+		current.queue_free()
+	var s = load("res://scenes/%s.gd" % scene).new()
+	s.name = scene.capitalize().replace(" ", "")
+	s.set("main", self)
+	s.set("data", data)
+	add_child(s)
+	current = s
+	Game.note("Screen: " + scene)
+
+## Where a loaded save picks up.
+func resume() -> void:
+	match Game.resume_target():
+		"kitchen":
+			goto("kitchen")  # the fare was paid when you left; a reload doesn't charge it again
+		"after_shift":
+			after_shift()  # already paid today: straight to the walk home
+		_:
+			goto("home")
+
+# ---------------------------------------------------------------- flows: a run of screens
+var flow: Array = []
+
+func run(steps: Array) -> void:
+	flow = steps
+	advance()
+
+## Next screen in the current flow (home for the evening when the flow runs out).
+func advance() -> void:
+	if flow.is_empty():
+		if Game.slot == "shift":
+			Game.set_slot("evening")
+		goto("home")
+		return
+	var s: Dictionary = flow.pop_front()
+	if s.has("slot"):
+		Game.set_slot(s.slot)
+	goto(s.scene, s.get("data", {}))
+
+func fight_steps(id: String) -> Array:
+	var e := Encounters.get_fight(id)
+	var night: bool = e.set in ["street_night", "alley", "doorstep"]
+	return [
+		{"scene": "story", "data": {"pages": [{"title": e.title, "body": Game.line("fights/%s/intro" % id), "button": "FIGHT", "color": Ui.RED}],
+			"advance": true, "music": "mus_edm_night" if night else "mus_edm_neighborhood",
+			"bg": Color(.06, .06, .14) if night else Color(.12, .2, .3)}},
+		{"scene": "street", "data": {"enc": id}},
+	]
+
+## Morning: out the door (optionally via Sonny's gym), any commute fight, then the shift.
+func leave_for_work(train := false) -> void:
+	var fare := Game.start_shift()
+	var fare_text := "Bus pass: free ride." if fare == 0 else ("No money for the bus. You walk. Same town, more fights." if fare < 0 else "Bus fare: %s." % Economy.money(fare))
+	var steps := [{"scene": "story", "data": {"pages": [{"title": "THE BUS",
+		"body": Game.line("activity/morning:training" if train else "bus_to_work") + "\n\n" + fare_text}],
+		"advance": true, "music": "mus_edm_neighborhood"}}]
+	var plan := Game.day_plan()
+	if plan.has("morning") and not Game.done_today.has("fight:" + plan.morning):
+		steps += fight_steps(plan.morning)
+	if train:
+		steps.append({"scene": "training"})
+	steps.append({"scene": "kitchen"})
+	run(steps)
+
+## Kept for M1 callers: the plain commute.
+func goto_shift() -> void:
+	leave_for_work(false)
+
+## After clocking out: the walk-home fight, any doorstep fight, then home for the evening.
+func after_shift() -> void:
+	var plan := Game.day_plan()
+	var steps := []
+	if plan.has("after_shift") and not Game.done_today.has("fight:" + plan.after_shift):
+		steps += fight_steps(plan.after_shift)
+	if plan.has("evening") and not Game.done_today.has("fight:" + plan.evening):
+		var porch := fight_steps(plan.evening)
+		porch[0]["slot"] = "evening"
+		steps += porch
+	steps.append({"scene": "home", "slot": "evening"})
+	run(steps)

@@ -1,0 +1,818 @@
+extends SceneTree
+## Rule tests (no rendering). Run: godot --headless --path . --script tests/run_tests.gd
+## Last line is "ALL PASS (0 failed)" or "FAILED (n failed)".
+
+const Bots = preload("res://tools/bots.gd")
+
+var failed := 0
+var passed := 0
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passed += 1
+		print("PASS ", what)
+	else:
+		failed += 1
+		print("FAIL ", what)
+
+func _init() -> void:
+	test_calendar()
+	test_economy()
+	test_kitchen_bot_shift()
+	test_kitchen_burn_and_wrong()
+	test_kitchen_expiry()
+	test_fight_bot_wins()
+	test_fight_dodge_iframes()
+	test_fight_weapon_breaks()
+	test_fight_finisher_needs_heat()
+	test_fight_attacker_cap()
+	test_game_day_and_save()
+	test_m2_counter()
+	test_m2_haymaker_and_sweep()
+	test_m2_weapons()
+	test_m2_finisher_names()
+	test_m2_madison()
+	test_m2_group_of_five()
+	test_m2_drill()
+	test_m2_moves_and_plan()
+	test_art_slots()
+	test_m3_family()
+	test_m4_quests()
+	test_m5()
+	test_m6()
+	test_save_boundaries()
+	test_names_guard()
+	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
+	quit(0 if failed == 0 else 1)
+
+func test_calendar() -> void:
+	check(Cal.label(1) == "Mon Mar, Year 1", "calendar day 1 is March of Year 1 (%s)" % Cal.label(1))
+	check(Cal.label(2) == "Tue Apr, Year 1", "each played day moves a month on (%s)" % Cal.label(2))
+	check(Cal.year(11) == 2 and Cal.MONTHS[Cal.month(11)] == "Jan", "the year rolls over in January")
+	check(Cal.octavia_months(1) == 6 and Cal.octavia_months(7) == 12, "Octavia is 6 months on day 1 and 1 year on day 7")
+	check(Cal.stage(1) == "baby" and Cal.stage(7) == "toddler" and Cal.stage(31) == "kid" and Cal.stage(67) == "big_kid"
+		and Cal.stage(151) == "teen" and Cal.stage(Cal.college_day()) == "college", "Octavia grows through her stages")
+	check(Cal.college_day() == 211, "college (the credits) is day 211, about 20 hours in")
+	check(Cal.next_slot("night") == "morning" and Cal.next_slot("morning") == "shift", "slot order")
+
+func test_economy() -> void:
+	var p := Economy.pay("A")
+	check(is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"]), "pay = wage + tips")
+	check(Economy.pay("F").tips == 0.0, "an F earns no tips")
+	check(Economy.milestones_crossed(62, 120) == [100], "crossing $100 is a milestone")
+	check(Economy.milestones_crossed(100, 140) == [], "no milestone twice")
+	check(Economy.milestones_crossed(90, 600) == [100, 500], "two milestones in one deposit")
+	check(is_equal_approx(Economy.spare(100.0, 5.0, []), 100.0 - Economy.bills_total() - 5.0 - Tune.BUS_FARE),
+		"SPARE keeps bills, debts and the bus fare out of the jar")
+	check(Economy.spare(10.0, 0.0, []) == 0.0, "SPARE never goes below zero")
+	check(Economy.bus_fare(["bus_pass"]) == 0.0 and Economy.bus_fare([]) == Tune.BUS_FARE, "bus pass makes the bus free")
+
+func _play_shift(seed_value: int, bot: bool) -> KitchenRules:
+	var k := KitchenRules.new(seed_value)
+	var dt := 1.0 / 30.0
+	var cool := 0.0
+	while not k.done():
+		var inp := Bots.kitchen(k) if bot else {"move": Vector2.ZERO, "use": false}
+		k.step(dt, inp.move)
+		cool -= dt
+		if inp.use and cool <= 0:
+			k.interact()
+			cool = .12  # a thumb can't tap faster than this
+	return k
+
+func test_kitchen_bot_shift() -> void:
+	var grades := []
+	for s in [1, 2, 3, 4, 5]:
+		var k := _play_shift(s, true)
+		grades.append(k.grade())
+		if s == 1:
+			print("  bot shift seed 1: served %d missed %d burnt %d left %d grade %s" % [k.served, k.missed, k.burnt, k.tickets.size(), k.grade()])
+	print("  bot grades: ", grades)
+	check(not grades.has("F") and not grades.has("D"), "a decent player can grade C or better every shift")
+	var idle := _play_shift(1, false)
+	check(idle.grade() == "F" and idle.missed > 0, "doing nothing grades F (tickets expire)")
+
+func test_kitchen_burn_and_wrong() -> void:
+	var k := KitchenRules.new(1)
+	k.chef = k._reach_point(k.stations.crate_patty.pos)
+	check(k.interact() == "grab:patty_raw", "grab a raw patty from the crate")
+	k.chef = k._reach_point(k.stations.grill.pos)
+	check(k.interact() == "cook:grill", "put it on the grill")
+	for i in int(Tune.GRILL_COOK * 30) + 2:
+		k.step(1.0 / 30.0)
+	check(k.stations.grill.item == "patty", "patty cooks after GRILL_COOK")
+	for i in int((Tune.GRILL_BURN - Tune.GRILL_COOK) * 30) + 2:
+		k.step(1.0 / 30.0)
+	check(k.stations.grill.item == "patty_burnt" and k.burnt == 1, "left too long it burns")
+	k.interact()
+	k.chef = k._reach_point(k.stations.plate_a.pos)
+	check(k.interact() == "", "a burnt patty can't be plated")
+	k.chef = k._reach_point(k.stations.crate_bun.pos)
+	k.chef = k._reach_point(k.stations.trash.pos)
+	check(k.interact() == "toss:patty_burnt", "trash takes the burnt patty")
+	k.chef = k._reach_point(k.stations.crate_bun.pos)
+	k.interact()
+	k.chef = k._reach_point(k.stations.plate_a.pos)
+	k.interact()
+	k.interact()
+	check(k.held == "plate" and k.held_plate == ["bun"], "pick up a plate with just a bun")
+	k.chef = k._reach_point(k.stations.pass.pos)
+	check(k.interact() == "wrong" and k.held == "plate", "a plate no ticket wants is refused at the pass")
+
+func test_kitchen_expiry() -> void:
+	var k := KitchenRules.new(3)
+	k.step(0.1)
+	check(k.tickets.size() == 1 and k.tickets[0].dish == "knockout", "first ticket is a Knockout Burger")
+	for i in int(Tune.TICKET_PATIENCE * 10) + 5:
+		k.step(0.1)
+	check(k.missed >= 1, "an ignored ticket walks out")
+
+func _fight(seed_value: int, use_bot: bool) -> FightRules:
+	var f := FightRules.new([
+		{"name": "A", "model": "sendback", "pos": Vector2(3, 0), "hp": 55.0},
+		{"name": "B", "model": "coupon", "pos": Vector2(4, 1.5), "hp": 45.0},
+		{"name": "C", "model": "camper", "pos": Vector2(4.5, -1.5), "hp": 45.0},
+	], [{"kind": "lid", "name": "Trash can lid", "pos": Vector2(-2.6, -1.2)}], 0, seed_value)
+	var dt := 1.0 / 30.0
+	while f.result == "" and f.time < 180:
+		var inp := Bots.fight(f) if use_bot else {"move": Vector2.ZERO, "action": ""}
+		_act(f, inp)
+	return f
+
+func _act(f: FightRules, inp: Dictionary) -> void:
+	match inp.action:
+		"light": f.light()
+		"heavy": f.heavy()
+		"dodge": f.dodge(inp.move)
+		"grab": f.grab()
+		"finisher": f.finisher()
+		"tag": f.tag_in()
+	f.step(1.0 / 30.0, inp.move if inp.action == "" else Vector2.ZERO)
+
+func _run_fight(enc_id: String, strength: int, moves: Array, seed_value: int) -> FightRules:
+	var e := Encounters.get_fight(enc_id)
+	var f := FightRules.new(e.foes, e.weapons, strength, seed_value, moves, e.madison)
+	while f.result == "" and f.time < 240:
+		_act(f, Bots.fight(f))
+	return f
+
+func _one(foe_hp := 300.0, at := Vector2(-3.6, 0)) -> Array:
+	return [{"name": "A", "model": "sendback", "pos": at, "hp": foe_hp}]
+
+func _swing_once(f: FightRules) -> void:
+	for i in 25:
+		f.step(1.0 / 30.0)
+
+func test_m2_counter() -> void:
+	var f := FightRules.new(_one(), [], 0, 1, ["counter"])
+	f.foes[0].cool = 99.0
+	check(f.light_name() == "LIGHT", "no counter before a dodge")
+	f.dodge(Vector2(-1, 0))
+	for i in 14:
+		f.step(1.0 / 30.0)
+	check(f.light_name() == "COUNTER", "right after a dodge, LIGHT becomes COUNTER")
+	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	var hp: float = f.foes[0].hp
+	f.light()
+	_swing_once(f)
+	check(hp - f.foes[0].hp >= Tune.COUNTER_DMG, "the counter hits for COUNTER_DMG")
+	var g := FightRules.new(_one(), [], 0, 1, [])
+	g.dodge(Vector2(-1, 0))
+	for i in 14:
+		g.step(1.0 / 30.0)
+	check(g.light_name() == "LIGHT", "no counter until Sonny teaches it")
+
+func test_m2_haymaker_and_sweep() -> void:
+	var f := FightRules.new(_one(), [], 0, 1, ["haymaker"])
+	f.foes[0].cool = 99.0
+	for n in 2:
+		f.foes[0].state = "approach"
+		f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+		f.light()
+		for i in 11:
+			f.step(1.0 / 30.0)
+	check(f.heavy_name() == "HAYMAKER", "LIGHT, LIGHT then HEAVY is a haymaker")
+	f.foes[0].state = "approach"
+	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	var hp: float = f.foes[0].hp
+	f.heavy()
+	_swing_once(f)
+	check(hp - f.foes[0].hp >= Tune.HAYMAKER_DMG and f.foes[0].state == "down", "the haymaker lands and launches")
+	var two := [{"name": "A", "model": "x", "pos": Vector2(-3.4, 0), "hp": 300.0}, {"name": "B", "model": "x", "pos": Vector2(-5.6, 0.2), "hp": 300.0}]
+	var g := FightRules.new(two, [], 0, 1, ["sweep"])
+	for fo in g.foes:
+		fo.cool = 99.0
+	check(g.heavy_name() == "SWEEP", "two foes close = SWEEP")
+	g.heavy()
+	_swing_once(g)
+	check(g.foes[0].hp < 300.0 and g.foes[1].hp < 300.0, "the sweep hits in front and behind")
+
+func test_m2_weapons() -> void:
+	var f := FightRules.new([{"name": "A", "model": "x", "pos": Vector2(-3.6, 0), "hp": 500.0},
+		{"name": "B", "model": "x", "pos": Vector2(-3.0, 1.6), "hp": 500.0}],
+		[{"kind": "monitor", "pos": Vector2(-4.5, 0.4)}], 0, 1)
+	for fo in f.foes:
+		fo.cool = 99.0
+	check(f.grab() and f.duff.weapon.kind == "monitor", "grab the baby monitor")
+	f.light()
+	_swing_once(f)
+	check(f.foes[1].state == "hurt", "the baby monitor's screech stuns a foe it didn't hit")
+	var c := FightRules.new(_one(500.0), [{"kind": "chair", "pos": Vector2(-4.5, 0.4)}], 0, 1)
+	c.foes[0].cool = 99.0
+	c.grab()
+	c.light()
+	_swing_once(c)
+	check(c.foes[0].state == "down", "a chair knocks down even on a jab")
+	check(Tune.WEAPONS.pan.uses > Tune.WEAPONS.chair.uses and Tune.WEAPONS.chair.mult > Tune.WEAPONS.pan.mult,
+		"the chair hits hardest and breaks soonest")
+
+func test_m2_finisher_names() -> void:
+	var f := FightRules.new(_one(), [{"kind": "pan", "pos": Vector2(-4.5, 0.4)}], 0, 1, [], true)
+	check(f.finisher_name() == "RED RIGHT HAND", "bare-handed finisher is the Red Right Hand")
+	f.grab()
+	check(f.finisher_name() == "PAN-DEMONIUM", "a pan in hand changes the finisher")
+	f.duff.heat = 100.0
+	f.foes[0].cool = 99.0
+	f.finisher()
+	for i in 40:
+		f.step(1.0 / 30.0)
+	check(f.duff.weapon.is_empty(), "a weapon finisher spends the weapon")
+	f.duff.tag = 100.0
+	f.tag_in()
+	check(f.finisher_name() == "TAG TEAM", "with Madison in, the finisher is TAG TEAM")
+
+func test_m2_madison() -> void:
+	var f := FightRules.new(_one(), [], 0, 1, [], true)
+	check(not f.can_tag() and f.duff.tag == Tune.TAG_START, "TAG starts part full at home, not ready")
+	for i in int((100.0 - Tune.TAG_START) / Tune.TAG_PER_SEC * 30) + 5:
+		f.foes[0].cool = 99.0
+		f.foes[0].state = "circle"
+		f.step(1.0 / 30.0)
+	check(f.can_tag(), "the TAG meter fills over the fight")
+	f.foes[0].pos = f.duff.pos + Vector2(1.5, 0)
+	check(f.tag_in() and not f.ally.is_empty(), "Madison tags in")
+	check(f.foes[0].state == "hurt", "her entrance glare stuns the foe")
+	var hp: float = f.foes[0].hp
+	for i in 150:
+		f.step(1.0 / 30.0)
+	check(f.foes[0].hp < hp, "Madison lands hits on her own")
+	for i in int(Tune.ALLY_TIME * 30):
+		f.step(1.0 / 30.0)
+	check(f.ally.is_empty() and not f.can_tag(), "she tags back out and only comes once a fight")
+	var g := FightRules.new(_one(), [], 0, 1, [], false)
+	g.duff.tag = 100.0
+	check(not g.can_tag(), "no Madison away from home")
+
+func test_m2_group_of_five() -> void:
+	var wins := 0
+	for s in range(1, 11):
+		if _run_fight("dine_dash", 1, ["counter", "haymaker", "sweep"], s).result == "win":
+			wins += 1
+	check(wins >= 7, "a decent player beats the five dine-and-dashers most nights (%d/10)" % wins)
+	var e := Encounters.get_fight("dine_dash")
+	check(e.foes.size() == 5, "dine and dash is a group of five")
+	var p := 0
+	for s in range(1, 11):
+		if _run_fight("porch_pirate", 1, ["counter"], s).result == "win":
+			p += 1
+	check(p >= 8, "the porch pirates, with Madison, are beatable (%d/10)" % p)
+
+func test_m2_drill() -> void:
+	var d := DrillRules.new(5)
+	while not d.done():
+		var c := d.current()
+		if c != "" and d.t > .3:
+			d.press(c)
+		d.step(1.0 / 30.0)
+	check(d.hits == Tune.DRILL_COUNT and d.passed(), "hitting every call passes Sonny's drill")
+	var idle := DrillRules.new(5)
+	while not idle.done():
+		idle.step(1.0 / 30.0)
+	check(idle.misses == Tune.DRILL_COUNT and not idle.passed(), "standing there fails it")
+	var wrong := DrillRules.new(5)
+	while wrong.current() == "":
+		wrong.step(1.0 / 30.0)
+	var bad := "dodge" if wrong.current() != "dodge" else "light"
+	check(wrong.press(bad) == "miss", "the wrong button is a miss")
+
+func test_m2_moves_and_plan() -> void:
+	check(Moves.next_teachable([], 0).id == "counter", "Sonny teaches the counter first")
+	check(Moves.next_teachable(["counter"], 0).is_empty(), "the haymaker waits for Strength 1")
+	check(Moves.next_teachable(["counter"], 1).id == "haymaker", "Strength 1 unlocks the haymaker")
+	check(Encounters.plan(1).after_shift == "bus_stop" and not Encounters.plan(1).has("morning"), "day 1: the bus stop fight")
+	var p2 := Encounters.plan(2)
+	check(p2.morning == "bus_seat" and p2.after_shift == "dine_dash" and p2.evening == "porch_pirate", "day 2: three fights from three parts of life")
+	check(Encounters.plan(9, 42) == Encounters.plan(9, 42), "later days come from the run's seed")
+
+func test_fight_bot_wins() -> void:
+	var wins := 0
+	var events_seen := {}
+	for s in range(1, 11):
+		var f := _fight(s, true)
+		if f.result == "win":
+			wins += 1
+	check(wins >= 8, "a decent player beats three foes most nights (%d/10)" % wins)
+	var idle := _fight(1, false)
+	check(idle.result == "lose", "standing still loses")
+
+func test_fight_dodge_iframes() -> void:
+	var f := FightRules.new([{"name": "A", "model": "sendback", "pos": Vector2(-3.4, 0), "hp": 50.0}], [], 0, 1)
+	f.foes[0].cool = 0.0
+	f.step(1.0 / 30.0)
+	check(f.foes[0].state == "windup", "a foe in reach winds up first (telegraph)")
+	while f.foes[0].t > .1:
+		f.step(1.0 / 30.0)
+	f.dodge(Vector2(1, 0))  # roll through him: only the i-frames can save Duff
+	var hp: float = f.duff.hp
+	for i in 10:
+		f.step(1.0 / 30.0)
+	check(f.duff.hp == hp, "a dodge roll's i-frames beat the swing")
+
+func test_fight_weapon_breaks() -> void:
+	var f := FightRules.new([{"name": "A", "model": "sendback", "pos": Vector2(-3.6, 0), "hp": 500.0}],
+		[{"kind": "lid", "name": "Trash can lid", "pos": Vector2(-4.5, 0.5)}], 0, 1)
+	f.foes[0].cool = 99.0
+	check(f.grab(), "grab the lid in reach")
+	var swings := 0
+	var broke := false
+	while swings < 10 and not broke:
+		f.foes[0].state = "approach"
+		f.foes[0].pos = f.duff.pos + Vector2(1.0, 0)
+		f.light()
+		for i in 15:
+			f.step(1.0 / 30.0)
+		swings += 1
+		broke = f.duff.weapon.is_empty()
+	check(broke and swings == Tune.WEAPONS.lid.uses, "the lid breaks after its uses run out")
+	check(500.0 - f.foes[0].hp > Tune.LIGHT_DMG * Tune.WEAPONS.lid.uses, "a weapon hits harder than fists")
+
+func test_fight_finisher_needs_heat() -> void:
+	var f := FightRules.new([{"name": "A", "model": "sendback", "pos": Vector2(-3.6, 0), "hp": 200.0}], [], 0, 1)
+	f.foes[0].cool = 99.0
+	check(not f.finisher(), "no finisher on an empty heat meter")
+	f.duff.heat = 100.0
+	check(f.finisher_target() == 0 and f.finisher(), "full heat + a foe in reach = finisher")
+	for i in 40:
+		f.step(1.0 / 30.0)
+	check(200.0 - f.foes[0].hp >= Tune.FINISH_DMG, "the finisher lands its damage")
+
+func test_fight_attacker_cap() -> void:
+	var foes := []
+	for i in 5:
+		foes.append({"name": str(i), "model": "coupon", "pos": Vector2(-3.4 + i * .2, (i - 2) * .3), "hp": 50.0})
+	var f := FightRules.new(foes, [], 0, 1)
+	var most := 0
+	for i in 150:
+		f.step(1.0 / 30.0)
+		most = maxi(most, f.foes.filter(func(x): return x.state in ["windup", "strike"]).size())
+	check(most <= Tune.MAX_ATTACKERS, "never more than MAX_ATTACKERS swinging at once (saw %d)" % most)
+
+func test_game_day_and_save() -> void:
+	var g = load("res://scripts/game.gd").new()
+	g.save_path = "user://test_save.json"
+	g.new_game()
+	g.set_slot("shift")
+	g.pay_bus()
+	check(is_equal_approx(g.cash, Tune.START_CASH - Tune.BUS_FARE), "bus fare comes out of cash")
+	g.get_paid("B")
+	g.fight_over(false)
+	check(g.cash > Tune.START_CASH and g.strength == 0, "losing a fight costs no money")
+	var crossed: Array = g.deposit(50)
+	check(crossed == [100] and g.perks.has("bus_pass") and g.quests.has("brittanys_big_idea"),
+		"$100 milestone gives a perk and unlocks a quest")
+	var before_day: int = g.day
+	var due: float = g.bills_total()
+	var s: Dictionary = g.end_day()
+	check(g.day == before_day + 1 and g.slot == "morning", "night moves the calendar to the next morning")
+	check(is_equal_approx(s.paid, due) and absf(due - Economy.bills_total()) <= Economy.bills_total() * Tune.PRICE_SWING + 3,
+		"bills paid at night (this run's prices)")
+	var h = load("res://scripts/game.gd").new()
+	h.save_path = "user://test_save.json"
+	check(h.load_game() and h.day == g.day and is_equal_approx(h.fund, g.fund) and h.perks == g.perks
+		and h.milestones == [100], "save/load keeps day, fund, perks and milestones")
+	g.cash = 5.0
+	g.end_day()
+	check(g.owed > 0 and g.cash == 0.0, "short on bills: the rest carries over as owed")
+	g.delete_save()
+	g.free()
+	h.free()
+
+func test_m3_family() -> void:
+	check(Family.event_for(7, 0, []).id == "birthday", "Octavia's first birthday lands on day 7 (she's 12 months)")
+	var seen := [Family.event_key(Family.event_for(7, 0, []), 7)]
+	check(Family.event_for(8, 0, seen).id == "first_steps", "first steps come the day after the birthday")
+	check(Family.event_for(19, 0, seen).id == "birthday", "she has a birthday every year")
+	check(Family.event_key(Family.event_for(19, 0, seen), 19) != seen[0], "each birthday is its own event")
+	var nov := 0
+	for d in range(1, 30):
+		if Cal.MONTHS[Cal.month(d)] == "Nov":
+			nov = d
+			break
+	check(Family.event_for(nov, 0, ["first_steps", "first_word"]).id == "thanksgiving", "November brings Thanksgiving")
+	var jun := 4
+	check(Family.event_for(jun, 0, []).is_empty() and Family.event_for(jun, 3, []).id == "anniversary",
+		"date night with Madison needs bond 3")
+	check(Family.today(1, 5).id == "normal" and Family.today(2, 5).id == "normal", "the first two days are plain")
+	check(Family.today(40, 5) == Family.today(40, 5), "random days repeat for the same run")
+	var kinds := {}
+	for d in range(3, 200):
+		kinds[Family.today(d, 77).id] = true
+	check(kinds.size() >= 7, "a run sees most kinds of day (%d kinds)" % kinds.size())
+	var differ := 0
+	for d in range(3, 60):
+		if Family.today(d, 1).id != Family.today(d, 2).id:
+			differ += 1
+	check(differ > 20, "two runs get different days (%d of 57 differ)" % differ)
+	check(Economy.bills_total(1) == 35.0 and Economy.bills_total(160) > Economy.bills_total(1), "bills grow as she does")
+	check(Economy.bills_total(5, {"mods": {"bills": 8}}) == Economy.bills_total(5) + 8, "a rent-hike day adds to tonight's bills")
+	check(Economy.pay("A", 1.5).tips == roundf(Tune.TIPS["A"] * 1.5), "big tippers multiply tips")
+	var g = load("res://scripts/game.gd").new()
+	g.save_path = "user://test_save3.json"
+	g.new_game()
+	g.debug_jump(7)
+	var e: Dictionary = g.family_event()
+	var fund_before: float = g.fund
+	g.choose_family(e, 1)
+	check(g.fund == fund_before + 10 and g.family == 1, "a family choice has its effects (cupcake + $10 in the jar)")
+	check(g.family_event().is_empty(), "the same event doesn't come twice in a day")
+	var h = load("res://scripts/game.gd").new()
+	h.save_path = "user://test_save3.json"
+	check(h.load_game() and h.events_seen == g.events_seen and h.run_seed == g.run_seed, "the save keeps family events and the run seed")
+	g.delete_save()
+	g.free()
+	h.free()
+
+func _fresh(path: String):
+	var g = load("res://scripts/game.gd").new()
+	g.save_path = path
+	g.new_game()
+	return g
+
+func test_m4_quests() -> void:
+	var g = _fresh("user://test_save4.json")
+	check(Quests.board(g).is_empty(), "no quests on the board before the jar's first milestone")
+	g.cash = 100.0
+	g.deposit(50)
+	var b := Quests.board(g)
+	check(b.size() == 1 and b[0].quest.id == "brittanys_big_idea" and b[0].blocked == "", "$100 opens Brittany's Big Idea downtown")
+	var lines: Array = g.finish_step("brittanys_big_idea", {"fund": 70})
+	check(int(g.quest_state.brittanys_big_idea.step) == 1 and g.fund == 182.0, "finishing a step pays out and moves the quest on")
+	check(Quests.board(g)[0].blocked.begins_with("back in"), "the next scheme waits a few days")
+	g.cash = 400.0
+	g.deposit(350)
+	check(g.districts.has("eastside") and g.quests.has("the_league") and g.quests.has("coupon_wars") and g.quests.has("daycare_waitlist"),
+		"$500 opens Eastside and its three quests")
+	check(g.perks.has("hand_wraps"), "$500 also hands over Sonny's wraps")
+	var o := {"outcomes": [{"weight": 1, "reward": {"fund": 1}}, {"weight": 1, "fight": "scheme_brawl"}]}
+	check(Quests.outcome(o, 9) == Quests.outcome(o, 9), "a scheme's outcome repeats for the same run")
+	var hits := {}
+	for i in 40:
+		hits[Quests.outcome(o, i).has("fight")] = true
+	check(hits.size() == 2, "schemes sometimes pay and sometimes end in a brawl")
+	g.quest_state["the_league"] = {"step": 3, "next_day": 0}
+	g.debug_jump(8)
+	var title: Dictionary = Quests.board(g).filter(func(e): return e.quest.id == "the_league")[0]
+	check(title.blocked == "only on Octavia's birthday", "the title fight waits for Octavia's birthday")
+	g.debug_jump(19)
+	title = Quests.board(g).filter(func(e): return e.quest.id == "the_league")[0]
+	check(title.blocked == "", "on her birthday the title fight is on")
+	g.debug_jump(60)
+	var dc: Dictionary = Quests.board(g).filter(func(e): return e.quest.id == "daycare_waitlist")[0]
+	check(dc.blocked.begins_with("too late"), "the daycare waitlist closes once she starts school")
+	var before: float = g.fund
+	var crossed: Array = g.deposit_gift(1000.0)
+	check(crossed.has(1000) and g.perks.has("good_shoes"), "a quest payout can cross a milestone too")
+	g.perks.append("daycare")
+	var cash: float = g.cash
+	g.debug_jump(61)
+	g.start_day()
+	var without: float = g.bills_total()
+	g.perks.erase("daycare")
+	var diff: float = without - g.bills_total()
+	g.perks.append("daycare")
+	check(g.cash == cash + Tune.DAYCARE_INCOME and diff == Tune.DAYCARE_BILL,
+		"daycare: Madison's pay each morning, a little more in the bills")
+	var plain := FightRules.new(_one(), [], 0, 1)
+	var wrapped := FightRules.new(_one(), [], 0, 1, [], false, 1.0, ["hand_wraps"])
+	for f in [plain, wrapped]:
+		f.foes[0].cool = 99.0
+		f.light()
+		_swing_once(f)
+	check(300.0 - wrapped.foes[0].hp > 300.0 - plain.foes[0].hp, "Sonny's wraps add damage")
+	var h = load("res://scripts/game.gd").new()
+	h.save_path = "user://test_save4.json"
+	check(h.load_game() and h.quest_state == g.quest_state and h.districts == g.districts and h.flags == g.flags,
+		"the save keeps quests, districts and flags")
+	g.delete_save()
+	g.free()
+	h.free()
+	var won := {}
+	for enc in ["league_title", "coupon_queen", "daycare_director", "league_3", "coupon_lot"]:
+		var w := 0
+		for sd in range(1, 9):
+			var e := Encounters.get_fight(enc)
+			var f := FightRules.new(e.foes, e.weapons, 5, sd, ["counter", "haymaker", "sweep"], e.madison, 1.0, ["hand_wraps"])
+			while f.result == "" and f.time < 240:
+				_act(f, Bots.fight(f))
+			if f.result == "win":
+				w += 1
+		won[enc] = w
+	print("  quest fight wins /8: ", won)
+	check(won.values().all(func(x): return x >= 5), "quest bosses are beatable at Strength 5 with the moves")
+	var missing := []
+	for q in Quests.data().quests:
+		for st in q.steps:
+			for enc in [st.get("fight", "")] + _choice_fights(st):
+				if enc != "" and not Encounters.exists(enc):
+					missing.append(enc)
+	check(missing.is_empty(), "every quest fight exists %s" % [missing])
+
+func test_m5() -> void:
+	check(Quests.data().quests.size() == 14, "all 14 quests are in (%d)" % Quests.data().quests.size())
+	var g = _fresh("user://test_save5.json")
+	g.debug_jump(2)
+	g.start_day()
+	check(g.quests.has("no_sleep"), "No Sleep opens on day 2 while Octavia's little")
+	g.debug_jump(12)
+	g.start_day()
+	check(g.quests.has("the_debt"), "The Debt opens on day 12")
+	g.owed = 40.0
+	g.give({"clear_owed": 1})
+	check(g.owed == 0.0, "beating a debt collector clears what's owed")
+	g.cash = 6000.0
+	g.deposit(5000)
+	for dist in ["eastside", "uptown", "oldtown", "strip"]:
+		check(g.districts.has(dist), "the jar's milestones open %s" % dist)
+	for qid in ["gentrified", "cutest_baby_pageant", "the_rival", "the_landlord", "garage_sale_gauntlet", "the_inspector", "gig_night"]:
+		check(g.quests.has(qid), "%s is open by $5,000" % qid)
+	var bills: float = g.bills_total()
+	g.perks.append("no_rent")
+	check(g.bills_total() == bills - roundf(Tune.BILLS[0].amount * g.price_mult()), "owning your building ends rent")
+	check(Endings.pick(["kept_block", "rival_partner", "league_champ"]).id == "ninth_round_ours", "keep the block + partner with Vic = The Ninth Round is ours")
+	check(Endings.pick(["league_champ"]).id == "champion_dad", "the belt alone = Champion Dad")
+	check(Endings.pick(["sold_out"]).id == "sold_out" and Endings.pick([]).id == "just_dad", "selling out and the default ending")
+	check(Endings.fund_tier(30000)[1] == "A FULL RIDE" and Endings.fund_tier(100)[1].begins_with("SHE GOT"), "the jar's tier at the credits")
+	check(Economy.bump_grade("B", true) == "A" and Economy.bump_grade("A+", true) == "A+" and Economy.bump_grade("C", false) == "C",
+		"Grandma's recipe bumps the cook-off a grade")
+	check(Economy.grade_at_least("A", "B") and not Economy.grade_at_least("C", "B"), "cook-off needs a B")
+	var endings_reachable := {}
+	for q in Quests.data().quests:
+		for st in q.steps:
+			for o in st.get("choice", {}).get("options", []):
+				var f = o.get("reward", {}).get("flag", o.get("flag", ""))
+				if f != "":
+					endings_reachable[f] = true
+			for k in ["win", "reward"]:
+				var r = st.get(k, {})
+				if typeof(r) == TYPE_DICTIONARY:
+					var f2 = r.get("reward", r).get("flag", "")
+					if f2 != "":
+						endings_reachable[f2] = true
+	var unreachable := []
+	for e in Endings.data().endings:
+		for f in e.flags:
+			if not endings_reachable.has(f):
+				unreachable.append(f)
+	check(unreachable.is_empty(), "every ending's flags can be earned in a quest %s" % [unreachable])
+	check(Cal.college_day() == 211 and Cal.stage(211) == "college", "the credits day is Octavia's first day of college")
+	var won := {}
+	for enc in ["nosleep_boss", "rival_cookoff", "inspector_boss", "debt_boss", "gent_ceo", "landlord_boss", "gig_boss", "pageant_finals"]:
+		var w := 0
+		for sd in range(1, 7):
+			var e := Encounters.get_fight(enc)
+			var f := FightRules.new(e.foes, e.weapons, 10, sd, ["counter", "haymaker", "sweep"], e.madison, 1.0, ["hand_wraps"])
+			while f.result == "" and f.time < 240:
+				_act(f, Bots.fight(f))
+			if f.result == "win":
+				w += 1
+		won[enc] = w
+	print("  M5 boss wins /6: ", won)
+	check(won.values().all(func(x): return x >= 4), "the M5 bosses are beatable at Strength 10")
+	g.delete_save()
+	g.free()
+
+func test_m6() -> void:
+	var g = _fresh("user://test_save6.json")
+	var p1: float = g.fight_power()
+	g.debug_jump(150)
+	check(g.fight_power() > p1 * 1.5, "the town hits harder as the calendar runs (%.2f -> %.2f)" % [p1, g.fight_power()])
+	g.ng_level = 1
+	check(g.fight_power() > 1.3 * (1.0 + 150.0 / Tune.CALENDAR_HARDER), "New Game+ hits harder again")
+	var mults := {}
+	for sd in [1, 2, 3, 4, 5, 6, 7, 8]:
+		g.run_seed = sd
+		var m: float = g.price_mult()
+		check(m >= 1.0 - Tune.PRICE_SWING and m <= 1.0 + Tune.PRICE_SWING, "run %d prices stay within the swing (%.3f)" % [sd, m]) if sd == 1 else null
+		mults[snappedf(m, .001)] = true
+	check(mults.size() >= 6, "each run shuffles prices (%d different)" % mults.size())
+	var a := FightRules.new(_one(1000.0), [], 30, 1)
+	var b := FightRules.new(_one(1000.0), [], 300, 1)
+	check(a._strength_dmg() == b._strength_dmg(), "Strength's damage is capped (Strength still counts for moves)")
+	# New Game+ keeps moves and Strength
+	var saved_meta: Dictionary = g.meta.duplicate(true)
+	g.moves = ["counter", "haymaker"]
+	g.strength = 12
+	g.fund = 9000.0
+	g.ng_level = 0
+	g.record_finish("champion_dad")
+	check(g.can_new_game_plus() and Array(g.meta.endings).has("champion_dad"), "finishing records the ending for New Game+")
+	g.new_game_plus()
+	check(g.day == 1 and g.fund == Tune.START_FUND and g.moves == ["counter", "haymaker"] and g.strength == 12 and g.ng_level == 1,
+		"New Game+: day 1 and a fresh jar, but the moves and Strength stay")
+	g.meta = saved_meta
+	g.save_meta()
+	# hard late fight: the moves and Strength you built keep Duff standing longer
+	var late_w := 0
+	var late_hp := 0.0
+	var fresh_hp := 0.0
+	for sd in range(1, 9):
+		var e := Encounters.get_fight("dine_dash")
+		var f := FightRules.new(e.foes, e.weapons, 25, sd, ["counter", "haymaker", "sweep"], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes"])
+		while f.result == "" and f.time < 240:
+			_act(f, Bots.fight(f, .4))
+		late_w += 1 if f.result == "win" else 0
+		late_hp += f.duff.hp / 8.0
+		var f2 := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER)
+		while f2.result == "" and f2.time < 240:
+			_act(f2, Bots.fight(f2, .4))
+		fresh_hp += f2.duff.hp / 8.0
+	print("  day-150 dine-and-dash: built-up Duff wins %d/8 with %.0f HP left on average, a fresh Duff %.0f" % [late_w, late_hp, fresh_hp])
+	check(late_w >= 6 and late_hp > fresh_hp + 15, "late fights reward the moves and Strength you built")
+	# money over a whole run: a B-grade cook saving what's spare lands in the 'most of it' range
+	var sim = _fresh("user://test_save6b.json")
+	for d in range(1, Cal.college_day()):
+		sim.start_day()
+		sim.pay_bus()
+		sim.get_paid("B")
+		sim.deposit(maxf(0.0, sim.cash - sim.bills_total() - Economy.bus_fare(sim.perks) - 5.0))
+		sim.end_day()
+	print("  B-grade saver at the credits: jar %s, day %d" % [Economy.money(sim.fund), sim.day])
+	check(sim.fund >= 2500 and sim.fund < 25000, "a steady B-grade saver reaches college with a real jar but not a full ride (%s)" % Economy.money(sim.fund))
+	sim.delete_save()
+	sim.free()
+	g.delete_save()
+	g.free()
+
+func _reload(g):
+	var h = load("res://scripts/game.gd").new()
+	h.save_path = g.save_path
+	h.load_game()
+	return h
+
+## Codex review (Dec 16) found five save boundaries that could pay twice, lose a fare, skip a
+## milestone, lose a photo or give an evening back. Each is pinned here.
+func test_save_boundaries() -> void:
+	# 1. a paid shift can't pay again after a reload during the walk-home fight
+	var g = _fresh("user://test_save7.json")
+	g.start_shift()
+	check(g.resume_target() == "kitchen", "reload before payroll resumes at the kitchen")
+	g.get_paid("B")
+	var cash_paid: float = g.cash
+	var h = _reload(g)
+	check(h.slot == "shift" and h.resume_target() == "after_shift" and is_equal_approx(h.cash, cash_paid),
+		"reload after payroll skips the kitchen: no second paycheck")
+	h.fight_over(true, "bus_stop")
+	var k = _reload(h)
+	check(k.done_today.has("fight:bus_stop"), "a finished fight is remembered for the rest of the day")
+	h.free()
+	k.free()
+	# 2. the bus fare and the slot change are one save; no fare below zero
+	g.debug_jump(2)
+	var before: float = g.cash
+	var fare: float = g.start_shift()
+	h = _reload(g)
+	check(fare == Tune.BUS_FARE and is_equal_approx(h.cash, before - Tune.BUS_FARE) and h.slot == "shift", "the fare is in the same save as leaving for work")
+	h.free()
+	g.debug_jump(3)
+	g.cash = 1.0
+	check(g.start_shift() < 0 and g.cash == 1.0, "no money for the bus: Duff walks, cash stays above zero")
+	g.cash = 0.0
+	check(g.pay_bus() < 0 and g.cash == 0.0, "a quest bus ride never takes cash below zero")
+	# 3. a family gift into the jar counts toward milestones
+	var f = _fresh("user://test_save8.json")
+	f.fund = 95.0
+	f.debug_jump(7)
+	f.choose_family(Family.event_for(7, 0, []), 1)  # cupcake + $10 in the jar
+	h = _reload(f)
+	check(h.fund == 105.0 and h.milestones == [100] and h.perks.has("bus_pass") and h.quests.has("brittanys_big_idea"),
+		"a family gift that crosses $100 gives the milestone, the bus pass and Brittany's quest")
+	h.free()
+	var old := {"day": 9, "slot": "morning", "fund": 140.0, "milestones": [], "perks": [], "quests": []}
+	var fl := FileAccess.open("user://test_save9.json", FileAccess.WRITE)
+	fl.store_string(JSON.stringify(old))
+	fl.close()
+	var o = load("res://scripts/game.gd").new()
+	o.save_path = "user://test_save9.json"
+	o.load_game()
+	check(o.milestones == [100] and o.perks.has("bus_pass") and o.pending_moments == [100], "an older save that passed $100 without the milestone gets it on load")
+	o.delete_save()
+	o.free()
+	# 4. the milestone moment survives a quit, a failed capture and a failed write until its photo is saved
+	h = _reload(f)
+	check(h.pending_moments == [100], "a milestone moment that wasn't shown yet is saved")
+	check(not h.photo_taken(100, "100", ""), "an empty capture (no pixels) doesn't count as a photo")
+	check(h.moment_to_show() == 0, "after a failed photo the moment waits instead of replaying straight away")
+	check(not h.photo_taken(100, "100", "user://no_such_dir/photo_100.png"), "a PNG that didn't get written doesn't count either")
+	var k2 = _reload(h)
+	check(k2.pending_moments == [100] and k2.photos.is_empty() and k2.moment_to_show() == 100,
+		"after a failed photo and a reload the moment is still waiting, with no photo recorded")
+	var img := Image.create(8, 8, false, Image.FORMAT_RGB8)
+	img.fill(Color.RED)
+	check(img.save_png("user://test_photo_100.png") == OK, "(test photo written)")
+	check(k2.photo_taken(100, "100", "user://test_photo_100.png"), "a retry with a saved PNG records the photo")
+	var k3 = _reload(k2)
+	check(k3.pending_moments.is_empty() and k3.photos.get("100", "") == "user://test_photo_100.png" and k3.moment_to_show() == 0,
+		"the successful retry clears the moment once and keeps the photo after a reload")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_photo_100.png"))
+	h.free()
+	k2.free()
+	k3.free()
+	# the same running game (the autoload) after a failed photo: CONTINUE and NEW GAME retry it
+	var a = _fresh("user://test_save10.json")
+	a.cash = 100.0
+	a.deposit(60)
+	a.photo_taken(100, "100", "")
+	check(a.moment_to_show() == 0, "same game: a failed photo isn't replayed straight away")
+	a.save_game()
+	check(a.load_game() and a.moment_to_show() == 100, "same game: CONTINUE (load) offers the keepsake again")
+	a.photo_taken(100, "100", "")
+	a.new_game()
+	a.cash = 100.0
+	a.deposit(60)
+	check(a.moment_to_show() == 100, "same game: a NEW GAME's $100 keepsake isn't skipped by an old failure")
+	var img2 := Image.create(8, 8, false, Image.FORMAT_RGB8)
+	img2.save_png("user://test_photo_100b.png")
+	var perks_before: Array = a.perks.duplicate()
+	var quests_before: Array = a.quests.duplicate()
+	check(a.photo_taken(100, "100", "user://test_photo_100b.png"), "same game: the retry saves the photo")
+	a.save_game()
+	a.load_game()
+	check(a.photos.size() == 1 and a.pending_moments.is_empty() and a.milestones == [100] and a.perks == perks_before
+		and a.quests == quests_before, "the retry keeps one photo, clears the queue and grants nothing twice")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_photo_100b.png"))
+	a.delete_save()
+	a.free()
+	f.delete_save()
+	f.free()
+	# 5. a spent evening stays spent through a reload
+	g.debug_jump(4)
+	g.set_slot("evening")
+	g.do_activity("bond", "night")
+	h = _reload(g)
+	check(h.slot == "night" and h.bond == g.bond, "an evening activity and the move to night land in one save")
+	h.do_activity("family")
+	k = _reload(h)
+	check(k.slot == "night" and k.activity_done, "a spent night stays spent after a reload (only the bed is left)")
+	h.free()
+	k.free()
+	g.delete_save()
+	g.free()
+
+func _choice_fights(st: Dictionary) -> Array:
+	var out := []
+	for o in st.get("choice", {}).get("options", []):
+		for oc in o.get("outcomes", []):
+			out.append(oc.get("fight", ""))
+		out.append(o.get("fight", ""))
+	return out
+
+func test_art_slots() -> void:
+	var missing := []
+	for id in Art.data().characters:
+		var c: Dictionary = Art.data().characters[id]
+		if c.has("model"):
+			for f in ["res://models/%s.glb" % c.model, "res://models/%s_clips.res" % c.model]:
+				if not ResourceLoader.exists(f):
+					missing.append(f)
+		if c.has("skin") and not ResourceLoader.exists(c.skin):
+			missing.append(c.skin)
+	check(missing.is_empty(), "every art slot points at a file that exists %s" % [missing])
+	check(Art.placeholders().size() >= 5, "placeholder art is listed for the art pass (%d slots)" % Art.placeholders().size())
+
+## Duff's rule: never the real restaurant's name or the real chef's name in this game.
+## (This test file is skipped: it has to spell the patterns.)
+func test_names_guard() -> void:
+	var bad := []
+	var place := RegEx.create_from_string("(?i)twisted\\s*fork")
+	var chef := RegEx.create_from_string("\\bRay\\b")
+	for path in _files("res://", ["gd", "json", "tscn", "md", "cfg", "html", "txt"]):
+		if path.ends_with("run_tests.gd"):
+			continue
+		var text := FileAccess.get_file_as_string(path)
+		if place.search(text) or chef.search(text):
+			bad.append(path)
+	check(bad.is_empty(), "no real restaurant or chef names in the game files %s" % [bad])
+
+func _files(dir: String, exts: Array) -> Array:
+	var out := []
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.get_extension() in exts:
+			out.append(dir.path_join(f))
+	for sub in d.get_directories():
+		if sub.begins_with("."):
+			continue
+		out += _files(dir.path_join(sub), exts)
+	return out

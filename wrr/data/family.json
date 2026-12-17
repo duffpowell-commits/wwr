@@ -1,0 +1,257 @@
+{
+  "_note": "Family events (M3). 'when': age = Octavia's age in months; birthday = every 12 months from 12; month = calendar month every year; bond = Madison bond needed. Placeholder writing by Claude; lines marked [needs Duff's OK] involve Madison.",
+  "events": [
+    {
+      "id": "birthday",
+      "when": {
+        "birthday": true
+      },
+      "title": "BIRTHDAY",
+      "body": "Octavia's birthday. Cake, candles, a crown from the dollar store.",
+      "choices": [
+        {
+          "label": "BIG CAKE",
+          "effects": {
+            "family": 2,
+            "cash": -15
+          },
+          "line": "The big cake. Worth every dollar. She wears most of it."
+        },
+        {
+          "label": "CUPCAKE + JAR",
+          "effects": {
+            "family": 1,
+            "fund": 10
+          },
+          "line": "One cupcake, ten bucks in the jar. She'll thank you in eighteen years."
+        }
+      ],
+      "photo": "Another year. Another crown."
+    },
+    {
+      "id": "first_steps",
+      "when": {
+        "age": 12
+      },
+      "title": "FIRST STEPS",
+      "body": "Octavia lets go of the couch, takes three steps, and walks straight into Duff's shin like she's been training for it.",
+      "choices": [
+        {
+          "label": "CHEER",
+          "effects": {
+            "family": 1
+          },
+          "line": "You cheer. She falls over. She's thrilled."
+        },
+        {
+          "label": "FILM IT",
+          "effects": {
+            "family": 1,
+            "bond": 1
+          },
+          "line": "You get it on video. Madison watches it nine times. [needs Duff's OK]"
+        }
+      ],
+      "photo": "Three steps. One shin. Zero regrets."
+    },
+    {
+      "id": "first_word",
+      "when": {
+        "age": 14
+      },
+      "title": "FIRST WORD",
+      "body": "Octavia points at the TV during a fight replay and says her first word.",
+      "choices": [
+        {
+          "label": "\"POW\"?",
+          "effects": {
+            "family": 1
+          },
+          "line": "It was 'POW'. Madison says that's on you. [needs Duff's OK]"
+        },
+        {
+          "label": "\"DADA\"!",
+          "effects": {
+            "family": 1
+          },
+          "line": "You decide it was 'Dada'. Nobody can prove otherwise."
+        }
+      ]
+    },
+    {
+      "id": "thanksgiving",
+      "when": {
+        "month": "Nov"
+      },
+      "title": "THANKSGIVING",
+      "body": "The family comes over. Somebody brings up politics. Somebody always does.",
+      "choices": [
+        {
+          "label": "CHANGE THE SUBJECT",
+          "effects": {
+            "bond": 1
+          },
+          "line": "You bring up the pie. Peace holds. For now."
+        },
+        {
+          "label": "SETTLE IT OUTSIDE",
+          "effects": {
+            "strength": 1
+          },
+          "line": "It's a fight town. You settle it on the lawn. Then you eat pie."
+        }
+      ]
+    },
+    {
+      "id": "holidays",
+      "when": {
+        "month": "Dec"
+      },
+      "title": "THE HOLIDAYS",
+      "body": "Lights, a tree that's mostly lean, and one gift each.",
+      "choices": [
+        {
+          "label": "BIG GIFT",
+          "effects": {
+            "family": 2,
+            "cash": -25
+          },
+          "line": "The big gift. She plays with the box."
+        },
+        {
+          "label": "JAR GIFT",
+          "effects": {
+            "family": 1,
+            "fund": 20
+          },
+          "line": "A card: '$20 toward college.' She draws on it. Close enough."
+        }
+      ],
+      "photo": "The tree leans. The family doesn't."
+    },
+    {
+      "id": "anniversary",
+      "when": {
+        "month": "Jun",
+        "bond": 3
+      },
+      "title": "DATE NIGHT",
+      "body": "Your anniversary with Madison. A sitter, if Brittany counts as a sitter. [needs Duff's OK]",
+      "choices": [
+        {
+          "label": "FANCY DINNER",
+          "effects": {
+            "bond": 2,
+            "cash": -30
+          },
+          "line": "Somewhere with cloth napkins. You only fight one waiter. [needs Duff's OK]"
+        },
+        {
+          "label": "ROOFTOP PICNIC",
+          "effects": {
+            "bond": 2
+          },
+          "line": "Gas-station sandwiches on the roof. Best date in years. [needs Duff's OK]"
+        }
+      ]
+    },
+    {
+      "id": "kindergarten",
+      "when": {
+        "age": 60
+      },
+      "title": "FIRST DAY OF KINDERGARTEN",
+      "body": "Backpack bigger than she is. She doesn't look back. Duff does. A lot.",
+      "choices": [
+        {
+          "label": "WAVE",
+          "effects": {
+            "family": 1
+          },
+          "line": "You wave until the bus turns the corner. Then a little longer."
+        }
+      ],
+      "photo": "Kindergarten. Backpack: 1, Octavia: 0."
+    },
+    {
+      "id": "lost_tooth",
+      "when": {
+        "age": 74
+      },
+      "title": "THE TOOTH",
+      "body": "Octavia lost a tooth on the playground. 'It wasn't a fight, Dad. It was a negotiation.'",
+      "choices": [
+        {
+          "label": "TOOTH FAIRY $5",
+          "effects": {
+            "family": 1,
+            "cash": -5
+          },
+          "line": "The tooth fairy pays well in this house."
+        },
+        {
+          "label": "TOOTH FAIRY + JAR",
+          "effects": {
+            "family": 1,
+            "fund": 5
+          },
+          "line": "The tooth fairy invests it for her. She is not impressed."
+        }
+      ]
+    },
+    {
+      "id": "science_fair",
+      "when": {
+        "age": 120
+      },
+      "title": "SCIENCE FAIR",
+      "body": "Her project: 'Why does Dad come home with ice on his face?'",
+      "choices": [
+        {
+          "label": "HELP BUILD IT",
+          "effects": {
+            "family": 2
+          },
+          "line": "Second place. The kid with the volcano had connections."
+        }
+      ],
+      "photo": "Second place. Robbed."
+    },
+    {
+      "id": "permit",
+      "when": {
+        "age": 192
+      },
+      "title": "LEARNER'S PERMIT",
+      "body": "Octavia passed her permit test. She wants to drive to school. Through the fight district.",
+      "choices": [
+        {
+          "label": "TEACH HER",
+          "effects": {
+            "family": 2
+          },
+          "line": "She brakes better than you. She also yells better than you."
+        }
+      ],
+      "photo": "Learner's permit. God help the bus lane."
+    },
+    {
+      "id": "prom",
+      "when": {
+        "age": 204
+      },
+      "title": "PROM",
+      "body": "Prom night. Her date shakes your hand. Your hand is still wrapped from Thursday.",
+      "choices": [
+        {
+          "label": "BE COOL",
+          "effects": {
+            "family": 2
+          },
+          "line": "You are extremely cool. Madison says you cried in the car. [needs Duff's OK]"
+        }
+      ],
+      "photo": "Prom. Dad was cool. Dad was not cool."
+    }
+  ]
+}

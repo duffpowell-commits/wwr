@@ -1,0 +1,14 @@
+{
+  "_note": "Random days (M3): one twist a day from day 3, drawn from the run's seed. mods: tips (x), bills (+$), cash (+$ now), patience (x ticket patience), every (x ticket spacing), fight (adds an evening doorstep fight).",
+  "days": [
+    {"id": "normal", "weight": 5, "title": "JUST A DAY", "text": "Nothing special. In this town that's suspicious.", "mods": {}},
+    {"id": "double_tips", "weight": 2, "title": "BIG TIPPERS", "text": "A convention's in town. Somebody tips in twenties.", "mods": {"tips": 1.5}},
+    {"id": "diaper_sale", "weight": 2, "title": "SALE AT THE CORNER STORE", "text": "Everything Octavia needs is on sale today.", "mods": {"bills": -6}},
+    {"id": "rent_hike", "weight": 1, "title": "LANDLORD NOTE", "text": "A note under the door: 'Utilities went up.' It's signed with a smiley face.", "mods": {"bills": 8}},
+    {"id": "rush_hour", "weight": 2, "title": "THE RUSH", "text": "A bus tour just pulled up outside The Ninth Round.", "mods": {"every": 0.75, "tips": 1.25}},
+    {"id": "slow_night", "weight": 2, "title": "DEAD NIGHT", "text": "Big game on TV. Nobody's eating out.", "mods": {"every": 1.4, "tips": 0.7}},
+    {"id": "sonny_bonus", "weight": 1, "title": "SONNY'S IN A GOOD MOOD", "text": "Sonny won a bet. He hands you $15 and won't say what the bet was.", "mods": {"cash": 15}},
+    {"id": "picky_crowd", "weight": 1, "title": "FOOD CRITICS", "text": "Three critics, all at once. Nobody waits long today.", "mods": {"patience": 0.8, "tips": 1.3}},
+    {"id": "fight_night", "weight": 1, "title": "FULL MOON", "text": "Everybody's swinging tonight. Even the neighbors.", "mods": {"fight": 1}}
+  ]
+}

@@ -1,0 +1,139 @@
+extends RefCounted
+## Play bots used by the rule tests and the autoplay run. They only read the rules' public state
+## and press the same buttons a player has (stick + USE in the kitchen; stick + LIGHT/HEAVY/DODGE/
+## GRAB/FINISH in the street).
+
+const BUILD_PLATE := "plate_a"
+
+## Kitchen: returns {"move": Vector2, "use": bool}.
+static func kitchen(k: KitchenRules) -> Dictionary:
+	var goal := _kitchen_goal(k)
+	if goal == "":
+		return {"move": Vector2.ZERO, "use": false}
+	var wait := goal.begins_with("wait:")
+	var id := goal.trim_prefix("wait:")
+	var p: Vector2 = k._reach_point(k.stations[id].pos)
+	var gap := p - k.chef
+	if gap.length() > .25:
+		return {"move": gap.normalized(), "use": false}
+	return {"move": Vector2.ZERO, "use": not wait and k.nearest_station() == id}
+
+static func _target(k: KitchenRules):
+	var plate: Array = k.stations[BUILD_PLATE].plate
+	var best = null
+	for tk in k.tickets:
+		var needs: Array = KitchenRules.MENU[tk.dish].needs
+		if plate.all(func(i): return needs.has(i)) and (best == null or tk.age > best.age):
+			best = tk
+	return best
+
+static func _kitchen_goal(k: KitchenRules) -> String:
+	var plate: Array = k.stations[BUILD_PLATE].plate
+	var tk = _target(k)
+	if k.held == "plate":
+		var mine := k.held_plate.duplicate()
+		mine.sort()
+		for t in k.tickets:
+			if KitchenRules.MENU[t.dish].needs == mine:
+				return "pass"
+		if k.stations[BUILD_PLATE].plate.is_empty() and tk != null:
+			return BUILD_PLATE
+		return "trash"
+	if k.held.ends_with("_burnt"):
+		return "trash"
+	if k.held == "patty_raw":
+		return "grill" if k.stations.grill.item == "" else "wait:grill"
+	if k.held == "fries_raw":
+		return "fryer" if k.stations.fryer.item == "" else "wait:fryer"
+	if k.held == "lettuce_raw":
+		return "board" if k.stations.board.item == "" else "trash"
+	if k.held in KitchenRules.PLATEABLE:
+		if tk != null and KitchenRules.MENU[tk.dish].needs.has(k.held) and not plate.has(k.held):
+			return BUILD_PLATE
+		return "trash"
+	# empty hands
+	if tk == null:
+		if not plate.is_empty():
+			return BUILD_PLATE  # pick the stray plate up, then it goes in the trash
+		for id in ["grill", "fryer"]:
+			if k.stations[id].item.ends_with("_burnt"):
+				return id
+		return ""
+	var needs: Array = KitchenRules.MENU[tk.dish].needs
+	if needs == plate:
+		return BUILD_PLATE
+	for id in ["grill", "fryer"]:
+		if k.stations[id].item.ends_with("_burnt"):
+			return id
+	var missing := needs.filter(func(i): return not plate.has(i))
+	for item in missing:
+		match item:
+			"patty":
+				if k.stations.grill.item == "patty":
+					return "grill"
+			"fries":
+				if k.stations.fryer.item == "fries":
+					return "fryer"
+			"lettuce":
+				if k.stations.board.item == "lettuce" or k.stations.board.item == "lettuce_raw":
+					return "board"
+	for item in missing:
+		match item:
+			"bun":
+				return "crate_bun"
+			"patty":
+				if k.stations.grill.item == "":
+					return "crate_patty"
+			"fries":
+				if k.stations.fryer.item == "":
+					return "crate_fries"
+			"lettuce":
+				if k.stations.board.item == "":
+					return "crate_lettuce"
+	for item in missing:
+		if item == "patty":
+			return "wait:grill"
+		if item == "fries":
+			return "wait:fryer"
+	return ""
+
+## Street: returns {"move": Vector2, "action": ""|"light"|"heavy"|"dodge"|"grab"|"finisher"|"tag"}.
+## `skill` < 1 plays like a person: it misses some dodges (seeded by the foe and the swing).
+static func fight(f: FightRules, skill := 1.0) -> Dictionary:
+	var d: Dictionary = f.duff
+	if f.can_tag():
+		return {"move": Vector2.ZERO, "action": "tag"}
+	if f.light_name() == "COUNTER":
+		return {"move": Vector2.ZERO, "action": "light"}
+	if f.finisher_target() >= 0:
+		return {"move": Vector2.ZERO, "action": "finisher"}
+	for i in f.foes.size():
+		var foe: Dictionary = f.foes[i]
+		if foe.state == "windup" and foe.t < .3 and foe.pos.distance_to(d.pos) < Tune.FOE_RANGE * 1.4:
+			var roll := float(hash([i, int(f.time * 2)]) % 1000) / 1000.0
+			if roll < skill:
+				return {"move": (d.pos - foe.pos).normalized(), "action": "dodge"}
+	if d.weapon.is_empty():
+		for w in f.weapons:
+			if not w.held and w.uses > 0 and w.pos.distance_to(d.pos) < 3.0:
+				if w.pos.distance_to(d.pos) <= Tune.GRAB_RANGE * .8:
+					return {"move": Vector2.ZERO, "action": "grab"}
+				return {"move": (w.pos - d.pos).normalized(), "action": ""}
+	var near = null
+	for foe in f.foes:
+		if foe.state != "ko" and (near == null or foe.pos.distance_to(d.pos) < near.pos.distance_to(d.pos)):
+			near = foe
+	if near == null:
+		return {"move": Vector2.ZERO, "action": ""}
+	var gap: Vector2 = near.pos - d.pos
+	if gap.length() > Tune.LIGHT_RANGE * .85:
+		return {"move": gap.normalized(), "action": ""}
+	if near.state == "down":
+		return {"move": Vector2.ZERO, "action": ""}
+	if f.heavy_name() != "HEAVY":
+		return {"move": Vector2.ZERO, "action": "heavy"}
+	return {"move": Vector2.ZERO, "action": "heavy" if d.combo == 3 else "light"}
+
+## Sonny's drill: the right button for the call ("" while waiting).
+static func drill(dr: DrillRules) -> String:
+	return dr.current()

@@ -1,0 +1,165 @@
+class_name Ui
+## Comic-book UI: thick ink borders, punchy colours, big type for a phone held sideways.
+
+const FONT := preload("res://fonts/Baloo2-ExtraBold.ttf")
+const BODY_FONT := preload("res://fonts/Nunito-ExtraBold.ttf")
+const INK := Color(0.05, 0.035, 0.06)
+const PAPER := Color(1.0, 0.96, 0.86)
+const YELLOW := Color(1.0, 0.8, 0.2)
+const RED := Color(0.91, 0.25, 0.17)
+const TEAL := Color(0.13, 0.68, 0.66)
+const PLUM := Color(0.47, 0.25, 0.55)
+const GREEN := Color(0.36, 0.74, 0.3)
+
+static var _theme: Theme
+
+static func box_style(bg: Color, border := 5, radius := 14, shadow := 6) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = INK
+	s.set_border_width_all(border)
+	s.set_corner_radius_all(radius)
+	s.shadow_color = Color(0, 0, 0, .45)
+	s.shadow_size = 0
+	s.shadow_offset = Vector2(shadow, shadow)
+	s.content_margin_left = 18
+	s.content_margin_right = 18
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	if shadow > 0:
+		s.shadow_size = 1
+	return s
+
+static func theme() -> Theme:
+	if _theme:
+		return _theme
+	var t := Theme.new()
+	t.default_font = FONT
+	t.default_font_size = 26
+	t.set_stylebox("normal", "Button", box_style(YELLOW))
+	t.set_stylebox("hover", "Button", box_style(YELLOW.lightened(.15)))
+	t.set_stylebox("pressed", "Button", box_style(YELLOW.darkened(.2), 5, 14, 2))
+	t.set_stylebox("disabled", "Button", box_style(Color(.6, .58, .55)))
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		t.set_color(st, "Button", INK)
+	t.set_color("font_disabled_color", "Button", Color(.3, .3, .3))
+	t.set_color("font_color", "Label", Color.WHITE)
+	t.set_color("font_outline_color", "Label", INK)
+	t.set_constant("outline_size", "Label", 8)
+	_theme = t
+	return t
+
+static func layer(parent: Node, z := 5) -> Control:
+	var cl := CanvasLayer.new()
+	cl.layer = z
+	parent.add_child(cl)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = theme()
+	cl.add_child(root)
+	return root
+
+static func label(parent: Node, text: String, size := 26, color := Color.WHITE, outline := 8) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", outline)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+static func button(parent: Node, text: String, on_press: Callable, color := YELLOW, size := 28) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", size)
+	if color != YELLOW:
+		b.add_theme_stylebox_override("normal", box_style(color))
+		b.add_theme_stylebox_override("hover", box_style(color.lightened(.15)))
+		b.add_theme_stylebox_override("pressed", box_style(color.darkened(.2), 5, 14, 2))
+		b.add_theme_color_override("font_color", Color.WHITE if color.get_luminance() < .5 else INK)
+		b.add_theme_color_override("font_hover_color", Color.WHITE if color.get_luminance() < .5 else INK)
+	b.custom_minimum_size = Vector2(150, 64)
+	b.pressed.connect(on_press)
+	parent.add_child(b)
+	return b
+
+## A comic panel in the middle of the screen: a title, body text and buttons.
+## `buttons` is an Array of [text, Callable] or [text, Callable, Color].
+static func card(root: Control, title: String, body: String, buttons: Array, accent := RED) -> PanelContainer:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, .45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", box_style(PAPER, 6, 18, 10))
+	p.custom_minimum_size = Vector2(620, 0)
+	dim.add_child(p)
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	if title != "":
+		var t := label(v, title, 40, accent, 10)
+		t.add_theme_color_override("font_outline_color", INK)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if body != "":
+		var b := label(v, body, 24, INK, 0)
+		b.add_theme_font_override("font", BODY_FONT)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(580, 0)
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	v.add_child(row)
+	for spec in buttons:
+		button(row, spec[0], func():
+			dim.queue_free()
+			spec[1].call(), spec[2] if spec.size() > 2 else YELLOW)
+	dim.set_meta("card", true)
+	return p
+
+## A line that pops up mid-screen for a moment ("SONNY: Behind!").
+static func toast(root: Control, text: String, color := YELLOW, seconds := 2.2, y := 0.24) -> Label:
+	var l := label(root, text, 30, color, 10)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size = Vector2(root.size.x * .8, 0)
+	l.position = Vector2(root.size.x * .1, root.size.y * y)
+	var tw := l.create_tween()
+	l.scale = Vector2(.8, .8)
+	l.pivot_offset = l.size / 2
+	tw.tween_property(l, "scale", Vector2.ONE, .12)
+	tw.tween_interval(seconds)
+	tw.tween_property(l, "modulate:a", 0.0, .3)
+	tw.tween_callback(l.queue_free)
+	return l
+
+## Top strip: day, slot, cash, college fund.
+static func top_bar(root: Control) -> Label:
+	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", box_style(Color(.1, .08, .12, .88), 4, 12, 0))
+	bar.position = Vector2(12, 10)
+	root.add_child(bar)
+	var l := label(bar, "", 24, Color.WHITE, 6)
+	l.name = "Text"
+	refresh_top(l)
+	return l
+
+static func refresh_top(l: Label) -> void:
+	l.text = "DAY %d · %s · %s     CASH %s     JAR %s" % [Game.day, Cal.label(Game.day),
+		Cal.SLOT_NAMES.get(Game.slot, ""), Economy.money(Game.cash), Economy.money(Game.fund)]
+
+## Finds a visible Button by its text and presses it (autoplay and tests).
+static func press(root: Node, text: String) -> bool:
+	for b in root.find_children("*", "Button", true, false):
+		var btn := b as Button
+		if btn.is_visible_in_tree() and not btn.disabled and btn.text.to_upper() == text.to_upper():
+			btn.pressed.emit()
+			return true
+	return false
