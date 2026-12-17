@@ -93,3 +93,34 @@ bash tools/after_work/prepare_full_day.sh /abs/new/dir && godot --headless --pat
 xvfb-run -a godot --path /abs/new/dir --rendering-driver opengl3 --audio-driver Dummy --resolution 390x844 --script art_shots.gd -- /out after
 ```
 Before/after sheets (390x844, 844x390, 360x800), `kitchen_before_after.png`, `kitchen_zoom_before_after.png`, `restaurant_front_before_after.png`, `apartment_before_after.png`, `apartment_zoom_before_after.png` and the Gemini sheet: `docs/renders/wrr_art/`.
+
+## WRR-ART-002 (Duff's phone check, Dec 2): food that reads, kitchen equipment, home pass
+Branch `art/wrr-art-002` off frozen #245 head e1f96ac; integrates only after Blitzo's e1f96ac review.
+- **Tomato and cheddar.** Duff: both still unrecognizable. `make_food.py` now draws a whole tomato (green calyx, lobes)
+  with two seeded slices and diced chunks, and a cheddar block (rind, crumbly pits) with thick curled shreds. Bowls and
+  prep tubs scatter `<id>_bits` pieces (`Food.piece`) instead of shrinking the hero sprite, so a salad never gets whole
+  tomatoes. High contrast gets the same art on the halo copies. Renders: `docs/renders/wrr_art/art002/food_*`.
+- **Kitchen equipment** (`kitchen_dress.gd` `equipment_detail()`): dish sink (rim, drain, splash guard, gooseneck,
+  wrist handles, pre-rinse sprayer with spring), cold prep (over-shelf of labelled deli quarts and bottles, wrap box,
+  ticket rail with tickets, scored board, knife, side towel), rear-wall shelving (wire deck and lips, wall brackets,
+  uprights, lidded tubs with date tape, sheet pans, cans). Fixed world spots, so `day_scene.gd` and the pinned builder
+  don't change. No colliders, lights or floor objects. Cylinders 12-sided.
+- **Home** (`apartment_dress.gd`, same mesh-swap rule as the couch/bed): kitchenette with painted doors, inset panels,
+  worn edges, brass knobs, drawers, an oven door with a tea towel, cooktop with grates and a kettle, tiled backsplash,
+  under-cabinet light, crown, split fridge with a cereal box; crib with turned posts, finials, rounded rails, a printed
+  sheet, stitched blanket and a teddy with ears; floor lamp with a weighted base, knuckle, rims and pull chain; a clamp
+  reading light on the bed's headboard. Node names, transforms, materials and colliders unchanged.
+- **Cost** (`audit_day.gd`, 844x390, llvmpipe, interleaved runs): kitchen draws 70 -> 76 (+1 per material), primitives
+  67021 -> 71257; apartment draws 46 -> 46, primitives 30741 -> 36245. Kitchen mean 43.7-48.4 ms before vs 47.2-47.3 ms
+  after: inside this box's noise. Not a phone benchmark.
+- Capture: `food_shots.gd` (salad + prep tubs, normal and high contrast) and new close views in `art_shots.gd`; both
+  excluded from the exports. Sheets: `docs/renders/wrr_art/art002/`.
+- **Dressing and fryer (Duff's Contrast screenshots, Vig 17:31).** The bowl's dressing was a hard geometric spiral.
+  `salad_station.gd` `draw_dressing()` now pours three uneven passes that thin and pool, with a wet sheen: ranch creamy
+  with herb flecks, vinaigrette a thin translucent balsamic with olive-oil beads. High contrast keeps the real colour on
+  a black outline. `fryer_station.gd`: high contrast keeps the fries' colour with a black outline per baton (grey read
+  as wood); the basket gets a rolled rim, corner rods, skids, a front hook and old-oil spots. Draw-only; touch geometry
+  and `basket_rect` unchanged. Sheet: `docs/renders/wrr_art/art002/dressing_fryer_before_after_390x844.png`.
+- **Not fixed: grey patty in high contrast.** `grill_station.gd:635` greyscales the patty in high contrast, and that file
+  is held byte-identical to dfcc670 by the CI grill gate. Fixing it needs the lead's OK to change the gate (one line:
+  keep the browned hue, add a dark rim).

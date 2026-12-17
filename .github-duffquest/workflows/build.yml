@@ -255,10 +255,10 @@ jobs:
             done
           fi
           # Fryer minigame: grill untouched and dish pit only added to (cancel guard), touch geometry identical vs the grill-polish candidate, plus fryer footage and perf.
-          if [[ "$GITHUB_REF" == refs/heads/ccr-c3daa19f-39sgdn || "${GITHUB_HEAD_REF:-}" == ccr-c3daa19f-39sgdn || "$GITHUB_REF" == refs/heads/art/wrr-kitchen-visual-pass || "${GITHUB_HEAD_REF:-}" == art/wrr-kitchen-visual-pass ]]; then
-            grill_sha=dfcc670498fad35e8ad054babca4abef369b698c
+          if [[ "$GITHUB_REF" == refs/heads/ccr-c3daa19f-39sgdn || "${GITHUB_HEAD_REF:-}" == ccr-c3daa19f-39sgdn || "$GITHUB_REF" == refs/heads/art/wrr-kitchen-visual-pass || "${GITHUB_HEAD_REF:-}" == art/wrr-kitchen-visual-pass || "$GITHUB_REF" == refs/heads/art/wrr-art-002 || "${GITHUB_HEAD_REF:-}" == art/wrr-art-002 ]]; then
+            grill_sha=77af5f317539420e600497948ef50f5e2ccab4c8
             git fetch --no-tags --depth=1 origin "$grill_sha"
-            # grill_station.gd byte-identical; dish_sink.gd only gains the cancelled-touch guard (geometry dump below must match).
+            # grill_station.gd byte-identical to 77af5f3 (Duff-approved HC patty patch, Dec 5; was dfcc670); dish_sink.gd only gains the cancelled-touch guard (geometry dump below must match).
             git diff --exit-code "$grill_sha" HEAD -- tools/after_work/full_day/grill_station.gd
             grill_src="$(mktemp -d)/source"; git worktree add --detach "$grill_src" "$grill_sha"
             grill_project="$(mktemp -d)/project"
@@ -659,7 +659,7 @@ jobs:
 
   full-day-fryer-apk:
     # Owner-approved artifact-only packaging; never deploy or use production signing.
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass' || github.ref == 'refs/heads/art/wrr-art-002')
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -743,7 +743,7 @@ jobs:
   full-day-fryer-web:
     # Artifact-only browser ZIP of the isolated full-day preview, for play reviews (Duff's OK, Dec 1).
     # Same staged source as the fryer test APK. No Pages, itch, release, production export or signing.
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass' || github.ref == 'refs/heads/art/wrr-art-002')
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -798,7 +798,7 @@ jobs:
           retention-days: 7
 
   export:
-    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3' && github.ref != 'refs/heads/ccr-c3daa19f-39sgdn' && github.head_ref != 'ccr-c3daa19f-39sgdn' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.head_ref != 'art/wrr-kitchen-visual-pass'
+    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3' && github.ref != 'refs/heads/ccr-c3daa19f-39sgdn' && github.head_ref != 'ccr-c3daa19f-39sgdn' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/art/wrr-art-002' && github.head_ref != 'art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/art/wrr-art-002' && github.head_ref != 'art/wrr-art-002'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -1038,7 +1038,7 @@ jobs:
           gh release edit dev --notes "Rebuilt on every push to main. Last: ${GITHUB_SHA::7}"
       - name: Publish a branch preview of the web build (pushes off main)
         # So a session can boot-test a branch on throttled 4G (artifact storage is not reachable from sessions).
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/art/wrr-art-002'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1050,7 +1050,7 @@ jobs:
         # Same game exported on the 3D web engine (release web-template-3d-preview), each file a separate asset of
         # release web3d-preview so a static host can pull them by URL (a phone test link; 3D stays a setting, the
         # URL hash #3d turns it on). Never runs on main.
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && hashFiles('scripts/view3d/view3d.gd') != ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/art/wrr-art-002' && hashFiles('scripts/view3d/view3d.gd') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

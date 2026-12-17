@@ -41,6 +41,12 @@ func run() -> void:
 		s.jump_to("evening"); await frames(20)
 		for c in [["close_couch", Vector3(-1.0, 1.9, .2), Vector3(-1.0, .55, -2.6)], ["close_bed", Vector3(-1.4, 2.0, 3.6), Vector3(-3.0, .4, 1.7)]]:
 			cam.position = c[1]; cam.look_at(c[2]); cam.fov = 55; cam.current = true; await frames(6); await shot(out, tag, c[0])
+		# WRR-ART-002 close views: kitchenette, crib, floor lamp (home) and dish sink, cold prep, rear shelves (kitchen).
+		for c in [["close_kitchenette", Vector3(1.6, 2.1, -.6), Vector3(3.7, 1.0, -1.4)], ["close_crib", Vector3(1.6, 2.0, -.6), Vector3(1.6, .6, -2.7)], ["close_lamp", Vector3(-2.2, 2.2, -.8), Vector3(-2.75, 1.0, -2.85)]]:
+			cam.position = c[1]; cam.look_at(c[2]); cam.fov = 55; cam.current = true; await frames(6); await shot(out, tag, c[0])
+		s.jump_to("prep"); await frames(20)
+		for c in [["close_sink", Vector3(-3.6, 2.3, 1.4), Vector3(-4.85, 1.0, -.2)], ["close_coldprep", Vector3(1.8, 2.4, .6), Vector3(1.8, 1.1, -2.0)], ["close_shelves", Vector3(2.75, 2.4, -.6), Vector3(2.75, 1.9, -3.1)]]:
+			cam.position = c[1]; cam.look_at(c[2]); cam.fov = 55; cam.current = true; await frames(6); await shot(out, tag, c[0])
 		cam.current = false; if prev: prev.current = true
 		cam.queue_free()
 	s.reset_preview(); await frames(2); quit(0)

@@ -459,10 +459,12 @@ static func doneness(t: float) -> Color:
 ## per basket (seed), crisp tips a shade darker, a fried sheen once they're golden.
 func fries(r: Rect2, t: float, seed: int, count: int, hc: bool, alpha := 1.0) -> void:
 	var col := doneness(t)
-	if hc: col = Color(col.v, col.v, col.v)
+	# High contrast keeps the fries' own colour (WRR-ART-002: grey read as wood); each baton gets a black outline instead.
+	if hc: col = Color.from_hsv(col.h, minf(1.0, col.s * 1.15), minf(1.0, col.v * 1.25))
 	else: col = Color.from_hsv(col.h, minf(1.0, col.s * 1.1), minf(1.0, col.v * 1.18)) # the grain averages ~0.82
 	var fr := RandomNumberGenerator.new(); fr.seed = seed
 	var flen := r.size.x * .34; var w := maxf(4.0, minf(r.size.y * .13, r.size.x * .075))
+	var outlines: Array[PackedVector2Array] = []
 	for i in count:
 		var back := i < count / 2
 		var c := r.position + Vector2(fr.randf_range(.18, .82) * r.size.x, fr.randf_range(.2, .82) * r.size.y)
@@ -475,7 +477,9 @@ func fries(r: Rect2, t: float, seed: int, count: int, hc: bool, alpha := 1.0) ->
 		# Lit top edge, darker underside: the baton reads as a square-cut stick, not a flat strip.
 		tquad(PackedVector2Array([c - along - across, c + along - across, c + along, c - along]), PackedVector2Array([Vector2(0, u), Vector2(0, u + .4), Vector2(.5, u + .4), Vector2(.5, u)]), PackedColorArray([tip, tip, lit, lit]))
 		tquad(PackedVector2Array([c - along, c + along, c + along + across, c - along + across]), PackedVector2Array([Vector2(.5, u), Vector2(.5, u + .4), Vector2(1, u + .4), Vector2(1, u)]), PackedColorArray([mid.darkened(.12), mid.darkened(.12), tip.darkened(.15), tip.darkened(.15)]))
+		if hc: outlines.append(PackedVector2Array([c - along - across, c + along - across, c + along + across, c - along + across, c - along - across]))
 	tflush(P.fry_grain())
+	for o in outlines: draw_polyline(o, Color(0, 0, 0, alpha), 1.5)
 	if t >= BAND.x * .9 and not hc:
 		for i in count / 2:
 			var g := r.position + Vector2(fr.randf_range(.25, .75) * r.size.x, fr.randf_range(.3, .7) * r.size.y)
@@ -620,8 +624,19 @@ func draw_basket_body(c: Vector2, hc: bool, t: float, seed: int, submerged: bool
 	while y < b.end.y:
 		mesh.append_array([Vector2(b.position.x, y), Vector2(b.end.x, y)]); y += step
 	draw_multiline(mesh, Color(wire, .45 if not hc else .7), 1.0)
+	# Heavy-gauge fry basket (WRR-ART-002): rolled rim, corner rods, bottom skids, a front hook to hang it on the rail.
 	draw_rect(b, wire, false, 3.0)
-	if not hc: draw_line(b.position + Vector2(3, 2), Vector2(b.end.x - 3, b.position.y + 2), Color(1, 1, 1, .35), 1.5)
+	var rim := Rect2(b.position - Vector2(3, 3), Vector2(b.size.x + 6, 6))
+	draw_rect(rim, Color.WHITE if hc else P.CHROME.darkened(.05))
+	draw_rect(rim, Color.BLACK if hc else P.STEEL_DARK, false, 1.0)
+	for rx in [b.position.x + 1.5, b.end.x - 1.5]: draw_line(Vector2(rx, b.position.y), Vector2(rx, b.end.y), wire, 4.0)
+	for sx in [b.position.x + b.size.x * .2, b.end.x - b.size.x * .2]:
+		draw_line(Vector2(sx - 6, b.end.y + 3), Vector2(sx + 6, b.end.y + 3), Color.WHITE if hc else P.STEEL_DARK, 3.0)
+	var front_hook := Vector2(b.position.x + 4, b.position.y - 2)
+	draw_polyline(PackedVector2Array([front_hook, front_hook + Vector2(-7, -4), front_hook + Vector2(-9, 3)]), Color.WHITE if hc else P.CHROME.darkened(.2), 3.0)
+	if not hc:
+		draw_line(rim.position + Vector2(2, 1.5), Vector2(rim.end.x - 2, rim.position.y + 1.5), Color(1, 1, 1, .5), 1.5)
+		for i in 3: draw_circle(Vector2(b.position.x + b.size.x * (.25 + i * .25), b.end.y - 2), 2.0, Color(P.GREASE.darkened(.2), .6)) # old oil
 
 func draw_rack(hc: bool) -> void:
 	var t := rack

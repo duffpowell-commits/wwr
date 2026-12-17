@@ -319,7 +319,7 @@ func draw_bowl(hc: bool) -> void:
 			var n := 7 if k == 0 else 5
 			for j in n:
 				var a := fr.randf() * TAU; var d := sqrt(fr.randf()) * rr * (.42 if k == 0 else .4)
-				Food.at(self, Food.hc_id(FOOD[bin]) if hc else FOOD[bin], c + Vector2(cos(a), sin(a)) * d, rr * (.95 if k == 0 else .5) * bounce, fr.randf_range(-.9, .9))
+				Food.at(self, Food.hc_id(Food.piece(FOOD[bin])) if hc else Food.piece(FOOD[bin]), c + Vector2(cos(a), sin(a)) * d, rr * (.95 if k == 0 else .5) * bounce, fr.randf_range(-.9, .9))
 			continue
 		match k:
 			0:
@@ -331,13 +331,44 @@ func draw_bowl(hc: bool) -> void:
 					var a := fr.randf() * TAU; var d := sqrt(fr.randf()) * rr * .55
 					draw_circle(c + Vector2(cos(a), sin(a)) * d, rr * fr.randf_range(.06, .1) * bounce, col.lightened(fr.randf_range(-.1, .2)))
 			2:
-				# Dressing: a drizzle spiral.
-				var pts := PackedVector2Array()
-				for j in 40:
-					var t := float(j) / 39.0; pts.append(c + Vector2(cos(t * TAU * 2.2), sin(t * TAU * 2.2)) * rr * (.15 + .55 * t) * bounce)
-				draw_polyline(pts, col, maxf(3.0, rr * .05))
+				draw_dressing(c, rr, bin, bounce, hc, fr)
 	if settle > 0.0: draw_arc(c, rr + 6, 0, TAU, 40, P.hc(P.GREEN.lightened(.2), hc, "accent"), 4.0)
 	draw_arc(c, rr, 0, TAU, 40, Color.WHITE if hc else P.STEEL_DARK, 2.0)
+
+## Dressing (WRR-ART-002, Duff: the old spiral looked polygonal): a hand-poured ribbon that thins and pools, with a
+## wet sheen. Ranch is creamy with herb flecks; vinaigrette is dark balsamic with gold oil beads. High contrast keeps the
+## real colour (identity) on a black outline instead of greying it. Draw-only; fixed per bowl by the bowl's RNG.
+func draw_dressing(c: Vector2, rr: float, bin: int, bounce: float, hc: bool, fr: RandomNumberGenerator) -> void:
+	var ranch := bin == 4
+	var base := Color("#f3ecdc") if ranch else Color("#6e2e16", .82)
+	var dark := base.darkened(.22) if ranch else Color("#3a160c", .85)
+	var w := maxf(2.6, rr * .045) * bounce * (1.0 if ranch else (.42 if hc else .55))
+	var phase := fr.randf() * TAU
+	var path := PackedVector2Array(); var widths := PackedFloat32Array()
+	for j in 3: # three passes of the squeeze bottle / spoon across the bowl
+		var y0 := (-.28 + j * .28) * rr
+		for i in 34:
+			var t := float(i) / 33.0
+			var x := (t - .5) * rr * 1.25 * (1.0 - absf(y0) / rr * .6)
+			var y := y0 + sin(t * TAU * 1.6 + phase + j) * rr * .08 + fr.randf_range(-1.0, 1.0)
+			path.append(c + Vector2(x, y) * bounce)
+			widths.append(w * (.55 + .7 * absf(sin(t * PI * 3.0 + j))) * fr.randf_range(.85, 1.15))
+	var pools := []
+	for i in (5 if ranch else (4 if hc else 8)): pools.append([path[fr.randi_range(0, path.size() - 1)] + (Vector2.ZERO if ranch else Vector2(fr.randf_range(-.2, .2), fr.randf_range(-.2, .2)) * rr), w * fr.randf_range(1.4, 2.1)])
+	# Outline (high contrast) or soft shadow (normal) under the ribbon, then the ribbon and pools.
+	for i in path.size():
+		if hc: draw_circle(path[i], widths[i] + (2.0 if ranch else 1.0), Color.WHITE if not ranch else Color.BLACK) # balsamic on dark leaves needs a light edge
+		else: draw_circle(path[i] + Vector2(0, 1.5), widths[i], Color(0, 0, 0, .18))
+	for p in pools: draw_circle(p[0], p[1] + ((2.0 if ranch else 1.0) if hc else 0.0), (Color.BLACK if ranch else Color.WHITE) if hc else Color(0, 0, 0, .15))
+	for i in path.size(): draw_circle(path[i], widths[i], base if i % 3 else dark.lerp(base, .6))
+	for p in pools: draw_circle(p[0], p[1], base)
+	# Wet sheen on the upper edge, then flecks (ranch herbs / vinaigrette oil beads).
+	for i in range(0, path.size(), 4): draw_circle(path[i] - Vector2(0, widths[i] * .35), widths[i] * .3, Color(1, 1, 1, .55))
+	for p in pools: draw_circle(p[0] - Vector2(p[1] * .3, p[1] * .3), p[1] * .32, Color(1, 1, 1, .6))
+	for i in 18:
+		var at: Vector2 = path[fr.randi_range(0, path.size() - 1)] + Vector2(fr.randf_range(-1.5, 1.5), fr.randf_range(-1.5, 1.5))
+		if ranch: draw_circle(at, maxf(1.0, w * .22), Color("#3f7a2e"))
+		else: draw_circle(at, maxf(1.2, w * .55), Color("#f0b848", .9)) # olive-oil beads
 
 func draw_bin(i: int, hc: bool) -> void:
 	var r: Rect2 = bins[i]
