@@ -274,6 +274,145 @@ def make_cheddar_shreds():
     return c.save("cheddar")
 
 
+# ---------- Tomato + cheddar (WRR-ART-002: Duff's phone check said both were unrecognizable) ----------
+TOM_SKIN = hexc("#d8301f"); TOM_FLESH = hexc("#ee5a45"); TOM_GEL = hexc("#f6a86a"); TOM_SEED = hexc("#fbe3a0")
+STEM = hexc("#4f8f2a"); CHED = hexc("#f08c1c"); CHED_RIND = hexc("#c45f10")
+
+
+def tomato_slice(c, cx, cy, rx, ry, seed):
+    """A tomato cross-section: red skin ring, pale flesh, four gel chambers with seeds, a core and star ribs."""
+    rng = random.Random(seed)
+    outer = c.mask(ellipse=[cx - rx, cy - ry, cx + rx, cy + ry])
+    c.fill(outer, TOM_SKIN)
+    inner = c.mask(ellipse=[cx - rx * .86, cy - ry * .86, cx + rx * .86, cy + ry * .86])
+    c.fill(inner, TOM_FLESH)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2 + rng.uniform(-.12, .12)
+        gx, gy = cx + math.cos(a) * rx * .45, cy + math.sin(a) * ry * .45
+        gel = c.mask(ellipse=[gx - rx * .27, gy - ry * .3, gx + rx * .27, gy + ry * .3])
+        c.fill(gel, TOM_GEL)
+        sd = Image.new("L", (c.w, c.h), 0); d = ImageDraw.Draw(sd)
+        for _ in range(4):
+            sx, sy = gx + rng.uniform(-.14, .14) * rx, gy + rng.uniform(-.16, .16) * ry
+            d.ellipse([(sx - 2.2) * SS, (sy - 1.5) * SS, (sx + 2.2) * SS, (sy + 1.5) * SS], fill=255)
+        c.fill(sd, TOM_SEED); c.outline(sd, width=SS, color=(150, 80, 30, 255))
+    core = c.mask(ellipse=[cx - rx * .14, cy - ry * .14, cx + rx * .14, cy + ry * .14]); c.fill(core, shade(TOM_FLESH, .25))
+    c.outline(outer)
+    return outer
+
+
+def tomato_chunk(c, x, y, r):
+    top_ = c.mask([(x - r, y - r * .35), (x, y - r * .9), (x + r, y - r * .35), (x, y + r * .2)])
+    left_ = c.mask([(x - r, y - r * .35), (x, y + r * .2), (x, y + r * 1.1), (x - r, y + r * .5)])
+    right_ = c.mask([(x, y + r * .2), (x + r, y - r * .35), (x + r, y + r * .5), (x, y + r * 1.1)])
+    c.fill(top_, TOM_FLESH); c.fill(left_, TOM_SKIN); c.fill(right_, shade(TOM_SKIN, -.25))
+    k = r / 16
+    g = c.mask(ellipse=[x - 7 * k, y - 9 * k, x + 7 * k, y - 1 * k]); c.fill(g, TOM_GEL, clip=top_)
+    sd = c.mask(ellipse=[x - 3 * k, y - 6.5 * k, x + 3 * k, y - 3.5 * k]); c.fill(sd, TOM_SEED, clip=top_)
+    c.outline(ImageChops.lighter(ImageChops.lighter(top_, left_), right_), width=3 * SS)
+
+
+def make_tomato_bits():
+    """Scatter piece for bowls and prep tubs: one seeded slice and two chunks (no whole tomato in a salad)."""
+    c = Canvas()
+    tomato_slice(c, 92, 80, 62, 54, 7)
+    tomato_chunk(c, 46, 150, 24); tomato_chunk(c, 140, 152, 24)
+    return c.save("tomato_bits")
+
+
+def cheddar_shreds(c, n, x0, x1, y0, h, seed):
+    rng = random.Random(seed)
+    for i in range(n):
+        x = x0 + rng.random() * (x1 - x0); y = y0 + rng.random() * h - abs(x - (x0 + x1) / 2) * .12
+        a = rng.uniform(-.9, .9); L = rng.uniform(22, 34); bend = rng.uniform(-7, 7)
+        p0 = (x - math.cos(a) * L / 2, y - math.sin(a) * L / 2); p2 = (x + math.cos(a) * L / 2, y + math.sin(a) * L / 2)
+        p1 = (x + bend * -math.sin(a), y + bend * math.cos(a))
+        pts = [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+                (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]) for t in [k / 8 for k in range(9)]]
+        m = Image.new("L", (c.w, c.h), 0); ImageDraw.Draw(m).line(P(pts), fill=255, width=int(9 * SS), joint="curve")
+        c.outline(m, width=2 * SS, color=(150, 78, 20, 255))
+        c.fill(m, shade(CHED, rng.uniform(.05, .3)))
+
+
+def make_cheddar_bits():
+    """Scatter piece for bowls and prep tubs: a tight clump of thick curled orange shreds."""
+    c = Canvas(); cheddar_shreds(c, 30, 20, 172, 70, 90, 11)
+    # A small cut cube on top, so a clump reads as cheese even where shreds blur at tub size.
+    x, y, r = 96, 78, 30
+    top_ = c.mask([(x - r, y - r * .35), (x, y - r * .8), (x + r, y - r * .35), (x, y + r * .1)])
+    left_ = c.mask([(x - r, y - r * .35), (x, y + r * .1), (x, y + r * .95), (x - r, y + r * .5)])
+    right_ = c.mask([(x, y + r * .1), (x + r, y - r * .35), (x + r, y + r * .5), (x, y + r * .95)])
+    c.fill(top_, shade(CHED, .3)); c.fill(left_, CHED); c.fill(right_, shade(CHED, -.18))
+    rind = Image.new("L", (c.w, c.h), 0); ImageDraw.Draw(rind).line(P([(x + r, y - r * .35), (x + r, y + r * .5)]), fill=255, width=6 * SS)
+    c.fill(rind, CHED_RIND, clip=right_)
+    for m in (top_, left_, right_): c.outline(m, width=3 * SS)
+    c.outline(ImageChops.lighter(ImageChops.lighter(top_, left_), right_))
+    return c.save("cheddar_bits")
+
+
+def make_tomato():
+    """Diced tomato that reads as tomato: a whole glossy tomato with a green calyx, two cut slices showing seed
+    chambers, and a few wedges in front. Cubes alone read as red jelly (Duff, Dec 2)."""
+    c = Canvas()
+    whole = c.mask(ellipse=[62, 14, 150, 92])
+    c.body(whole, TOM_SKIN, dark=.3, light=.45, light_box=[80, 26, 104, 44], dark_from=.66)
+    # Lobes: two soft creases down the top.
+    cr = Image.new("L", (c.w, c.h), 0); d = ImageDraw.Draw(cr)
+    d.arc([88 * SS, 18 * SS, 124 * SS, 92 * SS], 200, 300, fill=255, width=2 * SS)
+    d.arc([100 * SS, 18 * SS, 136 * SS, 92 * SS], 240, 340, fill=255, width=2 * SS)
+    c.fill(cr, shade(TOM_SKIN, -.35), clip=whole)
+    # Calyx: a five-leaf green star and a stub of stem.
+    cx, cy = 106, 22; pts = []
+    for k in range(10):
+        a = -math.pi / 2 + k * math.pi / 5; r = 17 if k % 2 == 0 else 6
+        pts.append((cx + math.cos(a) * r * 1.25, cy + math.sin(a) * r * .55))
+    star = c.mask(pts); c.body(star, STEM, dark=.25, light=.25)
+    stem = c.mask([(103, 8), (109, 8), (110, 22), (102, 22)]); c.body(stem, shade(STEM, -.15), dark=.2, light=.2)
+    tomato_slice(c, 58, 112, 46, 40, 3)
+    tomato_slice(c, 132, 124, 42, 36, 5)
+    # Diced chunks in front: red skin on two faces, the cut face shows flesh and a seed pocket.
+    for (x, y) in [(30, 168), (74, 176), (120, 178), (164, 166)]: tomato_chunk(c, x, y, 16)
+    return c.save("tomato")
+
+
+def make_cheddar():
+    """Cheddar that reads as cheese: a sharp orange block with a darker waxed rind and a cut corner, and a pile of
+    fine curled shreds in front. Thick straight sticks read as fries (Duff, Dec 2)."""
+    c = Canvas()
+    # Block in 3/4 view: top, front, side faces.
+    top = c.mask([(40, 40), (120, 22), (170, 46), (92, 66)])
+    front = c.mask([(40, 40), (92, 66), (92, 118), (40, 94)])
+    side = c.mask([(92, 66), (170, 46), (170, 98), (92, 118)])
+    c.fill(top, shade(CHED, .28)); c.fill(front, CHED); c.fill(side, shade(CHED, -.16))
+    # Rind: a darker band along the block's back and side edges.
+    rind = Image.new("L", (c.w, c.h), 0); d = ImageDraw.Draw(rind)
+    d.line(P([(40, 40), (120, 22), (170, 46), (170, 98)]), fill=255, width=7 * SS, joint="curve")
+    c.fill(rind, CHED_RIND, clip=ImageChops.lighter(ImageChops.lighter(top, front), side))
+    # Crumbly pits on the cut faces (cheddar texture, not Swiss holes).
+    rng = random.Random(4); pit = Image.new("L", (c.w, c.h), 0); d = ImageDraw.Draw(pit)
+    for _ in range(26):
+        x, y = rng.uniform(46, 165), rng.uniform(50, 112); r = rng.uniform(.8, 1.8)
+        d.ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=255)
+    c.fill(pit, shade(CHED, -.32), clip=ImageChops.lighter(front, side))
+    hl = c.mask([(56, 40), (116, 28), (128, 34), (70, 46)]); c.fill(hl, shade(CHED, .55), clip=top)
+    for m in (top, front, side): c.outline(m, width=3 * SS)
+    c.outline(ImageChops.lighter(ImageChops.lighter(top, front), side))
+    # Shreds: thin curved strands, many, piled low in front.
+    pile = Image.new("L", (c.w, c.h), 0)
+    for i in range(70):
+        x = 30 + rng.random() * 140; y = 128 + rng.random() * 48 - abs(x - 100) * .12
+        a = rng.uniform(-.9, .9); L = rng.uniform(16, 26); bend = rng.uniform(-6, 6)
+        p0 = (x - math.cos(a) * L / 2, y - math.sin(a) * L / 2); p2 = (x + math.cos(a) * L / 2, y + math.sin(a) * L / 2)
+        p1 = (x + bend * -math.sin(a), y + bend * math.cos(a))
+        pts = [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+                (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]) for t in [k / 8 for k in range(9)]]
+        m = Image.new("L", (c.w, c.h), 0); ImageDraw.Draw(m).line(P(pts), fill=255, width=int(5 * SS), joint="curve")
+        c.outline(m, width=2 * SS, color=(150, 78, 20, 255))
+        c.fill(m, shade(CHED, rng.uniform(.05, .3)))
+        pile = ImageChops.lighter(pile, m)
+    return c.save("cheddar")
+
+
 # ---------- Adapted from kf_* ----------
 def kf(name):
     return Image.open(KF / f"kf_{name}.png").convert("RGBA")
@@ -297,7 +436,6 @@ def make_adapted():
     save_img(kf("pickles"), "pickle")
     save_img(kf("lettuce"), "romaine")
     save_img(kf("greens"), "spring_mix")
-    save_img(kf("diced"), "tomato")
     save_img(kf("ranch"), "ranch")
     save_img(kf("vin"), "vinaigrette")
     save_img(kf("onion"), "red_onion")
@@ -317,5 +455,5 @@ def make_hc_variants():
 
 
 if __name__ == "__main__":
-    for f in (make_club, make_burger, make_melt, make_chips, make_slaw, make_cheddar_shreds, make_adapted, make_hc_variants): f()
+    for f in (make_club, make_burger, make_melt, make_chips, make_slaw, make_adapted, make_tomato, make_cheddar, make_tomato_bits, make_cheddar_bits, make_hc_variants): f()
     print("wrote", sorted(p.name for p in OUT.glob("*.png")))

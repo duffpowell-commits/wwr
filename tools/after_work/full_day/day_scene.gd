@@ -8,6 +8,7 @@ const Fryer = preload("res://fryer_station.gd")
 const Prep = preload("res://prep_station.gd")
 const Salad = preload("res://salad_station.gd")
 const PassStation = preload("res://pass_station.gd")
+const WorkCam = preload("res://work_cam.gd")
 const WAKE := Vector3(-1.97,0,1.7)
 const KITCHEN_START := Vector3(-3.5,0,.75)
 const DAY_SPOTS := {
@@ -76,6 +77,12 @@ var salad_open := false
 ## Pass minigame replaces only the instant pass confirmation.
 var pass_ui: Control
 var pass_open := false
+## 3D work at the stations (work_cam.gd). The clips and food are always on; the "Kitchen cam" picture beside
+## the panel is a setting, off unless the build carries the "workcam" feature, so every reviewed station
+## rectangle stays as it was until the owner turns it on.
+var work_cam: Control
+var work_view := OS.has_feature("workcam")
+var work_button: Button
 ## After the last item, a station stays up this long so its done card (RACK FULL / ORDER UP / FRIES UP)
 ## shows. The reward is applied and saved at once; only the close waits.
 const STATION_HOLD := 1.0
@@ -210,7 +217,10 @@ func _physics_process(delta: float) -> void:
 	if paused_preview or sink_open or grill_open or fryer_open or prep_open or salad_open or pass_open:
 		if goal_guide: goal_guide.hide()
 		if marks_changed(): checkpoint()
-		update_locomotion(0); return
+		if work_cam and paused_preview: work_cam.rest()
+		if not (work_cam and not paused_preview and work_cam.tick(delta,open_station_id(),open_station_node())): update_locomotion(0)
+		return
+	if work_cam: work_cam.tick(delta,"",null)
 	follow_walk()
 	super._physics_process(delta)
 	update_goal_guide(delta)
@@ -289,6 +299,7 @@ func build_hud() -> void:
 	salad.progressed.connect(salad_progress); salad.finished.connect(salad_finished); salad.cancelled.connect(salad_cancelled)
 	pass_ui = PassStation.new(); pass_ui.name = "PassStation"; hud.add_child(pass_ui)
 	pass_ui.progressed.connect(pass_progress); pass_ui.finished.connect(pass_finished); pass_ui.cancelled.connect(pass_cancelled)
+	work_cam = WorkCam.new(); work_cam.name = "WorkCam"; hud.add_child(work_cam); work_cam.setup(self)
 	shield = Control.new(); shield.name = "StationShield"; shield.mouse_filter = Control.MOUSE_FILTER_STOP; shield.set_anchors_preset(Control.PRESET_FULL_RECT); shield.hide(); hud.add_child(shield)
 	pause_button = button("Settings",toggle_pause); hud.add_child(pause_button) # pauses too; text size and contrast live here
 	slip_chip = PanelContainer.new(); slip_chip.name = "SlipChip"; slip_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -303,6 +314,7 @@ func build_hud() -> void:
 	pause_resume = button("Resume",toggle_pause); pause_resume.custom_minimum_size.y = 70; v.add_child(pause_resume)
 	large_button = button("Text: standard",func(): large_text = not large_text; apply_accessibility(); save_settings()); large_button.custom_minimum_size.y = 70; v.add_child(large_button)
 	contrast_button = button("Contrast: standard",func(): high_contrast = not high_contrast; apply_accessibility(); save_settings()); contrast_button.custom_minimum_size.y = 70; v.add_child(contrast_button)
+	work_button = button("Kitchen cam: off",func(): work_view = not work_view; apply_accessibility(); save_settings()); work_button.custom_minimum_size.y = 70; v.add_child(work_button)
 	pause_sheet.hide(); replay.text = "Replay day"
 	replay.custom_minimum_size.y = 72
 	# Keep the replay action on-screen even when the large-text journal wraps.
@@ -437,18 +449,21 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) == OK:
 		best = {"large_text": cfg.get_value("accessibility","large_text",false), "high_contrast": cfg.get_value("accessibility","high_contrast",false), "saved_ms": cfg.get_value("accessibility","saved_ms",0)}
+		if cfg.has_section_key("view","work_view"): best["work_view"] = cfg.get_value("view","work_view")
 	var raw := mirror_get(); var json := JSON.new()
 	var mirrored = json.data if raw != "" and json.parse(raw) == OK else null # quiet: junk never logs an engine error
 	if mirrored is Dictionary and mirrored.get("saved_ms") is float and (best.is_empty() or not best.saved_ms is int or mirrored.saved_ms > float(best.saved_ms)): best = mirrored
 	if best.is_empty(): return
 	large_text = best.get("large_text") is bool and best.large_text
 	high_contrast = best.get("high_contrast") is bool and best.high_contrast
+	if best.get("work_view") is bool: work_view = best.work_view
 func save_settings() -> void:
 	if settings_path == "": return
 	var ms := int(Time.get_unix_time_from_system() * 1000.0)
-	mirror_set(JSON.stringify({"large_text": large_text, "high_contrast": high_contrast, "saved_ms": ms}))
+	mirror_set(JSON.stringify({"large_text": large_text, "high_contrast": high_contrast, "work_view": work_view, "saved_ms": ms}))
 	var cfg := ConfigFile.new()
 	cfg.set_value("accessibility","large_text",large_text); cfg.set_value("accessibility","high_contrast",high_contrast); cfg.set_value("accessibility","saved_ms",ms)
+	cfg.set_value("view","work_view",work_view)
 	cfg.save(settings_path)
 func mirror_get() -> String:
 	if settings_mirror is Dictionary: return str(settings_mirror.get(SETTINGS_MIRROR, ""))
@@ -462,6 +477,7 @@ func apply_accessibility() -> void:
 	if not pause_sheet: return
 	large_button.text = "Text: large" if large_text else "Text: standard"
 	contrast_button.text = "Contrast: high" if high_contrast else "Contrast: standard"
+	work_button.text = "Kitchen cam: on" if work_view else "Kitchen cam: off"
 	for l in [top,notice,card_title,card_body,journal_text]:
 		var base_size := 25 if l == card_title else 18 if l == notice else 22
 		l.add_theme_font_size_override("font_size",base_size + (4 if large_text else 0))
@@ -518,6 +534,11 @@ func layout_hud() -> void:
 	if sink:
 		var sink_top := 200.0 if portrait else 94.0
 		sink.position = Vector2(12,sink_top); sink.size = Vector2(sz.x-24,sz.y-sink_top-12)
+		# Kitchen cam on: its picture takes the screen beyond 16:9, and the panels keep their 16:9 size beside it.
+		var picture: Rect2 = work_cam.claim(sz,portrait,sink_top,work_view) if work_cam else Rect2()
+		if picture.has_area():
+			if portrait: sink.position.y = picture.end.y+8; sink.size.y = sz.y-sink.position.y-12
+			else: sink.position.x = picture.end.x+8; sink.size.x = sz.x-sink.position.x-12
 		if grill: grill.position = sink.position; grill.size = sink.size
 		if fryer: fryer.position = sink.position; fryer.size = sink.size
 		if prep: prep.position = sink.position; prep.size = sink.size
@@ -599,6 +620,8 @@ func keep_marks() -> void:
 	for pair in [[sink_open,sink,"wash"],[grill_open,grill,"grill"],[fryer_open,fryer,"fryer"],[salad_open,salad,"salad"],[pass_open,pass_ui,"pass"]]:
 		if pair[0]: loop.record_station_marks(pair[2], pair[1].misses, pair[1].burns if "burns" in pair[1] else 0)
 	loop.open_station = open_station_id() if station_closing == "" else ""
+func open_station_node():
+	return {"prep":prep,"wash":sink,"grill":grill,"fryer":fryer,"salad":salad,"pass":pass_ui}.get(open_station_id())
 func open_station_id() -> String:
 	for pair in [[prep_open,"prep"],[sink_open,"wash"],[grill_open,"grill"],[fryer_open,"fryer"],[salad_open,"salad"],[pass_open,"pass"]]:
 		if pair[0]: return pair[1]

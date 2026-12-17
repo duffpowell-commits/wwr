@@ -368,7 +368,7 @@ func draw_tub(i: int, hc: bool) -> void:
 		var span := minf(fill.size.x * .48, fill.size.y * .4)
 		for k in 6:
 			var at := fill.position + Vector2(fill.size.x * (.3 + .4 * (k % 2)), fill.size.y * (.2 + .3 * (k / 2)))
-			Food.at(self, Food.hc_id(FOOD[item]) if hc else FOOD[item], at, span, fr.randf_range(-.6, .6))
+			Food.at(self, Food.hc_id(Food.piece(FOOD[item])) if hc else Food.piece(FOOD[item]), at, span, fr.randf_range(-.6, .6))
 	elif not hc:
 		# Food texture: a scatter of lighter and darker bits, fixed per tub.
 		var fr := RandomNumberGenerator.new(); fr.seed = day * 31 + shelf * 7

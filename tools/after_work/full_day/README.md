@@ -571,3 +571,37 @@ The close card's grade now comes from how the six kitchen stations actually went
   - "high contrast: Settings button / slips chip is black with a white border and white text"
   - "evening: the bed card says sleep"
   - "the roughest station is the one that cost the most"
+
+## 3D work at the stations (Dec 10, Fable pilot; branch `duff/eager-archimedes-no2d8x`)
+
+Base: #263 (`14082b9f`) with the approved art lane #251 (`a4309dc6`) merged in (`39c3fd1d`; `build.yml` kept as on #263).
+
+- **What it is:** Duff does each job at the real equipment in 3D while the station panel takes the taps.
+  `work_cam.gd` only reads the six stations' public state (stage, cook, plated, misses, burns). It calls nothing in
+  them and changes no rule, timing or touch target. `grill_station.gd` is the art lane's approved blob `c737e8e5`.
+- **Work clips:** 18 clips authored in Blender on the shared 24-bone rig, original work
+  (`art/work_clips/rigpose.py`, `work_clips.py`; baked to `work_clips.res` by `bake_work_clips.gd`):
+  work_idle, grill_tend, grill_flip, plate_up, place_down, fry_lower, fry_wait, fry_lift, scrub, rinse, rack, stock,
+  think, toss, bell, react_good, react_bad, wipe_brow. Rebuild:
+  `blender -b --python tools/after_work/full_day/art/work_clips/work_clips.py -- spike_full3d/models/duff.glb <out>/work_clips.glb [<sheet dir>]`,
+  copy the GLB into a staged project as `work_clips_src.glb`, import, then `godot --headless --path <staged> --script bake_work_clips.gd`.
+- **Food and hand props:** modelled and painted by `art/food3d/make_food3d.py` (Blender, no downloads): raw, seared,
+  done and burnt patties, bun halves, fries, plates (clean and dirty), fry basket, turner, bowl, greens, sponge.
+  One 0.9 MB GLB, ten 256 px textures. Rebuild: `blender -b --python tools/after_work/full_day/art/food3d/make_food3d.py -- <out>.glb [<sheet>.png]`.
+- **Stand-ins removed in staging** (`prepare_full_day.sh`, each an asserted exact match on the pinned
+  `kitchen_preview.gd`): the two 38 cm cylinder patties, the fryer's fin-and-bar baskets with slab fries, the loose
+  turner and the three floating bun halves on the grill. The modelled pieces take their places. Nothing else in the
+  kitchen changes.
+- **Finished work stays on the line:** plated burgers, fries, racked plates and salads stay out for the rest of the
+  shift, survive a save and reload, and clear on a new day. They are drawn from the day's own history.
+- **Kitchen cam (Settings):** a second camera on the work, shown beside the panel in the screen a phone has beyond
+  16:9 (a band above the panel in portrait, a column left of it in landscape; none on a 16:9 screen). With it on,
+  each panel is exactly its 16:9 size (516x748 portrait, 936x434 landscape) instead of filling a taller phone.
+  **Off by default**, so every reviewed station rectangle is unchanged unless the owner turns it on. A build with the
+  `workcam` feature starts with it on (`export_review_web.sh`). Whether it ships on is Duff's call after his S26 look.
+- **Private review build:** `bash tools/after_work/full_day/export_review_web.sh <out dir>` writes
+  `wrr-full-day-workcam-review-web.zip`, `SHA256SUMS` and `source-commit.txt`. Nothing is published.
+- **Touch test:** `test_work.gd` plays the whole shift with real touch events (walk stick, Use, each station's
+  buttons, Settings), Kitchen cam on, `clean` or `sloppy` (one patty left to burn, two wrong bins at the pass).
+  It checks the default-off rectangles, the picture's placement, the clips each station drove, the food left on the
+  line, save and reload mid-shift, the grade, the fixed $72 and the next morning.

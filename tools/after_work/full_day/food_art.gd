@@ -45,3 +45,8 @@ static func hc_tile(ci: CanvasItem, id: String, rect: Rect2) -> bool:
 ## The high-contrast copy of a sprite (white halo around its silhouette, art/make_food.py), or the sprite itself.
 static func hc_id(id: String) -> String:
 	return id + "_hc" if tex(id + "_hc") != null else id
+
+## The scatter piece for a sprite (WRR-ART-002): bowls and prep tubs draw `<id>_bits` (a tomato slice and chunks,
+## a clump of cheddar shreds) instead of shrinking the whole hero sprite. Falls back to the sprite itself.
+static func piece(id: String) -> String:
+	return id + "_bits" if tex(id + "_bits") != null else id

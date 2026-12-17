@@ -34,6 +34,7 @@ static func apply(kitchen: Node3D) -> void:
 	var ivory: StandardMaterial3D = kitchen.get("ivory")
 	if ivory: ivory.metallic_specular = .6 # glazed tile and plates catch the lamps
 	appliance_detail(kitchen)
+	equipment_detail(kitchen)
 	station_signs(kitchen)
 	# Heat-lamp warmth: same three lamps, a little stronger and longer, so the line pools warm against the cool fill.
 	for l in kitchen.find_children("*", "OmniLight3D", true, false):
@@ -262,3 +263,80 @@ static func station_signs(kitchen: Node3D) -> void:
 		l.modulate = Color("#ffe7b8")
 		l.outline_size = 10
 		l.outline_modulate = Color("#1a1210")
+
+
+## WRR-ART-002 (Duff's phone check, Dec 2): the generic prep counter, dish sink and rear-wall shelving brought up to the
+## cooler/fryer detail level. Same rules as appliance_detail(): surface-mounted parts from the builder's own box/cylinder
+## helpers, batched into one mesh per existing material, no colliders, lights, transforms or interactables. Built at the
+## fixed world spots the builder and day_scene.gd use (cold prep 1.8,-1.94; dish sink -4.85,-0.1; shelves 2.75,-3.12),
+## so neither file changes. Nothing sits on the floor or in a walking path.
+static func equipment_detail(kitchen: Node3D) -> void:
+	var steel: StandardMaterial3D = kitchen.get("steel"); var dark: StandardMaterial3D = kitchen.get("dark")
+	var red: StandardMaterial3D = kitchen.get("red"); var ivory: StandardMaterial3D = kitchen.get("ivory")
+	var wood: StandardMaterial3D = kitchen.get("wood"); var green: StandardMaterial3D = kitchen.get("green")
+	if steel == null or dark == null or red == null or ivory == null or wood == null or green == null: return
+	if not kitchen.has_method("box") or not kitchen.has_method("cylinder") or not kitchen.has_method("batch_static"): return
+	var g := Node3D.new(); g.name = "ArtEquipmentDetail"; kitchen.add_child(g)
+	# --- Dish sink (day_scene.gd: base unit .75 wide at -4.85,-0.1; dark basin top y 1.10; faucet post z -0.43).
+	var sx := -4.85; var sz := -.1
+	for e in [[0, .29, .62, .04], [0, -.29, .62, .04]]: kitchen.box(g, Vector3(sx + e[0], 1.105, sz + e[1]), Vector3(e[2], .022, e[3]), steel) # basin rim
+	for dx in [-.29, .29]: kitchen.box(g, Vector3(sx + dx, 1.105, sz), Vector3(.04, .022, .62), steel)
+	kitchen.cylinder(g, Vector3(sx, 1.103, sz + .02), .045, .006, steel) # drain
+	kitchen.cylinder(g, Vector3(sx, 1.104, sz + .02), .022, .006, dark)
+	kitchen.box(g, Vector3(sx, 1.21, sz - .44), Vector3(.75, .32, .025), steel) # splash guard
+	kitchen.box(g, Vector3(sx, 1.375, sz - .425), Vector3(.75, .02, .05), steel) # its rolled top edge
+	kitchen.box(g, Vector3(sx, 1.41, sz - .31), Vector3(.032, .032, .26), steel) # gooseneck spout
+	kitchen.box(g, Vector3(sx, 1.37, sz - .185), Vector3(.03, .08, .03), steel)
+	for h in [[-.12, red], [.12, dark]]: # hot / cold wrist handles
+		kitchen.box(g, Vector3(sx + h[0], 1.15, sz - .42), Vector3(.03, .03, .06), steel)
+		kitchen.box(g, Vector3(sx + h[0], 1.17, sz - .38), Vector3(.025, .025, .09), h[1])
+	kitchen.cylinder(g, Vector3(sx - .26, 1.52, sz - .4), .012, .8, steel) # pre-rinse riser
+	for i in 7: kitchen.cylinder(g, Vector3(sx - .26, 1.4 + i * .035, sz - .4), .03, .014, dark) # its spring coil
+	kitchen.box(g, Vector3(sx - .2, 1.88, sz - .4), Vector3(.14, .02, .02), steel) # sprayer arm and head
+	kitchen.cylinder(g, Vector3(sx - .13, 1.84, sz - .4), .03, .07, dark)
+	kitchen.box(g, Vector3(sx + .25, 1.12, sz + .32), Vector3(.18, .012, .1), green) # scrub pad
+	# --- Cold prep (builder: station at 1.8,-1.94, back rail top y 1.18, cutting board top y 1.09 at 1.4,-1.72).
+	var cx := 1.8; var cz := -1.94
+	for dx in [-1.12, 1.12]: kitchen.box(g, Vector3(cx + dx, 1.3, cz - .4), Vector3(.03, .24, .03), steel) # over-shelf posts
+	kitchen.box(g, Vector3(cx, 1.42, cz - .39), Vector3(2.3, .025, .2), steel) # over-shelf
+	kitchen.box(g, Vector3(cx, 1.44, cz - .29), Vector3(2.3, .02, .012), steel) # its front lip
+	for i in 6: # deli quarts with tape labels, two squeeze bottles
+		var qx := cx - .95 + i * .2
+		kitchen.cylinder(g, Vector3(qx, 1.49, cz - .4), .055, .11, ivory)
+		kitchen.cylinder(g, Vector3(qx, 1.55, cz - .4), .058, .012, [red, green, red, ivory, green, red][i])
+		kitchen.box(g, Vector3(qx, 1.48, cz - .345), Vector3(.06, .025, .004), wood)
+	for bx in [.55, .7]:
+		kitchen.cylinder(g, Vector3(cx + bx, 1.5, cz - .4), .03, .14, red if bx < .6 else ivory)
+		kitchen.cylinder(g, Vector3(cx + bx, 1.59, cz - .4), .012, .04, dark)
+	kitchen.box(g, Vector3(cx + .95, 1.48, cz - .4), Vector3(.18, .1, .12), dark) # plastic-wrap box
+	kitchen.box(g, Vector3(cx + .95, 1.53, cz - .345), Vector3(.18, .012, .012), red)
+	kitchen.box(g, Vector3(cx, 1.15, cz - .065), Vector3(2.1, .025, .02), steel) # ticket rail on the rail front
+	for t in [[-.7, .02], [-.45, -.04], [.35, .03]]:
+		kitchen.box(g, Vector3(cx + t[0], 1.1, cz - .055), Vector3(.1, .11, .004), ivory)
+		kitchen.box(g, Vector3(cx + t[0], 1.12, cz - .052), Vector3(.07, .008, .002), dark)
+	var bxz := Vector3(1.4, 1.094, -1.72) # knife scoring on the cutting board, then a chef's knife
+	for i in 5: kitchen.box(g, bxz + Vector3(-.25 + i * .12, 0, -.05 + (i % 2) * .08), Vector3(.14, .002, .006), wood)
+	var blade = kitchen.box(g, bxz + Vector3(.1, .006, .1), Vector3(.26, .006, .045), steel); blade.rotation.y = -.35
+	var grip = kitchen.box(g, bxz + Vector3(.3, .012, .17), Vector3(.11, .02, .032), dark); grip.rotation.y = -.35
+	kitchen.box(g, Vector3(cx - .85, 1.045, cz + .44), Vector3(.24, .01, .1), ivory) # side towel over the front edge
+	kitchen.box(g, Vector3(cx - .85, .95, cz + .495), Vector3(.24, .18, .01), ivory)
+	for dy in [.9, .97]: kitchen.box(g, Vector3(cx - .85, dy, cz + .501), Vector3(.24, .012, .004), red)
+	# --- Rear-wall shelving (builder: x 1.6-3.9, z -3.395..-2.845, shelves at y 1.75 and 2.4, tubs x 1.9-3.42).
+	for y in [1.75, 2.4]:
+		kitchen.box(g, Vector3(2.75, y + .05, -2.85), Vector3(2.3, .03, .02), steel) # front wire lip
+		for i in 12: kitchen.box(g, Vector3(1.65 + i * .2, y + .04, -3.12), Vector3(.012, .012, .52), steel) # wire deck
+		for bx in [1.75, 3.75]: # wall brackets
+			kitchen.box(g, Vector3(bx, y - .14, -3.37), Vector3(.03, .22, .03), dark)
+			var brace = kitchen.box(g, Vector3(bx, y - .09, -3.22), Vector3(.025, .025, .34), dark); brace.rotation.x = -.5
+		for i in 5: # red lids and date tape turn the plain stacks into lidded tubs
+			kitchen.cylinder(g, Vector3(1.9 + i * .38, y + .225, -3.08), .136, .025, red if y < 2 else green)
+			kitchen.box(g, Vector3(1.9 + i * .38, y + .14, -2.95), Vector3(.1, .03, .004), wood)
+	for dx in [1.62, 3.88]: kitchen.box(g, Vector3(dx, 2.08, -2.86), Vector3(.025, .76, .025), steel) # uprights
+	for i in 5: kitchen.box(g, Vector3(3.7, 1.8 + i * .03, -3.1), Vector3(.34, .012, .44), steel) # sheet pans
+	for i in 3: # cans
+		kitchen.cylinder(g, Vector3(1.7, 2.46 + i * .0, -3.25 + i * .14), .055, .12, steel)
+		kitchen.cylinder(g, Vector3(1.7, 2.46, -3.25 + i * .14), .057, .05, red)
+	for n in g.find_children("*", "MeshInstance3D", true, false): # small parts: 12-sided cylinders keep the triangle cost down
+		var cyl := (n as MeshInstance3D).mesh as CylinderMesh
+		if cyl: cyl.radial_segments = 12; cyl.rings = 1
+	kitchen.batch_static(g)
