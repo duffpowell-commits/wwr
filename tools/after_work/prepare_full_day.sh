@@ -4,6 +4,11 @@ cd "$(git rev-parse --show-toplevel)"
 bash tools/after_work/prepare_3d.sh "$1"
 cp tools/after_work/day.gd "$1/tools/after_work/"
 cp tools/after_work/full_day/*.gd tools/after_work/full_day/*.tscn "$1/"
+# T-063: the town scripts (full_day/town_*.gd) parse in every full-day stage, so their neighbourhood sources ride along.
+# Unused unless the town scene is the main scene (prepare_town.sh); the full-day entry point is unchanged.
+cp spike_full3d/neighborhood/geography.gd "$1/nb_geography.gd"
+cp spike_full3d/neighborhood/kit.gd "$1/nb_kit.gd"
+cp spike_full3d/porch_daylight.gd "$1/porch_daylight.gd"
 # Art lane overlay: station food sprites (draw-only; tools/after_work/full_day/art/make_food.py).
 mkdir -p "$1/wrr_food" && cp tools/after_work/full_day/art/food/*.png "$1/wrr_food/"
 # Pre-baked kitchen_dress textures (imported with mipmaps; kitchen_dress.gd builds them itself if absent).
