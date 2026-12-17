@@ -49,7 +49,7 @@ jobs:
       - name: Smoke test (boot, new game, walk, phone)
         run: |
           set -o pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null   # update first: a stale runner index 404s (Nov 25)
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick >/dev/null   # update first: a stale runner index 404s (Nov 25)
           xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/smoke.tscn --fixed-fps 30 --quit-after 600 2>&1 | tee smoke.log
           ! grep -E "SCRIPT ERROR|Parse Error" smoke.log
 
@@ -60,6 +60,7 @@ jobs:
           pinned=24499b58f2af8e1834f660cd9e18e63fcd69b069
           git fetch --no-tags --depth=1 origin "$pinned"
           git cat-file -e "$pinned^{commit}"
+          git fetch --no-tags --depth=1 origin 2f0df832b92bf51ff59286dc851ee9f8051240b9
           preview="$(mktemp -d)/project"
           bash tools/after_work/prepare_full_day.sh "$preview"
           timeout 600 godot --headless --path "$preview" --import 2>&1 | tee preview-import.log
@@ -81,11 +82,22 @@ jobs:
             ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-touch.log
             grep -q "^PASS " preview-touch.log
           done
-          xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution 844x390 --script test_day_scene.gd 2>&1 | tee preview-render.log
-          ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" preview-render.log
-          grep -Fq "PASS uninterrupted and interrupted UI day identical" preview-render.log
+          for size in 360x800 390x844 844x390; do
+            mkdir -p "$PWD/preview-renders/$size"
+            xvfb-run -a timeout 600 godot --path "$preview" --rendering-driver opengl3 --audio-driver Dummy --resolution "$size" --fixed-fps 30 --script test_day_scene.gd -- "$PWD/preview-renders/$size" 2>&1 | tee "preview-render-$size.log"
+            ! grep -E "^FAIL|SCRIPT ERROR|Parse Error" "preview-render-$size.log"
+            grep -Fq "PASS uninterrupted and interrupted UI day identical" "preview-render-$size.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-day-preview-renders
+          path: |
+            preview-renders/
+            preview-*.log
 
   export:
+    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -325,7 +337,7 @@ jobs:
           gh release edit dev --notes "Rebuilt on every push to main. Last: ${GITHUB_SHA::7}"
       - name: Publish a branch preview of the web build (pushes off main)
         # So a session can boot-test a branch on throttled 4G (artifact storage is not reachable from sessions).
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -337,7 +349,7 @@ jobs:
         # Same game exported on the 3D web engine (release web-template-3d-preview), each file a separate asset of
         # release web3d-preview so a static host can pull them by URL (a phone test link; 3D stays a setting, the
         # URL hash #3d turns it on). Never runs on main.
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && hashFiles('scripts/view3d/view3d.gd') != ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && hashFiles('scripts/view3d/view3d.gd') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

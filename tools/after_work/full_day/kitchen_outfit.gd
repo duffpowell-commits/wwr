@@ -33,12 +33,12 @@ static func apply(actor) -> void:
 	for i in 12:
 		var a := -1.0 + 2.0 * i / 12.0
 		var b := -1.0 + 2.0 * (i + 1) / 12.0
-		var tl := Vector3(a*.235, .95, -.29 + .12*a*a)
-		var tr := Vector3(b*.235, .95, -.29 + .12*b*b)
-		var bl := Vector3(a*.255, .53 + .015*a*a, -.34 + .09*a*a)
-		var br := Vector3(b*.255, .53 + .015*b*b, -.34 + .09*b*b)
+		var tl := Vector3(a*.235, .95, -.33 + .10*a*a)
+		var tr := Vector3(b*.235, .95, -.33 + .10*b*b)
+		var bl := Vector3(a*.255, .60 + .015*a*a, -.43 + .075*a*a)
+		var br := Vector3(b*.255, .60 + .015*b*b, -.43 + .075*b*b)
 		for v in [tl, bl, tr, tr, bl, br]:
-			st.set_uv(Vector2(v.x / .52 + .5, (.95-v.y)/.42))
+			st.set_uv(Vector2(v.x / .52 + .5, (.95-v.y)/.35))
 			st.add_vertex(v)
 	st.generate_normals()
 	cloth.mesh = st.commit()

@@ -58,3 +58,11 @@ bash tools/after_work/sign_preview.sh <sdk-build-tools> <unsigned.apk> <preview-
 ```
 
 Current signing helpers on this branch refuse packages other than the full-day ID. The private key is not in the repository or review archive. Production 2D, signing, URLs and existing saves are untouched. No merge or publication.
+
+## S26 polish follow-up (Nov 29)
+
+Based on PR #236 `56d56d97f2d14f34b885e2a22e82ecba80aa436d`, not a rebuilt prototype. Main fetched at `e91f1ee148e7ea3dd47d68967e3539e01af29d7c`; four approved launcher PNGs are staged directly from PR #239 `2f0df832b92bf51ff59286dc851ee9f8051240b9`, never applied to the root or porch export. Fetch both pinned source commits before staging. The full-day package, signing certificate, title, canonical rig/UVs and isolated save namespace remain unchanged.
+
+Portrait adapts the canvas and follows Duff; landscape camera clears station signs and foreground cover. Contextual prompt replaces overlapping world labels. Controls are separated, pause checkpoints and freezes the preview, large/high-contrast text is session-local, and the morning journal scrolls while Replay stays visible. Apron clearance is increased without changing the canonical mesh; the baked single-mesh hair cannot be independently re-rigged here. Static sink meshes are batched, empty kitchen processing is disabled, and a stationary camera no longer recalculates its transform each physics frame. No artwork resolution reduction.
+
+Run `test_day_scene.gd` on rendered 360x800, 390x844 and 844x390 viewports; it includes touch, pause, contrast/large text, two complete days, reload after prep/close/eat and replay. `audit_day.gd -- /capture/directory` separately captures and profiles 120 warmed frames in each room. CI uploads render evidence without running the production export job on `preview/full-day-s26-polish`. Desktop software rendering is not a physical S26 benchmark. Owner device acceptance, including animation clipping and frame pacing, remains outstanding. No merge, release or itch change.
