@@ -1,0 +1,61 @@
+{
+  "_readme": "WRR-MONTH-PROTO-001 November template (prototype data, not wired into the game). Fictional neighbours and places only; no partner lines (those need Duff's line-by-line approval). Tone is explicit. Effects: cash, energy, rel {npc: n}, fulfill, flag, callback.",
+  "month": "NOVEMBER",
+  "days": 30,
+  "gala_day": 30,
+  "event_chance": 0.55,
+  "extra_shift_pay": 60,
+  "extra_shift_energy": -15,
+  "start": {"cash": 200, "energy": 80},
+  "endings": {"financial": {"cash": 900}, "relationship": {"rel": 8}, "fulfillment": {"fulfill": 5}},
+  "weeks": ["settling_in", "money", "people", "pressure"],
+  "authored": [
+    {"day": 6, "id": "block_party", "tone": "positive", "theme": "people", "text": "The street closes for a block party. Someone hands you a paper plate.",
+     "options": [
+       {"id": "stop_by", "effects": {"energy": -5, "rel": {"rosa": 1}}},
+       {"id": "bring_food", "effects": {"cash": -25, "energy": -10, "rel": {"rosa": 2, "dez": 1}, "fulfill": 1}}
+     ]},
+    {"day": 15, "id": "boiler_out", "tone": "negative", "theme": "pressure", "text": "The building boiler quits overnight. Cold showers until it's fixed.",
+     "effects": {"energy": -10, "cash": -30}},
+    {"day": 30, "id": "gala", "tone": "positive", "theme": "people", "text": "The neighbourhood gala. Everyone you met this month is in one room.", "gala": true}
+  ],
+  "bills": [
+    {"id": "rent", "due": 1, "cash": -900},
+    {"id": "phone", "due": 10, "cash": -60},
+    {"id": "power", "due": 15, "cash": -120},
+    {"id": "groceries", "due": 22, "cash": -200}
+  ],
+  "events": [
+    {"id": "found_twenty", "tone": "positive", "theme": "money", "weight": 3, "text": "A folded twenty in last winter's coat.", "effects": {"cash": 20}},
+    {"id": "free_coffee", "tone": "positive", "theme": "settling_in", "weight": 3, "text": "The corner store gives you a coffee on the house.", "effects": {"energy": 10, "rel": {"dez": 1}}},
+    {"id": "good_sleep", "tone": "positive", "theme": "settling_in", "weight": 3, "text": "Quiet street, real sleep.", "effects": {"energy": 15}},
+    {"id": "laundry_help", "tone": "positive", "theme": "people", "weight": 2, "text": "Rosa from 2B is stuck with a jammed dryer.",
+     "options": [
+       {"id": "walk_past", "effects": {}},
+       {"id": "fix_it", "effects": {"energy": -5, "rel": {"rosa": 2}, "fulfill": 1}}
+     ]},
+    {"id": "mural_call", "tone": "positive", "theme": "people", "weight": 2, "text": "The laundromat wants volunteers to repaint its wall mural.",
+     "options": [
+       {"id": "skip", "effects": {}},
+       {"id": "paint", "effects": {"energy": -10, "fulfill": 2, "rel": {"rosa": 1}}}
+     ]},
+    {"id": "cooking_class", "tone": "positive", "theme": "settling_in", "weight": 2, "text": "The rec centre runs a Saturday cooking class for $15.",
+     "options": [
+       {"id": "pass", "effects": {}},
+       {"id": "sign_up", "effects": {"cash": -15, "fulfill": 2, "energy": -5}}
+     ]},
+    {"id": "tip_jar", "tone": "positive", "theme": "money", "weight": 2, "text": "A regular leaves a thank-you note and $15 in the tip jar.", "effects": {"cash": 15}},
+    {"id": "parking_ticket", "tone": "negative", "theme": "money", "weight": 2, "text": "A parking ticket under the wiper.", "effects": {"cash": -35}},
+    {"id": "bus_late", "tone": "negative", "theme": "pressure", "weight": 3, "text": "The bus is twenty minutes late in the rain.", "effects": {"energy": -10}},
+    {"id": "noisy_upstairs", "tone": "negative", "theme": "pressure", "weight": 2, "text": "Someone upstairs moves furniture at 2 AM.", "effects": {"energy": -15}},
+    {"id": "phone_crack", "tone": "negative", "theme": "money", "weight": 1, "text": "Your phone slips and the screen cracks.", "effects": {"cash": -40}},
+    {"id": "vendor_short", "tone": "negative", "theme": "pressure", "weight": 2, "window": [2, 24], "text": "Dez's corner store delivery didn't come. He's short for the weekend.",
+     "options": [
+       {"id": "shrug", "effects": {"rel": {"dez": -1}}},
+       {"id": "cover", "effects": {"cash": -30, "rel": {"dez": 2}, "flag": "vendor_owes", "callback": {"id": "vendor_returns", "after": 3, "effects": {"cash": 30, "rel": {"dez": 1}, "fulfill": 1}}}}
+     ]},
+    {"id": "flu_week", "tone": "negative", "theme": "pressure", "weight": 1, "window": [8, 28], "text": "A cold goes round the kitchen. You catch it.", "effects": {"energy": -20}},
+    {"id": "rain_walk", "tone": "neutral", "theme": "settling_in", "weight": 2, "text": "Rain all day. The street smells like wet leaves.", "effects": {}},
+    {"id": "new_bakery", "tone": "neutral", "theme": "people", "weight": 2, "text": "A bakery opens two doors down. The sign is still in plastic.", "effects": {"flag": "bakery_open"}}
+  ]
+}
