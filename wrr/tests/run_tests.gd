@@ -707,14 +707,26 @@ func test_save_boundaries() -> void:
 	check(o.milestones == [100] and o.perks.has("bus_pass") and o.pending_moments == [100], "an older save that passed $100 without the milestone gets it on load")
 	o.delete_save()
 	o.free()
-	# 4. the milestone moment survives a quit until its photo is taken
+	# 4. the milestone moment survives a quit, a failed capture and a failed write until its photo is saved
 	h = _reload(f)
 	check(h.pending_moments == [100], "a milestone moment that wasn't shown yet is saved")
-	h.finish_moment(100)
+	check(not h.photo_taken(100, "100", ""), "an empty capture (no pixels) doesn't count as a photo")
+	check(h.moment_to_show() == 0, "after a failed photo the moment waits instead of replaying straight away")
+	check(not h.photo_taken(100, "100", "user://no_such_dir/photo_100.png"), "a PNG that didn't get written doesn't count either")
 	var k2 = _reload(h)
-	check(k2.pending_moments.is_empty(), "once the photo's taken the moment is done")
+	check(k2.pending_moments == [100] and k2.photos.is_empty() and k2.moment_to_show() == 100,
+		"after a failed photo and a reload the moment is still waiting, with no photo recorded")
+	var img := Image.create(8, 8, false, Image.FORMAT_RGB8)
+	img.fill(Color.RED)
+	check(img.save_png("user://test_photo_100.png") == OK, "(test photo written)")
+	check(k2.photo_taken(100, "100", "user://test_photo_100.png"), "a retry with a saved PNG records the photo")
+	var k3 = _reload(k2)
+	check(k3.pending_moments.is_empty() and k3.photos.get("100", "") == "user://test_photo_100.png" and k3.moment_to_show() == 0,
+		"the successful retry clears the moment once and keeps the photo after a reload")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_photo_100.png"))
 	h.free()
 	k2.free()
+	k3.free()
 	f.delete_save()
 	f.free()
 	# 5. a spent evening stays spent through a reload

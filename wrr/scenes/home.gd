@@ -44,8 +44,8 @@ func _ready() -> void:
 	if Game.slot == "morning" and Game.day >= Cal.college_day() and not Game.credits_seen:
 		main.goto.call_deferred("credits")
 		return
-	if not Game.pending_moments.is_empty():  # a milestone moment that a quit interrupted
-		main.goto.call_deferred("milestone", {"m": Game.pending_moments[0]})
+	if Game.moment_to_show() > 0:  # a milestone moment that a quit (or a failed photo) left waiting
+		main.goto.call_deferred("milestone", {"m": Game.moment_to_show()})
 		return
 	_build_room()
 	duff = Art.actor(self, "duff")
@@ -98,8 +98,8 @@ func _family_event(e: Dictionary) -> void:
 				busy = false
 				if e.has("photo"):
 					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})
-				elif not Game.pending_moments.is_empty():
-					main.goto("milestone", {"m": Game.pending_moments[0]})]], Ui.TEAL), Ui.GREEN])
+				elif Game.moment_to_show() > 0:
+					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL), Ui.GREEN])
 	Ui.card(ui, e.title, e.body.replace(" [needs Duff's OK]", ""), buttons, Ui.PLUM)
 
 # ---------------------------------------------------------------- set
@@ -454,7 +454,8 @@ func _deposit(amount: float) -> void:
 		_jar_info()
 		return
 	close_jar()
-	main.goto("milestone", {"m": Game.pending_moments[0]})
+	if Game.moment_to_show() > 0:
+		main.goto("milestone", {"m": Game.moment_to_show()})
 
 func close_jar() -> void:
 	if jar_panel:

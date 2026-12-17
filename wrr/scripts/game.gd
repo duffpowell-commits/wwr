@@ -283,10 +283,32 @@ func catch_up_milestones() -> Array:
 		_apply_milestone(m)
 	return due
 
-## The moment for this milestone was shown (its photo taken, where the renderer allows).
-func finish_moment(m: int) -> void:
-	pending_moments.erase(m)
+## Milestones whose photo failed this session (not saved): they wait for the next load instead
+## of replaying straight away.
+var photo_failed: Array = []
+
+## A photo moment finished. `path` is the saved PNG, or "" if capture or writing failed. On success
+## the photo is recorded and a milestone's moment cleared in one save; on failure nothing is
+## cleared, so the moment comes back on a later load. `m` is 0 for family-event photos.
+func photo_taken(m: int, key: String, path: String) -> bool:
+	if path == "" or not FileAccess.file_exists(path):
+		if m > 0 and not photo_failed.has(m):
+			photo_failed.append(m)
+		note("Photo for %s didn't save; it'll be retried." % key)
+		return false
+	photos[key] = path
+	if m > 0:
+		pending_moments.erase(m)
+		photo_failed.erase(m)
 	save_game()
+	return true
+
+## The milestone moment to show now (lowest waiting one that hasn't failed this session), or 0.
+func moment_to_show() -> int:
+	for m in pending_moments:
+		if not photo_failed.has(m):
+			return m
+	return 0
 
 ## Finish the current step of a quest: rewards, then the next step's wait.
 func finish_step(id: String, r: Dictionary) -> Array:

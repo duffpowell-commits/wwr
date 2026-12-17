@@ -65,8 +65,9 @@ func _run(m: int, key: String) -> void:
 	await get_tree().create_timer(1.4).timeout
 	await RenderingServer.frame_post_draw
 	photo_path = _snap(key)
-	if m > 0:
-		Game.finish_moment(m)  # the photo's on the fridge now; a quit after this won't replay it
+	# Records the photo and clears the moment in one save only if the PNG really landed; otherwise
+	# the moment stays queued for a later load (Game.photo_failed stops it looping right now).
+	Game.photo_taken(m, key, photo_path)
 	Game.sfx("whoosh", 1.5)
 	flash.color.a = 1.0
 	var tw := create_tween()
@@ -84,8 +85,9 @@ func _run(m: int, key: String) -> void:
 
 func _show(pages: Array, i: int) -> void:
 	if i >= pages.size():
-		if not Game.pending_moments.is_empty():
-			main.goto("milestone", {"m": Game.pending_moments[0]})
+		var nxt := Game.moment_to_show()
+		if nxt > 0:
+			main.goto("milestone", {"m": nxt})
 		else:
 			main.goto("home", {"quiet": true, "at": Vector2(3.0, -1.6)})
 		return
@@ -102,8 +104,8 @@ func _show(pages: Array, i: int) -> void:
 		v.add_child(tr)
 		v.move_child(tr, 1)
 
-## Saves what the camera sees as the fridge photo. Falls back to no photo where the renderer
-## can't read pixels back (headless test runs).
+## Saves what the camera sees as the fridge photo. Returns the file path, or "" if the renderer
+## gave no pixels (headless runs) or the PNG couldn't be written.
 func _snap(key: String) -> String:
 	var tex := get_viewport().get_texture()
 	var img := tex.get_image() if tex else null
@@ -115,7 +117,6 @@ func _snap(key: String) -> String:
 	img = img.get_region(Rect2i((w - side) / 2, 0, side, h))
 	img.resize(400, int(400.0 * h / side))
 	var path := "user://photo_%s.png" % key
-	img.save_png(path)
-	Game.photos[key] = path
-	Game.save_game()
+	if img.save_png(path) != OK:
+		return ""
 	return path

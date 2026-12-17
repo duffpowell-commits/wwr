@@ -315,7 +315,7 @@ func play_fight_here(tag: String) -> Dictionary:
 func settle_moments() -> void:
 	for i in 60:
 		var cur: Node = main.current
-		if cur.name != "Milestone" and Game.pending_moments.is_empty():
+		if cur.name != "Milestone" and Game.moment_to_show() == 0:
 			return
 		if cur.name == "Milestone":
 			Ui.press(main, "NEXT")
