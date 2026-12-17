@@ -85,8 +85,14 @@ static func _apply(s: Dictionary, fx: Dictionary, day: int) -> void:
 		var cb: Dictionary = fx.callback
 		s.pending_callbacks.append({"id": cb.id, "due": day + int(cb.get("after", 1)), "effects": cb.get("effects", {})})
 
+## Closing the final evening seals this run. A fresh run has its own state.
+static func _within_month(data: Dictionary, s: Dictionary, day: int) -> bool:
+	var last_day := int(data.days)
+	return day >= 1 and day <= last_day and int(s.day) < last_day
+
 ## Morning. Safe to call any number of times for the same day (reloads): rolls once, applies once.
 static func wake(data: Dictionary, s: Dictionary, day: int) -> void:
+	if not _within_month(data, s, day): return
 	var key := str(day)
 	if not s.picks.has(key):
 		var a := _authored(data, day)
@@ -130,7 +136,8 @@ static func _paid(s: Dictionary, id: String) -> bool:
 	return false
 
 ## Pick an option of today's event. Once per day; a second call is ignored.
-static func choose(_data: Dictionary, s: Dictionary, day: int, option_id: String) -> bool:
+static func choose(data: Dictionary, s: Dictionary, day: int, option_id: String) -> bool:
+	if not _within_month(data, s, day): return false
 	var key := str(day)
 	var pick := pick_for(s, day)
 	if pick.is_empty() or not pick.has("options") or s.chosen.has(key): return false
@@ -143,6 +150,7 @@ static func choose(_data: Dictionary, s: Dictionary, day: int, option_id: String
 
 ## Optional extra shift: separate income line, energy cost, capped per week. Returns false when refused.
 static func take_extra_shift(data: Dictionary, s: Dictionary, day: int) -> bool:
+	if not _within_month(data, s, day): return false
 	var wk := str(week_of(day))
 	if int(s.extra_by_week.get(wk, 0)) >= MAX_EXTRA_PER_WEEK: return false
 	s.extra_by_week[wk] = int(s.extra_by_week.get(wk, 0)) + 1
@@ -155,6 +163,7 @@ static func take_extra_shift(data: Dictionary, s: Dictionary, day: int) -> bool:
 
 ## Evening: the fixed main shift on workdays (an unchosen event takes its first option), then the day closes.
 static func end_day(data: Dictionary, s: Dictionary, day: int) -> void:
+	if not _within_month(data, s, day): return
 	if int(s.day) >= day: return
 	var pick := pick_for(s, day)
 	if pick.has("options") and not s.chosen.has(str(day)): choose(data, s, day, pick.options[0].id)

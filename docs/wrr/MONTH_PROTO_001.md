@@ -7,7 +7,7 @@ and `scripts/mornings.gd` are untouched.
 - Code: `tools/wrr_month/wrr_month.gd` (state is one plain Dictionary; `to_save` / `from_save` survive JSON).
 - Data: `tools/wrr_month/november.json` (fictional neighbours and places, explicit `tone`, no partner lines).
 - Tests: `godot --headless --path . --script tools/wrr_month/test_wrr_month.gd [-- seeds]`, which should end with
-  `WRR MONTH: 22 passed, 0 failed`. Each criterion was seen failing by breaking the rule it checks.
+  `WRR MONTH: 38 passed, 0 failed`. Each criterion was seen failing by breaking the rule it checks.
 
 ## Rules
 - One headline a day: authored day > random event > bill notice. A bill waits at most one day, then takes the
@@ -27,7 +27,7 @@ and `scripts/mornings.gd` are untouched.
   prototype number, not an approved balance change.
 - Day 30 is the gala. `ending()` reports financial / relationship / fulfillment and the all-three epilogue;
   a generous route with 4 extra shifts reaches all three, doing nothing does not. `fresh_run()` starts over;
-  no second month or save migration yet.
+  after the final evening, repeated actions preserve the ending through JSON reload.
 
 ## Not done (needs a separate approved step)
 Runtime integration (WRR day scene, save key, UI), gala/epilogue screens, real event writing, any partner line
