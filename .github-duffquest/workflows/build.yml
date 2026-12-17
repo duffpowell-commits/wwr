@@ -1,0 +1,357 @@
+name: build
+
+# Every push: parse all scripts, run the rule tests, then export a web build (for iPhone
+# testers via Safari / itch) and a debug APK (for Android). Download both from the run's
+# "Artifacts" box on GitHub; the phone can open them straight from the GitHub app/site.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          godot --version
+      - name: Import
+        run: godot --headless --path . --import || true
+      - name: Parse every script
+        # A parse error makes a scene hang instead of failing, so check them all.
+        run: |
+          fail=0
+          for f in $(git ls-files '*.gd' | grep -v '^tools/recovery/'); do
+            if godot --headless --path . --check-only --script "$f" 2>&1 | grep -E "Parse Error|SCRIPT ERROR"; then
+              echo "::error file=$f::parse error"; fail=1
+            fi
+          done
+          exit $fail
+      - name: Unit tests (tools/test_daily.gd)
+        # Audit Nov 19: CI never ran the suite, so its checks (leak words, art_rects bake, _pub copies, button gaps,
+        # how-to cards, saves...) were only enforced on a session's machine. A failure now stops the ship.
+        run: |
+          set -o pipefail
+          XDG_DATA_HOME="$RUNNER_TEMP/xdg" timeout 900 godot --headless --path . --script tools/test_daily.gd 2>&1 | tee daily.log
+          grep -q "ALL PASS (0 failed)" daily.log
+          ! grep -E "SCRIPT ERROR|Parse Error" daily.log
+      - name: Smoke test (boot, new game, walk, phone)
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null   # update first: a stale runner index 404s (Nov 25)
+          xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/smoke.tscn --fixed-fps 30 --quit-after 600 2>&1 | tee smoke.log
+          ! grep -E "SCRIPT ERROR|Parse Error" smoke.log
+
+  export:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Godot + export templates
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          godot --version
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          # the stock web template, kept for the 3D porch slice (the trimmed one below is cut for the main game)
+          cp ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}/web_nothreads_release.zip /tmp/web_stock.zip
+      - name: Use the trimmed 3D web template (web_template_3d.yml; 3D view is the default since Nov 16)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # main: web-template-3d, then the preview build until web_template_3d.yml has run on main;
+          # branches: the preview first. The 2D-only template (web-template-2d) is the last fallback.
+          tags="web-template-3d web-template-3d-preview web-template-2d"
+          [ "$GITHUB_REF" = refs/heads/main ] || tags="web-template-3d-preview web-template-3d web-template-2d"
+          # A template built for another engine version breaks the web build, so it must match GODOT_VERSION
+          # (web_template*.yml write "Godot <tag>" into the release notes).
+          for t in $tags; do
+            gh release view $t --json body -q .body 2>/dev/null | grep -qF "Godot ${GODOT_VERSION}" || { echo "skip $t: not built for ${GODOT_VERSION}"; continue; }
+            gh release download $t -p web_nothreads_release.zip -D /tmp/wt 2>/dev/null && echo "template: $t" && break
+          done
+          if [ -f /tmp/wt/web_nothreads_release.zip ]; then
+            cp /tmp/wt/web_nothreads_release.zip ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}/web_nothreads_release.zip
+          else
+            echo "no trimmed web template release: stock web template"
+          fi
+      - name: Android SDK paths + signing key (the keystone)
+        # Android only installs an update over an app signed with the SAME key. The keystone signs
+        # every Duff game except Lethemoor (own key). signing/unlock.sh picks the key; docs/SIGNING.md.
+        env:
+          KEYSTONE_PASS: ${{ secrets.KEYSTONE_PASS }}
+        run: |
+          bash signing/unlock.sh
+          # Android needs version/code to rise for an update: use the run number.
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          grep -n "^version/code" export_presets.cfg
+          echo "${{ github.run_number }}" > build_code.txt
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$PWD/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          TRES
+          cp ~/.config/godot/editor_settings-4.7.tres ~/.config/godot/editor_settings-4.tres
+      - name: Import
+        run: godot --headless --path . --import || true
+      - name: Export web
+        run: |
+          mkdir -p build/web && touch build/.gdignore
+          godot --headless --path . --export-release "Web" build/web/index.html
+          # after-boot packs: the art the Web preset leaves out of index.pck; game streams them after boot (extra_pack.gd)
+          # public edition packs (itch, portals, Pages root): no family originals that have a _pub copy (Nov 19)
+          godot --headless --path . --script tools/make_extra_pack.gd -- build/web/street.pck street public
+          godot --headless --path . --script tools/make_extra_pack.gd -- build/web/world.pck world public
+          godot --headless --path . --script tools/make_extra_pack.gd -- build/web/extra.pck late public
+          # family edition packs (Pages /family/): no _pub copies
+          mkdir -p build/family_packs
+          godot --headless --path . --script tools/make_extra_pack.gd -- build/family_packs/street.pck street family
+          godot --headless --path . --script tools/make_extra_pack.gd -- build/family_packs/world.pck world family
+          godot --headless --path . --script tools/make_extra_pack.gd -- build/family_packs/extra.pck late family
+          python3 -c "import hashlib,json; print(json.dumps({n: hashlib.md5(open('build/family_packs/'+n,'rb').read()).hexdigest() for n in ['street.pck','world.pck','extra.pck']}))" > build/family_packs/packs.json
+          test -s build/web/street.pck
+          test -s build/web/world.pck
+          test -s build/web/extra.pck
+          # md5 of each pack: returning players re-mount their stored copy when it still matches (extra_pack.gd)
+          python3 -c "import hashlib,json; print(json.dumps({n: hashlib.md5(open('build/web/'+n,'rb').read()).hexdigest() for n in ['street.pck','world.pck','extra.pck']}))" > build/web/packs.json
+          cat build/web/packs.json
+          # pre-gzipped engine: index.html unzips it in the browser (export_presets.cfg html/head_include)
+          gzip -9 -k -n build/web/index.wasm
+          ls -la build/web
+      - name: Web audio check (a silent build never ships)
+        # Nov 19: the whole web game shipped silent and nothing caught it. Boots build/web in headless Chrome,
+        # listens at the speakers on the title screen, fails if the music peak is ~0.
+        run: |
+          python3 -m pip install -q playwright
+          python3 tools/web_audio_check.py build/web
+      - name: Export web as a home-screen app (GitHub Pages)
+        # Same game, exported with the PWA switched on so iPhone players can Share -> Add to Home Screen
+        # and launch it full screen with no Safari bars (iPhone Safari has no fullscreen API for games,
+        # and itch's iframe can't be installed). Only this copy gets the service worker; itch is untouched.
+        run: |
+          cp export_presets.cfg /tmp/presets.bak
+          sed -i '0,/progressive_web_app\/enabled=false/s//progressive_web_app\/enabled=true\nprogressive_web_app\/display=1\nprogressive_web_app\/orientation=1\nprogressive_web_app\/background_color=Color(0, 0, 0, 1)/' export_presets.cfg
+          mkdir -p build/pages
+          godot --headless --path . --export-release "Web" build/pages/index.html
+          # Family edition (real names and places, docs/legal/RISK_AUDIT.md): same export with the "family"
+          # feature tag, at the unlisted /family/ path, with its own packs (build/family_packs: originals, no _pub).
+          sed -i 's/^custom_features=""/custom_features="family"/' export_presets.cfg
+          mkdir -p build/pages/family
+          godot --headless --path . --export-release "Web" build/pages/family/index.html
+          cp /tmp/presets.bak export_presets.cfg
+          for d in build/pages build/pages/family; do
+            src=build/web; [ "$d" = build/pages/family ] && src=build/family_packs
+            cp $src/street.pck $src/world.pck $src/extra.pck $src/packs.json $d/
+            gzip -9 -k -n $d/index.wasm
+            # iOS reads these from the page, not only the manifest
+            title="Fork Around"; [ "$d" = build/pages/family ] && title="Fork Around Family"
+            sed -i "s#<head>#<head><meta name=\"apple-mobile-web-app-capable\" content=\"yes\"><meta name=\"mobile-web-app-capable\" content=\"yes\"><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\"><meta name=\"apple-mobile-web-app-title\" content=\"$title\">#" $d/index.html
+            sed -i 's#<meta name="viewport" content="#<meta name="viewport" content="viewport-fit=cover, #' $d/index.html
+            # New builds reach home-screen players on their next launch (see the snippet for why)
+            python3 -c "import sys; p=sys.argv[1]; s=open(p).read(); open(p,'w').write(s.replace('</head>', open('tools/web_shell/pwa_autoupdate.html').read() + '</head>', 1))" $d/index.html
+            grep -q "postMessage('update')" $d/index.html
+          done
+          test -s build/pages/family/index.pck
+          # itch description copy page (docs/itch/copy.html): https://duffpowell-commits.github.io/duffquest/itch/
+          mkdir -p build/pages/itch
+          cp docs/itch/copy.html build/pages/itch/index.html
+          cp docs/itch/page.html build/pages/itch/page.html
+          touch build/pages/.nojekyll
+          ls -la build/pages
+          grep -o '<head>.\{0,400\}' build/pages/index.html | head -c 600; echo
+          test -s build/pages/index.manifest.json
+      - name: Export the 3D porch slice for browsers (/porch3d/)
+        # Nov 26 (Duff: a link Brittany can play on her iPhone): spike_full3d/ as a web build at
+        # https://duffpowell-commits.github.io/duffquest/porch3d/ . Stock web template (the trimmed one is cut
+        # for the main game and may drop what the slice uses); Compatibility renderer, so iPhone Safari runs it.
+        run: |
+          T=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          cp $T/web_nothreads_release.zip /tmp/web_trimmed.zip
+          cp /tmp/web_stock.zip $T/web_nothreads_release.zip
+          godot --headless --path spike_full3d --import >/dev/null 2>&1 || true
+          mkdir -p build/pages/porch3d
+          godot --headless --path spike_full3d --export-release "Web" "$PWD/build/pages/porch3d/index.html" 2>&1 | tee porch3d_web.log
+          cp /tmp/web_trimmed.zip $T/web_nothreads_release.zip
+          gzip -9 -k -n build/pages/porch3d/index.wasm
+          test -s build/pages/porch3d/index.pck
+          test -s build/pages/porch3d/index.wasm.gz
+          ls -la build/pages/porch3d
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages
+      - name: Export Android (debug APK)
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build/android
+          # duffquest.apk = family edition (keeps the package id, so installed copies and their saves carry on).
+          cp export_presets.cfg /tmp/presets.bak
+          sed -i 's/^custom_features=""/custom_features="family"/' export_presets.cfg
+          godot --headless --path . --export-debug "Android" build/android/duffquest.apk 2>&1 | tee export.log
+          cp /tmp/presets.bak export_presets.cfg
+          # duffquest-public.apk = the advertised edition, its own package id so both can sit on one phone.
+          sed -i 's/^package\/unique_name="com.duffpowell.duffquest"/package\/unique_name="com.duffpowell.duffquest.pub"/' export_presets.cfg
+          godot --headless --path . --export-debug "Android" build/android/duffquest-public.apk 2>&1 | tee -a export.log
+          cp /tmp/presets.bak export_presets.cfg
+          # Fully 3D porch slice (spike_full3d/, its own Godot project): own package id, same keystone.
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" spike_full3d/export_presets.cfg
+          godot --headless --path spike_full3d --import >/dev/null 2>&1 || true
+          # smoke.gd reports failures as "ERROR: FAIL: ..." (push_error), so match FAIL anywhere.
+          godot --headless --path spike_full3d --script smoke.gd > smoke3d.log 2>&1 || { cat smoke3d.log; exit 1; }
+          cat smoke3d.log
+          grep -q "^PASS" smoke3d.log || { echo "::error::porch slice smoke printed no PASS"; exit 1; }
+          if grep -qE "FAIL|SCRIPT ERROR" smoke3d.log; then echo "::error::porch slice smoke failed"; exit 1; fi
+          godot --headless --path spike_full3d --export-debug "Android" "$PWD/build/android/duffquest-porch3d.apk" 2>&1 | tee -a export.log
+          test -f build/android/duffquest-porch3d.apk
+          grep -A8 "configuration errors" export.log || true
+          test -f build/android/duffquest.apk
+          test -f build/android/duffquest-public.apk
+          AAPT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt"
+          for apk in build/android/duffquest.apk build/android/duffquest-public.apk; do
+            "$AAPT" dump permissions "$apk" > apk-permissions.txt
+            grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' apk-permissions.txt
+            grep -q 'android.permission.INTERNET' apk-permissions.txt
+            "$AAPT" dump badging "$apk" > apk-badging.txt
+            grep -q "versionCode='${{ github.run_number }}'" apk-badging.txt
+          done
+          ls -la build/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duffquest-web
+          path: build/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duffquest-apk
+          path: build/android/*.apk
+      - name: Publish to the "dev" release (main only)
+        # One fixed release Duff can open on his phone: Releases -> dev -> tap the APK.
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd build/web && zip -qr ../duffquest-web.zip .)
+          # Portal zip (CrazyGames/GameDistribution): no plain index.wasm, so the total stays under 50 MB
+          # (index.html streams index.wasm.gz); flags window.DQ_PORTAL so settings start clean + gore off
+          # (PEGI 12), and stops long-press text selection on tablets.
+          rm -rf build/portal && cp -r build/web build/portal && rm build/portal/index.wasm
+          sed -i 's#<head>#<head><script>window.DQ_PORTAL=1</script><style>body{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}</style>#' build/portal/index.html
+          grep -q DQ_PORTAL build/portal/index.html
+          (cd build/portal && zip -qr ../duffquest-crazygames.zip .)
+          ls -la build/duffquest-crazygames.zip
+          gh release view dev >/dev/null 2>&1 || gh release create dev --prerelease --title "Latest dev build" --notes "Rebuilt on every push to main."
+          gh release upload dev build/duffquest-web.zip build/duffquest-crazygames.zip --clobber
+          # Keep the prior Android release when CI fell back to a temporary signing key.
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          EXPECTED="$(tr -d ':[:space:]' < signing/keystone.sha256 2>/dev/null | tr '[:upper:]' '[:lower:]')" || EXPECTED=""
+          for apk in build/android/duffquest.apk build/android/duffquest-public.apk build/android/duffquest-porch3d.apk; do
+            # Nov 24: every keystone-signed APK had been held back since Nov 23 although keytool shows the
+            # keystone cert on them. Match any "Signer ... SHA-256 digest" line, normalise it, and log the
+            # verifier's own output so a mismatch says why.
+            "$APKSIGNER" verify --print-certs "$apk" > /tmp/apksig.txt 2>&1 || true
+            grep -iE "signer|error|warning|not verify" /tmp/apksig.txt | head -8
+            ACTUAL="$(sed -n 's/^.*Signer.* certificate SHA-256 digest: //p' /tmp/apksig.txt | tr -d ': \t\r' | tr '[:upper:]' '[:lower:]' | sort -u)"
+            # Fallback only when apksigner is missing (a DOES NOT VERIFY result must stay refused): the JAR cert via keytool.
+            [ -x "$APKSIGNER" ] || ACTUAL="$(keytool -printcert -jarfile "$apk" 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ': \t\r' | tr '[:upper:]' '[:lower:]' | sort -u)"
+            echo "$apk signer: ${ACTUAL:-none} (keystone: $EXPECTED)"
+            if [ -z "$EXPECTED" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
+              echo "::warning::Keeping previous Android update because this APK does not use the keystone certificate."
+              exit 0
+            fi
+          done
+          gh release upload dev build/android/duffquest.apk build/android/duffquest-public.apk --clobber
+          gh release upload dev build/android/duffquest-porch3d.apk --clobber
+          printf '{"code":%s,"sha":"%s"}\n' "${{ github.run_number }}" "${GITHUB_SHA::7}" > build/version.json
+          gh release upload dev build/version.json --clobber
+          gh release edit dev --notes "Rebuilt on every push to main. Last: ${GITHUB_SHA::7}"
+      - name: Publish a branch preview of the web build (pushes off main)
+        # So a session can boot-test a branch on throttled 4G (artifact storage is not reachable from sessions).
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd build/web && zip -qr ../duffquest-web-preview.zip .)
+          gh release view web-preview >/dev/null 2>&1 || gh release create web-preview --prerelease --title "Branch web preview" --notes "Not for players."
+          gh release upload web-preview build/duffquest-web-preview.zip --clobber
+          gh release edit web-preview --notes "Not for players. ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
+      - name: 3D phone-test build (branches with the 3D view)
+        # Same game exported on the 3D web engine (release web-template-3d-preview), each file a separate asset of
+        # release web3d-preview so a static host can pull them by URL (a phone test link; 3D stays a setting, the
+        # URL hash #3d turns it on). Never runs on main.
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && hashFiles('scripts/view3d/view3d.gd') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          cp $T/web_nothreads_release.zip /tmp/web2d_tpl.zip
+          gh release download web-template-3d-preview -p web_nothreads_release.zip -D /tmp/wt3 --clobber
+          cp /tmp/wt3/web_nothreads_release.zip $T/web_nothreads_release.zip
+          mkdir -p build/web3d
+          godot --headless --path . --export-release "Web" build/web3d/index.html
+          cp /tmp/web2d_tpl.zip $T/web_nothreads_release.zip
+          cp build/web/street.pck build/web/world.pck build/web/extra.pck build/web/packs.json build/web3d/
+          gzip -9 -n build/web3d/index.wasm
+          ls -la build/web3d
+          gh release view web3d-preview >/dev/null 2>&1 || gh release create web3d-preview --prerelease --title "3D phone-test build" --notes "Not for players."
+          gh release upload web3d-preview build/web3d/* --clobber
+          gh release edit web3d-preview --notes "Not for players. ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
+      - name: Upload web build to itch.io (main only)
+        # Finds the itch project by title ("duff" or "fork around"), so no URL has to live in this file.
+        # The project must exist on itch first (kind HTML). Needs repo secret BUTLER_API_KEY.
+        if: github.ref == 'refs/heads/main'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then echo "::warning::BUTLER_API_KEY secret not set, skipping itch upload"; exit 0; fi
+          games=$(curl -sf "https://itch.io/api/1/$BUTLER_API_KEY/my-games") || { echo "::error::itch API rejected the key"; exit 1; }
+          echo "$games" | jq -r '.games[] | "itch project: \(.title) -> \(.url)"'
+          url=$(echo "$games" | jq -r '[.games[] | select(.title | test("duff|fork around"; "i"))][0].url // empty')
+          if [ -z "$url" ]; then echo "::error::No itch project with duff or fork around in the title. Create it on itch (kind: HTML) first."; exit 1; fi
+          target=$(echo "$url" | sed -E 's#https?://([^.]+)\.itch\.io/([^/]+).*#\1/\2#')
+          echo "Pushing to $target:html"
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -qo butler.zip -d butler && chmod +x butler/butler
+          ./butler/butler push build/web "$target:html" --userversion "${GITHUB_SHA::7}"
+          ./butler/butler status "$target:html"
+
+  pages:
+    # Publishes the home-screen web build to https://duffpowell-commits.github.io/duffquest/
+    # One-time setup on GitHub: Settings -> Pages -> Source: "GitHub Actions". Until then this job
+    # fails softly and nothing else is affected.
+    needs: export
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
