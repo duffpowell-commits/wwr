@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -56,6 +56,8 @@ func new_game() -> void:
 	wage_bonus = 0.0
 	credits_seen = false
 	ng_level = 0
+	done_today = []
+	pending_moments = []
 	run_seed = randi() % 1000000 + 1
 	note("New game. Day 1, %s. Cash %s, fund %s." % [Cal.label(day), Economy.money(cash), Economy.money(fund)])
 
@@ -70,14 +72,44 @@ func set_slot(s: String) -> void:
 	activity_done = false
 	save_game()
 
-func do_activity(stat: String) -> void:
+## One slot's activity. `next_slot` moves the day on in the same save (evening -> night), so a
+## reload can never hand out the same slot twice.
+func do_activity(stat: String, next_slot := "") -> void:
 	match stat:
 		"strength": strength += Tune.ACTIVITY_GAIN
 		"family": family += Tune.ACTIVITY_GAIN
 		"bond": bond += Tune.ACTIVITY_GAIN
 	activity_done = true
 	note("Activity: +1 %s." % stat)
+	if next_slot != "":
+		slot = next_slot
+		activity_done = false
 	save_game()
+
+var done_today: Array = []    ## things that happen once a day ("paid", "fight:<id>"), saved
+
+## Where a loaded save picks up: the kitchen, the walk home after payroll, or home.
+func resume_target() -> String:
+	if slot == "shift":
+		return "after_shift" if done_today.has("paid") else "kitchen"
+	return "home"
+
+## Leave for work: the fare and the slot change land in one save. With no money for the bus,
+## Duff walks (cash never goes below zero). Returns the fare paid, or -1 for walking.
+func start_shift() -> float:
+	var fare := Economy.bus_fare(perks)
+	var paid := fare
+	if cash < fare:
+		paid = -1.0
+		note("No bus fare. Walked to work.")
+	else:
+		cash -= fare
+		if fare > 0:
+			note("Bus fare %s." % Economy.money(fare))
+	slot = "shift"
+	activity_done = false
+	save_game()
+	return paid
 
 ## Sonny teaches the next move Strength allows. Returns the move ({} if nothing to teach yet).
 func learn_next() -> Dictionary:
@@ -145,8 +177,12 @@ func day_plan() -> Dictionary:
 		p["evening"] = "porch_pirate"
 	return p
 
+## A bus ride outside the shift (quests across town). Never takes cash below zero.
 func pay_bus() -> float:
 	var fare := Economy.bus_fare(perks)
+	if cash < fare:
+		note("No bus fare. Walked.")
+		return -1.0
 	cash -= fare
 	if fare > 0:
 		note("Bus fare %s." % Economy.money(fare))
@@ -195,9 +231,8 @@ func give(r: Dictionary) -> Array:
 				cash += float(v)
 				lines.append("+%s cash" % Economy.money(float(v)))
 			"fund":
-				var crossed := deposit_gift(float(v))
+				deposit_gift(float(v))
 				lines.append("+%s in the jar" % Economy.money(float(v)))
-				pending_milestones += crossed
 			"strength":
 				strength += int(v)
 				lines.append("+%d Strength" % int(v))
@@ -229,16 +264,29 @@ func give(r: Dictionary) -> Array:
 					lines.append("NEW QUEST: " + Quests.get_quest(v).get("name", v))
 	return lines
 
-var pending_milestones: Array = []  ## milestones a quest reward crossed (shown when you get home)
+## Milestone moments (family photo + perk + unlock) not yet shown. Saved, so a quit before the
+## photo is taken shows the moment again on the next load.
+var pending_moments: Array = []
 
-## Money a quest pays straight into the jar (milestones still count).
+## Money that goes straight into the jar (quest payouts, family gifts). Milestones still count.
 func deposit_gift(amount: float) -> Array:
-	var before := fund
 	fund += amount
-	var crossed := Economy.milestones_crossed(before, fund)
-	for m in crossed:
+	return catch_up_milestones()
+
+## Every milestone the jar has reached that hasn't been given yet (lowest first), applied now.
+func catch_up_milestones() -> Array:
+	var due := []
+	for m in Tune.MILESTONES:
+		if fund >= m and not milestones.has(m):
+			due.append(m)
+	for m in due:
 		_apply_milestone(m)
-	return crossed
+	return due
+
+## The moment for this milestone was shown (its photo taken, where the renderer allows).
+func finish_moment(m: int) -> void:
+	pending_moments.erase(m)
+	save_game()
 
 ## Finish the current step of a quest: rewards, then the next step's wait.
 func finish_step(id: String, r: Dictionary) -> Array:
@@ -307,7 +355,7 @@ func choose_family(e: Dictionary, i: int) -> Dictionary:
 			"bond": bond += int(v)
 			"strength": strength += int(v)
 			"cash": cash = maxf(0.0, cash + float(v)) if float(v) < 0 else cash + float(v)
-			"fund": fund += float(v)
+			"fund": deposit_gift(float(v))
 	note("Family event %s: %s." % [e.id, c.label])
 	save_game()
 	return c
@@ -319,11 +367,16 @@ func get_paid(grade: String) -> Dictionary:
 	cash += p.total
 	last_grade = grade
 	last_tips = p.tips
+	if not done_today.has("paid"):
+		done_today.append("paid")
 	note("Shift grade %s: wage %s + tips %s." % [grade, Economy.money(p.wage), Economy.money(p.tips)])
+	save_game()
 	return p
 
-func fight_over(won: bool) -> void:
+func fight_over(won: bool, key := "") -> void:
 	last_fight_won = won
+	if key != "" and not done_today.has("fight:" + key):
+		done_today.append("fight:" + key)
 	if won:
 		fights_won += 1
 		strength += 1
@@ -338,18 +391,17 @@ func deposit(amount: float) -> Array:
 	amount = clampf(amount, 0.0, cash)
 	if amount <= 0:
 		return []
-	var before := fund
 	cash -= amount
 	fund += amount
-	var crossed := Economy.milestones_crossed(before, fund)
 	note("Deposit %s. Fund %s." % [Economy.money(amount), Economy.money(fund)])
-	for m in crossed:
-		_apply_milestone(m)
+	var crossed := catch_up_milestones()
 	save_game()
 	return crossed
 
 func _apply_milestone(m: int) -> void:
 	milestones.append(m)
+	if not pending_moments.has(m):
+		pending_moments.append(m)
 	var r := Economy.reward(m)
 	if r.perk != "" and not perks.has(r.perk):
 		perks.append(r.perk)
@@ -372,6 +424,7 @@ func end_day() -> Dictionary:
 	day += 1
 	slot = "morning"
 	activity_done = false
+	done_today = []
 	note("Day %d begins: %s." % [day, Cal.label(day)])
 	save_game()
 	return summary
@@ -384,7 +437,7 @@ func to_dict() -> Dictionary:
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
 		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
-		"credits_seen": credits_seen, "ng_level": ng_level}
+		"credits_seen": credits_seen, "ng_level": ng_level, "done_today": done_today, "pending_moments": pending_moments}
 
 func from_dict(d: Dictionary) -> void:
 	day = int(d.get("day", 1))
@@ -420,6 +473,10 @@ func from_dict(d: Dictionary) -> void:
 	wage_bonus = float(d.get("wage_bonus", 0.0))
 	credits_seen = bool(d.get("credits_seen", false))
 	ng_level = int(d.get("ng_level", 0))
+	done_today = Array(d.get("done_today", []))
+	pending_moments = []
+	for m in d.get("pending_moments", []):
+		pending_moments.append(int(m))
 
 func save_game() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
@@ -437,6 +494,8 @@ func load_game() -> bool:
 		return false
 	from_dict(data)
 	note("Loaded save: day %d, %s." % [day, slot])
+	if not catch_up_milestones().is_empty():  # a jar that passed a milestone in an older save
+		save_game()
 	return true
 
 ## Autoplay and tests only: jump the calendar to a day's morning (keeps money and progress).
@@ -444,6 +503,7 @@ func debug_jump(to_day: int) -> void:
 	day = to_day
 	slot = "morning"
 	activity_done = false
+	done_today = []
 	note("Jumped to day %d (%s, Octavia %s)." % [day, Cal.label(day), Cal.age_text(day)])
 	save_game()
 

@@ -40,6 +40,7 @@ func _init() -> void:
 	test_m4_quests()
 	test_m5()
 	test_m6()
+	test_save_boundaries()
 	test_names_guard()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
@@ -649,6 +650,84 @@ func test_m6() -> void:
 	check(sim.fund >= 2500 and sim.fund < 25000, "a steady B-grade saver reaches college with a real jar but not a full ride (%s)" % Economy.money(sim.fund))
 	sim.delete_save()
 	sim.free()
+	g.delete_save()
+	g.free()
+
+func _reload(g):
+	var h = load("res://scripts/game.gd").new()
+	h.save_path = g.save_path
+	h.load_game()
+	return h
+
+## Codex review (Dec 16) found five save boundaries that could pay twice, lose a fare, skip a
+## milestone, lose a photo or give an evening back. Each is pinned here.
+func test_save_boundaries() -> void:
+	# 1. a paid shift can't pay again after a reload during the walk-home fight
+	var g = _fresh("user://test_save7.json")
+	g.start_shift()
+	check(g.resume_target() == "kitchen", "reload before payroll resumes at the kitchen")
+	g.get_paid("B")
+	var cash_paid: float = g.cash
+	var h = _reload(g)
+	check(h.slot == "shift" and h.resume_target() == "after_shift" and is_equal_approx(h.cash, cash_paid),
+		"reload after payroll skips the kitchen: no second paycheck")
+	h.fight_over(true, "bus_stop")
+	var k = _reload(h)
+	check(k.done_today.has("fight:bus_stop"), "a finished fight is remembered for the rest of the day")
+	h.free()
+	k.free()
+	# 2. the bus fare and the slot change are one save; no fare below zero
+	g.debug_jump(2)
+	var before: float = g.cash
+	var fare: float = g.start_shift()
+	h = _reload(g)
+	check(fare == Tune.BUS_FARE and is_equal_approx(h.cash, before - Tune.BUS_FARE) and h.slot == "shift", "the fare is in the same save as leaving for work")
+	h.free()
+	g.debug_jump(3)
+	g.cash = 1.0
+	check(g.start_shift() < 0 and g.cash == 1.0, "no money for the bus: Duff walks, cash stays above zero")
+	g.cash = 0.0
+	check(g.pay_bus() < 0 and g.cash == 0.0, "a quest bus ride never takes cash below zero")
+	# 3. a family gift into the jar counts toward milestones
+	var f = _fresh("user://test_save8.json")
+	f.fund = 95.0
+	f.debug_jump(7)
+	f.choose_family(Family.event_for(7, 0, []), 1)  # cupcake + $10 in the jar
+	h = _reload(f)
+	check(h.fund == 105.0 and h.milestones == [100] and h.perks.has("bus_pass") and h.quests.has("brittanys_big_idea"),
+		"a family gift that crosses $100 gives the milestone, the bus pass and Brittany's quest")
+	h.free()
+	var old := {"day": 9, "slot": "morning", "fund": 140.0, "milestones": [], "perks": [], "quests": []}
+	var fl := FileAccess.open("user://test_save9.json", FileAccess.WRITE)
+	fl.store_string(JSON.stringify(old))
+	fl.close()
+	var o = load("res://scripts/game.gd").new()
+	o.save_path = "user://test_save9.json"
+	o.load_game()
+	check(o.milestones == [100] and o.perks.has("bus_pass") and o.pending_moments == [100], "an older save that passed $100 without the milestone gets it on load")
+	o.delete_save()
+	o.free()
+	# 4. the milestone moment survives a quit until its photo is taken
+	h = _reload(f)
+	check(h.pending_moments == [100], "a milestone moment that wasn't shown yet is saved")
+	h.finish_moment(100)
+	var k2 = _reload(h)
+	check(k2.pending_moments.is_empty(), "once the photo's taken the moment is done")
+	h.free()
+	k2.free()
+	f.delete_save()
+	f.free()
+	# 5. a spent evening stays spent through a reload
+	g.debug_jump(4)
+	g.set_slot("evening")
+	g.do_activity("bond", "night")
+	h = _reload(g)
+	check(h.slot == "night" and h.bond == g.bond, "an evening activity and the move to night land in one save")
+	h.do_activity("family")
+	k = _reload(h)
+	check(k.slot == "night" and k.activity_done, "a spent night stays spent after a reload (only the bed is left)")
+	h.free()
+	k.free()
 	g.delete_save()
 	g.free()
 

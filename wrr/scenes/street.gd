@@ -622,7 +622,7 @@ func _end() -> void:
 	Game.sfx("win" if won else "sting_ko")
 	if won:
 		duff.strike("toss", 1.4)
-	Game.fight_over(won)
+	Game.fight_over(won, data.get("enc", "bus_stop"))
 	await get_tree().create_timer(1.6).timeout
 	if not is_inside_tree():
 		return

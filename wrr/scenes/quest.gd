@@ -122,8 +122,4 @@ func _home(lines: Array) -> void:
 
 func _go_home() -> void:
 	Game.set_slot("night")
-	if not Game.pending_milestones.is_empty():
-		var m: int = Game.pending_milestones.pop_front()
-		main.goto("milestone", {"m": m})
-	else:
-		main.goto("home")
+	main.goto("home")  # home shows any milestone moment still waiting

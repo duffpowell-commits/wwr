@@ -49,9 +49,11 @@ func goto(scene: String, data := {}) -> void:
 
 ## Where a loaded save picks up.
 func resume() -> void:
-	match Game.slot:
-		"shift":
+	match Game.resume_target():
+		"kitchen":
 			goto("kitchen")  # the fare was paid when you left; a reload doesn't charge it again
+		"after_shift":
+			after_shift()  # already paid today: straight to the walk home
 		_:
 			goto("home")
 
@@ -86,14 +88,13 @@ func fight_steps(id: String) -> Array:
 
 ## Morning: out the door (optionally via Sonny's gym), any commute fight, then the shift.
 func leave_for_work(train := false) -> void:
-	Game.set_slot("shift")
-	var fare := Game.pay_bus()
-	var fare_text := "Bus pass: free ride." if fare == 0 else "Bus fare: %s." % Economy.money(fare)
+	var fare := Game.start_shift()
+	var fare_text := "Bus pass: free ride." if fare == 0 else ("No money for the bus. You walk. Same town, more fights." if fare < 0 else "Bus fare: %s." % Economy.money(fare))
 	var steps := [{"scene": "story", "data": {"pages": [{"title": "THE BUS",
 		"body": Game.line("activity/morning:training" if train else "bus_to_work") + "\n\n" + fare_text}],
 		"advance": true, "music": "mus_edm_neighborhood"}}]
 	var plan := Game.day_plan()
-	if plan.has("morning"):
+	if plan.has("morning") and not Game.done_today.has("fight:" + plan.morning):
 		steps += fight_steps(plan.morning)
 	if train:
 		steps.append({"scene": "training"})
@@ -108,9 +109,9 @@ func goto_shift() -> void:
 func after_shift() -> void:
 	var plan := Game.day_plan()
 	var steps := []
-	if plan.has("after_shift"):
+	if plan.has("after_shift") and not Game.done_today.has("fight:" + plan.after_shift):
 		steps += fight_steps(plan.after_shift)
-	if plan.has("evening"):
+	if plan.has("evening") and not Game.done_today.has("fight:" + plan.evening):
 		var porch := fight_steps(plan.evening)
 		porch[0]["slot"] = "evening"
 		steps += porch

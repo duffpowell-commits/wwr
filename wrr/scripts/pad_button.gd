@@ -33,8 +33,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		var c := global_position + size / 2
 		if event.position.distance_to(c) <= radius + 8:
+			var vp := get_viewport()
 			fire()
-			get_viewport().set_input_as_handled()
+			vp.set_input_as_handled()
 
 func fire() -> void:
 	if not enabled:
@@ -42,6 +43,8 @@ func fire() -> void:
 	_down = true
 	queue_redraw()
 	pressed.emit()
+	if not is_inside_tree():  # the press changed the screen
+		return
 	await get_tree().create_timer(.09).timeout
 	_down = false
 	queue_redraw()

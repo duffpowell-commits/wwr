@@ -311,8 +311,21 @@ func play_fight_here(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return {"won": won}
 
+## Plays through any milestone moments that are waiting (they show before home).
+func settle_moments() -> void:
+	for i in 60:
+		var cur: Node = main.current
+		if cur.name != "Milestone" and Game.pending_moments.is_empty():
+			return
+		if cur.name == "Milestone":
+			Ui.press(main, "NEXT")
+		elif cur.name == "Home":
+			await wait(.5)  # home is about to hand over to the moment
+		await wait(.5)
+
 ## Evening out: from home, through the door to the city map, into a quest.
 func quest_evening(to_day: int, qid: String, tag: String, choice := "") -> Dictionary:
+	await settle_moments()
 	Game.debug_jump(to_day)
 	Game.set_slot("evening")
 	Game.event_day = to_day  # skip family events here; M3 covers them

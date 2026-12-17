@@ -65,6 +65,8 @@ func _run(m: int, key: String) -> void:
 	await get_tree().create_timer(1.4).timeout
 	await RenderingServer.frame_post_draw
 	photo_path = _snap(key)
+	if m > 0:
+		Game.finish_moment(m)  # the photo's on the fridge now; a quit after this won't replay it
 	Game.sfx("whoosh", 1.5)
 	flash.color.a = 1.0
 	var tw := create_tween()
@@ -82,8 +84,8 @@ func _run(m: int, key: String) -> void:
 
 func _show(pages: Array, i: int) -> void:
 	if i >= pages.size():
-		if not Game.pending_milestones.is_empty():
-			main.goto("milestone", {"m": Game.pending_milestones.pop_front()})
+		if not Game.pending_moments.is_empty():
+			main.goto("milestone", {"m": Game.pending_moments[0]})
 		else:
 			main.goto("home", {"quiet": true, "at": Vector2(3.0, -1.6)})
 		return

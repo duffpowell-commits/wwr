@@ -44,6 +44,9 @@ func _ready() -> void:
 	if Game.slot == "morning" and Game.day >= Cal.college_day() and not Game.credits_seen:
 		main.goto.call_deferred("credits")
 		return
+	if not Game.pending_moments.is_empty():  # a milestone moment that a quit interrupted
+		main.goto.call_deferred("milestone", {"m": Game.pending_moments[0]})
+		return
 	_build_room()
 	duff = Art.actor(self, "duff")
 	madison = Art.actor(self, "madison")
@@ -94,7 +97,9 @@ func _family_event(e: Dictionary) -> void:
 			Ui.card(ui, e.title, c.line.replace(" [needs Duff's OK]", ""), [["NICE", func():
 				busy = false
 				if e.has("photo"):
-					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})]], Ui.TEAL), Ui.GREEN])
+					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})
+				elif not Game.pending_moments.is_empty():
+					main.goto("milestone", {"m": Game.pending_moments[0]})]], Ui.TEAL), Ui.GREEN])
 	Ui.card(ui, e.title, e.body.replace(" [needs Duff's OK]", ""), buttons, Ui.PLUM)
 
 # ---------------------------------------------------------------- set
@@ -245,16 +250,16 @@ func action(id: String) -> Array:
 		[_, "jar"]: return ["COLLEGE\nFUND", "jar", ""]
 		["morning", "door"]: return ["GO TO\nWORK", "leave", ""]
 		["morning", "gym"]: return ["SONNY'S\nGYM", "spent" if spent else "train", ""]
-		["evening", "door"]: return ["GO\nOUT", "out", ""] if not Game.quests.is_empty() else ["", "", ""]
+		["evening", "door"]: return (["GO\nOUT", "spent" if spent else "out", ""]) if not Game.quests.is_empty() else ["", "", ""]
 		["morning", "crib"]: return [_kid_label("morning"), "spent" if spent else "act", "family"]
 		["morning", "bag"]: return ["SHADOW\nBOX", "spent" if spent else "act", "strength"]
 		["morning", "couch"]: return ["COFFEE", "spent" if spent else "act", "bond"]
-		["evening", "crib"]: return [_kid_label("evening"), "act", "family"]
-		["evening", "couch"]: return ["COUCH\nTIME", "act", "bond"]
-		["evening", "bag"]: return ["HIT THE\nBAG", "act", "strength"]
+		["evening", "crib"]: return [_kid_label("evening"), "spent" if spent else "act", "family"]
+		["evening", "couch"]: return ["COUCH\nTIME", "spent" if spent else "act", "bond"]
+		["evening", "bag"]: return ["HIT THE\nBAG", "spent" if spent else "act", "strength"]
 		["night", "bed"]: return ["SLEEP", "sleep", ""]
-		["night", "crib"]: return [_kid_label("night"), "act", "family"]
-		["night", "bag"]: return ["LATE\nBAG", "act", "strength"]
+		["night", "crib"]: return [_kid_label("night"), "spent" if spent else "act", "family"]
+		["night", "bag"]: return ["LATE\nBAG", "spent" if spent else "act", "strength"]
 	return ["", "", ""]
 
 const KID_LABELS := {
@@ -344,7 +349,7 @@ func use() -> void:
 		"out":
 			main.goto("city")
 		"spent":
-			Ui.toast(ui, Game.line("morning_spent"), Color.WHITE, 2.0)
+			Ui.toast(ui, Game.line("morning_spent" if Game.slot == "morning" else "evening_spent"), Color.WHITE, 2.0)
 		"act":
 			_activity(a[2])
 		"sleep":
@@ -364,14 +369,14 @@ func _activity(stat: String) -> void:
 	if stat == "family" and stage != "baby" and Game.line("family_time/%s/%s" % [stage, Game.slot]) != "":
 		key = "family_time/%s/%s" % [stage, Game.slot]
 	Ui.toast(ui, Game.line(key), Color.WHITE, 2.4)
-	Game.do_activity(stat)
+	var was := Game.slot
+	Game.do_activity(stat, "night" if was == "evening" else "")  # the slot moves on in the same save
 	await get_tree().create_timer(2.7).timeout
 	if not is_inside_tree():
 		return
 	busy = false
-	match Game.slot:
+	match was:
 		"evening":
-			Game.set_slot("night")
 			Ui.toast(ui, Game.line("evening_spent"), Color.WHITE, 2.0)
 			_relight()
 		"night":
@@ -449,8 +454,7 @@ func _deposit(amount: float) -> void:
 		_jar_info()
 		return
 	close_jar()
-	Game.pending_milestones += crossed.slice(1)
-	main.goto("milestone", {"m": crossed[0]})
+	main.goto("milestone", {"m": Game.pending_moments[0]})
 
 func close_jar() -> void:
 	if jar_panel:

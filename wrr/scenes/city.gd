@@ -68,9 +68,10 @@ func _ready() -> void:
 
 func _go(id: String) -> void:
 	var q := Quests.get_quest(id)
-	Game.activity_done = true
+	Game.set_slot("night")  # the evening is spent the moment you leave (saved), so a reload can't give it back
 	var fare := 0.0
 	if q.district != "downtown":
 		fare = Game.pay_bus()
+		Game.save_game()
 	Game.note("Evening out: %s (%s)." % [q.name, Game.quest_step(id).title])
 	main.goto("quest", {"id": id, "fare": fare})
