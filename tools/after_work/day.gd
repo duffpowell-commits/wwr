@@ -35,18 +35,18 @@ const PASS_TICKETS := 2
 var pass_done := 0
 ## True when the day was started by the web review shortcut (?station=); shown on the close card.
 var shortcut := false
-## Performance grade (Duff, Dec 1): each of the six kitchen stations reports one result when it finishes,
-## scored 0.55-1.0 (minor mistakes cost a little, burns cost more); the close grade is the plain average
-## over the six stations (per station, never per reward record) through the existing Shift thresholds.
-## Pay stays the fixed $72 whatever the grade. A station with no result (e.g. a shortcut day) counts as
-## the old fixture score. Results are recorded once per station and saved as raw counts, recomputed on load.
+## Performance grade (Duff, Dec 1; reworked Dec 2): each of the six kitchen stations reports one result when it
+## finishes (raw slip and burn counts). The day is graded on the total mistake cost across stations (see DAY_SCALE),
+## through the existing Shift thresholds. Pay stays the fixed $72 whatever the grade. A station with no result
+## (e.g. a shortcut day) adds the cost of the old fixture score. Results are recorded once per station and saved as
+## raw counts, recomputed on load.
 const GRADED := ["prep","wash","grill","fryer","salad","pass"]
 const FIXTURE_SCORE := .86
-## Tightened Dec 2 (Duff, via the studio board): clean = S, 4 minor slips = A, 16 deliberate wrong picks = B or lower,
-## burns weigh more. Shift.grade_for's thresholds (shared with the main game) are unchanged; only these costs and the floor.
+## Tightened Dec 2 (Duff, via the studio board): clean = S, 4 slips = A, 16 deliberate wrong picks = C, burns weigh more.
+## Shift.grade_for's thresholds (shared with the main game) are unchanged; only these costs.
 const MINOR_COST := {"prep": 0.0, "wash": .11, "grill": .13, "fryer": .13, "salad": .13, "pass": .13}
 const BURN_COST := .30
-const STATION_FLOOR := .30 # only for naming the roughest station on the card; the day grade has no floor
+const STATION_FLOOR := .30 # station_score() only (a 0.30-1.0 per-station figure); neither the grade nor "Roughest" uses it
 ## The day is graded on its total mistakes, wherever they land (fresh-eyes on 66d5b42: averaging six floored
 ## station scores let one station absorb any number of mistakes and stay an A). day = 1 - total cost / DAY_SCALE.
 const DAY_SCALE := 5.0
@@ -81,13 +81,14 @@ func breakdown() -> String:
 	if parts.is_empty(): return "Clean shift."
 	return ", ".join(parts) + (", others clean." if clean > 0 else ".")
 func grade_summary() -> Dictionary:
-	var cost := 0.0; var worst := ""; var worst_score := 1.0
+	var cost := 0.0; var worst := ""; var worst_cost := 0.0
 	for id in GRADED:
 		var r: Dictionary = station_results.get(id, {})
 		if r.is_empty(): cost += (1.0 - FIXTURE_SCORE) * DAY_SCALE / GRADED.size(); continue
-		cost += station_cost(id, int(r.misses), int(r.burns))
-		var sc := station_score(id, int(r.misses), int(r.burns))
-		if sc < worst_score: worst = id; worst_score = sc
+		var c := station_cost(id, int(r.misses), int(r.burns))
+		cost += c
+		# Roughest = what actually cost the day the most (floored station scores tied 3 burns with 6 slips). Ties keep the earlier station.
+		if c > worst_cost: worst = id; worst_cost = c
 	var avg := clampf(1.0 - cost / DAY_SCALE, 0.0, 1.0)
 	var note := "Clean shift." if worst == "" else "Roughest: %s (%s)." % [STATION_LABELS[worst], result_words(station_results[worst])]
 	return {"grade": Shift.grade_for(avg), "avg": avg, "worst": worst, "note": note}

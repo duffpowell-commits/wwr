@@ -1,0 +1,109 @@
+shot fresh-wake
+SAVE fresh: actions= closes=0 open= marks={} racked=0 results={} finished=false
+shot settings-contrast-high
+shot wake-hc
+shot at-ready
+reached ready already
+shot ready-card
+shot ready-done
+SAVE after ready: actions="ready" closes=0 open= marks={} racked=0 results={} finished=false
+shot at-travel
+reached travel tap-to-walk
+shot travel-card
+shot travel-done
+SAVE after travel: actions="ready","travel" closes=0 open= marks={} racked=0 results={} finished=false
+shot at-prep
+reached prep tap-to-walk
+shot prep-station
+shot prep-done
+SAVE after prep: actions="ready","travel","prep" closes=0 open= marks={} racked=0 results={"prep":{"burns":0,"misses":0}} finished=false
+shot at-wash
+reached wash tap-to-walk
+shot wash-station
+shot wash-slip
+plate 1 by drag: NOT racked
+plate 1 finished by big button fallback
+shot wash-plate1-racked
+SAVE wash after plate 1 (1 slip): actions="ready","travel","prep" closes=0 open=wash marks={} racked=1 results={"prep":{"burns":0,"misses":0}} finished=false
+shot reload-mid-wash-standard
+shot settings-contrast-high
+shot reload-mid-wash-hc
+SAVE after reload mid-wash: actions="ready","travel","prep" closes=0 open=wash marks={} racked=1 results={"prep":{"burns":0,"misses":0}} finished=false
+plate 2 by drag: NOT racked
+plate 2 finished by big button fallback
+plate 3 by drag: NOT racked
+plate 3 finished by big button fallback
+shot wash-done
+SAVE after wash: actions="ready","travel","prep","wash" closes=0 open= marks={} racked=0 results={"prep":{"burns":0,"misses":0},"wash":{"burns":0,"misses":0}} finished=false
+shot at-grill
+reached grill tap-to-walk
+shot grill-station
+shot grill-mid
+shot reload-mid-grill-standard
+shot settings-contrast-high
+shot reload-mid-grill-hc
+SAVE after reload mid-grill: actions="ready","travel","prep","wash" closes=0 open=grill marks={} racked=0 results={"prep":{"burns":0,"misses":0},"wash":{"burns":0,"misses":0}} finished=false
+shot grill-done
+SAVE after grill: actions="ready","travel","prep","wash","grill" closes=0 open= marks={} racked=0 results={"grill":{"burns":0,"misses":0},"prep":{"burns":0,"misses":0},"wash":{"burns":0,"misses":0}} finished=false
+shot at-fryer
+reached fryer tap-to-walk
+shot fryer-station
+shot fryer-done
+SAVE after fryer: actions="ready","travel","prep","wash","grill","fryer" closes=0 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"prep":{"burns":0,"misses":0},"wash":{"burns":0,"misses":0}} finished=false
+shot at-salad
+reached salad tap-to-walk
+shot salad-station
+shot salad-wrong-picks
+SAVE salad after 3 wrong: actions="ready","travel","prep","wash","grill","fryer" closes=0 open=salad marks={"burns":0,"misses":3} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"prep":{"burns":0,"misses":0},"wash":{"burns":0,"misses":0}} finished=false
+shot reload-mid-salad-standard
+shot settings-contrast-high
+shot reload-mid-salad-hc
+SAVE after reload mid-salad: actions="ready","travel","prep","wash","grill","fryer" closes=0 open=salad marks={"burns":0,"misses":3} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"prep":{"burns":0,"misses":0},"wash":{"burns":0,"misses":0}} finished=false
+shot salad-done
+SAVE after salad: actions="ready","travel","prep","wash","grill","fryer","salad" closes=0 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=false
+shot at-pass
+reached pass tap-to-walk
+shot pass-station
+shot pass-wrong-picks
+shot pass-done
+SAVE after pass: actions="ready","travel","prep","wash","grill","fryer","salad","pass" closes=0 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=false
+shot at-close
+reached close already
+shot close-card
+shot close-done
+SAVE after close: actions="ready","travel","prep","wash","grill","fryer","salad","pass","close" closes=1 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=false
+shot reload-after-pay-1-standard
+shot settings-contrast-high
+shot reload-after-pay-1-hc
+SAVE after reload after-pay-1: actions="ready","travel","prep","wash","grill","fryer","salad","pass","close" closes=1 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=false
+shot reload-after-pay-2-standard
+shot settings-contrast-high
+shot reload-after-pay-2-hc
+SAVE after reload after-pay-2: actions="ready","travel","prep","wash","grill","fryer","salad","pass","close" closes=1 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=false
+shot reload-after-pay-3-standard
+shot settings-contrast-high
+shot reload-after-pay-3-hc
+SAVE after reload after-pay-3: actions="ready","travel","prep","wash","grill","fryer","salad","pass","close" closes=1 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=false
+shot at-home
+reached home tap-to-walk
+shot home-card
+shot home-done
+SAVE after home: actions="ready","travel","prep","wash","grill","fryer","salad","pass","close","home",1 closes=1 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=false
+shot at-bed
+reached bed tap-to-walk
+shot bed-card
+shot bed-done
+SAVE after bed: actions="ready","travel","prep","wash","grill","fryer","salad","pass","close","home",2 closes=1 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=true
+shot morning
+SAVE morning: actions="ready","travel","prep","wash","grill","fryer","salad","pass","close","home",2 closes=1 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=true
+shot reload-morning-standard
+shot settings-contrast-high
+shot reload-morning-hc
+SAVE after reload morning: actions="ready","travel","prep","wash","grill","fryer","salad","pass","close","home",2 closes=1 open= marks={} racked=0 results={"fryer":{"burns":0,"misses":0},"grill":{"burns":0,"misses":0},"pass":{"burns":0,"misses":2},"prep":{"burns":0,"misses":0},"salad":{"burns":0,"misses":3},"wash":{"burns":0,"misses":0}} finished=true
+shot replay
+SAVE after Replay: actions= closes=0 open= marks={} racked=0 results={} finished=false
+shot reload-after-replay-standard
+shot settings-contrast-high
+shot reload-after-replay-hc
+SAVE after reload after-replay: actions= closes=0 open= marks={} racked=0 results={} finished=false
+page errors 0 

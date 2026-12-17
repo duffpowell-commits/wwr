@@ -230,6 +230,14 @@ func run():
 	gd.record_station_result("salad",4,0); gd.choose("salad")
 	check("grade summary averages per station and names the roughest",gd.grade_summary().worst == "fryer" and gd.grade_summary().note.contains("Fryer") and gd.grade_summary().note.contains("2 burnt"))
 	check("save keeps the results",gd.save(D.TEST_DAY_SAVE,Vector3(3.0,0,1.2),.0))
+	# Roughest = the station that cost the day the most, not the first of two floored station scores (grill 6 slips
+	# costs .78, fryer 3 burns costs .90; both floor to .30, and the grill comes first in GRADED).
+	var rk = D.new(); for id in ["ready","travel"]: rk.choose(id)
+	for st in [["prep",0,0],["wash",0,0],["grill",6,0],["fryer",3,3],["salad",0,0]]: rk.record_station_result(st[0],st[1],st[2]); rk.choose(st[0])
+	check("roughest is ranked by actual mistake cost, not the floored score (fryer 3 burnt beats grill 6 slips)",rk.grade_summary().worst == "fryer" and rk.grade_summary().note.contains("Fryer (3 burnt)"))
+	var tie = D.new(); for id in ["ready","travel"]: tie.choose(id)
+	for st in [["prep",0,0],["wash",0,0],["grill",2,0],["fryer",0,0],["salad",2,0]]: tie.record_station_result(st[0],st[1],st[2]); tie.choose(st[0])
+	check("an exact cost tie names the earlier station (stable)",tie.grade_summary().worst == "grill")
 	var gl = D.new(); check("resume recomputes from saved counts",gl.resume(D.TEST_DAY_SAVE) and gl.station_results.size() == 5 and gl.grade_summary().avg == gd.grade_summary().avg)
 	var raw: Dictionary = D.SaveGame.read(D.TEST_DAY_SAVE)
 	raw.results["pass"] = {"misses": 0, "burns": 0}; raw.results["fryer"] = {"misses": "lots", "burns": 0}; raw.results["bogus"] = {"misses": 0}

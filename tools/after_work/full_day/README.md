@@ -544,7 +544,7 @@ The close card's grade now comes from how the six kitchen stations actually went
   - Costs: a slip is 0.13 (dish pit 0.11, prep 0); a burn is 0.30, charged once as a burn.
   - A station a review shortcut skipped adds the cost that makes a fully skipped day 0.86, as before.
   - `Shift.grade_for` thresholds are unchanged, and pay stays $72.
-  - The close card still names the roughest station; `station_score`'s 0.30 floor is used only for that.
+  - The close card names the roughest station: the one whose mistakes cost the day the most (`station_cost`). Ties keep the earlier station.
 
 | Example day | Score | Grade |
 |---|---|---|
