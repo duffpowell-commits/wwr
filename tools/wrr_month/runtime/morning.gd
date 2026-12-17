@@ -93,7 +93,7 @@ func render_morning() -> void:
 			for bill in data.bills:
 				if bill.id == paid.id:
 					line = "%s paid: $%d." % [str(bill.id).capitalize(), -int(bill.cash)]
-	message.text = line + "\nNovember balance: $%d" % int(state.cash)
+	message.text = line + "\nNovember budget: $%d\nShift pay goes into your separate shift wallet." % int(state.cash)
 	for child in options.get_children():
 		options.remove_child(child)
 		child.queue_free()

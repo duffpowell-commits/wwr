@@ -62,7 +62,9 @@ jobs:
           git cat-file -e "$pinned^{commit}"
           git fetch --no-tags --depth=1 origin 2f0df832b92bf51ff59286dc851ee9f8051240b9
           preview="$(mktemp -d)/project"
-          if [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-first-morning ]]; then
+          if [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-wallet-qa ]]; then
+            bash qa/wrr_wallet/prepare.sh "$preview"
+          elif [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-first-morning ]]; then
             bash tools/wrr_month/runtime/prepare.sh "$preview"
           else
             bash tools/after_work/prepare_full_day.sh "$preview"
@@ -76,7 +78,13 @@ jobs:
           fi
           # `! grep` never trips set -e, so fail explicitly on script errors.
           if grep -E "SCRIPT ERROR|Parse Error" preview-import.log; then exit 1; fi
-          if [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-first-morning ]]; then
+          if [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-wallet-qa ]]; then
+            cp qa/wrr_wallet/shift.gd.test "$RUNNER_TEMP/wallet-shift.gd"
+            XDG_DATA_HOME="$(mktemp -d)" xvfb-run -a timeout 480 godot --path "$preview" --resolution 390x844 --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --script "$RUNNER_TEMP/wallet-shift.gd" 2>&1 | tee preview-wallet-shift.log
+            if grep -E "SCRIPT ERROR|Parse Error|^FAIL " preview-wallet-shift.log; then exit 1; fi
+            grep -Fx "WALLET CHOICE SHIFT: 0 failures" preview-wallet-shift.log
+          fi
+          if [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-first-morning || "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-wallet-qa ]]; then
             grep -Fx 'run/main_scene="res://tools/wrr_month/runtime/morning.tscn"' "$preview/project.godot"
             timeout 180 godot --headless --path "$preview" --script tools/wrr_month/test_wrr_month.gd -- 3000 2>&1 | tee preview-november-module.log
             if grep -E 'SCRIPT ERROR|Parse Error|^FAIL ' preview-november-module.log; then exit 1; fi
@@ -775,7 +783,7 @@ jobs:
   full-day-fryer-web:
     # Artifact-only browser ZIP of the isolated full-day preview, for play reviews (Duff's OK, Dec 1).
     # Same staged source as the fryer test APK. No Pages, itch, release, production export or signing.
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass' || github.ref == 'refs/heads/integration/wrr-consolidation' || github.ref == 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' || github.ref == 'refs/heads/codex/wrr-large-text-layout' || github.ref == 'refs/heads/codex/wrr-first-morning')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/ccr-c3daa19f-39sgdn' || github.ref == 'refs/heads/art/wrr-kitchen-visual-pass' || github.ref == 'refs/heads/integration/wrr-consolidation' || github.ref == 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' || github.ref == 'refs/heads/codex/wrr-large-text-layout' || github.ref == 'refs/heads/codex/wrr-first-morning' || github.ref == 'refs/heads/codex/wrr-wallet-qa')
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -805,7 +813,9 @@ jobs:
           git fetch --no-tags --depth=1 origin 24499b58f2af8e1834f660cd9e18e63fcd69b069 2f0df832b92bf51ff59286dc851ee9f8051240b9
           work="$(mktemp -d)"
           preview="$work/project"
-          if [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-first-morning ]]; then
+          if [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-wallet-qa ]]; then
+            bash qa/wrr_wallet/prepare.sh "$preview"
+          elif [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" == codex/wrr-first-morning ]]; then
             bash tools/wrr_month/runtime/prepare.sh "$preview"
           else
             bash tools/after_work/prepare_full_day.sh "$preview"
@@ -824,7 +834,9 @@ jobs:
           (cd "$out/site" && zip -qr ../wrr-full-day-preview-web.zip .)
           printf '%s\n' "$GITHUB_SHA" > "$out/source-commit.txt"
           printf '%s\n' 'Isolated full-day preview: every kitchen station is interactive (prep, dish pit, grill, fryer, salad, pass). Unzip and serve the folder over http (e.g. python3 -m http.server), then open index.html. Review shortcut: index.html?station=pass (or prep, wash, grill, fryer, salad, close, home, evening) starts a fresh day at that station once; the address then drops the parameter, so reloading keeps your progress. Not the live game; no saves shared with it.' > "$out/HOW-TO-PLAY.txt"
-          if [[ "$GITHUB_REF_NAME" == codex/wrr-first-morning ]]; then
+          if [[ "$GITHUB_REF_NAME" == codex/wrr-wallet-qa ]]; then
+            cp qa/wrr_wallet/README.md "$out/HOW-TO-PLAY.txt"
+          elif [[ "$GITHUB_REF_NAME" == codex/wrr-first-morning ]]; then
             printf '%s\n' 'Unzip wrr-full-day-preview-web.zip, serve its folder over HTTP, and open index.html with a fresh browser profile. Read the November 1 headline, tap an option if offered, reload to verify persistence, then tap Start the day to enter the full-day preview. Use a separate profile to try a new random morning.' > "$out/HOW-TO-PLAY.txt"
           fi
           (cd "$out" && sha256sum wrr-full-day-preview-web.zip > SHA256SUMS)
@@ -837,7 +849,7 @@ jobs:
           retention-days: 7
 
   export:
-    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3' && github.ref != 'refs/heads/ccr-c3daa19f-39sgdn' && github.head_ref != 'ccr-c3daa19f-39sgdn' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.head_ref != 'art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.head_ref != 'integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout' && github.ref != 'refs/heads/codex/wrr-first-morning' && github.head_ref != 'claude/wrr-253-contrast-text-reset-ngyurm' && github.head_ref != 'codex/wrr-large-text-layout' && github.head_ref != 'codex/wrr-first-morning'
+    if: github.ref != 'refs/heads/preview/full-day-s26-polish' && github.head_ref != 'preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.head_ref != 'preview/full-day-walk-apron' && github.ref != 'refs/heads/ccr-47c2c211-847imp' && github.head_ref != 'ccr-47c2c211-847imp' && github.ref != 'refs/heads/preview/full-day-dish-pit-polish' && github.head_ref != 'preview/full-day-dish-pit-polish' && github.ref != 'refs/heads/ccr-27ed726e-asiij3' && github.head_ref != 'ccr-27ed726e-asiij3' && github.ref != 'refs/heads/ccr-c3daa19f-39sgdn' && github.head_ref != 'ccr-c3daa19f-39sgdn' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.head_ref != 'art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.head_ref != 'integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout' && github.ref != 'refs/heads/codex/wrr-first-morning' && github.ref != 'refs/heads/codex/wrr-wallet-qa' && github.head_ref != 'claude/wrr-253-contrast-text-reset-ngyurm' && github.head_ref != 'codex/wrr-large-text-layout' && github.head_ref != 'codex/wrr-first-morning' && github.head_ref != 'codex/wrr-wallet-qa'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -1077,7 +1089,7 @@ jobs:
           gh release edit dev --notes "Rebuilt on every push to main. Last: ${GITHUB_SHA::7}"
       - name: Publish a branch preview of the web build (pushes off main)
         # So a session can boot-test a branch on throttled 4G (artifact storage is not reachable from sessions).
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout' && github.ref != 'refs/heads/codex/wrr-first-morning'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout' && github.ref != 'refs/heads/codex/wrr-first-morning' && github.ref != 'refs/heads/codex/wrr-wallet-qa'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1089,7 +1101,7 @@ jobs:
         # Same game exported on the 3D web engine (release web-template-3d-preview), each file a separate asset of
         # release web3d-preview so a static host can pull them by URL (a phone test link; 3D stays a setting, the
         # URL hash #3d turns it on). Never runs on main.
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout' && github.ref != 'refs/heads/codex/wrr-first-morning' && hashFiles('scripts/view3d/view3d.gd') != ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/candidate/full-day-loop-recovered' && github.ref != 'refs/heads/fix/wrr-release-plumbing' && github.ref != 'refs/heads/preview/full-day-s26-polish' && github.ref != 'refs/heads/preview/full-day-walk-apron' && github.ref != 'refs/heads/art/wrr-kitchen-visual-pass' && github.ref != 'refs/heads/integration/wrr-consolidation' && github.ref != 'refs/heads/claude/wrr-253-contrast-text-reset-ngyurm' && github.ref != 'refs/heads/codex/wrr-large-text-layout' && github.ref != 'refs/heads/codex/wrr-first-morning' && github.ref != 'refs/heads/codex/wrr-wallet-qa' && hashFiles('scripts/view3d/view3d.gd') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

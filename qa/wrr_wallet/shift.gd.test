@@ -1,0 +1,63 @@
+extends "res://test_day_scene.gd"
+const Morning = preload("res://tools/wrr_month/runtime/morning.gd")
+const ENTRY := "res://tools/wrr_month/runtime/morning.tscn"
+
+func read_month() -> Dictionary:
+	var cfg := ConfigFile.new()
+	if cfg.load(Morning.SAVE) != OK: return {}
+	return JSON.parse_string(cfg.get_value("morning", "state"))
+
+func run() -> void:
+	if OS.get_cmdline_user_args().size() == 1: out = OS.get_cmdline_user_args()[0]
+	if FileAccess.file_exists(Morning.SAVE):
+		printerr("Use a fresh QA user directory.")
+		quit(2)
+		return
+	var settings := ConfigFile.new()
+	settings.set_value("accessibility", "large_text", true)
+	settings.set_value("accessibility", "high_contrast", true)
+	check("large/contrast preferences written", settings.save("user://full_day_preview_settings.cfg") == OK)
+	change_scene_to_file(ENTRY)
+	await scene_changed
+	await frames(3)
+	var morning = current_scene
+	check("existing paid cooking class", morning.state.picks["1"].id == "cooking_class")
+	check("monthly funds and separate shift pay explained", morning.message.text.contains("November budget: $200") and morning.message.text.contains("separate shift wallet"))
+	var option: Button = morning.options.get_child(1)
+	check("ordinary Sign Up option costs $15", option.text.contains("costs $15"))
+	await snap("november-budget")
+	await tap(option)
+	await snap("november-paid-choice")
+	var selected := read_month()
+	check("one $15 charge and one recorded choice", selected.cash == 185 and selected.chosen["1"] == "sign_up")
+	reload_current_scene()
+	await scene_changed
+	await frames(3)
+	morning = current_scene
+	await tap(morning.options.get_child(1))
+	check("reload and duplicate tap preserve the full month state", read_month() == selected and morning.message.text.contains("$185") and morning.options.get_child(1).disabled)
+	await tap(morning.enter)
+	for i in 120:
+		if current_scene and current_scene.scene_file_path == Morning.DAY_SCENE and current_scene.active: break
+		await phys(1)
+	s = current_scene
+	check("HUD names the separate $8 shift wallet", s.top.text.contains("Wallet $8") and s.loop.state.cash == 8)
+	await snap("shift-wallet")
+	for id in ["ready","travel","prep","wash","grill","fryer","salad","pass","close"]:
+		await phys(2)
+		setup_grid()
+		if not await action(id):
+			check("full shift action " + id, false)
+			quit(1)
+			return
+	check("clock-out pays $72 once to shift wallet", s.loop.state.shift_pay == 72 and s.loop.state.cash == 80 and s.top.text.contains("Wallet $80"))
+	check("shift payroll preserves the paid November choice", read_month() == selected)
+	await snap("wallet-after-pay")
+	await tap(s.save_button)
+	reload_current_scene()
+	await scene_changed
+	await phys(4)
+	s = current_scene
+	check("saved shift wallet resumes at $80 with no second payroll", s.loop.state.cash == 80 and s.loop.state.shift_pay == 72 and read_month() == selected)
+	print("WALLET CHOICE SHIFT: %d failures" % fails)
+	quit(1 if fails else 0)

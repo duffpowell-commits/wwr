@@ -304,6 +304,9 @@ func layout_hud() -> void:
 	journal.position = Vector2((size.x-540)/2,(size.y-390)/2); journal.size = Vector2(540,390)
 ## Daylight in the window: here only the finished night's morning. The full-day preview also wakes at 7 AM.
 func daylight() -> bool: return loop.state.finished
+func hud_status(when: String, cash: int, energy: int, rapport: int) -> String:
+	return "%s   $%d   Energy %d   Rapport %d" % [when,cash,energy,rapport]
+
 func refresh() -> void:
 	if not hud or not journal: return
 	var s: Dictionary = loop.state
@@ -319,7 +322,7 @@ func refresh() -> void:
 		window_material.emission_energy_multiplier = .25 if morning_light else .18
 	var clock := Evening.START + Evening.WINDOW - int(s.minutes)
 	var when := "7:00 AM" if s.finished else "%d:%02d PM" % [int(clock/60)-12,clock%60]
-	top.text = "%s   $%d   Energy %d   Rapport %d" % [when,s.cash,s.energy,s.relationship]
+	top.text = hud_status(when,s.cash,s.energy,s.relationship)
 	var show_world: bool = not s.finished and pending.is_empty()
 	joy.visible = show_world; prompt.visible = show_world and nearest != ""; save_button.visible = show_world; reset_button.visible = show_world
 	if nearest != "": prompt.text = "Use %s" % active_spots()[nearest][0]

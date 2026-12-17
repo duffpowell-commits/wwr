@@ -764,6 +764,10 @@ func reset_preview() -> void:
 	super.reset_preview(); sync_zone(); player.position = WAKE; status = "7 AM. Get ready first."; refresh()
 ## The day starts at 7 AM: morning light from waking until the drive to work, and again the next morning.
 func daylight() -> bool: return loop.state.finished or loop.state.phase in ["ready","travel"]
+func hud_status(when: String, cash: int, energy: int, rapport: int) -> String:
+	var gap := "\n" if portrait else "   "
+	return "%s   Wallet $%d%sEnergy %d   Rapport %d" % [when,cash,gap,energy,rapport]
+
 func refresh() -> void:
 	if nearest != "" and not active_spots().has(nearest): nearest = ""
 	super.refresh()
@@ -785,7 +789,7 @@ func refresh() -> void:
 	var hour: int = int(clock/60)%12
 	if hour == 0: hour = 12
 	var when := "%d:%02d %s" % [hour,clock%60,"AM" if clock<720 else "PM"]
-	top.text = "%s   $%d   Energy %d   Rapport %d" % [when,loop.state.cash,loop.state.energy,loop.state.relationship]
+	top.text = hud_status(when,loop.state.cash,loop.state.energy,loop.state.relationship)
 	if notice:
 		# The quip of what you just finished shows for a few seconds; after that (and after a reload) the line
 		# says how to get to the next spot, so an old station's line never sits under a new goal.
@@ -797,4 +801,3 @@ func refresh() -> void:
 			# Already at the spot: the Use button is the next step, not the arrow (which is hidden there anyway).
 			said = "You're here: tap %s." % prompt.text if nearest_spot() == loop.state.phase and prompt.visible else WALK_HINT
 		notice.text = "Next: %s\n%s" % [GOALS[loop.state.phase],said]
-	if portrait: top.text = "%s   $%d\nEnergy %d   Rapport %d" % [when,loop.state.cash,loop.state.energy,loop.state.relationship]
