@@ -141,6 +141,11 @@ func play_fight(tag: String) -> Dictionary:
 			street.press(inp.action)
 			Engine.time_scale = 1.0
 			await wait(.45)
+			if inp.action == "tag":
+				var said := ""
+				for l in main.current.find_children("*", "Label", true, false):
+					said += (l as Label).text + "\n"
+				shots["bark"] = said.contains("MADISON: Down but never out.") and not said.contains("needs Duff")
 			await shot("%s_%s" % [tag, inp.action])
 			Engine.time_scale = 1.5
 			continue
@@ -615,6 +620,7 @@ func seg_day() -> void:
 	check(dd.foes == 5, "the dine-and-dash crew is five strong")
 	var pp: Dictionary = await play_fight("d2_porch")
 	check(pp.ally_used, "Madison tags in at the doorstep")
+	check(pp.shots.get("bark", false), "Madison's tag-in bark shows: 'Down but never out.' (marker stripped)")
 	check(Game.strength >= 4, "every win makes Duff stronger (Strength %d)" % Game.strength)
 	home = await wait_scene("Home")
 	check(Game.slot == "evening" and Game.day == 2, "day 2 evening at home after three fights")

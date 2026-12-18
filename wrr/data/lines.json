@@ -67,10 +67,7 @@
       "intro": "Someone's walking off with Octavia's diaper delivery. Madison's already got her shoes on. [Madison line: needs Duff's OK]"
     }
   },
-  "tag_in": [
-    "MADISON: My turn. [needs Duff's OK]",
-    "MADISON: Hold the baby monitor. [needs Duff's OK]"
-  ],
+  "tag_in": ["MADISON: Down but never out. [needs Duff's OK]"],
   "sonny_training": {
     "intro": "SONNY DUTTON: You fight like you cook. Fast and sloppy. Hit the pads when I call it: JAB, HOOK, SLIP.",
     "pass": "SONNY: Okay. That one's yours now. Don't waste it on a guy over a parking spot.",

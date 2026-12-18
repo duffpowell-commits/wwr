@@ -42,6 +42,7 @@ func _init() -> void:
 	test_m6()
 	test_save_boundaries()
 	test_names_guard()
+	test_madison_bark()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -816,3 +817,10 @@ func _files(dir: String, exts: Array) -> Array:
 			continue
 		out += _files(dir.path_join(sub), exts)
 	return out
+
+## Madison's tag-in bark, locked by Duff (Dec 18): "Down but never out." Her line, so it keeps the
+## marker until she reads it; the street screen strips the marker on screen.
+func test_madison_bark() -> void:
+	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	var tag: Array = lines.get("tag_in", [])
+	check(tag == ["MADISON: Down but never out. [needs Duff's OK]"], "Madison's tag-in bark is 'Down but never out.' %s" % [tag])
