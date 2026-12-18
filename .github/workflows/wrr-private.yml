@@ -1,0 +1,140 @@
+name: WRR Private APK
+on:
+  push:
+    branches: [codex/wrr-full]
+    paths: ['.github/workflows/wrr-private.yml']
+
+env:
+  GODOT_VERSION: 4.8-stable
+  PROJECT: wwr_full
+  APK: WRR-Private.apk
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: wwr_full
+      - name: Verify frozen candidate
+        run: test "$(git rev-parse HEAD:wwr_full)" = 125466798bb41f308287a6ddaccd9631c3c48cc9
+      - uses: actions/checkout@v4
+        with:
+          ref: e31e3e0da2cff3449738d0543b5de017d471b2c2
+          path: studio
+          sparse-checkout: signing
+          persist-credentials: false
+      - run: mv studio/signing signing
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Keystone secret present (fail closed)
+        env:
+          KEYSTONE_PASS: ${{ secrets.KEYSTONE_PASS }}
+        run: |
+          if [ -z "$(printf '%s' "$KEYSTONE_PASS" | tr -d '[:space:]')" ]; then
+            echo "::error::KEYSTONE_PASS is not set in this repo. Settings -> Secrets and variables -> Actions -> New repository secret (docs/SIGNING.md). No APK without the studio key."
+            exit 1
+          fi
+          test -f signing/keystone.keystore.enc && test -f signing/keystone.sha256
+      - name: Install Godot + export templates
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          godot --version | grep -q "^4\.8\." || { echo "Godot must be 4.8.x, got $(godot --version)"; exit 1; }
+          curl -fsSL --retry 5 --retry-all-errors -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+      - name: Signing key (the keystone)
+        # signing/unlock.sh is byte-identical to godot-game-starter's. The step above guarantees the
+        # secret is set, so unlock.sh either signs with the keystone or exits 1 (wrong passphrase).
+        # The fingerprint check below makes sure no throwaway key slipped through.
+        env:
+          KEYSTONE_PASS: ${{ secrets.KEYSTONE_PASS }}
+        run: |
+          bash signing/unlock.sh
+          test -f debug.keystore
+          GOT=$(keytool -list -keystore debug.keystore -storepass android 2>/dev/null | grep -o '[0-9A-F]\{2\}\(:[0-9A-F]\{2\}\)\{31\}' | head -1)
+          WANT=$(tr -d '[:space:]' < signing/keystone.sha256)
+          [ "$GOT" = "$WANT" ] || { echo "::error::keystore fingerprint $GOT is not the pinned keystone $WANT"; exit 1; }
+          mkdir -p ~/.config/godot
+          MM=$(echo "$GODOT_VERSION" | cut -d- -f1 | cut -d. -f1,2)
+          cat > ~/.config/godot/editor_settings-$MM.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$PWD/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          TRES
+          cp ~/.config/godot/editor_settings-$MM.tres ~/.config/godot/editor_settings-4.tres
+      - name: Declared identity (read from the game, not overwritten)
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          grep -q '^config/features=.*"4\.8"' project.godot || { echo "::error::$PROJECT/project.godot does not declare Godot 4.8"; exit 1; }
+          # Options of the preset named "Android Private" in export_presets.cfg.
+          OPTS=$(awk '
+            /^\[preset\.[0-9]+\]$/ { idx=$0; gsub(/[^0-9]/,"",idx); sec="p" }
+            /^\[preset\.[0-9]+\.options\]$/ { sec="o" }
+            sec=="p" && /^name="Android Private"$/ { want=idx }
+            sec=="o" && want!="" && idx==want { print }
+          ' export_presets.cfg)
+          val() { printf '%s\n' "$OPTS" | sed -n "s/^$1=//p" | head -1 | tr -d '"'; }
+          PKG=$(val 'package\/unique_name'); VCODE=$(val 'version\/code'); VNAME=$(val 'version\/name'); SIGNED=$(val 'package\/signed')
+          echo "Declared: package=$PKG versionCode=$VCODE versionName=$VNAME signed=$SIGNED"
+          [ -n "$PKG" ] && [ -n "$VCODE" ] || { echo "::error::Android preset has no package/unique_name or version/code"; exit 1; }
+          [ "$SIGNED" = "true" ] || { echo "::error::Android preset must declare package/signed=true"; exit 1; }
+          { echo "DECL_PKG=$PKG"; echo "DECL_VCODE=$VCODE"; echo "DECL_VNAME=$VNAME"; } >> "$GITHUB_ENV"
+      - name: Import
+        run: timeout 600 godot --headless --path "$PROJECT" --import
+      - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          set -o pipefail
+          mkdir -p build/android
+          godot --headless --path "$PROJECT" --export-debug "Android Private" "$GITHUB_WORKSPACE/build/android/$APK" 2>&1 | tee export.log
+          grep -A8 "configuration errors" export.log || true
+          test -f build/android/$APK
+          ls -la build/android
+      - name: APK is signed by the pinned studio signer
+        run: |
+          set -o pipefail
+          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          "${BT}apksigner" verify --print-certs build/android/$APK | tee certs.txt
+          GOT=$(grep -m1 "certificate SHA-256 digest" certs.txt | awk '{print $NF}' | tr '[:lower:]' '[:upper:]')
+          WANT=$(tr -d '[:space:]:' < signing/keystone.sha256)
+          [ -n "$GOT" ] && [ "$GOT" = "$WANT" ] || { echo "::error::APK signer $GOT is not the pinned keystone $WANT"; exit 1; }
+          echo "APK signed by the keystone, SHA-256 $(cat signing/keystone.sha256)"
+          sha256sum build/android/$APK
+      - name: APK identity matches what the game declares
+        run: |
+          set -o pipefail
+          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          LINE=$("${BT}aapt2" dump badging build/android/$APK | sed -n '/^package:/p')
+          echo "$LINE"
+          GOT_PKG=$(echo "$LINE" | sed -n "s/.* name='\([^']*\)'.*/\1/p")
+          GOT_VCODE=$(echo "$LINE" | sed -n "s/.* versionCode='\([^']*\)'.*/\1/p")
+          [ "$GOT_PKG" = "$DECL_PKG" ] || { echo "::error::APK package $GOT_PKG != declared $DECL_PKG"; exit 1; }
+          [ "$GOT_VCODE" = "$DECL_VCODE" ] || { echo "::error::APK versionCode $GOT_VCODE != declared $DECL_VCODE"; exit 1; }
+          [[ "$LINE" == *"versionName='$DECL_VNAME'"* ]]
+          stat -c '%s bytes' build/android/$APK
+          echo "APK identity OK: $GOT_PKG versionCode $GOT_VCODE ($DECL_VNAME)"
+      - name: Remove the unlocked key
+        if: always()
+        run: rm -f debug.keystore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WRR-Private-${{ github.sha }}
+          if-no-files-found: error
+          path: build/android/${{ env.APK }}
