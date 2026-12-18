@@ -163,7 +163,7 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
-var segments := ["day", "family", "quests", "endgame", "replay"]
+var segments := ["day", "family", "quests", "endgame", "replay", "big_jar"]
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -633,3 +633,29 @@ func seg_day() -> void:
 	check(Game.load_game() and Game.day == 3 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100]
 		and Game.moves == snapshot.moves, "the save reloads day 3 with the fund, milestone and moves")
 
+
+## The $10,000 fridge moment (Duff, Dec 18): it plays like the others and hangs its photo.
+func seg_big_jar() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.fund = 9990.0
+	Game.milestones = [100, 500, 1000, 2500, 5000]
+	Game.debug_jump(40)
+	Game.set_slot("evening")
+	Game.event_day = 40
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.jar.at, 10.0)
+	home.use()
+	await wait(.5)
+	await press("+$25")
+	var ms: Node = await wait_scene("Milestone")
+	check(ms.name == "Milestone" and Game.milestones.has(10000), "the jar crossing $10,000 plays its fridge moment")
+	await wait(5.0)
+	await shot("big_jar_10000")
+	for j in 4:
+		if not Ui.press(main, "NEXT"):
+			break
+		await wait(.4)
+	await wait_scene("Home")
+	check(Game.photos.has("10000"), "the $10,000 photo hangs on the fridge")

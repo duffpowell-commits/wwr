@@ -62,6 +62,9 @@ func test_economy() -> void:
 	check(Economy.milestones_crossed(62, 120) == [100], "crossing $100 is a milestone")
 	check(Economy.milestones_crossed(100, 140) == [], "no milestone twice")
 	check(Economy.milestones_crossed(90, 600) == [100, 500], "two milestones in one deposit")
+	check(Economy.milestones_crossed(5000, 26000) == [10000, 25000], "the $10,000 and $25,000 fridge moments are milestones (Duff, Dec 18)")
+	check(Economy.reward(10000).caption.begins_with("$10,000") and Economy.reward(25000).caption.begins_with("$25,000"),
+		"the $10,000 and $25,000 moments use their written captions")
 	check(is_equal_approx(Economy.spare(100.0, 5.0, []), 100.0 - Economy.bills_total() - 5.0 - Tune.BUS_FARE),
 		"SPARE keeps bills, debts and the bus fare out of the jar")
 	check(Economy.spare(10.0, 0.0, []) == 0.0, "SPARE never goes below zero")

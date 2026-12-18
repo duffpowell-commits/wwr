@@ -22,7 +22,7 @@ const STAGE_BILLS := {
 	"college": {"name": "Care packages", "amount": 12.0},
 }
 const TIPS := {"A+": 45.0, "A": 38.0, "B": 28.0, "C": 18.0, "D": 8.0, "F": 0.0}
-const MILESTONES := [100, 500, 1000, 2500, 5000]
+const MILESTONES := [100, 500, 1000, 2500, 5000, 10000, 25000]
 
 # --- Kitchen shift (seconds, metres) ---
 const SHIFT_SECONDS := 150.0
