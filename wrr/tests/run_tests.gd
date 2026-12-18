@@ -21,6 +21,8 @@ func _init() -> void:
 	test_kitchen_bot_shift()
 	test_kitchen_burn_and_wrong()
 	test_kitchen_expiry()
+	test_kitchen_all_served_ends_early()
+	test_time_bonus_owner_rules()
 	test_fight_bot_wins()
 	test_fight_dodge_iframes()
 	test_fight_weapon_breaks()
@@ -126,6 +128,88 @@ func test_kitchen_expiry() -> void:
 	for i in int(Tune.TICKET_PATIENCE * 10) + 5:
 		k.step(0.1)
 	check(k.missed >= 1, "an ignored ticket walks out")
+
+## Duff's playtest (Dec 18): SERVED 10 / WALKED 0 with 0:03 left and the clock still running.
+## Once every customer is served and no more can come, the round ends and the time left pays a bonus.
+func _late_round(seed_value: int) -> KitchenRules:
+	var k := KitchenRules.new(seed_value)
+	k.step(0.1)  # the first ticket (a Knockout Burger) arrives
+	k.next_ticket_in = 9999.0
+	k.time = k.length - Tune.LAST_TICKET_BEFORE_END + 1.4  # past the last ticket: 23.6 s left
+	return k
+
+func _serve_knockout(k: KitchenRules) -> void:
+	k.held = "plate"
+	k.held_plate = ["bun", "patty"]
+	k.chef = k._reach_point(k.stations.pass.pos)
+	k.interact()
+
+func test_kitchen_all_served_ends_early() -> void:
+	var k := _late_round(3)
+	check(k.tickets.size() == 1 and not k.done(), "early end: a customer still waiting keeps the round going")
+	k.step(1.0)
+	check(not k.done() and not k.ended_early, "early end: nothing changes while an order is open")
+	_serve_knockout(k)
+	check(k.served == 1 and k.missed == 0 and k.tickets.is_empty(), "early end: the last customer is served")
+	var left := k.length - k.time
+	check(k.done() and k.ended_early, "early end: everyone served ends the round at once")
+	check(k.time_bonus_seconds() == int(floor(left)), "early end: the bonus counts the whole seconds left (%d)" % k.time_bonus_seconds())
+	var t := k.time
+	k.step(1.0)
+	check(k.time == t, "early end: the clock stops when the round ends")
+	# Last customer served with 0.4 s left: the round still ends early, but no whole second is left to pay.
+	var close := _late_round(3)
+	close.time = close.length - 0.4
+	_serve_knockout(close)
+	check(close.done() and close.ended_early and close.time_bonus_seconds() == 0
+		and Economy.pay("A", 1.0, 0.0, Economy.time_bonus(close.time_bonus_seconds())).bonus == 0.0,
+		"early end: 0.4 s left ends the round with a $0 bonus")
+	# Before the last ticket time, an empty rail is just a lull: more customers are coming.
+	var lull := KitchenRules.new(3)
+	lull.step(0.1)
+	_serve_knockout(lull)
+	lull.step(0.1)
+	check(not lull.done() and not lull.ended_early, "early end: an empty rail mid-shift is a lull, not the end")
+	# Someone walked out: not every customer was served, so the clock runs out as before.
+	var walked := _late_round(3)
+	walked.missed = 1
+	_serve_knockout(walked)
+	walked.step(0.1)
+	check(not walked.done() and walked.time_bonus_seconds() == 0, "early end: a walk-out means not everyone was served")
+	# The bonus is money, paid with the shift.
+	var p := Economy.pay("A", 1.0, 0.0, Economy.time_bonus(3))
+	check(is_equal_approx(p.bonus, 3 * Tune.TIME_BONUS_PER_SECOND)
+		and is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"] + 3 * Tune.TIME_BONUS_PER_SECOND),
+		"early end: pay = wage + tips + time bonus")
+	check(Economy.pay("A").bonus == 0.0, "early end: no early finish, no bonus")
+
+## Duff's ruling (Dec 18 ~10:30 CT, relayed by Torque on #39): cap the bonus at $10, pay it straight
+## into Octavia's jar (milestones still count, no double payment), and always show the row, even at $0.
+func test_time_bonus_owner_rules() -> void:
+	check(is_equal_approx(Economy.time_bonus(19), 9.5), "time bonus: 19 s pays $9.50 (under the cap)")
+	for secs in [20, 24, 25]:
+		check(is_equal_approx(Economy.time_bonus(secs), Tune.TIME_BONUS_CAP) and Tune.TIME_BONUS_CAP == 10.0,
+			"time bonus: %d s pays the $10 cap" % secs)
+	var g = load("res://scripts/game.gd").new()
+	g.save_path = "user://test_bonus_save.json"
+	g.new_game()
+	var cash: float = g.cash
+	var fund: float = g.fund
+	var p: Dictionary = g.get_paid("A", Economy.time_bonus(3))
+	check(is_equal_approx(g.cash - cash, p.wage + p.tips) and is_equal_approx(g.fund - fund, 1.5),
+		"time bonus: a 3.4 s finish puts $1.50 in the jar and only wage + tips in cash")
+	check(is_equal_approx(p.total, p.wage + p.tips + 1.5), "time bonus: the card total still adds all three")
+	# A bonus that crosses a milestone fires it once, through the jar's milestone path.
+	g.fund = 99.0
+	var p2: Dictionary = g.get_paid("A", 2.0)
+	check(g.milestones.count(100) == 1 and g.pending_moments.has(100) and p2.get("crossed", []) == [100],
+		"time bonus: crossing $100 in the jar fires that milestone once")
+	g.get_paid("A", 2.0)
+	check(g.milestones.count(100) == 1, "time bonus: a milestone already given is not given again")
+	check(Economy.pay_line(Economy.pay("A")) == "Wage %s + tips %s + time bonus $0 = %s" % [
+		Economy.money(Tune.WAGE * Tune.SHIFT_HOURS), Economy.money(Tune.TIPS["A"]),
+		Economy.money(Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"])],
+		"time bonus: the card row shows even at $0")
 
 func _fight(seed_value: int, use_bot: bool) -> FightRules:
 	var f := FightRules.new([
