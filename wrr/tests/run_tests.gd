@@ -478,7 +478,11 @@ func test_m4_quests() -> void:
 	check(title.blocked == "", "on her birthday the title fight is on")
 	g.debug_jump(60)
 	var dc: Dictionary = Quests.board(g).filter(func(e): return e.quest.id == "daycare_waitlist")[0]
-	check(dc.blocked.begins_with("too late"), "the daycare waitlist closes once she starts school")
+	check(dc.blocked == "", "the daycare waitlist stays open for late savers (Duff, Dec 18)")
+	g.districts.append("uptown")
+	g.quests.append("cutest_baby_pageant")
+	var pg: Dictionary = Quests.board(g).filter(func(e): return e.quest.id == "cutest_baby_pageant")[0]
+	check(pg.blocked == "", "the pageant stays open for late savers (Duff, Dec 18)")
 	var before: float = g.fund
 	var crossed: Array = g.deposit_gift(1000.0)
 	check(crossed.has(1000) and g.perks.has("good_shoes"), "a quest payout can cross a milestone too")

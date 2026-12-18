@@ -508,9 +508,6 @@
         {
           "title": "THE TOUR",
           "gap": 2,
-          "need": {
-            "age_lt": 60
-          },
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
@@ -552,9 +549,6 @@
         {
           "title": "THE OTHER PARENTS",
           "gap": 2,
-          "need": {
-            "age_lt": 60
-          },
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
@@ -585,9 +579,6 @@
         {
           "title": "THE INTERVIEW",
           "gap": 1,
-          "need": {
-            "age_lt": 60
-          },
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
@@ -1319,9 +1310,6 @@
                 "body": "Not tonight. Try again tomorrow."
               }
             ]
-          },
-          "need": {
-            "age_lt": 48
           }
         },
         {
@@ -1354,9 +1342,6 @@
                 "body": "Not tonight. Try again tomorrow."
               }
             ]
-          },
-          "need": {
-            "age_lt": 48
           }
         }
       ]
