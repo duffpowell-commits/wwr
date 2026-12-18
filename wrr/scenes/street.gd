@@ -242,7 +242,7 @@ func _grocery() -> void:
 		for row in 3:
 			for i in 6:
 				Look.box(self, Vector3(.45, .35, .3), Vector3(x - 1.4 + i * .56, .45 + row * .6, -3.8), shelf_cols[(i + row + int(x)) % 6], false)
-	var banner := Look.label(self, "PRICE PHARAOH · DOUBLE COUPONS", Vector3(0, 3.6, -4.75), 70, Ui.RED)
+	var banner := Look.label(self, enc.get("sign", "PRICE PHARAOH · DOUBLE COUPONS"), Vector3(0, 3.6, -4.75), 70, Ui.RED)
 	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	for x in [6.2, 6.9]:  # carts
 		Look.box(self, Vector3(.6, .45, .9), Vector3(x, .6, 1.8), Color(.75, .78, .82))

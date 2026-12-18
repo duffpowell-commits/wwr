@@ -130,7 +130,7 @@ const LIST := {
 		"weapons": [{"kind": "monitor", "pos": Vector2(-2.4, -1.6)}, {"kind": "chair", "pos": Vector2(0.4, 2.2)}],
 	},
 }
-## M5 quest fights, written short: [title, set, foes [[name, model, hp, dmg, boss]], weapons [[kind, x, y]], madison]
+## M5 quest fights, written short: [title, set, foes [[name, model, hp, dmg, boss]], weapons [[kind, x, y]], madison, sign (optional: the store banner on the grocery set)]
 const M5 := {
 	"nosleep_1": ["NIGHT ONE", "nightmare", [["HALLWAY SHADOW", "pirate", 50], ["CLOSET SHADOW", "camper", 50]], [["monitor", -2.4, -1.6]], true],
 	"nosleep_2": ["NIGHT NINE", "nightmare", [["THE CEILING FAN", "mike", 60, 11], ["GIANT MOBILE SHEEP", "coupon", 60], ["SLEEP DEBT", "allergy", 50]], [["monitor", -2.4, -1.6]], true],
@@ -157,6 +157,7 @@ const M5 := {
 	"gig_1": ["FIRST DELIVERY", "street_night", [["THE GROOM", "camper", 55], ["BEST MAN", "mike", 55], ["THE OTHER BEST MAN", "sendback", 50]], [["lid", -2.4, -1.6]], false],
 	"gig_2": ["SURGE PRICING", "street_night", [["ONE-STAR RIDER", "allergy", 55], ["BACKSEAT DRIVER", "coupon", 55], ["THE CHATTY ONE", "sendback", 55], ["THE QUIET ONE", "pirate", 60, 12]], [["lid", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
 	"gig_boss": ["THE BIG TIPPER", "street_night", [["BODYGUARD ONE", "mike", 120, 14, true], ["BODYGUARD TWO", "pirate", 90, 13], ["THE GOLD SUIT", "sendback", 50]], [["chair", -2.4, -1.6]], false],
+	"falcor_aisle": ["AISLE 9", "grocery", [["THE COLLAR GUY", "mike", 60, 11], ["THE FREE SAMPLE KID", "camper", 40], ["A VERY LARGE CAT", "allergy", 45]], [["chair", -2.4, -1.6]], false, "PAWS & CLAWS · PET SUPPLY"],
 }
 const SLOTS_XY := [Vector2(2.8, 0.2), Vector2(4.0, -1.6), Vector2(4.4, 1.6), Vector2(5.4, -0.4), Vector2(5.8, 1.0)]
 
@@ -181,6 +182,8 @@ static func get_fight(id: String) -> Dictionary:
 			for w in e[3]:
 				weapons.append({"kind": w[0], "pos": Vector2(w[1], w[2])})
 			_built[id] = {"set": e[1], "title": e[0], "when": "quest", "madison": e[4], "foes": foes, "weapons": weapons}
+			if e.size() > 5:
+				_built[id]["sign"] = e[5]
 		return _built[id]
 	return LIST.bus_stop
 

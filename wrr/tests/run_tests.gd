@@ -42,6 +42,7 @@ func _init() -> void:
 	test_m6()
 	test_save_boundaries()
 	test_names_guard()
+	test_quest_falcors_fleas()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -528,7 +529,7 @@ func test_m4_quests() -> void:
 	check(missing.is_empty(), "every quest fight exists %s" % [missing])
 
 func test_m5() -> void:
-	check(Quests.data().quests.size() == 14, "all 14 quests are in (%d)" % Quests.data().quests.size())
+	check(Quests.data().quests.size() == 15, "all 15 quests are in (%d)" % Quests.data().quests.size())
 	var g = _fresh("user://test_save5.json")
 	g.debug_jump(2)
 	g.start_day()
@@ -816,3 +817,42 @@ func _files(dir: String, exts: Array) -> Array:
 			continue
 		out += _files(dir.path_join(sub), exts)
 	return out
+
+## Real-life quest: Falcor's Fleas. Opens on day 3, plays to the end, and its fight is winnable early.
+func test_quest_falcors_fleas() -> void:
+	var q := Quests.get_quest("falcors_fleas")
+	check(not q.is_empty(), "Falcor's Fleas is in the quest list")
+	if q.is_empty():
+		return
+	var g = _fresh("user://test_save_falcors_fleas.json")
+	g.refresh_unlocks()
+	check(not g.quests.has("falcors_fleas"), "Falcor's Fleas is not open on day 1")
+	g.debug_jump(3)
+	g.refresh_unlocks()
+	check(g.quests.has("falcors_fleas") and g.districts.has(q.district), "Falcor's Fleas opens on day 3")
+	var picks := [1, 0]
+	for i in q.steps.size():
+		var st: Dictionary = g.quest_step("falcors_fleas")
+		var r := {}
+		if st.has("choice"):
+			var o: Dictionary = st.choice.options[int(picks[i])]
+			r = o.get("reward", {}).duplicate()
+			if o.has("flag"):
+				r["flag"] = o.flag
+		elif st.has("fight"):
+			r = st.win.get("reward", {})
+		g.finish_step("falcors_fleas", r)
+	check(Quests.done(g, "falcors_fleas") and g.flags.has("falcor_safe"), "Falcor's Fleas plays to the end (falcor_safe)")
+	var w := 0
+	for sd in range(1, 9):
+		var e := Encounters.get_fight("falcor_aisle")
+		var f := FightRules.new(e.foes, e.weapons, 2, sd, [], e.madison, 1.0, [])
+		while f.result == "" and f.time < 240:
+			_act(f, Bots.fight(f))
+		if f.result == "win":
+			w += 1
+	check(w >= 5, "Falcor's Fleas: the falcor_aisle fight is winnable at Strength 2 with no moves (%d/8)" % w)
+	check(Encounters.get_fight("falcor_aisle").get("sign", "") == "PAWS & CLAWS · PET SUPPLY" and not Encounters.get_fight("coupon_lot").has("sign"),
+		"Falcor's Fleas: the pet store has its own sign, Price Pharaoh keeps its own")
+	g.delete_save()
+	g.free()

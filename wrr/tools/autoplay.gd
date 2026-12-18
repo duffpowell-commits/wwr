@@ -163,7 +163,7 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
-var segments := ["day", "family", "quests", "endgame", "replay"]
+var segments := ["day", "family", "quests", "endgame", "replay", "falcors_fleas"]
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -633,3 +633,19 @@ func seg_day() -> void:
 	check(Game.load_game() and Game.day == 3 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100]
 		and Game.moves == snapshot.moves, "the save reloads day 3 with the fund, milestone and moves")
 
+
+## Real-life quest: Falcor's Fleas, through the real screens (door, map, cards, fight).
+func seg_falcors_fleas() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.strength = 5
+	Game.moves = ["counter", "haymaker", "sweep"]
+
+	Game.debug_jump(3)
+	Game.refresh_unlocks()
+	check(Game.quests.has("falcors_fleas"), "Falcor's Fleas is open")
+	var r := await quest_evening(3, "falcors_fleas", "falcors_fleas_1", "THE GOOD DROPS")
+	check(int(Game.quest_state.get("falcors_fleas", {"step": 0}).step) == 1, "Falcor's Fleas: step 1 plays out")
+	r = await quest_evening(4, "falcors_fleas", "falcors_fleas_2", "")
+	check(Quests.done(Game, "falcors_fleas") and Game.flags.has("falcor_safe"), "Falcor's Fleas: complete (falcor_safe)")
+	await shot("falcors_fleas_home_after")
