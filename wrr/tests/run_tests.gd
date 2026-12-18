@@ -854,5 +854,23 @@ func test_quest_falcors_fleas() -> void:
 	check(w >= 5, "Falcor's Fleas: the falcor_aisle fight is winnable at Strength 2 with no moves (%d/8)" % w)
 	check(Encounters.get_fight("falcor_aisle").get("sign", "") == "PAWS & CLAWS · PET SUPPLY" and not Encounters.get_fight("coupon_lot").has("sign"),
 		"Falcor's Fleas: the pet store has its own sign, Price Pharaoh keeps its own")
+	var unread := []
+	for line in _quest_strings(q):
+		if line.contains("MADISON:") and not line.contains("[needs Duff's OK]"):
+			unread.append(line)
+	check(unread.is_empty(), "Falcor's Fleas: every Madison line waits for her own read %s" % [unread])
 	g.delete_save()
 	g.free()
+
+## Every string in a quest (pages, prompts, labels), for text guards.
+func _quest_strings(v) -> Array:
+	var out := []
+	if typeof(v) == TYPE_STRING:
+		out.append(v)
+	elif typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			out += _quest_strings(v[k])
+	elif typeof(v) == TYPE_ARRAY:
+		for x in v:
+			out += _quest_strings(x)
+	return out
