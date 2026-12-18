@@ -163,7 +163,7 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
-var segments := ["day", "family", "quests", "endgame", "replay"]
+var segments := ["day", "family", "quests", "endgame", "replay", "bus_pass_math"]
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -633,3 +633,19 @@ func seg_day() -> void:
 	check(Game.load_game() and Game.day == 3 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100]
 		and Game.moves == snapshot.moves, "the save reloads day 3 with the fund, milestone and moves")
 
+
+## Real-life quest: Bus Pass Math, through the real screens (door, map, cards, fight).
+func seg_bus_pass_math() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.strength = 5
+	Game.moves = ["counter", "haymaker", "sweep"]
+	Game.perks.append("bus_pass")
+	Game.debug_jump(6)
+	Game.refresh_unlocks()
+	check(Game.quests.has("bus_pass_math"), "Bus Pass Math is open")
+	var r := await quest_evening(6, "bus_pass_math", "bus_pass_math_1", "")
+	check(int(Game.quest_state.get("bus_pass_math", {"step": 0}).step) == 1, "Bus Pass Math: step 1 plays out")
+	r = await quest_evening(7, "bus_pass_math", "bus_pass_math_2", "IT GOES")
+	check(Quests.done(Game, "bus_pass_math") and Game.flags.has("bus_money_jar"), "Bus Pass Math: complete (bus_money_jar)")
+	await shot("bus_pass_math_home_after")

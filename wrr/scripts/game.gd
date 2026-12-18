@@ -325,11 +325,12 @@ func finish_step(id: String, r: Dictionary) -> Array:
 	save_game()
 	return lines
 
-## Quests that open on a date (No Sleep, The Debt).
+## Quests that open on a date (No Sleep, The Debt) or once a perk is held (Bus Pass Math).
 func refresh_unlocks() -> void:
 	for q in Quests.data().quests:
 		var u: Dictionary = q.get("unlock", {})
-		if u.has("day") and day >= int(u.day) and not quests.has(q.id):
+		var due: bool = (u.has("day") and day >= int(u.day)) or (u.has("perk") and perks.has(u.perk))
+		if due and not quests.has(q.id):
 			if q.id == "no_sleep" and Cal.octavia_months(day) >= 30:
 				continue
 			quests.append(q.id)

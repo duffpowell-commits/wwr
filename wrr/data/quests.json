@@ -1672,6 +1672,89 @@
           }
         }
       ]
+    },
+    {
+      "id": "bus_pass_math",
+      "name": "BUS PASS MATH",
+      "district": "downtown",
+      "place": "The 7:10 bus",
+      "about": "$2.50 there, $2.50 back: $5 a day. The pass makes it zero. The pass reader on the 7:10 disagrees.",
+      "unlock": {
+        "perk": "bus_pass"
+      },
+      "steps": [
+        {
+          "title": "THE BROKEN READER",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "THE 7:10",
+              "body": "The pass reader flashes red. The driver shrugs: 'Two-fifty or walk.' The riders behind you have opinions. Loud ones."
+            }
+          ],
+          "fight": "fare_reader",
+          "win": {
+            "pages": [
+              {
+                "title": "GREEN LIGHT",
+                "body": "The driver waves you on. Somebody in the back starts a slow clap. The reader beeps green, out of fear."
+              }
+            ],
+            "reward": {
+              "strength": 1
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE MATH",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "THE NAPKIN",
+              "body": "MADISON: Okay. $2.50 there, $2.50 back. That's $5 a day. That's $150 a MONTH. To a bus. With the pass it's ZERO. [needs Duff's OK]"
+            }
+          ],
+          "choice": {
+            "prompt": "What does the bus money do now?",
+            "options": [
+              {
+                "label": "IT GOES IN THE JAR",
+                "flag": "bus_money_jar",
+                "pages": [
+                  {
+                    "title": "THE JAR",
+                    "body": "Five dollars, straight into Octavia's jar. Madison tapes the napkin to the fridge next to the photos. [needs Duff's OK]"
+                  }
+                ],
+                "reward": {
+                  "fund": 5
+                }
+              },
+              {
+                "label": "A NIGHT OUT, JUST US",
+                "flag": "bus_money_date",
+                "pages": [
+                  {
+                    "title": "NIGHT OUT",
+                    "body": "You save it for a night out. It buys two sodas and a long walk. Best five dollars all month. [needs Duff's OK]"
+                  }
+                ],
+                "reward": {
+                  "bond": 2
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }
