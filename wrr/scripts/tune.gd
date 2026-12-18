@@ -40,6 +40,7 @@ const CHEF_SPEED := 4.0
 const REACH := 1.45
 const GRADE_CUTS := [[0.95, "A+"], [0.85, "A"], [0.70, "B"], [0.50, "C"], [0.30, "D"]]
 const BURN_PENALTY := 0.03
+const TIME_BONUS_PER_SECOND := 0.5  ## $ per whole second left when every customer is served early
 
 # --- Street fight (seconds, metres, hit points) ---
 const DUFF_HP := 100.0

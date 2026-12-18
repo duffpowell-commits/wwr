@@ -245,7 +245,7 @@ func _process(dt: float) -> void:
 	_sync_held()
 	_sync_stations()
 	_refresh_rail()
-	var left := maxf(0, k.length - k.time)
+	var left := k.time_left_at_end if k.ended_early else maxf(0, k.length - k.time)
 	clock.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
 	score_lbl.text = "SERVED %d   WALKED %d" % [k.served, k.missed]
 	var near := k.nearest_station()
@@ -274,6 +274,8 @@ func _on_event(e: String) -> void:
 			Game.sfx("tele", 1.4)
 		"cooked":
 			Game.sfx("pickup", 1.6)
+		"all_served":
+			Game.sfx("win")
 
 func _sync_held() -> void:
 	var key := k.held + ("|" + ",".join(k.held_plate) if k.held == "plate" else "")
@@ -333,20 +335,27 @@ func _finish() -> void:
 	finished = true
 	var g := k.grade()
 	Game.sfx("win" if g in ["A+", "A", "B"] else "sting_ko")
-	Game.note("Shift over: served %d, walked %d, burnt %d, grade %s." % [k.served, k.missed, k.burnt, g])
+	var secs := k.time_bonus_seconds()
+	var early := "Everyone served with %d:%02d on the clock." % [secs / 60, secs % 60] if k.ended_early else ""
+	Game.note("Shift over: served %d, walked %d, burnt %d, grade %s.%s" % [k.served, k.missed, k.burnt, g,
+		(" " + early) if early != "" else ""])
 	if data.get("mode", "") == "cookoff":
 		var judged := Economy.bump_grade(g, Game.flags.has("grandmas_recipe"))
 		Game.last_cook_grade = judged
 		Game.note("Cook-off: grade %s (judged %s)." % [g, judged])
 		await get_tree().create_timer(.8).timeout
 		if is_inside_tree():
-			Ui.card(ui, "JUDGES: " + judged, "Served %d · Walked %d · Burnt %d%s" % [k.served, k.missed, k.burnt,
+			Ui.card(ui, "JUDGES: " + judged, "Served %d · Walked %d · Burnt %d%s%s" % [k.served, k.missed, k.burnt,
+				("\n" + early) if early != "" else "",
 				"\nGrandma's recipe bumps you a grade." if Game.flags.has("grandmas_recipe") else ""],
 				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
 		return
-	var p := Game.get_paid(g)
-	var body := "%s\n\nServed %d · Walked out %d · Burnt %d\n\nWage %s + tips %s = %s" % [Game.line("grade/" + g),
-		k.served, k.missed, k.burnt, Economy.money(p.wage), Economy.money(p.tips), Economy.money(p.total)]
+	var p := Game.get_paid(g, Economy.time_bonus(secs))
+	var pay_line := "Wage %s + tips %s" % [Economy.money(p.wage), Economy.money(p.tips)]
+	if p.bonus > 0:
+		pay_line += " + time bonus %s" % Economy.money(p.bonus)
+	var body := "%s\n\nServed %d · Walked out %d · Burnt %d%s\n\n%s = %s" % [Game.line("grade/" + g),
+		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", pay_line, Economy.money(p.total)]
 	await get_tree().create_timer(.8).timeout
 	if not is_inside_tree():
 		return

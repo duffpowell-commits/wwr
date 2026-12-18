@@ -53,10 +53,14 @@ const MILESTONE_REWARDS := {
 	},
 }
 
-static func pay(grade: String, tips_mult := 1.0, wage_bonus := 0.0) -> Dictionary:
+static func pay(grade: String, tips_mult := 1.0, wage_bonus := 0.0, time_bonus := 0.0) -> Dictionary:
 	var wage: float = (Tune.WAGE + wage_bonus) * Tune.SHIFT_HOURS
 	var tips: float = roundf(Tune.TIPS.get(grade, 0.0) * tips_mult)
-	return {"wage": wage, "tips": tips, "total": wage + tips}
+	return {"wage": wage, "tips": tips, "bonus": time_bonus, "total": wage + tips + time_bonus}
+
+## Dollars for the seconds left when everyone was served early (paid with the shift, not tipped).
+static func time_bonus(seconds: int) -> float:
+	return maxf(0, seconds) * Tune.TIME_BONUS_PER_SECOND
 
 ## Tonight's bills: rent and phone, the Octavia line for her age, and today's twist.
 static func bills(day := 1, day_type := {}) -> Array:

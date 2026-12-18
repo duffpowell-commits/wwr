@@ -119,6 +119,16 @@ func play_kitchen(tag: String) -> void:
 	check(kitchen.k.served >= 5, "%s: the shift serves real tickets (%d served, grade %s)" % [tag, kitchen.k.served, kitchen.k.grade()])
 	await wait(1.2)
 	await shot(tag + "_shift_grade")
+	if kitchen.k.ended_early:
+		var shown := false
+		for l in kitchen.find_children("*", "Label", true, false):
+			if (l as Label).is_visible_in_tree() and "time bonus" in (l as Label).text:
+				shown = true
+		check(shown and kitchen.k.time_bonus_seconds() >= 0 and kitchen.k.tickets.is_empty() and kitchen.k.missed == 0,
+			"%s: everyone served ends the shift early (%d s left), time bonus %s on the grade card" % [tag,
+			kitchen.k.time_bonus_seconds(), Economy.money(Economy.time_bonus(kitchen.k.time_bonus_seconds()))])
+	else:
+		check(kitchen.k.time >= kitchen.k.length, "%s: shift ran the full clock (someone walked or was still waiting)" % tag)
 	await press("CLOCK OUT")
 
 ## Plays the fight that's up (story card -> street) with the bot. Returns what happened.
