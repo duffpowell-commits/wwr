@@ -1719,7 +1719,7 @@
           "pages": [
             {
               "title": "THE NAPKIN",
-              "body": "MADISON: Okay. $2.50 there, $2.50 back. That's $5 a day. That's $150 a MONTH. To a bus. With the pass it's ZERO. [needs Duff's OK]"
+              "body": "MADISON: Okay. 2.50 there, 2.50 back. That's 5 a day. 150 a month. To a bus. With the pass it's ZERO. [needs Duff's OK]"
             }
           ],
           "choice": {
@@ -1743,8 +1743,12 @@
                 "flag": "bus_money_date",
                 "pages": [
                   {
+                    "title": "MADISON",
+                    "body": "MADISON: Surprise me. You're good at picking. [needs Duff's OK]"
+                  },
+                  {
                     "title": "NIGHT OUT",
-                    "body": "You save it for a night out. It buys two sodas and a long walk. Best five dollars all month. [needs Duff's OK]"
+                    "body": "It buys two sodas and a long walk. Best five dollars all month."
                   }
                 ],
                 "reward": {

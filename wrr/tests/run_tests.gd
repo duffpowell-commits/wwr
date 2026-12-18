@@ -855,5 +855,23 @@ func test_quest_bus_pass_math() -> void:
 		if f.result == "win":
 			w += 1
 	check(w >= 5, "Bus Pass Math: the fare_reader fight is winnable at Strength 2 with no moves (%d/8)" % w)
+	var unread := []
+	for line in _quest_strings(q):
+		if line.contains("MADISON:") and not line.contains("[needs Duff's OK]"):
+			unread.append(line)
+	check(unread.is_empty(), "Bus Pass Math: every Madison line waits for her own read %s" % [unread])
 	g.delete_save()
 	g.free()
+
+## Every string in a quest (pages, prompts, labels), for text guards.
+func _quest_strings(v) -> Array:
+	var out := []
+	if typeof(v) == TYPE_STRING:
+		out.append(v)
+	elif typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			out += _quest_strings(v[k])
+	elif typeof(v) == TYPE_ARRAY:
+		for x in v:
+			out += _quest_strings(x)
+	return out
