@@ -584,6 +584,12 @@ func seg_day() -> void:
 	await shot("d1_perk")
 	await press("NEXT")
 	await shot("d1_quest_unlock")
+	var card_text := ""
+	for l in main.current.find_children("*", "Label", true, false):
+		card_text += (l as Label).text + "\n"
+	check(card_text.contains("BRITTANY'S BIG IDEA") or card_text.contains("Brittany's Big Idea"), "the NEW QUEST card names Brittany's Big Idea")
+	check(card_text.findn("later update") == -1 and card_text.contains("GO OUT") and card_text.contains("DOWNTOWN"),
+		"the NEW QUEST card sends you downtown through GO OUT, no 'later update'")
 	await press("NEXT")
 	home = await wait_scene("Home")
 	check(home.find_child("Photo100", true, false) != null, "the photo hangs on the fridge")
