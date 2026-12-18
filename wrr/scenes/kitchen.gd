@@ -351,11 +351,9 @@ func _finish() -> void:
 				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
 		return
 	var p := Game.get_paid(g, Economy.time_bonus(secs))
-	var pay_line := "Wage %s + tips %s" % [Economy.money(p.wage), Economy.money(p.tips)]
-	if p.bonus > 0:
-		pay_line += " + time bonus %s" % Economy.money(p.bonus)
-	var body := "%s\n\nServed %d · Walked out %d · Burnt %d%s\n\n%s = %s" % [Game.line("grade/" + g),
-		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", pay_line, Economy.money(p.total)]
+	var body := "%s\n\nServed %d · Walked out %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
+		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
+		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
 	await get_tree().create_timer(.8).timeout
 	if not is_inside_tree():
 		return

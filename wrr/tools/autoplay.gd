@@ -119,20 +119,21 @@ func play_kitchen(tag: String) -> void:
 	check(kitchen.k.served >= 5, "%s: the shift serves real tickets (%d served, grade %s)" % [tag, kitchen.k.served, kitchen.k.grade()])
 	await wait(1.2)
 	await shot(tag + "_shift_grade")
+	# Duff's ruling (Dec 18): the time-bonus row is on every paid grade card, $0 included.
+	var early_shown := false
+	var bonus_row := false
+	for l in kitchen.find_children("*", "Label", true, false):
+		if (l as Label).is_visible_in_tree():
+			early_shown = early_shown or "Everyone served" in (l as Label).text
+			bonus_row = bonus_row or "+ time bonus $" in (l as Label).text
+	var secs: int = kitchen.k.time_bonus_seconds()
 	if kitchen.k.ended_early:
-		var early_shown := false
-		var bonus_shown := false
-		for l in kitchen.find_children("*", "Label", true, false):
-			if (l as Label).is_visible_in_tree():
-				early_shown = early_shown or "Everyone served" in (l as Label).text
-				bonus_shown = bonus_shown or "time bonus" in (l as Label).text
-		# Under one whole second left floors to a $0 bonus: the card says everyone was served but shows no bonus row.
-		check(early_shown and bonus_shown == (kitchen.k.time_bonus_seconds() > 0)
-			and kitchen.k.tickets.is_empty() and kitchen.k.missed == 0,
+		check(early_shown and bonus_row and kitchen.k.tickets.is_empty() and kitchen.k.missed == 0,
 			"%s: everyone served ends the shift early (%d s left), time bonus %s on the grade card" % [tag,
-			kitchen.k.time_bonus_seconds(), Economy.money(Economy.time_bonus(kitchen.k.time_bonus_seconds()))])
+			secs, Economy.money(Economy.time_bonus(secs))])
 	else:
-		check(kitchen.k.time >= kitchen.k.length, "%s: shift ran the full clock (someone walked or was still waiting)" % tag)
+		check(kitchen.k.time >= kitchen.k.length and bonus_row and not early_shown,
+			"%s: shift ran the full clock; grade card still shows the time bonus row ($0)" % tag)
 	await press("CLOCK OUT")
 
 ## Plays the fight that's up (story card -> street) with the bot. Returns what happened.

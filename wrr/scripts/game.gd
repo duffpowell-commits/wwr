@@ -387,13 +387,14 @@ func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
 	var tips := Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
 		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0)
 	var p := Economy.pay(grade, tips, wage_bonus, time_bonus)
-	cash += p.total
+	cash += p.wage + p.tips  # the time bonus is not spendable cash: it goes straight into Octavia's jar
+	p["crossed"] = deposit_gift(p.bonus) if p.bonus > 0 else []
 	last_grade = grade
 	last_tips = p.tips
 	if not done_today.has("paid"):
 		done_today.append("paid")
-	note("Shift grade %s: wage %s + tips %s%s." % [grade, Economy.money(p.wage), Economy.money(p.tips),
-		(" + time bonus " + Economy.money(p.bonus)) if p.bonus > 0 else ""])
+	note("Shift grade %s: wage %s + tips %s + time bonus %s (to the jar, fund %s)." % [grade,
+		Economy.money(p.wage), Economy.money(p.tips), Economy.money(p.bonus), Economy.money(fund)])
 	save_game()
 	return p
 

@@ -8,8 +8,9 @@ GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed i
 ## Early round end (Dec 18, 2026, branch `claude/wrr-early-round-end`, draft)
 Duff's Round 9 playtest call: once every customer is served (none walked, none waiting, past the
 last-ticket time) the shift ends at once, the clock stops, and each whole second left pays
-`Tune.TIME_BONUS_PER_SECOND` ($0.50) as a time-bonus line on the grade card, added to cash with the
-pay. Cook-off rounds end early too but pay no money (they never did). Awaits Codex review and Torque.
+`Tune.TIME_BONUS_PER_SECOND` ($0.50), capped at `Tune.TIME_BONUS_CAP` ($10). Duff's ruling, Dec 18:
+the bonus goes straight into Octavia's jar (`Game.deposit_gift`, milestones still fire), not cash;
+the grade card always shows the row `Wage + tips + time bonus = total`, $0 included. Cook-off rounds end early too but pay no money (they never did). Awaits Codex review and Torque.
 
 ## Next
 - Duff's phone check (S26) of the M6 APK, then the art pass (`docs/ART_PASS.md`): Meshy for 3D
