@@ -163,7 +163,7 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
-var segments := ["day", "family", "quests", "endgame", "replay"]
+var segments := ["day", "family", "quests", "endgame", "replay", "only_1124"]
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -633,3 +633,19 @@ func seg_day() -> void:
 	check(Game.load_game() and Game.day == 3 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100]
 		and Game.moves == snapshot.moves, "the save reloads day 3 with the fund, milestone and moves")
 
+
+## Real-life quest: Only Working With $1,124, through the real screens (door, map, cards, fight).
+func seg_only_1124() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.strength = 5
+	Game.moves = ["counter", "haymaker", "sweep"]
+
+	Game.debug_jump(4)
+	Game.refresh_unlocks()
+	check(Game.quests.has("only_1124"), "Only Working With $1,124 is open")
+	var r := await quest_evening(4, "only_1124", "only_1124_1", "RENT")
+	check(int(Game.quest_state.get("only_1124", {"step": 0}).step) == 1, "Only Working With $1,124: step 1 plays out")
+	r = await quest_evening(5, "only_1124", "only_1124_2", "")
+	check(Quests.done(Game, "only_1124") and Game.flags.has("counted_to_the_dollar"), "Only Working With $1,124: complete (counted_to_the_dollar)")
+	await shot("only_1124_home_after")

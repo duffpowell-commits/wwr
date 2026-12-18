@@ -42,6 +42,8 @@ func _init() -> void:
 	test_m6()
 	test_save_boundaries()
 	test_names_guard()
+	test_real_figure_guard()
+	test_quest_only_1124()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -528,7 +530,7 @@ func test_m4_quests() -> void:
 	check(missing.is_empty(), "every quest fight exists %s" % [missing])
 
 func test_m5() -> void:
-	check(Quests.data().quests.size() == 14, "all 14 quests are in (%d)" % Quests.data().quests.size())
+	check(Quests.data().quests.size() == 15, "all 15 quests are in (%d)" % Quests.data().quests.size())
 	var g = _fresh("user://test_save5.json")
 	g.debug_jump(2)
 	g.start_day()
@@ -816,3 +818,79 @@ func _files(dir: String, exts: Array) -> Array:
 			continue
 		out += _files(dir.path_join(sub), exts)
 	return out
+
+## Real-life quest: Only Working With $1,124. Opens on day 4, plays to the end, and its fight is winnable early.
+func test_quest_only_1124() -> void:
+	var q := Quests.get_quest("only_1124")
+	check(not q.is_empty(), "Only Working With $1,124 is in the quest list")
+	if q.is_empty():
+		return
+	var g = _fresh("user://test_save_only_1124.json")
+	g.refresh_unlocks()
+	check(not g.quests.has("only_1124"), "Only Working With $1,124 is not open on day 1")
+	g.debug_jump(4)
+	g.refresh_unlocks()
+	check(g.quests.has("only_1124") and g.districts.has(q.district), "Only Working With $1,124 opens on day 4")
+	var picks := [0, 0]
+	for i in q.steps.size():
+		var st: Dictionary = g.quest_step("only_1124")
+		var r := {}
+		if st.has("choice"):
+			var o: Dictionary = st.choice.options[int(picks[i])]
+			r = o.get("reward", {}).duplicate()
+			if o.has("flag"):
+				r["flag"] = o.flag
+		elif st.has("fight"):
+			r = st.win.get("reward", {})
+		g.finish_step("only_1124", r)
+	check(Quests.done(g, "only_1124") and g.flags.has("counted_to_the_dollar"), "Only Working With $1,124 plays to the end (counted_to_the_dollar)")
+	var w := 0
+	for sd in range(1, 9):
+		var e := Encounters.get_fight("count_line")
+		var f := FightRules.new(e.foes, e.weapons, 2, sd, [], e.madison, 1.0, [])
+		while f.result == "" and f.time < 240:
+			_act(f, Bots.fight(f))
+		if f.result == "win":
+			w += 1
+	check(w >= 5, "Only Working With $1,124: the count_line fight is winnable at Strength 2 with no moves (%d/8)" % w)
+	var unread := []
+	for line in _quest_strings(q):
+		if line.contains("MADISON:") and not line.contains("[needs Duff's OK]"):
+			unread.append(line)
+	check(unread.is_empty(), "Only Working With $1,124: every Madison line waits for her own read %s" % [unread])
+	g.delete_save()
+	g.free()
+
+## Every string in a quest (pages, prompts, labels), for text guards.
+func _quest_strings(v) -> Array:
+	var out := []
+	if typeof(v) == TYPE_STRING:
+		out.append(v)
+	elif typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			out += _quest_strings(v[k])
+	elif typeof(v) == TYPE_ARRAY:
+		for x in v:
+			out += _quest_strings(x)
+	return out
+
+## Duff's rule (Dec 18): a real household dollar amount never goes in the game, nor the numbers next
+## to it. The quest uses a fictional $1,124. The real figure is held only as SHA-256 hashes (of it
+## and its two neighbours), so this file never spells it either.
+const REAL_FIGURE_HASHES := [
+	"9553627933b214db60798fe40d2b4f8497781d024f53d62dc1b12469b7d53784",
+	"ef32cc5c2b7c62093d3ec4844b36a02b08bb83eee2efa6b6b5e85ad605790192",
+	"b0ab628c9e14621846c58b4eb35060ef3885253a457d2d76136716d4850bad45",
+]
+
+func test_real_figure_guard() -> void:
+	var bad := []
+	var number := RegEx.create_from_string("[0-9][0-9,]*[0-9]")
+	for path in _files("res://", ["gd", "json", "tscn", "md", "cfg", "html", "txt"]):
+		for m in number.search_all(FileAccess.get_file_as_string(path)):
+			if REAL_FIGURE_HASHES.has(m.get_string().replace(",", "").sha256_text()):
+				bad.append(path)
+				break
+	check(bad.is_empty(), "the real budget figure (and its neighbours) is nowhere in the game files %s" % [bad])
+	var q := Quests.get_quest("only_1124")
+	check(not q.is_empty() and q.name == "ONLY WORKING WITH $1,124", "the budget quest uses the fictional $1,124")

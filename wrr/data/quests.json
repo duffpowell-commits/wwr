@@ -1672,6 +1672,103 @@
           }
         }
       ]
+    },
+    {
+      "id": "only_1124",
+      "name": "ONLY WORKING WITH $1,124",
+      "district": "downtown",
+      "place": "The kitchen table",
+      "about": "Madison counts the month to the dollar. Rent, the phone, Octavia, the bus. The number is $1,124, and it has to stretch.",
+      "unlock": {
+        "day": 4
+      },
+      "steps": [
+        {
+          "title": "THE COUNT",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "THE KITCHEN TABLE",
+              "body": "Bills in one pile, cash in the other. Madison counts it twice. Octavia 'helps' by stacking the quarters."
+            },
+            {
+              "title": "MADISON",
+              "body": "MADISON: Hun. I'm ONLY working with 1,124. Rent first, then the phone, then we see. btw I counted it three times. Still 1,124. [needs Duff's OK]"
+            }
+          ],
+          "choice": {
+            "prompt": "What comes out of the $1,124 first?",
+            "options": [
+              {
+                "label": "RENT, THEN THE PHONE",
+                "flag": "rent_first",
+                "pages": [
+                  {
+                    "title": "PAID",
+                    "body": "Rent's paid. Madison writes what's left on the back of the envelope, to the dollar, and draws a little heart next to the 16. [needs Duff's OK]"
+                  }
+                ],
+                "reward": {
+                  "bond": 1
+                }
+              },
+              {
+                "label": "TEXT SONNY FOR A DOUBLE",
+                "flag": "picked_up_double",
+                "pages": [
+                  {
+                    "title": "ONE MORE SHIFT",
+                    "body": "You text Sonny for an extra shift. He sends back one word: 'FINALLY.' Twenty more dollars by Friday."
+                  },
+                  {
+                    "title": "MADISON",
+                    "body": "MADISON: Good. We are NOT borrowing. It comes from the next check. [needs Duff's OK]"
+                  }
+                ],
+                "reward": {
+                  "cash": 20
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": "THE CHECK-CASHING LINE",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "PAYDAY",
+              "body": "The check-cashing place on the corner takes a cut of everything. The line takes the rest of your patience. Three guys in front of you want to settle who's next. In this town that means hands."
+            }
+          ],
+          "fight": "count_line",
+          "win": {
+            "pages": [
+              {
+                "title": "COUNTED",
+                "body": "Check cashed. Madison recounts at the table: rent paid, phone paid, twenty-four dollars nobody's spoken for. [needs Duff's OK]"
+              },
+              {
+                "title": "MADISON",
+                "body": "MADISON: 24 goes in the jar. Not 23, not 25. Don't round it, hun. [needs Duff's OK]"
+              }
+            ],
+            "reward": {
+              "fund": 24,
+              "family": 1,
+              "flag": "counted_to_the_dollar"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "Not tonight. Try again tomorrow."
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }
