@@ -53,6 +53,11 @@ const MILESTONE_REWARDS := {
 	},
 }
 
+## The NEW QUEST card's text for a milestone reward.
+static func quest_card(r: Dictionary) -> String:
+	var where: String = Quests.district(r.get("district", "downtown")).name
+	return "%s\n\n%s\n\nFind it in %s: take the GO OUT door any evening." % [r.quest_name, r.quest_text, where]
+
 static func pay(grade: String, tips_mult := 1.0, wage_bonus := 0.0, time_bonus := 0.0) -> Dictionary:
 	var wage: float = (Tune.WAGE + wage_bonus) * Tune.SHIFT_HOURS
 	var tips: float = roundf(Tune.TIPS.get(grade, 0.0) * tips_mult)

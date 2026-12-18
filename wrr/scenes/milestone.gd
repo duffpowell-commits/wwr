@@ -75,7 +75,7 @@ func _run(m: int, key: String) -> void:
 	if r.perk != "":
 		pages.append({"title": "PERK: " + r.perk_name.to_upper(), "body": r.perk_text, "color": Ui.GREEN.darkened(.2)})
 	if r.quest != "":
-		pages.append({"title": "NEW QUEST", "body": "%s\n\n%s\n\n(This quest opens in a later update.)" % [r.quest_name, r.quest_text], "color": Ui.PLUM})
+		pages.append({"title": "NEW QUEST", "body": Economy.quest_card(r), "color": Ui.PLUM})
 	_show(pages, 0)
 
 func _show(pages: Array, i: int) -> void:

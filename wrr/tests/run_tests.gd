@@ -73,6 +73,7 @@ func _init() -> void:
 	test_fryer_model()
 	test_madison_lines_cleared()
 	test_kitchen_set_models()
+	test_milestone_quest_cards()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -2238,3 +2239,21 @@ func test_madison_lines_cleared() -> void:
 	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
 	check(str(lines.fights.porch_pirate.intro).contains("HERS"), "Porch Pirates card has Madison's line")
 	check(lines.get("tag_in", []) == ["MADISON: Down but never out."], "Madison's tag-in bark is Duff's lock")
+
+## Every milestone that opens quests says where to find them, and none says "later update":
+## all 14 quests are in the game (M4, M5).
+func test_milestone_quest_cards() -> void:
+	var stale := []
+	var no_where := []
+	for m in Tune.MILESTONES:
+		var r := Economy.reward(m)
+		if r.quest == "":
+			continue
+		var body: String = Economy.quest_card(r)
+		if body.findn("later update") != -1:
+			stale.append(m)
+		var where: String = Quests.district(r.get("district", "downtown")).name
+		if body.find(where) == -1 or body.find("GO OUT") == -1:
+			no_where.append(m)
+	check(stale.is_empty(), "no milestone quest card says the quest opens in a later update %s" % [stale])
+	check(no_where.is_empty(), "each milestone quest card names its district and the GO OUT door %s" % [no_where])
