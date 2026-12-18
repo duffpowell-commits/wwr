@@ -156,6 +156,13 @@ func test_kitchen_all_served_ends_early() -> void:
 	var t := k.time
 	k.step(1.0)
 	check(k.time == t, "early end: the clock stops when the round ends")
+	# Last customer served with 0.4 s left: the round still ends early, but no whole second is left to pay.
+	var close := _late_round(3)
+	close.time = close.length - 0.4
+	_serve_knockout(close)
+	check(close.done() and close.ended_early and close.time_bonus_seconds() == 0
+		and Economy.pay("A", 1.0, 0.0, Economy.time_bonus(close.time_bonus_seconds())).bonus == 0.0,
+		"early end: 0.4 s left ends the round with a $0 bonus (no bonus row)")
 	# Before the last ticket time, an empty rail is just a lull: more customers are coming.
 	var lull := KitchenRules.new(3)
 	lull.step(0.1)

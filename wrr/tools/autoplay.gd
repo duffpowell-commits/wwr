@@ -120,11 +120,15 @@ func play_kitchen(tag: String) -> void:
 	await wait(1.2)
 	await shot(tag + "_shift_grade")
 	if kitchen.k.ended_early:
-		var shown := false
+		var early_shown := false
+		var bonus_shown := false
 		for l in kitchen.find_children("*", "Label", true, false):
-			if (l as Label).is_visible_in_tree() and "time bonus" in (l as Label).text:
-				shown = true
-		check(shown and kitchen.k.time_bonus_seconds() >= 0 and kitchen.k.tickets.is_empty() and kitchen.k.missed == 0,
+			if (l as Label).is_visible_in_tree():
+				early_shown = early_shown or "Everyone served" in (l as Label).text
+				bonus_shown = bonus_shown or "time bonus" in (l as Label).text
+		# Under one whole second left floors to a $0 bonus: the card says everyone was served but shows no bonus row.
+		check(early_shown and bonus_shown == (kitchen.k.time_bonus_seconds() > 0)
+			and kitchen.k.tickets.is_empty() and kitchen.k.missed == 0,
 			"%s: everyone served ends the shift early (%d s left), time bonus %s on the grade card" % [tag,
 			kitchen.k.time_bonus_seconds(), Economy.money(Economy.time_bonus(kitchen.k.time_bonus_seconds()))])
 	else:
