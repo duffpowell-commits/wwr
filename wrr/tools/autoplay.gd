@@ -543,14 +543,20 @@ func seg_day() -> void:
 		await get_tree().process_frame
 	touch(c + Vector2(60, -80), false, 0)
 	check(home.pos.distance_to(before) > .3, "a real touch drag on the stick walks Duff (%.2f m)" % home.pos.distance_to(before))
-	await walk_to(home, home.SPOTS.gym.at)
-	check(home.near == "gym", "the gym bag offers SONNY'S GYM")
-	# Real touch: tap the USE button with a second finger (index 1).
-	touch(centre(home.use_btn), true, 1)
-	touch(centre(home.use_btn), false, 1)
-	await wait(.8)
+	# Real touch: tap the gym bag itself in the room (bug report Dec 19: this did nothing).
+	await wait(2.0)  # past the morning toast, like the testers
+	var bag_at: Vector2 = home.cam.unproject_position(Vector3(home.SPOTS.gym.look.x, .2, home.SPOTS.gym.look.y))
+	touch(bag_at, true, 0)
+	touch(bag_at, false, 0)
+	var waited := 0.0
+	while Game.slot == "morning" and waited < 6.0:
+		await wait(.1)
+		waited += .1
+	await wait(.5)
 	await shot("d1_bus_to_gym")
-	check(Game.slot == "shift" and Game.activity_done == false, "a real tap on USE leaves for Sonny's gym")
+	var trained := Game.play_log.any(func(l): return "Leaves early to train with Sonny." in l)
+	check(Game.slot == "shift" and not Game.activity_done and trained,
+		"a real tap on the gym bag in the room walks Duff over and leaves for Sonny's gym (%.1fs)" % waited)
 	await press("NEXT")
 	var tr: Node = await wait_scene("Training")
 	check(tr.name == "Training", "Sonny's training opens at The Ninth Round")
@@ -617,12 +623,21 @@ func seg_day() -> void:
 	# ---------------- day 2: three fights from three parts of life
 	home = await wait_scene("Home")
 	await shot("d2_morning")
-	await walk_to(home, home.SPOTS.bag.at)
-	home.use()
-	await wait(3.0)
+	# Real touch: tap the red punching bag in the room -> Duff walks over and shadow boxes.
+	await wait(2.0)
+	var strength_before := Game.strength
+	var red_at: Vector2 = home.cam.unproject_position(Vector3(home.SPOTS.bag.look.x, 1.55, home.SPOTS.bag.look.y))
+	touch(red_at, true, 0)
+	touch(red_at, false, 0)
+	await wait(5.0)
+	check(Game.activity_done and Game.strength == strength_before + 1, "a real tap on the red punching bag walks Duff over and he shadow boxes")
 	await walk_to(home, home.SPOTS.door.at)
-	home.use()
+	check(home.near == "door", "the door offers GO TO WORK")
+	# Real touch: tap the USE button with a second finger (index 1).
+	touch(centre(home.use_btn), true, 1)
+	touch(centre(home.use_btn), false, 1)
 	await wait(.8)
+	check(Game.slot == "shift", "a real tap on USE leaves for work")
 	await press("NEXT")
 	await play_fight("d2_busseat")
 	await play_kitchen("d2")

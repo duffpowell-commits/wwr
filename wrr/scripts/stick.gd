@@ -7,6 +7,7 @@ var value := Vector2.ZERO
 var _touch := -1
 var _center := Vector2.ZERO
 var _knob := Vector2.ZERO
+var ignore_at := Callable()  ## optional: returns true for a press the stick should leave alone
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -31,7 +32,8 @@ func _process(_dt: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var local: Vector2 = event.position - global_position
-		if event.pressed and _touch < 0 and Rect2(Vector2.ZERO, size).grow(40).has_point(local) and local.x < size.x + 40:
+		if event.pressed and _touch < 0 and Rect2(Vector2.ZERO, size).grow(40).has_point(local) and local.x < size.x + 40 \
+				and not (ignore_at.is_valid() and ignore_at.call(event.position)):
 			_touch = event.index
 			_center = local
 			_move(local)
