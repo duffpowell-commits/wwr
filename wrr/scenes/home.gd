@@ -236,6 +236,7 @@ func _build_ui() -> void:
 	ui.add_child(stick)
 	stick.hold_at = func(p: Vector2) -> bool: return cam != null and spot_at(p) != ""  # the gym bag etc. sit in the stick zone
 	stick.on_tap = tap
+	stick.steer_started.connect(func(): _taps.clear())  # steering voids taps waiting outside the stick too
 	use_btn = Pad.new()
 	use_btn.setup("USE", Ui.YELLOW, 78)
 	use_btn.dock = Vector2(120, 120)
@@ -344,15 +345,15 @@ func _process(dt: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if stick._touch == event.index or stick._held == event.index or cam == null:
-				return
+			if stick._touch >= 0 or stick._pending.has(event.index) or cam == null:
+				return  # the stick owns this finger, or another finger is steering
 			if spot_at(event.position) != "":
 				_taps[event.index] = event.position
 				get_viewport().set_input_as_handled()
 		elif _taps.has(event.index):
 			var at: Vector2 = _taps[event.index]
 			_taps.erase(event.index)
-			if not event.canceled:
+			if not event.canceled and event.position.distance_to(at) <= Stick.TAP_SLOP:
 				tap(at)
 	elif event is InputEventScreenDrag and _taps.has(event.index):
 		if event.position.distance_to(_taps[event.index]) > Stick.TAP_SLOP:

@@ -48,12 +48,55 @@ func press(text: String) -> void:
 func win(at: Vector2) -> Vector2:
 	return get_viewport().get_final_transform() * at
 
-func touch(at: Vector2, pressed: bool, index := 0) -> void:
+func touch(at: Vector2, pressed: bool, index := 0, canceled := false) -> void:
 	var e := InputEventScreenTouch.new()
 	e.position = win(at)
 	e.pressed = pressed
 	e.index = index
+	e.canceled = canceled
 	Input.parse_input_event(e)
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func sonny_count() -> int:
+	return Game.play_log.filter(func(l): return "Leaves early to train with Sonny." in l).size()
+
+## After a gesture that must not use anything: still home, still morning, nothing spent or pending.
+func no_use(home: Node, start_pos: Vector2, what: String) -> bool:
+	await wait(1.5)  # long enough for any delayed walk-and-use to show up
+	var still: bool = is_instance_valid(home) and main.current == home
+	check(still and Game.slot == "morning" and not Game.activity_done and home.tap_target == ""
+		and home._taps.is_empty() and sonny_count() == 0, "%s (slot %s, Sonny %d)" % [what, Game.slot, sonny_count()])
+	if still:
+		home.pos = start_pos
+		await wait(1.5)
+	return still
+
+## Finger 0 holds `at` (a usable thing) while finger 1 steers from the stick's centre; then both
+## lift in the given order, finger 0 cleanly where it went down. Nothing may be used.
+func hold_and_steer(home: Node, at: Vector2, start_pos: Vector2, lift_steer_first: bool, what: String) -> bool:
+	var c: Vector2 = home.stick.global_position + Vector2(150, home.stick.size.y - 150)
+	touch(at, true, 0)
+	await frames(2)
+	var sp = home.stick.get("_pending")
+	var pending: bool = (sp is Dictionary and sp.has(0)) or home._taps.has(0)
+	touch(c, true, 1)
+	for i in range(1, 25):
+		drag(c + Vector2(80, -60) * minf(1.0, i / 20.0), 1)
+		await get_tree().process_frame
+	var moved: float = home.pos.distance_to(start_pos)
+	check(pending and moved > .3, "%s: finger 1 steers (%.2f m) while finger 0 is held on it" % [what, moved])
+	if lift_steer_first:
+		touch(c + Vector2(80, -60), false, 1)
+		await frames(3)
+		touch(at, false, 0)
+	else:
+		touch(at, false, 0)
+		await frames(3)
+		touch(c + Vector2(80, -60), false, 1)
+	return await no_use(home, start_pos, "%s: lifting %s first uses nothing" % [what, "the steering finger" if lift_steer_first else "the held finger"])
 
 func drag(at: Vector2, index := 0) -> void:
 	var e := InputEventScreenDrag.new()
@@ -576,6 +619,48 @@ func seg_day() -> void:
 	await wait(2.0)
 	var again: Vector2 = home.cam.unproject_position(Vector3(home.SPOTS.gym.look.x, .2, home.SPOTS.gym.look.y))
 	check(again.distance_to(bag_at) < 4.0, "back at the start, the gym bag is at the same screen point (%.1f px off)" % again.distance_to(bag_at))
+	# Codex re-review of #41: a second finger steers while a press is pending; a tap needs a clean lift
+	# near the press. Same cases for the bag (stick zone) and a thing outside the stick zone.
+	var room_at := Vector2(-1, -1)
+	var room_id := ""
+	for id in home.SPOTS:
+		if id == "gym" or room_id != "":
+			continue
+		for h in [.9, .2, 1.6]:
+			var q: Vector3 = Vector3(home.SPOTS[id].look.x, h, home.SPOTS[id].look.y)
+			var pt: Vector2 = home.cam.unproject_position(q)
+			if room_id == "" and not zone.has_point(pt) and home.spot_at(pt) == id and Rect2(Vector2(80, 60), home.ui.size - Vector2(160, 120)).has_point(pt):
+				room_id = id
+				room_at = pt
+	check(room_id != "", "a usable thing outside the stick zone to tap (%s at %s)" % [room_id, room_at])
+	var cases := [[bag_at, "the gym bag (in the stick zone)"], [room_at, "the %s (outside the stick zone)" % room_id]]
+	for cs in cases:
+		var at: Vector2 = cs[0]
+		var nm: String = cs[1]
+		for steer_first in [true, false]:
+			if not await hold_and_steer(home, at, start_pos, steer_first, nm):
+				get_window().size = phone_size
+				return
+		touch(at, true, 0)
+		await frames(2)
+		touch(at + Vector2(80, 0), false, 0)  # lifts far away, with no drag in between
+		if not await no_use(home, start_pos, "%s: down, then up 80 px away with no drag, is not a tap" % nm):
+			get_window().size = phone_size
+			return
+		touch(at, true, 0)
+		for off in [Vector2(10, 0), Vector2(25, 0), Vector2(40, 0), Vector2(20, 0), Vector2.ZERO]:
+			drag(at + off, 0)
+			await frames(2)
+		touch(at, false, 0)  # back where it started, but it crossed the threshold on the way
+		if not await no_use(home, start_pos, "%s: a drag out 40 px and back is not a tap" % nm):
+			get_window().size = phone_size
+			return
+		touch(at, true, 0)
+		await frames(2)
+		touch(at, false, 0, true)
+		if not await no_use(home, start_pos, "%s: a canceled touch is not a tap" % nm):
+			get_window().size = phone_size
+			return
 	touch(bag_at, true, 0)
 	touch(bag_at, false, 0)
 	var waited := 0.0
