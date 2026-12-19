@@ -40,6 +40,7 @@ var window_mat: ShaderMaterial
 var bot_move := Vector2.ZERO  ## autoplay steers here instead of the thumb
 var jar_panel: Control
 var tap_target := ""  ## a spot the player tapped in the room: Duff walks there, then USEs it
+var _taps := {}  ## finger index -> press point, for presses outside the stick that may be taps
 var tap_time := 0.0
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
 
@@ -233,7 +234,8 @@ func _build_ui() -> void:
 	top = Ui.top_bar(ui)
 	stick = Stick.new()
 	ui.add_child(stick)
-	stick.ignore_at = func(p: Vector2) -> bool: return cam != null and not busy and jar_panel == null and spot_at(p) != ""  # a tap on the gym bag etc. is a tap, not the stick
+	stick.hold_at = func(p: Vector2) -> bool: return cam != null and spot_at(p) != ""  # the gym bag etc. sit in the stick zone
+	stick.on_tap = tap
 	use_btn = Pad.new()
 	use_btn.setup("USE", Ui.YELLOW, 78)
 	use_btn.dock = Vector2(120, 120)
@@ -336,18 +338,34 @@ func _process(dt: float) -> void:
 		use()
 
 ## Tapping a thing in the room (the gym bag, the punching bag, the door...) walks Duff to it and
-## uses it, same as walking there with the stick and pressing USE. Taps on the stick, the USE
-## button and other HUD controls never reach here.
+## uses it, same as walking there with the stick and pressing USE. Nothing happens until the finger
+## lifts without moving: a drag is movement (the stick takes it), a canceled touch does nothing.
+## Taps on the stick, the USE button and other HUD controls never reach here.
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventScreenTouch and event.pressed) or busy or jar_panel != null or cam == null:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if stick._touch == event.index or stick._held == event.index or cam == null:
+				return
+			if spot_at(event.position) != "":
+				_taps[event.index] = event.position
+				get_viewport().set_input_as_handled()
+		elif _taps.has(event.index):
+			var at: Vector2 = _taps[event.index]
+			_taps.erase(event.index)
+			if not event.canceled:
+				tap(at)
+	elif event is InputEventScreenDrag and _taps.has(event.index):
+		if event.position.distance_to(_taps[event.index]) > Stick.TAP_SLOP:
+			_taps.erase(event.index)
+
+## A finished tap at a screen point: walk to the thing there and use it.
+func tap(at: Vector2) -> void:
+	if busy or jar_panel != null or cam == null:
 		return
-	if stick._touch == event.index:
-		return
-	var id := spot_at(event.position)
+	var id := spot_at(at)
 	if id != "":
 		tap_target = id
 		tap_time = 0.0
-		get_viewport().set_input_as_handled()
 
 ## The usable spot whose object is under a screen point, or "".
 func spot_at(screen: Vector2) -> String:

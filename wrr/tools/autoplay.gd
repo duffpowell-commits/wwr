@@ -543,20 +543,50 @@ func seg_day() -> void:
 		await get_tree().process_frame
 	touch(c + Vector2(60, -80), false, 0)
 	check(home.pos.distance_to(before) > .3, "a real touch drag on the stick walks Duff (%.2f m)" % home.pos.distance_to(before))
-	# Real touch: tap the gym bag itself in the room (bug report Dec 19: this did nothing).
-	await wait(2.0)  # past the morning toast, like the testers
+	# Real touch from ONE screen point, the black gym bag, which sits inside the stick's zone:
+	# a drag from it steers Duff (no use), a tap on it leaves for Sonny's gym exactly once.
+	# (Bug report Dec 19: the tap did nothing. Codex review of PR #41: a drag from it must not use.)
+	for _f in 3:  # let the stick drag above finish its release
+		await get_tree().process_frame
+	var phone_size := get_window().size
+	get_window().size = Vector2i(960, 540)  # the 16:9 canvas from the review, where the bag is inside the stick zone
+	home.pos = Vector2(-3.4, 0.2)  # the exact morning spawn point
+	await wait(2.0)  # camera settles; past the morning toast, like the testers
 	var bag_at: Vector2 = home.cam.unproject_position(Vector3(home.SPOTS.gym.look.x, .2, home.SPOTS.gym.look.y))
+	var zone := Rect2(s.global_position, s.size).grow(40)
+	check(zone.has_point(bag_at) and home.spot_at(bag_at) == "gym",
+		"the gym bag on screen (%.0f,%.0f) is inside the stick zone %s" % [bag_at.x, bag_at.y, zone])
+	var start_pos: Vector2 = home.pos
+	touch(bag_at, true, 0)
+	for i in range(1, 25):
+		drag(bag_at + Vector2(80, -60) * minf(1.0, i / 20.0), 0)
+		await get_tree().process_frame
+	touch(bag_at + Vector2(80, -60), false, 0)
+	await wait(2.0)  # long enough for any delayed walk-and-use to show up
+	var sonny := func() -> int: return Game.play_log.filter(func(l): return "Leaves early to train with Sonny." in l).size()
+	var still_home: bool = is_instance_valid(home) and main.current == home
+	var moved: float = home.pos.distance_to(start_pos) if still_home else -1.0
+	check(still_home and moved > .3 and Game.slot == "morning" and not Game.activity_done
+		and home.tap_target == "" and sonny.call() == 0,
+		"a drag that starts on the gym bag steers Duff (%.2f m) and uses nothing (slot %s, Sonny %d)" % [moved, Game.slot, sonny.call()])
+	if not still_home:
+		get_window().size = phone_size
+		return
+	home.pos = start_pos
+	await wait(2.0)
+	var again: Vector2 = home.cam.unproject_position(Vector3(home.SPOTS.gym.look.x, .2, home.SPOTS.gym.look.y))
+	check(again.distance_to(bag_at) < 4.0, "back at the start, the gym bag is at the same screen point (%.1f px off)" % again.distance_to(bag_at))
 	touch(bag_at, true, 0)
 	touch(bag_at, false, 0)
 	var waited := 0.0
 	while Game.slot == "morning" and waited < 6.0:
 		await wait(.1)
 		waited += .1
-	await wait(.5)
+	await wait(1.0)
 	await shot("d1_bus_to_gym")
-	var trained := Game.play_log.any(func(l): return "Leaves early to train with Sonny." in l)
-	check(Game.slot == "shift" and not Game.activity_done and trained,
-		"a real tap on the gym bag in the room walks Duff over and leaves for Sonny's gym (%.1fs)" % waited)
+	get_window().size = phone_size
+	check(Game.slot == "shift" and not Game.activity_done and sonny.call() == 1,
+		"a tap on that same point walks Duff over and leaves for Sonny's gym exactly once (%.1fs, %d)" % [waited, sonny.call()])
 	await press("NEXT")
 	var tr: Node = await wait_scene("Training")
 	check(tr.name == "Training", "Sonny's training opens at The Ninth Round")
