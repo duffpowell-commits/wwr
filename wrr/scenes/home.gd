@@ -146,7 +146,7 @@ func _build_room() -> void:
 			Look.box(self, Vector3(.2, .2, .2), Vector3(-4.0 + i * .3, .1, -2.3 + (i % 2) * .2), [Ui.RED, Ui.YELLOW, Ui.TEAL][i])
 		if stage != "college":  # in college she's away; the play corner stays as she left it
 			var kid := Look.kid(self, stage, Vector3(-3.6, 0, -2.6))
-			kid.rotation_degrees.y = 20
+			kid.rotation_degrees.y = 200  # her model faces -Z like the cast; turn her to the room
 	# couch
 	var couch := Node3D.new()
 	couch.position = Vector3(0.3, 0, -2.85)

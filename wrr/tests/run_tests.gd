@@ -38,6 +38,7 @@ func _init() -> void:
 	test_m2_drill()
 	test_m2_moves_and_plan()
 	test_art_slots()
+	test_octavia_models()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -900,3 +901,55 @@ func _files(dir: String, exts: Array) -> Array:
 			continue
 		out += _files(dir.path_join(sub), exts)
 	return out
+
+## Duff, Dec 20: Octavia's four Meshy models replace the placeholder primitives. Six calendar stages
+## fold onto four models (kid + big kid -> adolescent, college -> teen); each stage has its own height;
+## the baby lies down; every surface is in the cast's cel shading + ink.
+func test_octavia_models() -> void:
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var want := {"baby": "octavia_baby", "toddler": "octavia_toddler", "kid": "octavia_adolescent",
+		"big_kid": "octavia_adolescent", "teen": "octavia_teen", "college": "octavia_teen"}
+	var oc: Dictionary = Art.character("octavia")
+	check(not oc.has("placeholder"), "Octavia's art slot is no longer a placeholder")
+	for stage in want:
+		var n: Node3D = Look.baby(holder, Vector3.ZERO) if stage == "baby" else Look.kid(holder, stage, Vector3.ZERO)
+		var meshes := n.find_children("*", "MeshInstance3D", true, false)
+		var from_model := false
+		var toon_ok := not meshes.is_empty()
+		for mi in meshes:
+			var m := mi as MeshInstance3D
+			if m.mesh and want[stage] in str(m.get_parent().scene_file_path) + str(m.owner.scene_file_path if m.owner else ""):
+				from_model = true
+			for i in m.mesh.get_surface_count():
+				var mat := m.get_surface_override_material(i)
+				if not (mat is ShaderMaterial and (mat as ShaderMaterial).shader == Look.TOON and mat.next_pass is ShaderMaterial):
+					toon_ok = false
+		var box := _octavia_box(n)
+		var target: float = float(Look.octavia_height(stage))
+		if stage == "baby":
+			check(from_model and box.size.y < .4 and absf(maxf(box.size.x, box.size.z) - target) < target * .05,
+				"the baby is %s lying down: %.2f m long, %.2f m high" % [want[stage], maxf(box.size.x, box.size.z), box.size.y])
+		else:
+			check(from_model and absf(box.size.y - target) < target * .03,
+				"%s uses %s at %.2f m (wants %.2f)" % [stage, want[stage], box.size.y, target])
+		check(toon_ok, "%s is in the cast's cel shading with ink" % stage)
+		n.free()
+	holder.free()
+
+func _octavia_box(n: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.material_override == Look.hull_mat():
+			continue
+		var t := Transform3D.IDENTITY  # walk up to n by hand: no running tree in _init, so no global_transform
+		var p: Node = m
+		while p != n and p is Node3D:
+			t = (p as Node3D).transform * t
+			p = p.get_parent()
+		var b: AABB = t * m.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box

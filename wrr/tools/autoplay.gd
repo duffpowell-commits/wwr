@@ -576,6 +576,10 @@ func seg_day() -> void:
 	var home: Node = main.current
 	check(home.name == "Home" and Game.slot == "morning" and Game.day == 1, "new game opens the apartment on day 1 morning")
 	await shot("d1_morning")
+	var oc: Node = home.find_child("Octavia", true, false)
+	var oc_model := oc != null and oc.find_children("*", "MeshInstance3D", true, false).any(
+		func(m): return m.owner != null and "octavia_baby" in m.owner.scene_file_path)
+	check(oc_model, "Octavia's baby model lies in the crib on day 1 (Duff, Dec 20)")
 	# Real touch: drag the thumbstick, Duff walks.
 	var s: Control = home.stick
 	var c := s.global_position + Vector2(150, s.size.y - 150)
