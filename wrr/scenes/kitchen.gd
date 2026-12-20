@@ -7,6 +7,12 @@ const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
 const STATION_COLORS := {"crate": Color(.55, .38, .25), "grill": Color(.25, .25, .28), "fryer": Color(.7, .72, .76),
 	"board": Color(.82, .62, .4), "trash": Color(.3, .5, .35), "plate": Color(.92, .9, .86), "pass": Color(.95, .75, .2)}
+const KIT := "res://models/props/kenney/furniture/"
+const FOOD := "res://models/props/kenney/food/"
+const KIT_SCALE := 2.0  ## Kenney furniture is about half size; x2 puts a counter at 0.9 m
+## W5 food: one model per item, tinted per state so raw, cooked and burnt still read.
+const FOOD_TINT := {"patty_raw": Color(1, .55, .6), "patty": Color.WHITE, "patty_burnt": Color(.16, .13, .12),
+	"fries_raw": Color(.62, .74, 1), "fries": Color.WHITE, "fries_burnt": Color(.24, .19, .16)}
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
@@ -82,22 +88,32 @@ func _build_set() -> void:
 		rope.rotation_degrees.z = 90
 	var sign_lbl := Look.label(self, "THE NINTH ROUND", Vector3(0, 2.7, -4.0), 90, Ui.YELLOW)
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	# W10 fridge and a W2 bar against the back wall, clear of the stations and Sonny's spot
+	Look.model(self, KIT + "kitchenFridge.glb", Vector3(2.75, 0, -3.75), 0, KIT_SCALE, {}, 2.0, true)
+	Look.model(self, KIT + "kitchenBar.glb", Vector3(-4.6, 0, -3.75), 0, KIT_SCALE, {}, 2.0, true)
+	Look.model(self, FOOD + "plate-dinner.glb", Vector3(-4.6, .86, -3.8), 0, .5, {}, 1.6, true)  # staff meal
+	Look.model(self, KIT + "hoodLarge.glb", Vector3(-4.6, 1.75, -3.85), 0, KIT_SCALE, {}, 2.0, true)  # W2 hood on the back wall
 	for id in k.stations:
 		var s: Dictionary = k.stations[id]
 		var root := Node3D.new()
 		root.position = Vector3(s.pos.x, 0, s.pos.y)
 		add_child(root)
 		var h := .9
-		Look.box(root, Vector3(1.15, h, 1.0), Vector3(0, h / 2, 0), STATION_COLORS[s.kind])
 		match s.kind:
-			"grill":
-				Look.box(root, Vector3(.9, .04, .8), Vector3(0, h + .02, 0), Color(.08, .08, .08), false)
-				for i in 4:
-					Look.box(root, Vector3(.85, .03, .03), Vector3(0, h + .05, -.3 + i * .2), Color(.4, .4, .42), false)
+			"grill":  # W1 stove
+				Look.model(root, KIT + "kitchenStove.glb", Vector3.ZERO, 0, KIT_SCALE, {}, 2.0, true)
+			"crate", "trash":
+				Look.box(root, Vector3(1.15, h, 1.0), Vector3(0, h / 2, 0), STATION_COLORS[s.kind])
+			_:  # W2 cabinet: same 0.9 m counter as before, its doors in the station's old colour
+				Look.model(root, KIT + "kitchenCabinet.glb", Vector3.ZERO, 0, KIT_SCALE, {"wood": STATION_COLORS[s.kind]}, 2.0, true)
+		match s.kind:
 			"fryer":
 				Look.box(root, Vector3(.8, .05, .7), Vector3(0, h + .02, 0), Color(.85, .65, .15), false)
 			"board":
 				Look.box(root, Vector3(.8, .06, .6), Vector3(0, h + .03, 0), Color(.95, .82, .6))
+				# W9 knife on the board, knife block at the back corner
+				Look.model(root, FOOD + "cooking-knife.glb", Vector3(.05, h + .06, .18), 10, .45, {}, 1.6, true)
+				Look.model(root, FOOD + "knife-block.glb", Vector3(-.3, h, -.32), 20, .4, {}, 1.6, true)
 			"trash":
 				Look.cyl(root, .4, .3, Vector3(0, h + .15, 0), Color(.25, .42, .3))
 			"pass":
@@ -120,7 +136,23 @@ func _build_set() -> void:
 	ring = Look.mesh(self, torus, Vector3.ZERO, Ui.YELLOW, false, false)
 	ring.visible = false
 
-## A food item (or a plate of them) as cel-shaded primitives.
+## W5 food models are built once per state and copied after that (copies share meshes and
+## materials), so an item changing hands never stalls a frame.
+var _food_cache := {}
+
+func _food(id: String, file: String, pos: Vector3, scale: float, tint: Color) -> Node3D:
+	if not _food_cache.has(id):
+		var proto := Node3D.new()
+		Look.model(proto, FOOD + file, pos, 0, scale, {"*": tint}, 1.6, true)
+		_food_cache[id] = proto
+	return (_food_cache[id] as Node3D).duplicate()
+
+func _exit_tree() -> void:
+	for proto in _food_cache.values():
+		(proto as Node).free()
+	_food_cache.clear()
+
+## A food item (or a plate of them) as cel-shaded primitives and W5 models.
 func _item(key: String, plate: Array = []) -> Node3D:
 	var n := Node3D.new()
 	match key:
@@ -128,13 +160,9 @@ func _item(key: String, plate: Array = []) -> Node3D:
 			var b := Look.ball(n, .18, Vector3(0, .1, 0), Color(.9, .62, .3))
 			b.scale = Vector3(1, .5, 1)
 		"patty_raw", "patty", "patty_burnt":
-			var col: Color = {"patty_raw": Color(.92, .45, .5), "patty": Color(.45, .25, .12), "patty_burnt": Color(.08, .06, .05)}[key]
-			Look.cyl(n, .17, .07, Vector3(0, .05, 0), col)
+			n.add_child(_food(key, "meat-patty.glb", Vector3(0, .02, 0), 1.15, FOOD_TINT[key]))
 		"fries_raw", "fries", "fries_burnt":
-			var col: Color = {"fries_raw": Color(.98, .95, .75), "fries": Color(.98, .78, .2), "fries_burnt": Color(.2, .14, .08)}[key]
-			Look.box(n, Vector3(.24, .2, .16), Vector3(0, .1, 0), Ui.RED)
-			for i in 5:
-				Look.box(n, Vector3(.03, .18, .03), Vector3(-.08 + i * .04, .24, 0), col, false)
+			n.add_child(_food(key, "fries.glb", Vector3.ZERO, 1.0, FOOD_TINT[key]))
 		"lettuce_raw":
 			Look.ball(n, .17, Vector3(0, .15, 0), Color(.45, .85, .35))
 		"lettuce":
@@ -142,6 +170,13 @@ func _item(key: String, plate: Array = []) -> Node3D:
 				Look.box(n, Vector3(.1, .03, .1), Vector3(-.1 + (i % 2) * .2, .03, -.08 + (i / 2) * .16), Color(.45, .85, .35), false)
 		"plate":
 			Look.cyl(n, .3, .04, Vector3(0, .02, 0), Color(.98, .98, .98))
+			if plate.has("bun") and plate.has("patty") and plate.has("lettuce"):  # W5 burger once it's built
+				n.add_child(_food("burger", "burger.glb", Vector3(0, .05, 0), .8, Color.WHITE))
+				if plate.has("fries"):
+					var fr := _item("fries")
+					fr.position = Vector3(.2, .05, 0)
+					n.add_child(fr)
+				return n
 			var y := .05
 			for p in ["bun", "patty", "lettuce", "fries"]:
 				if plate.has(p):

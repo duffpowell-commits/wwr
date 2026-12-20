@@ -100,13 +100,22 @@ static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null)
 ## A CC0 pack model (models/props/<pack>/) placed in a set, in the WRR look: every surface becomes a
 ## toon material in the model's own colour or texture, with the ink outline (skipped in LITE mode,
 ## like the primitive props). `scale` is uniform; sizes in the packs are real metres (Duff is 1.8 m).
-## `palette` maps a pack material name to a WRR colour (the comic palette over the pack's own greys).
-static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scale := 1.0, palette := {}, ink_px := 2.0) -> Node3D:
+## `palette` maps a pack material name to a WRR colour (the comic palette over the pack's own greys);
+## the key "*" tints every surface (multiplied with a texture: food states, raw/cooked/burnt).
+## `center` puts the model's footprint centre on `pos` (Kenney models pivot on a corner).
+static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scale := 1.0, palette := {}, ink_px := 2.0, center := false) -> Node3D:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation_degrees.y = yaw_deg
+	holder.scale = Vector3.ONE * scale
+	parent.add_child(holder)
 	var n: Node3D = (load(path) as PackedScene).instantiate()
-	n.position = pos
-	n.rotation_degrees.y = yaw_deg
-	n.scale = Vector3.ONE * scale
-	parent.add_child(n)
+	holder.add_child(n)
+	if center:
+		var box := bounds(n)
+		n.position = Vector3(-(box.position.x + box.size.x / 2), 0, -(box.position.z + box.size.z / 2))
+	if _merge(holder, n, palette, ink_px):
+		return holder
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.mesh.get_surface_count():
@@ -118,11 +127,82 @@ static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scal
 				col = (src as BaseMaterial3D).albedo_color
 			if src and palette.has(src.resource_name):
 				col = palette[src.resource_name]
+			elif palette.has("*"):
+				col = palette["*"]
 			var t := toon(col, tex)
 			if not lite:
 				t.next_pass = ink(ink_px)
 			m.set_surface_override_material(i, t)
-	return n
+	return holder
+
+## A model with no textures becomes ONE mesh with its material colours as vertex colours, so it
+## costs two draws (toon + ink) however many materials it has. Returns false (and changes nothing)
+## for textured models, which keep their surfaces. Meshes are cached per model + palette.
+static var _merged := {}
+
+static func _merge(holder: Node3D, n: Node3D, palette: Dictionary, ink_px: float) -> bool:
+	var parts := n.find_children("*", "MeshInstance3D", true, false)
+	for mi in parts:
+		for i in (mi as MeshInstance3D).mesh.get_surface_count():
+			var src := (mi as MeshInstance3D).get_active_material(i)
+			if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture:
+				return false
+	var key := "%s|%s|%s" % [n.scene_file_path, str(palette), str(n.position)]
+	if not _merged.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for mi in parts:
+			var m := mi as MeshInstance3D
+			var xf := Transform3D.IDENTITY
+			var cur: Node = m
+			while cur != holder and cur is Node3D:
+				xf = (cur as Node3D).transform * xf
+				cur = cur.get_parent()
+			for i in m.mesh.get_surface_count():
+				var src := m.get_active_material(i)
+				var col := Color.WHITE
+				if src is BaseMaterial3D:
+					col = (src as BaseMaterial3D).albedo_color
+				if src and palette.has(src.resource_name):
+					col = palette[src.resource_name]
+				elif palette.has("*"):
+					col = palette["*"]
+				var a := m.mesh.surface_get_arrays(i)
+				var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var norms: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				var idx = a[Mesh.ARRAY_INDEX]
+				var order: PackedInt32Array = idx if idx != null and idx.size() > 0 else PackedInt32Array(range(verts.size()))
+				for v in order:
+					st.set_color(col)
+					st.set_normal((xf.basis * norms[v]).normalized())
+					st.add_vertex(xf * verts[v])
+		_merged[key] = st.commit()
+	var out := MeshInstance3D.new()
+	out.mesh = _merged[key]
+	var t := toon(Color.WHITE)
+	t.set_shader_parameter("use_vcol", 1.0)
+	if not lite:
+		t.next_pass = ink(ink_px)
+	out.material_override = t
+	holder.remove_child(n)
+	n.free()
+	holder.add_child(out)
+	return true
+
+## The model-space bounds of every mesh under `root` (root's own transform left out).
+static func bounds(root: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D.IDENTITY
+		var cur: Node = mi
+		while cur != root and cur is Node3D:
+			t = (cur as Node3D).transform * t
+			cur = cur.get_parent()
+		var a: AABB = t * (mi as MeshInstance3D).get_aabb()
+		box = a if first else box.merge(a)
+		first = false
+	return box
 
 static func label(parent: Node, text: String, pos: Vector3, size := 48, color := Color(1, .85, .2)) -> Label3D:
 	var l := Label3D.new()

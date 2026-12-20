@@ -6,6 +6,8 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
+const PROPS := "res://models/props/"
+const KIT := "res://models/props/kenney/furniture/"
 const POW := ["POW!", "WHAM!", "BAM!", "CRACK!", "THWACK!", "OOF!"]
 const MOVE_NAMES := {"counter": "COUNTER!", "haymaker": "HAYMAKER!", "sweep": "STREET SWEEPER!"}
 
@@ -258,6 +260,12 @@ func _daycare() -> void:
 		Look.label(self, letters[i], Vector3(-7.5 + i * .55, .3, -3.35), 40, Color.WHITE)
 	for x in [4.5, 5.3, 6.1]:
 		Look.box(self, Vector3(.4, .35, .4), Vector3(x, .18, -3.6), [Ui.GREEN, Ui.PLUM, Color(.95, .6, .2)][int(x) % 3])
+	# W21 (CC0): a teddy bear, book stacks, two kid-size chairs along the back
+	Look.model(self, KIT + "bear.glb", Vector3(-3.6, 0, -3.9), 15, 1.4, {}, 2.0, true)
+	for i in 3:
+		Look.model(self, KIT + "books.glb", Vector3(-2.6 + i * .5, 0, -3.95), i * 25, 2.5, {}, 1.6, true)
+	for x in [2.4, 3.2]:
+		Look.model(self, KIT + "chairRounded.glb", Vector3(x, 0, -3.9), 160, 1.3, {}, 2.0, true)
 	var banner := Look.label(self, "LITTLE LAMBS ACADEMY · WAITLIST: 2 YEARS", Vector3(0, 3.5, -4.75), 64, Ui.PLUM)
 	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	for i in 5:
@@ -284,7 +292,8 @@ func _walkin() -> void:
 	_ground(Color(.65, .75, .82))
 	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.75, .85, .92))
 	for x in [-6.5, -2.0, 2.5, 7.0]:
-		Look.box(self, Vector3(3.4, 2.4, .7), Vector3(x, 1.2, -4.3), Color(.6, .65, .7))
+		for j in 4:  # W27 walk-in shelves (CC0), four to a run, in the freezer's ice blue
+			Look.model(self, PROPS + "quaternius/Shelf_2.glb", Vector3(x - 1.17 + j * .78, 0, -4.4), 0, .7, {"White": Color(.6, .65, .7)}, 2.0, true)
 		for i in 4:
 			Look.box(self, Vector3(.6, .35, .5), Vector3(x - 1.1 + i * .7, .6 + (i % 2) * .9, -4.0), Color(.95, .95, .98))
 	for x in [-4.0, 0.0, 4.0]:
@@ -299,9 +308,15 @@ func _office() -> void:
 	for x in [-7.0, -3.5, 0.0, 3.5, 7.0]:
 		var w := Look.box(self, Vector3(2.8, 2.6, .08), Vector3(x, 2.8, -4.76), Color(.6, .8, .95))
 		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
-	for x in [-6.0, 5.5]:
-		Look.box(self, Vector3(1.8, .75, .9), Vector3(x, .37, -3.6), Color(.55, .4, .3))
-		Look.cyl(self, .15, .3, Vector3(x + .4, .9, -3.6), Color(.3, .7, .3))
+	for x in [-6.0, 5.5]:  # W30 desk + W8 screen + W7 chair (CC0)
+		Look.model(self, KIT + "desk.glb", Vector3(x, 0, -3.75), 0, 2.0, {}, 2.0, true)
+		Look.model(self, KIT + "computerScreen.glb", Vector3(x - .2, .76, -3.85), 0, 1.6, {}, 2.0, true)
+		Look.model(self, KIT + "chair.glb", Vector3(x, 0, -4.45), 180, 2.0, {}, 2.0, true)
+		Look.cyl(self, .15, .3, Vector3(x + .5, .9, -3.6), Color(.3, .7, .3))
+	for x in [-1.75, 1.75]:  # W30 open bookcases under the windows, with books on them
+		Look.model(self, KIT + "bookcaseOpen.glb", Vector3(x, 0, -4.6), 0, 2.0, {"wood": Color(.55, .4, .3)}, 2.0, true)
+		for y in [.62, 1.2]:
+			Look.model(self, KIT + "books.glb", Vector3(x, y, -4.6), 90, 2.6, {}, 1.6, true)
 	var sign_lbl := Look.label(self, "WE ARE A FAMILY™", Vector3(0, 4.6, -4.7), 70, Ui.PLUM)
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 
@@ -313,6 +328,12 @@ func _stage() -> void:
 		Look.box(self, Vector3(.6, 6, .3), Vector3(x, 3, -4.75), Color(.72, .14, .18))
 	var sign_lbl := Look.label(self, "CUTEST BABY PAGEANT", Vector3(0, 4.3, -4.5), 90, Ui.YELLOW)
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	# W22 (CC0): the platform stage as a raised strip behind the fight area (arena ends at z -3.4),
+	# the winners' podium on it. A plain platform, so stretching it reads fine.
+	var stage := Look.model(self, PROPS + "dojo/platform-stage.glb", Vector3(0, 0, -4.2), 0, 1.0,
+		{"vinyl": Color(.25, .2, .35), "ironDark": Color(.18, .14, .2)})
+	stage.scale = Vector3(20.0 / 8.06, .55 / .95, 1.6 / 8.06)
+	Look.model(self, PROPS + "dojo/podium.glb", Vector3(0, .55, -4.25), 0, .9, {"blue": Ui.TEAL, "white": Color(.98, .95, .9)})
 	Look.lamp(self, Vector3(-3, 4, 0), Color(1, .9, .7), 2.0, 8)
 	Look.lamp(self, Vector3(3, 4, 0), Color(1, .7, .9), 2.0, 8)
 

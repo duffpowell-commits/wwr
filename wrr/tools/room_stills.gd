@@ -1,7 +1,7 @@
 extends Node
 ## Clean stills of the code-built rooms for the art pass (no HUD, no cards), at phone size.
 ## Run: xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 960x540 res://tools/room_stills.tscn -- --out=<dir> --rooms=training,kitchen
-## Saves <dir>/<room>.png per room. A room is "<scene>" or "street:<set>" (the Pit, the civic center...).
+## Saves <dir>/<room>.png per room. A room is "<scene>" or "street:<encounter id>" (its set: the Pit, the civic center...).
 
 func _ready() -> void:
 	var out := "user://stills"
@@ -14,11 +14,12 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	Game.save_path = "user://stills_save.json"
 	Game.new_game()
+	Look.lite = false  # full quality (outlines, shadows), whatever the saved settings say
 	for room in rooms:
 		var scene := room.get_slice(":", 0)
 		var data := {}
 		if room.contains(":"):
-			data = {"set": room.get_slice(":", 1)}
+			data = {"enc": room.get_slice(":", 1)}
 		var s = load("res://scenes/%s.gd" % scene).new()
 		s.set("main", self)
 		s.set("data", data)
@@ -41,6 +42,26 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
 			path = out.path_join(room.replace(":", "_") + "_wide.png")
+			get_viewport().get_texture().get_image().save_png(path)
+			print("STILL ", path)
+		if s.has_method("_item"):  # the kitchen: every food state in a row, at the game camera's zoom
+			var row := [["patty_raw"], ["patty"], ["patty_burnt"], ["fries_raw"], ["fries"], ["fries_burnt"], ["bun"],
+				["lettuce_raw"], ["lettuce"], ["plate", []], ["plate", ["bun", "patty"]], ["plate", ["bun", "patty", "lettuce", "fries"]]]
+			for i in row.size():
+				var it: Node3D = s._item(row[i][0], row[i][1] if row[i].size() > 1 else [])
+				it.position = Vector3(-4.4 + i * .8, .9, 1.6)
+				s.add_child(it)
+				var tag := Look.label(s, row[i][0] + ("+" + str(row[i][1].size()) if row[i].size() > 1 else ""), Vector3(-4.4 + i * .8, .55, 2.1), 28, Color.WHITE)
+				tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			var close := Camera3D.new()
+			close.fov = 44
+			s.add_child(close)
+			close.position = Vector3(0, 4.2, 6.2)
+			close.look_at(Vector3(0, .9, 1.6))
+			close.make_current()
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			path = out.path_join(room + "_food.png")
 			get_viewport().get_texture().get_image().save_png(path)
 			print("STILL ", path)
 		remove_child(s)

@@ -8,11 +8,15 @@ uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float use_tex = 0.0;
 uniform float rim = 0.22;
 uniform float lit = 1.0;    // 0 = flat colour (signs, screens)
+uniform float use_vcol = 0.0;  // 1 = per-vertex colour (pack models merged to one mesh, Look.model)
 
 void fragment() {
 	vec3 c = albedo.rgb;
 	if (use_tex > 0.5) {
 		c *= texture(tex, UV).rgb;
+	}
+	if (use_vcol > 0.5) {
+		c *= COLOR.rgb;
 	}
 	ALBEDO = c;
 	float r = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
