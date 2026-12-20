@@ -39,6 +39,7 @@ func _init() -> void:
 	test_m2_moves_and_plan()
 	test_art_slots()
 	test_octavia_models()
+	test_octavia_placement()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -937,7 +938,59 @@ func test_octavia_models() -> void:
 		n.free()
 	holder.free()
 
-func _octavia_box(n: Node3D) -> AABB:
+## Codex fix list (PR #43, Dec 20): baby Octavia must actually sit right, not just be the right model.
+## Crib: a child of the crib, inside the mattress footprint, back on the mattress top (no clipping), face up.
+## $100 bouncer: lying on the reclined backrest along its whole length, head end raised above her feet,
+## face up toward the camera, nothing below the base.
+func test_octavia_placement() -> void:
+	var Nursery: GDScript = load("res://scripts/nursery.gd")
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var crib: Node3D = Nursery.crib(holder, Vector3.ZERO, true)
+	var oc := crib.get_node_or_null("Octavia") as Node3D
+	check(oc != null, "day 1: baby Octavia is a child of the crib")
+	if oc:
+		var box := _octavia_box(oc, crib)
+		var top: float = Nursery.CRIB_MATTRESS_Y + Nursery.CRIB_MATTRESS.y / 2
+		var half: Vector3 = Nursery.CRIB_MATTRESS / 2
+		check(absf(box.position.y - top) < .005,
+			"day 1: her back rests on the mattress top (lowest point %.3f m, mattress top %.3f m)" % [box.position.y, top])
+		check(box.position.x >= -half.x and box.end.x <= half.x and box.position.z >= -half.z and box.end.z <= half.z,
+			"day 1: she fits inside the mattress (x %.2f..%.2f, z %.2f..%.2f)" % [box.position.x, box.end.x, box.position.z, box.end.z])
+		var face := _octavia_basis(oc, crib) * Vector3(0, 0, 1)
+		check(face.normalized().dot(Vector3.UP) > .95, "day 1: she lies face up in the crib (face dir %s)" % face.normalized())
+	var b: Node3D = Nursery.bouncer(holder, Vector3.ZERO)
+	var recline := b.get_node_or_null("Recline") as Node3D
+	var baby := b.find_child("Octavia", true, false) as Node3D
+	check(recline != null and baby != null and baby.get_parent() == recline, "$100 bouncer: the baby lies on the reclined backrest")
+	if recline and baby:
+		var half_back: Vector3 = Nursery.BOUNCER_BACK / 2
+		var on := _octavia_box(baby, recline)
+		check(absf(on.position.y) < .005 and on.position.z >= -half_back.z and on.end.z <= half_back.z
+			and on.position.x >= -half_back.x and on.end.x <= half_back.x,
+			"$100 bouncer: her whole back, head included, rests on the backrest (gap %.3f m, z %.2f..%.2f)" % [on.position.y, on.position.z, on.end.z])
+		var basis := _octavia_basis(baby, b)
+		var head := (basis * Vector3(0, 1, 0)).normalized()  # glTF up = her head end
+		var face := (basis * Vector3(0, 0, 1)).normalized()
+		check(head.y > .4, "$100 bouncer: her head end is raised above her feet (head dir y %.2f)" % head.y)
+		check(face.y > .7 and face.z > 0, "$100 bouncer: she faces up and toward the camera (face dir %s)" % face)
+		var all := _octavia_box(baby, b)
+		check(all.position.y >= Nursery.BOUNCER_BASE - .005, "$100 bouncer: nothing of her dips into the base (lowest %.3f m)" % all.position.y)
+	holder.free()
+
+## Rotation from Octavia's model (the GLB root under her node) up to `space`: glTF +Y is her head, +Z her face.
+func _octavia_basis(n: Node3D, space: Node3D) -> Basis:
+	var body := n.get_child(0) as Node3D
+	var t := Transform3D.IDENTITY
+	var p: Node = body
+	while p != space and p is Node3D:
+		t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t.basis.orthonormalized()
+
+func _octavia_box(n: Node3D, space: Node3D = null) -> AABB:
+	if space == null:
+		space = n
 	var box := AABB()
 	var first := true
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
@@ -946,7 +999,7 @@ func _octavia_box(n: Node3D) -> AABB:
 			continue
 		var t := Transform3D.IDENTITY  # walk up to n by hand: no running tree in _init, so no global_transform
 		var p: Node = m
-		while p != n and p is Node3D:
+		while p != space and p is Node3D:
 			t = (p as Node3D).transform * t
 			p = p.get_parent()
 		var b: AABB = t * m.get_aabb()

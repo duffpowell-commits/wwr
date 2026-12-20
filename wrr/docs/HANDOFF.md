@@ -14,6 +14,7 @@ like the cast and skins her with the cast's toon + ink. `Look.baby` / `Look.kid`
 milestone and credits all show her; the primitives stay as the fallback if a model is missing.
 Home turns her 200 degrees to face the room. Stills: `tools/octavia_stills.tscn` (see its header).
 Tests: `test_octavia_models` (13 checks); autoplay `Octavia's baby model lies in the crib on day 1`.
+Placement fix (Codex fix list, PR #43): crib and $100 bouncer built by `scripts/nursery.gd`. Crib: baby on the mattress top (.58, was .55). Bouncer: backrest reclined 35 degrees, head end up, face to camera, whole back on the slab, rear post. `test_octavia_placement` (10 checks: crib parent, contact, containment, face up; bouncer support, head raised, facing, no dip into base); autoplay day-1 crib-parent check. Tint is still Duff's call.
 
 ## Early round end (Dec 18, 2026, branch `claude/wrr-early-round-end`, draft)
 Duff's Round 9 playtest call: once every customer is served (none walked, none waiting, past the

@@ -6,6 +6,7 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
+const Nursery = preload("res://scripts/nursery.gd")
 const ROOM := Rect2(-4.6, -2.3, 9.2, 5.3)
 const SPOTS := {
 	"crib": {"at": Vector2(-3.1, -1.6), "look": Vector2(-3.7, -2.8)},
@@ -124,22 +125,9 @@ func _build_room() -> void:
 	Look.box(self, Vector3(.08, 1.3, .1), Vector3(-1.4, 1.9, -3.22), Color(.95, .93, .88))
 	Look.box(self, Vector3(3.4, .02, 2.2), Vector3(0.3, .02, -1.2), Color(.85, .35, .3), false)  # rug
 	# crib + Octavia
-	var crib := Node3D.new()
-	crib.position = Vector3(-3.7, 0, -2.85)
-	add_child(crib)
-	Look.box(crib, Vector3(1.3, .12, .75), Vector3(0, .45, 0), Color(.97, .95, .9))
-	Look.box(crib, Vector3(1.1, .1, .6), Vector3(0, .53, 0), Color(.75, .88, .98), false)
-	for x in [-.62, .62]:
-		for z in [-.34, .34]:
-			Look.box(crib, Vector3(.08, 1.0, .08), Vector3(x, .5, z), Color(.97, .95, .9))
-	for i in 7:
-		Look.box(crib, Vector3(.04, .45, .04), Vector3(-.5 + i * .166, .8, .34), Color(.97, .95, .9), false)
-	Look.box(crib, Vector3(1.3, .06, .06), Vector3(0, 1.0, .34), Color(.97, .95, .9))
 	var stage := Cal.stage(Game.day)
-	if stage == "baby":
-		var baby := Look.baby(crib, Vector3(0, .55, 0))
-		baby.rotation_degrees.y = 90
-	else:
+	var crib := Nursery.crib(self, Vector3(-3.7, 0, -2.85), stage == "baby")
+	if stage != "baby":
 		crib.visible = false
 		Look.box(self, Vector3(1.6, .02, 1.2), Vector3(-3.6, .02, -2.6), Color(.45, .75, .95), false)  # play mat
 		for i in 3:
