@@ -97,6 +97,33 @@ static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null)
 			t.next_pass = ink(width_px)
 			m.set_surface_override_material(i, t)
 
+## A CC0 pack model (models/props/<pack>/) placed in a set, in the WRR look: every surface becomes a
+## toon material in the model's own colour or texture, with the ink outline (skipped in LITE mode,
+## like the primitive props). `scale` is uniform; sizes in the packs are real metres (Duff is 1.8 m).
+## `palette` maps a pack material name to a WRR colour (the comic palette over the pack's own greys).
+static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scale := 1.0, palette := {}, ink_px := 2.0) -> Node3D:
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	n.position = pos
+	n.rotation_degrees.y = yaw_deg
+	n.scale = Vector3.ONE * scale
+	parent.add_child(n)
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var src := m.get_active_material(i)
+			var tex: Texture2D = null
+			var col := Color.WHITE
+			if src is BaseMaterial3D:
+				tex = (src as BaseMaterial3D).albedo_texture
+				col = (src as BaseMaterial3D).albedo_color
+			if src and palette.has(src.resource_name):
+				col = palette[src.resource_name]
+			var t := toon(col, tex)
+			if not lite:
+				t.next_pass = ink(ink_px)
+			m.set_surface_override_material(i, t)
+	return n
+
 static func label(parent: Node, text: String, pos: Vector3, size := 48, color := Color(1, .85, .2)) -> Label3D:
 	var l := Label3D.new()
 	l.text = text

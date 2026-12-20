@@ -6,6 +6,8 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Pad = preload("res://scripts/pad_button.gd")
 const CALL_COLORS := {"light": Ui.YELLOW, "heavy": Ui.RED, "dodge": Ui.TEAL}
+const PROPS := "res://models/props/dojo/"
+const RING_SCALE := .82  ## the pack ring's canvas is 0.61 m up; this puts it at 0.5 m (the fighters' floor)
 
 var main: Node
 var data := {}
@@ -54,17 +56,18 @@ func _build_ring() -> void:
 	Look.box(self, Vector3(14, 5, .3), Vector3(0, 2.5, -3.6), Color(.62, .18, .16))
 	var sign_lbl := Look.label(self, "THE NINTH ROUND · EST. BY A GUY WHO LOST THE EIGHTH", Vector3(0, 3.2, -3.4), 50, Ui.YELLOW)
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	Look.box(self, Vector3(5, .5, 4), Vector3(0, .25, 0), Color(.25, .45, .75))
-	Look.box(self, Vector3(4.8, .02, 3.8), Vector3(0, .51, 0), Color(.92, .9, .85), false)
-	for x in [-2.4, 2.4]:
-		for z in [-1.9, 1.9]:
-			Look.cyl(self, .07, 1.5, Vector3(x, 1.25, z), Color(.9, .9, .92))
-	for i in 3:
-		var col: Color = [Ui.RED, Color.WHITE, Ui.TEAL][i]
-		var r := Look.cyl(self, .025, 4.8, Vector3(0, .85 + i * .3, -1.9), col, false)
-		r.rotation_degrees.z = 90
-		var side := Look.cyl(self, .025, 3.8, Vector3(-2.4, .85 + i * .3, 0), col, false)
-		side.rotation_degrees.x = 90
+	# W12 boxing ring (CC0): scaled so its canvas is at 0.5 m, where Duff and Sonny stand
+	Look.model(self, PROPS + "boxing-ring.glb", Vector3(0, 0, -.3), 0, RING_SCALE,
+		{"ironDark": Color(.25, .45, .75), "canvas": Color(.92, .9, .85), "blue": Ui.TEAL, "red": Ui.RED, "rope": Ui.RED.lightened(.15)})
+	Look.model(self, PROPS + "corner-stool.glb", Vector3(2.15, .5, -2.45), -45)
+	Look.model(self, PROPS + "ring-bell.glb", Vector3(-3.3, 0, -2.6), 30)
+	# W13 heavy bag + W14 gym dressing around the ring
+	Look.model(self, PROPS + "heavy-bag.glb", Vector3(3.75, 0, -1.2))
+	Look.model(self, PROPS + "mirror-wall.glb", Vector3(5.6, 0, -3.38), 0, .8)
+	Look.model(self, PROPS + "weight-rack.glb", Vector3(4.6, 0, -2.7))
+	Look.model(self, PROPS + "flat-bench.glb", Vector3(4.3, 0, .6), 90)
+	Look.model(self, PROPS + "dumbbell-set.glb", Vector3(-3.6, 0, -1.4), 90)
+	Look.model(self, PROPS + "kettlebells.glb", Vector3(-3.5, 0, .3), 80)
 	# a dining table pushed against the wall: it's still a restaurant
 	Look.box(self, Vector3(1.4, .75, .9), Vector3(-5, .37, -2.5), Color(.5, .32, .2))
 	Look.cyl(self, .3, .05, Vector3(-5, .8, -2.5), Color(.98, .98, .98))
