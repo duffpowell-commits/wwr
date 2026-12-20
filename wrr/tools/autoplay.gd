@@ -5,6 +5,7 @@ extends Node
 ## Prints PASS/FAIL lines, then "AUTOPLAY PASS" or "AUTOPLAY FAIL".
 
 const Bots = preload("res://tools/bots.gd")
+const Nursery = preload("res://scripts/nursery.gd")
 
 var out_dir := "user://autoplay"
 var main: Node
@@ -576,6 +577,13 @@ func seg_day() -> void:
 	var home: Node = main.current
 	check(home.name == "Home" and Game.slot == "morning" and Game.day == 1, "new game opens the apartment on day 1 morning")
 	await shot("d1_morning")
+	var oc: Node = home.find_child("Octavia", true, false)
+	var oc_model := oc != null and oc.find_children("*", "MeshInstance3D", true, false).any(
+		func(m): return m.owner != null and "octavia_baby" in m.owner.scene_file_path)
+	check(oc_model, "Octavia's baby model lies in the crib on day 1 (Duff, Dec 20)")
+	var crib_top := Nursery.CRIB_MATTRESS_Y + Nursery.CRIB_MATTRESS.y / 2
+	check(oc != null and oc.get_parent().name == "Crib" and is_equal_approx(oc.position.y, crib_top),
+		"day 1: her crib is her parent and she lies on its mattress top (tests: containment, contact, face up)")
 	# Real touch: drag the thumbstick, Duff walks.
 	var s: Control = home.stick
 	var c := s.global_position + Vector2(150, s.size.y - 150)
