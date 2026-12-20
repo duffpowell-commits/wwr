@@ -39,6 +39,10 @@ var env: WorldEnvironment
 var window_mat: ShaderMaterial
 var bot_move := Vector2.ZERO  ## autoplay steers here instead of the thumb
 var jar_panel: Control
+var tap_target := ""  ## a spot the player tapped in the room: Duff walks there, then USEs it
+var _taps := {}  ## finger index -> press point, for presses outside the stick that may be taps
+var tap_time := 0.0
+const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
 
 func _ready() -> void:
 	if Game.slot == "morning" and Game.day >= Cal.college_day() and not Game.credits_seen:
@@ -230,6 +234,9 @@ func _build_ui() -> void:
 	top = Ui.top_bar(ui)
 	stick = Stick.new()
 	ui.add_child(stick)
+	stick.hold_at = func(p: Vector2) -> bool: return cam != null and spot_at(p) != ""  # the gym bag etc. sit in the stick zone
+	stick.on_tap = tap
+	stick.steer_started.connect(func(): _taps.clear())  # steering voids taps waiting outside the stick too
 	use_btn = Pad.new()
 	use_btn.setup("USE", Ui.YELLOW, 78)
 	use_btn.dock = Vector2(120, 120)
@@ -278,6 +285,12 @@ func _process(dt: float) -> void:
 	if duff == null or not is_instance_valid(duff):
 		return
 	var move: Vector2 = stick.value if bot_move == Vector2.ZERO else bot_move
+	if tap_target != "":
+		tap_time += dt
+		if move != Vector2.ZERO or busy or jar_panel != null or tap_time > 6.0:
+			tap_target = ""  # the thumb (or a card) takes over
+		elif SPOTS[tap_target].at.distance_to(pos) > .2:
+			move = (SPOTS[tap_target].at - pos).normalized()
 	if busy or jar_panel != null:
 		move = Vector2.ZERO
 	if move.length() > .05:
@@ -318,13 +331,65 @@ func _process(dt: float) -> void:
 	hint.text = _hint_text()
 	hint.size = Vector2(ui.size.x, 30)
 	hint.position = Vector2(0, ui.size.y - 46)
-	if Input.is_action_just_pressed("use"):
+	if tap_target != "" and SPOTS[tap_target].at.distance_to(pos) <= .2:
+		near = tap_target
+		tap_target = ""
 		use()
+	elif Input.is_action_just_pressed("use"):
+		use()
+
+## Tapping a thing in the room (the gym bag, the punching bag, the door...) walks Duff to it and
+## uses it, same as walking there with the stick and pressing USE. Nothing happens until the finger
+## lifts without moving: a drag is movement (the stick takes it), a canceled touch does nothing.
+## Taps on the stick, the USE button and other HUD controls never reach here.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if stick._touch >= 0 or stick._pending.has(event.index) or cam == null:
+				return  # the stick owns this finger, or another finger is steering
+			if spot_at(event.position) != "":
+				_taps[event.index] = event.position
+				get_viewport().set_input_as_handled()
+		elif _taps.has(event.index):
+			var at: Vector2 = _taps[event.index]
+			_taps.erase(event.index)
+			if not event.canceled and event.position.distance_to(at) <= Stick.TAP_SLOP:
+				tap(at)
+	elif event is InputEventScreenDrag and _taps.has(event.index):
+		if event.position.distance_to(_taps[event.index]) > Stick.TAP_SLOP:
+			_taps.erase(event.index)
+
+## A finished tap at a screen point: walk to the thing there and use it.
+func tap(at: Vector2) -> void:
+	if busy or jar_panel != null or cam == null:
+		return
+	var id := spot_at(at)
+	if id != "":
+		tap_target = id
+		tap_time = 0.0
+
+## The usable spot whose object is under a screen point, or "".
+func spot_at(screen: Vector2) -> String:
+	var best := TAP_REACH
+	var found := ""
+	for id in SPOTS:
+		if action(id)[0] == "":
+			continue
+		var look: Vector2 = SPOTS[id].look
+		for h in [.2, .9, 1.6]:
+			var p := Vector3(look.x, h, look.y)
+			if cam.is_position_behind(p):
+				continue
+			var d := cam.unproject_position(p).distance_to(screen)
+			if d < best:
+				best = d
+				found = id
+	return found
 
 func _hint_text() -> String:
 	match Game.slot:
 		"morning":
-			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the gym bag = train with Sonny), then head out the door."
+			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the black gym bag by the door = train with Sonny), then head out the door."
 		"evening":
 			return "Pick ONE thing tonight%s. The jar on the fridge is always open." % (" (the door = quests around town)" if not Game.quests.is_empty() else "")
 		"night":
