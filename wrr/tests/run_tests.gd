@@ -855,11 +855,11 @@ func test_quest_bus_pass_math() -> void:
 		if f.result == "win":
 			w += 1
 	check(w >= 5, "Bus Pass Math: the fare_reader fight is winnable at Strength 2 with no moves (%d/8)" % w)
-	var unread := []
+	var marked := []
 	for line in _quest_strings(q):
-		if line.contains("MADISON:") and not line.contains("[needs Duff's OK]"):
-			unread.append(line)
-	check(unread.is_empty(), "Bus Pass Math: every Madison line waits for her own read %s" % [unread])
+		if line.contains("needs Duff's OK"):
+			marked.append(line)
+	check(marked.is_empty(), "Bus Pass Math: Madison's lines are OK'd by Duff (Dec 21), no marker left %s" % [marked])
 	g.delete_save()
 	g.free()
 
