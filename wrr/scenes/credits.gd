@@ -50,7 +50,7 @@ func _pages() -> void:
 	for f in Game.flags:
 		chosen.append(f.replace("_", " "))
 	var cards := [
-		["OCTAVIA'S FIRST DAY OF COLLEGE", "Eighteen years. One jar. A lot of fights. She hugs Madison first, then Duff, then Duff again, longer. [Madison line: needs Duff's OK]".replace(" [Madison line: needs Duff's OK]", ""), Ui.TEAL],
+		["OCTAVIA'S FIRST DAY OF COLLEGE", "Eighteen years. One jar. A lot of fights. She hugs Madison first, then Duff, then Duff again, longer.", Ui.TEAL],
 		["THE JAR: " + t[1], "%s\n\n%s in Octavia's college fund." % [t[2], Economy.money(Game.fund)], Ui.GREEN.darkened(.2)],
 		["ENDING: " + e.title, e.text, Ui.PLUM],
 	]

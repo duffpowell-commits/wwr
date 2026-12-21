@@ -26,7 +26,7 @@ the grade card always shows the row `Wage + tips + time bonus = total`, $0 inclu
 ## Next
 - Duff's phone check (S26) of the M6 APK, then the art pass (`docs/ART_PASS.md`): Meshy for 3D
   characters/props/places, Foxboard for 2D portraits, fridge photo frames, UI and the title card.
-- Writing pass: everything in `data/*.json` is placeholder; Madison lines are marked [needs Duff's OK].
+- Writing pass: everything in `data/*.json` is placeholder; Madison's lines were OK'd by Duff on Dec 21, 2026 (written to her voice profile; `test_madison_lines_cleared` keeps the old marker off screen). Any new Madison line still needs his OK.
 - Real-device performance (LITE thresholds), and a real human difficulty check of the bosses.
 
 ## Gotchas

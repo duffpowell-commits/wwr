@@ -412,7 +412,7 @@ func _animate_duff(action: String, kind: String) -> void:
 			get_tree().create_timer(.35, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 		"tag":
 			Game.sfx("achievement", 1.2)
-			Ui.toast(ui, Game.line("tag_in").replace(" [needs Duff's OK]", ""), Color(1, .7, .85), 1.4, .2)
+			Ui.toast(ui, Game.line("tag_in"), Color(1, .7, .85), 1.4, .2)
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
