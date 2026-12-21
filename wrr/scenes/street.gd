@@ -140,27 +140,18 @@ func _street(night: bool) -> void:
 		Look.box(self, Vector3(1.4, .01, .14), Vector3(x, .005, 2.2), Color(.95, .82, .3), false)
 	Look.box(self, Vector3(22, .2, 1.6), Vector3(0, .05, -4.2), Color(.55, .55, .6))
 	Look.box(self, Vector3(22, .22, .18), Vector3(0, .06, -3.38), Color(.75, .75, .78))
-	var colors := [Color(.55, .25, .3), Color(.3, .35, .55), Color(.45, .4, .3), Color(.3, .45, .4), Color(.5, .3, .5)]
-	for i in 5:
-		var x := -9.0 + i * 4.5
-		Look.box(self, Vector3(4.4, 5.5, .4), Vector3(x, 2.75, -5.3), colors[i])
-		var w := Look.box(self, Vector3(2.6, 1.4, .1), Vector3(x, 1.6, -5.05), Color(1, .85, .45) if night else Color(.6, .8, .95))
-		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0 if night else 1.0)
-		Look.box(self, Vector3(4.4, .3, .5), Vector3(x, 3.0, -5.0), Color(.15, .15, .18))
-	var sign_lbl := Look.label(self, "FIGHT NIGHT EVERY NIGHT", Vector3(0, 4.05, -5.0), 70, Ui.RED.lightened(.2))
+	# shopfronts, awnings, street lamps, dumpster, stop sign, traffic light: Kenney city kit (CC0)
+	StreetSets.street(self, night)
+	var sign_lbl := Look.label(self, "FIGHT NIGHT EVERY NIGHT", Vector3(0, 4.05, -4.95), 70, Ui.RED.lightened(.2))
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	for x in [-6.0, 0.0, 6.0]:
-		Look.cyl(self, .07, 4.0, Vector3(x, 2.0, -3.7), Color(.2, .22, .25))
-		Look.box(self, Vector3(.6, .15, .35), Vector3(x, 4.0, -3.5), Color(.2, .22, .25))
-		if night:
+	if night:
+		for x in [-6.0, 0.0, 6.0]:
 			Look.lamp(self, Vector3(x, 3.6, -2.8), Color(1, .82, .5), 2.2, 7.5)
 	Look.box(self, Vector3(2.8, .08, 1.0), Vector3(7.2, 2.4, -4.0), Color(.3, .5, .55))
 	Look.box(self, Vector3(2.8, 2.3, .06), Vector3(7.2, 1.2, -4.5), Color(.6, .8, .85))
 	Look.box(self, Vector3(2.0, .1, .45), Vector3(7.2, .5, -4.2), Color(.4, .3, .2))
 	var bus := Look.label(self, "BUS", Vector3(5.6, 2.8, -3.5), 50, Ui.TEAL.lightened(.4))
 	bus.name = "BusSign"
-	Look.box(self, Vector3(1.8, 1.2, 1.0), Vector3(-7.2, .6, -3.0), Color(.2, .45, .3))
-	Look.box(self, Vector3(1.9, .12, 1.1), Vector3(-7.2, 1.25, -3.0), Color(.15, .35, .22))
 	Look.cyl(self, .3, .75, Vector3(-2.7, .37, -1.95), Color(.6, .62, .65))
 
 ## Behind The Ninth Round: the kitchen door, dumpsters, crates and a string of bulbs.
@@ -176,9 +167,7 @@ func _alley() -> void:
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	Look.lamp(self, Vector3(-1.0, 2.8, -3.2), Color(1, .8, .5), 2.0, 7.0)
 	Look.lamp(self, Vector3(5.0, 3.0, -2.5), Color(.6, .9, 1), 1.2, 7.0)
-	for x in [-6.8, 4.6]:
-		Look.box(self, Vector3(1.8, 1.2, 1.0), Vector3(x, .6, -3.7), Color(.2, .45, .3))
-		Look.box(self, Vector3(1.9, .12, 1.1), Vector3(x, 1.25, -3.7), Color(.15, .35, .22))
+	StreetSets.alley(self)  # dumpsters, wall lamps, road works: Kenney city kit (CC0)
 	for i in 3:
 		Look.box(self, Vector3(.7, .5, .6), Vector3(2.2 + (i % 2) * .4, .25 + (i / 2) * .5, -3.9), Color(.55, .38, .22))
 	Look.cyl(self, .32, .9, Vector3(7.4, .45, -3.6), Color(.3, .32, .4))
@@ -202,6 +191,7 @@ func _doorstep() -> void:
 	Look.box(self, Vector3(.5, .4, .5), Vector3(5.2, .2, 0.8), Color(.75, .6, .4))  # the diaper box
 	Look.label(self, "DIAPERS", Vector3(5.2, .7, 0.8), 36, Color.WHITE)
 	Look.box(self, Vector3(.35, 1.0, .35), Vector3(-5.5, .5, -3.3), Color(.25, .4, .7))  # mailbox
+	StreetSets.doorstep(self)  # picket fence, trees, planters, street lamps: Kenney city kit (CC0)
 	# the stroller the baby monitor fell out of
 	Look.box(self, Vector3(.7, .45, .5), Vector3(-3.4, .7, -2.6), Color(.85, .4, .6))
 	for x in [-3.65, -3.15]:
