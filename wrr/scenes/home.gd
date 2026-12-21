@@ -6,6 +6,7 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
+const Nursery = preload("res://scripts/nursery.gd")
 const ROOM := Rect2(-4.6, -2.3, 9.2, 5.3)
 const SPOTS := {
 	"crib": {"at": Vector2(-3.1, -1.6), "look": Vector2(-3.7, -2.8)},
@@ -39,6 +40,10 @@ var env: WorldEnvironment
 var window_mat: ShaderMaterial
 var bot_move := Vector2.ZERO  ## autoplay steers here instead of the thumb
 var jar_panel: Control
+var tap_target := ""  ## a spot the player tapped in the room: Duff walks there, then USEs it
+var _taps := {}  ## finger index -> press point, for presses outside the stick that may be taps
+var tap_time := 0.0
+const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
 
 func _ready() -> void:
 	if Game.slot == "morning" and Game.day >= Cal.college_day() and not Game.credits_seen:
@@ -120,29 +125,16 @@ func _build_room() -> void:
 	Look.box(self, Vector3(.08, 1.3, .1), Vector3(-1.4, 1.9, -3.22), Color(.95, .93, .88))
 	Look.box(self, Vector3(3.4, .02, 2.2), Vector3(0.3, .02, -1.2), Color(.85, .35, .3), false)  # rug
 	# crib + Octavia
-	var crib := Node3D.new()
-	crib.position = Vector3(-3.7, 0, -2.85)
-	add_child(crib)
-	Look.box(crib, Vector3(1.3, .12, .75), Vector3(0, .45, 0), Color(.97, .95, .9))
-	Look.box(crib, Vector3(1.1, .1, .6), Vector3(0, .53, 0), Color(.75, .88, .98), false)
-	for x in [-.62, .62]:
-		for z in [-.34, .34]:
-			Look.box(crib, Vector3(.08, 1.0, .08), Vector3(x, .5, z), Color(.97, .95, .9))
-	for i in 7:
-		Look.box(crib, Vector3(.04, .45, .04), Vector3(-.5 + i * .166, .8, .34), Color(.97, .95, .9), false)
-	Look.box(crib, Vector3(1.3, .06, .06), Vector3(0, 1.0, .34), Color(.97, .95, .9))
 	var stage := Cal.stage(Game.day)
-	if stage == "baby":
-		var baby := Look.baby(crib, Vector3(0, .55, 0))
-		baby.rotation_degrees.y = 90
-	else:
+	var crib := Nursery.crib(self, Vector3(-3.7, 0, -2.85), stage == "baby")
+	if stage != "baby":
 		crib.visible = false
 		Look.box(self, Vector3(1.6, .02, 1.2), Vector3(-3.6, .02, -2.6), Color(.45, .75, .95), false)  # play mat
 		for i in 3:
 			Look.box(self, Vector3(.2, .2, .2), Vector3(-4.0 + i * .3, .1, -2.3 + (i % 2) * .2), [Ui.RED, Ui.YELLOW, Ui.TEAL][i])
 		if stage != "college":  # in college she's away; the play corner stays as she left it
 			var kid := Look.kid(self, stage, Vector3(-3.6, 0, -2.6))
-			kid.rotation_degrees.y = 20
+			kid.rotation_degrees.y = 200  # her model faces -Z like the cast; turn her to the room
 	# couch
 	var couch := Node3D.new()
 	couch.position = Vector3(0.3, 0, -2.85)
@@ -230,6 +222,9 @@ func _build_ui() -> void:
 	top = Ui.top_bar(ui)
 	stick = Stick.new()
 	ui.add_child(stick)
+	stick.hold_at = func(p: Vector2) -> bool: return cam != null and spot_at(p) != ""  # the gym bag etc. sit in the stick zone
+	stick.on_tap = tap
+	stick.steer_started.connect(func(): _taps.clear())  # steering voids taps waiting outside the stick too
 	use_btn = Pad.new()
 	use_btn.setup("USE", Ui.YELLOW, 78)
 	use_btn.dock = Vector2(120, 120)
@@ -278,6 +273,12 @@ func _process(dt: float) -> void:
 	if duff == null or not is_instance_valid(duff):
 		return
 	var move: Vector2 = stick.value if bot_move == Vector2.ZERO else bot_move
+	if tap_target != "":
+		tap_time += dt
+		if move != Vector2.ZERO or busy or jar_panel != null or tap_time > 6.0:
+			tap_target = ""  # the thumb (or a card) takes over
+		elif SPOTS[tap_target].at.distance_to(pos) > .2:
+			move = (SPOTS[tap_target].at - pos).normalized()
 	if busy or jar_panel != null:
 		move = Vector2.ZERO
 	if move.length() > .05:
@@ -318,13 +319,65 @@ func _process(dt: float) -> void:
 	hint.text = _hint_text()
 	hint.size = Vector2(ui.size.x, 30)
 	hint.position = Vector2(0, ui.size.y - 46)
-	if Input.is_action_just_pressed("use"):
+	if tap_target != "" and SPOTS[tap_target].at.distance_to(pos) <= .2:
+		near = tap_target
+		tap_target = ""
 		use()
+	elif Input.is_action_just_pressed("use"):
+		use()
+
+## Tapping a thing in the room (the gym bag, the punching bag, the door...) walks Duff to it and
+## uses it, same as walking there with the stick and pressing USE. Nothing happens until the finger
+## lifts without moving: a drag is movement (the stick takes it), a canceled touch does nothing.
+## Taps on the stick, the USE button and other HUD controls never reach here.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if stick._touch >= 0 or stick._pending.has(event.index) or cam == null:
+				return  # the stick owns this finger, or another finger is steering
+			if spot_at(event.position) != "":
+				_taps[event.index] = event.position
+				get_viewport().set_input_as_handled()
+		elif _taps.has(event.index):
+			var at: Vector2 = _taps[event.index]
+			_taps.erase(event.index)
+			if not event.canceled and event.position.distance_to(at) <= Stick.TAP_SLOP:
+				tap(at)
+	elif event is InputEventScreenDrag and _taps.has(event.index):
+		if event.position.distance_to(_taps[event.index]) > Stick.TAP_SLOP:
+			_taps.erase(event.index)
+
+## A finished tap at a screen point: walk to the thing there and use it.
+func tap(at: Vector2) -> void:
+	if busy or jar_panel != null or cam == null:
+		return
+	var id := spot_at(at)
+	if id != "":
+		tap_target = id
+		tap_time = 0.0
+
+## The usable spot whose object is under a screen point, or "".
+func spot_at(screen: Vector2) -> String:
+	var best := TAP_REACH
+	var found := ""
+	for id in SPOTS:
+		if action(id)[0] == "":
+			continue
+		var look: Vector2 = SPOTS[id].look
+		for h in [.2, .9, 1.6]:
+			var p := Vector3(look.x, h, look.y)
+			if cam.is_position_behind(p):
+				continue
+			var d := cam.unproject_position(p).distance_to(screen)
+			if d < best:
+				best = d
+				found = id
+	return found
 
 func _hint_text() -> String:
 	match Game.slot:
 		"morning":
-			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the gym bag = train with Sonny), then head out the door."
+			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the black gym bag by the door = train with Sonny), then head out the door."
 		"evening":
 			return "Pick ONE thing tonight%s. The jar on the fridge is always open." % (" (the door = quests around town)" if not Game.quests.is_empty() else "")
 		"night":

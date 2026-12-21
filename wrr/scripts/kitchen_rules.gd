@@ -40,6 +40,8 @@ var rng := RandomNumberGenerator.new()
 var length: float = Tune.SHIFT_SECONDS
 var patience_mult := 1.0   ## today's twist (M3): critics wait less
 var every_mult := 1.0      ## today's twist: a rush brings tickets faster
+var ended_early := false    ## everyone served before the clock ran out
+var time_left_at_end := 0.0 ## seconds on the clock when it ended early
 
 func _init(seed_value := 1) -> void:
 	rng.seed = seed_value
@@ -61,7 +63,19 @@ func _add(id: String, kind: String, pos: Vector2, gives: String) -> void:
 		"chop": 0.0, "plate": []}
 
 func done() -> bool:
-	return time >= length
+	return ended_early or time >= length
+
+## Every customer served, nobody walked, nobody waiting, and no more tickets can come (past the
+## last-ticket time). An empty rail earlier in the shift is only a lull.
+func all_served() -> bool:
+	return served > 0 and missed == 0 and tickets.is_empty() and time >= length - Tune.LAST_TICKET_BEFORE_END
+
+## Ends the round at once when everyone is served: the clock stops and the time left is kept for the bonus.
+func _check_all_served() -> void:
+	if not ended_early and time < length and all_served():
+		ended_early = true
+		time_left_at_end = length - time
+		events.append("all_served")
 
 ## Advance the shift. `move` is the stick (length 0..1).
 func step(dt: float, move := Vector2.ZERO) -> void:
@@ -100,6 +114,7 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 		if tickets.size() < Tune.RAIL_MAX:
 			_new_ticket()
 		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * every_mult
+	_check_all_served()
 
 func _new_ticket() -> void:
 	var dish := "knockout"
@@ -252,6 +267,7 @@ func _serve() -> String:
 	speed_bonus += clampf(1.0 - best.age / best.patience, 0.0, 1.0)
 	held = ""
 	held_plate = []
+	_check_all_served()
 	return "served:" + best.dish
 
 ## 0..1 share of the shift's work done well. Tickets still up at the end count half.
@@ -267,6 +283,10 @@ func grade() -> String:
 		if r >= cut[0]:
 			return cut[1]
 	return "F"
+
+## Whole seconds left when the round ended early (what the clock showed), 0 otherwise.
+func time_bonus_seconds() -> int:
+	return int(floor(time_left_at_end)) if ended_early else 0
 
 func take_events() -> Array:
 	var out := events
