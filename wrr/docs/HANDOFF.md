@@ -16,7 +16,7 @@ light. Alley: two dumpsters at the ends, two wall lamps, cones. Doorstep: picket
 steps, three trees, two planters, two lamps. The Ninth Round's door, signs, bus shelter, crates, stroller
 and the night lights are still the old blocks. Set dressing only: nothing is read by FightRules and
 `test_city_kit_sets` fails if a piece stands in `Tune.ARENA`; the old dumpsters that poked into the arena
-moved out to the set ends. Stills: `tools/street_stills.tscn` (see its header). Night shop windows no
+moved out to the set ends. Stills: `tools/street_stills.tscn` (see its header), landscape only like the game: `docs/renders/street_kit/compare_play_844x390.png` is the fight with the HUD on. Night shop windows no
 longer glow (the old painted panes did): a follow-up if Duff wants it. Stays clear of PR #42 (it adds
 `Look.model`; CityKit keeps its own loader so the two PRs don't touch the same lines; fold them later).
 

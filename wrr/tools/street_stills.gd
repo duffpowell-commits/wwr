@@ -1,8 +1,10 @@
 extends Node
 ## Phone-size stills of the street fight sets, for before/after looks at the set dressing.
-## Run: xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 390x844 res://tools/street_stills.tscn -- --out=<dir>
-## (and again at 844x390). Per fight: <enc>_game.png (the fight camera at the start, HUD hidden) and
-## <enc>_wide.png (a camera pulled back to show the whole set). Prints "STREET STILLS PASS <n>".
+## WRR fights are landscape only (project.godot window/handheld/orientation=4, sensor landscape).
+## Run: xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 844x390 res://tools/street_stills.tscn -- --out=<dir>
+## Per fight: <enc>_play.png (PUT 'EM UP pressed, HUD on, a second into the fight: the fight camera
+## as a player sees it), <enc>_game.png (the fight camera at the start, HUD hidden) and <enc>_wide.png
+## (a camera pulled back to show the whole set). Prints "STREET STILLS PASS <n>".
 
 const FIGHTS := ["bus_stop", "bus_seat", "dine_dash", "porch_pirate"]
 
@@ -23,6 +25,15 @@ func _ready() -> void:
 		add_child(st)
 		await get_tree().create_timer(1.5).timeout
 		await _shoot(st, out.path_join("%s_game.png" % id))
+		for c in st.find_children("*", "CanvasLayer", true, false):
+			(c as CanvasLayer).visible = true
+		if not Ui.press(st, "PUT 'EM UP"):
+			print("STREET STILLS: no PUT 'EM UP button on ", id)
+		await get_tree().create_timer(1.0).timeout
+		await RenderingServer.frame_post_draw
+		if get_viewport().get_texture().get_image().save_png(out.path_join("%s_play.png" % id)) == OK:
+			saved += 1
+		st.set_process(false)  # freeze the fight for the wide shot
 		var cam := Camera3D.new()
 		cam.fov = 50
 		st.add_child(cam)
@@ -33,7 +44,7 @@ func _ready() -> void:
 		remove_child(st)
 		st.queue_free()
 		await get_tree().process_frame
-	var want := FIGHTS.size() * 2
+	var want := FIGHTS.size() * 3
 	print("STREET STILLS PASS %d" % saved if saved == want else "STREET STILLS FAIL %d" % saved)
 	get_tree().quit()
 
