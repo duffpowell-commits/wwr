@@ -3,6 +3,7 @@ extends Node3D
 ## saved and hung on the fridge), then the perk and the story unlock.
 
 const RigActor = preload("res://rig_actor.gd")
+const Nursery = preload("res://scripts/nursery.gd")
 
 var main: Node
 var data := {}
@@ -35,9 +36,7 @@ func _ready() -> void:
 	# Octavia between them: in her bouncer seat as a baby, standing after
 	var stage := Cal.stage(Game.day)
 	if stage == "baby":
-		Look.box(self, Vector3(.6, .3, .5), Vector3(0, .15, .55), Color(.4, .75, .85))
-		var baby := Look.baby(self, Vector3(0, .3, .62))
-		baby.rotation_degrees = Vector3(-35, 180, 0)
+		Nursery.bouncer(self, Vector3(0, 0, .6))
 	else:
 		var kid := Look.kid(self, stage, Vector3(0, 0, .45))
 		kid.rotation_degrees.y = 180

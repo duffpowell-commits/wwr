@@ -21,6 +21,8 @@ func _init() -> void:
 	test_kitchen_bot_shift()
 	test_kitchen_burn_and_wrong()
 	test_kitchen_expiry()
+	test_kitchen_all_served_ends_early()
+	test_time_bonus_owner_rules()
 	test_fight_bot_wins()
 	test_fight_dodge_iframes()
 	test_fight_weapon_breaks()
@@ -36,6 +38,8 @@ func _init() -> void:
 	test_m2_drill()
 	test_m2_moves_and_plan()
 	test_art_slots()
+	test_octavia_models()
+	test_octavia_placement()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -127,6 +131,88 @@ func test_kitchen_expiry() -> void:
 	for i in int(Tune.TICKET_PATIENCE * 10) + 5:
 		k.step(0.1)
 	check(k.missed >= 1, "an ignored ticket walks out")
+
+## Duff's playtest (Dec 18): SERVED 10 / WALKED 0 with 0:03 left and the clock still running.
+## Once every customer is served and no more can come, the round ends and the time left pays a bonus.
+func _late_round(seed_value: int) -> KitchenRules:
+	var k := KitchenRules.new(seed_value)
+	k.step(0.1)  # the first ticket (a Knockout Burger) arrives
+	k.next_ticket_in = 9999.0
+	k.time = k.length - Tune.LAST_TICKET_BEFORE_END + 1.4  # past the last ticket: 23.6 s left
+	return k
+
+func _serve_knockout(k: KitchenRules) -> void:
+	k.held = "plate"
+	k.held_plate = ["bun", "patty"]
+	k.chef = k._reach_point(k.stations.pass.pos)
+	k.interact()
+
+func test_kitchen_all_served_ends_early() -> void:
+	var k := _late_round(3)
+	check(k.tickets.size() == 1 and not k.done(), "early end: a customer still waiting keeps the round going")
+	k.step(1.0)
+	check(not k.done() and not k.ended_early, "early end: nothing changes while an order is open")
+	_serve_knockout(k)
+	check(k.served == 1 and k.missed == 0 and k.tickets.is_empty(), "early end: the last customer is served")
+	var left := k.length - k.time
+	check(k.done() and k.ended_early, "early end: everyone served ends the round at once")
+	check(k.time_bonus_seconds() == int(floor(left)), "early end: the bonus counts the whole seconds left (%d)" % k.time_bonus_seconds())
+	var t := k.time
+	k.step(1.0)
+	check(k.time == t, "early end: the clock stops when the round ends")
+	# Last customer served with 0.4 s left: the round still ends early, but no whole second is left to pay.
+	var close := _late_round(3)
+	close.time = close.length - 0.4
+	_serve_knockout(close)
+	check(close.done() and close.ended_early and close.time_bonus_seconds() == 0
+		and Economy.pay("A", 1.0, 0.0, Economy.time_bonus(close.time_bonus_seconds())).bonus == 0.0,
+		"early end: 0.4 s left ends the round with a $0 bonus")
+	# Before the last ticket time, an empty rail is just a lull: more customers are coming.
+	var lull := KitchenRules.new(3)
+	lull.step(0.1)
+	_serve_knockout(lull)
+	lull.step(0.1)
+	check(not lull.done() and not lull.ended_early, "early end: an empty rail mid-shift is a lull, not the end")
+	# Someone walked out: not every customer was served, so the clock runs out as before.
+	var walked := _late_round(3)
+	walked.missed = 1
+	_serve_knockout(walked)
+	walked.step(0.1)
+	check(not walked.done() and walked.time_bonus_seconds() == 0, "early end: a walk-out means not everyone was served")
+	# The bonus is money, paid with the shift.
+	var p := Economy.pay("A", 1.0, 0.0, Economy.time_bonus(3))
+	check(is_equal_approx(p.bonus, 3 * Tune.TIME_BONUS_PER_SECOND)
+		and is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"] + 3 * Tune.TIME_BONUS_PER_SECOND),
+		"early end: pay = wage + tips + time bonus")
+	check(Economy.pay("A").bonus == 0.0, "early end: no early finish, no bonus")
+
+## Duff's ruling (Dec 18 ~10:30 CT, relayed by Torque on #39): cap the bonus at $10, pay it straight
+## into Octavia's jar (milestones still count, no double payment), and always show the row, even at $0.
+func test_time_bonus_owner_rules() -> void:
+	check(is_equal_approx(Economy.time_bonus(19), 9.5), "time bonus: 19 s pays $9.50 (under the cap)")
+	for secs in [20, 24, 25]:
+		check(is_equal_approx(Economy.time_bonus(secs), Tune.TIME_BONUS_CAP) and Tune.TIME_BONUS_CAP == 10.0,
+			"time bonus: %d s pays the $10 cap" % secs)
+	var g = load("res://scripts/game.gd").new()
+	g.save_path = "user://test_bonus_save.json"
+	g.new_game()
+	var cash: float = g.cash
+	var fund: float = g.fund
+	var p: Dictionary = g.get_paid("A", Economy.time_bonus(3))
+	check(is_equal_approx(g.cash - cash, p.wage + p.tips) and is_equal_approx(g.fund - fund, 1.5),
+		"time bonus: a 3.4 s finish puts $1.50 in the jar and only wage + tips in cash")
+	check(is_equal_approx(p.total, p.wage + p.tips + 1.5), "time bonus: the card total still adds all three")
+	# A bonus that crosses a milestone fires it once, through the jar's milestone path.
+	g.fund = 99.0
+	var p2: Dictionary = g.get_paid("A", 2.0)
+	check(g.milestones.count(100) == 1 and g.pending_moments.has(100) and p2.get("crossed", []) == [100],
+		"time bonus: crossing $100 in the jar fires that milestone once")
+	g.get_paid("A", 2.0)
+	check(g.milestones.count(100) == 1, "time bonus: a milestone already given is not given again")
+	check(Economy.pay_line(Economy.pay("A")) == "Wage %s + tips %s + time bonus $0 = %s" % [
+		Economy.money(Tune.WAGE * Tune.SHIFT_HOURS), Economy.money(Tune.TIPS["A"]),
+		Economy.money(Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"])],
+		"time bonus: the card row shows even at $0")
 
 func _fight(seed_value: int, use_bot: bool) -> FightRules:
 	var f := FightRules.new([
@@ -874,3 +960,107 @@ func _quest_strings(v) -> Array:
 		for x in v:
 			out += _quest_strings(x)
 	return out
+
+## Duff, Dec 20: Octavia's four Meshy models replace the placeholder primitives. Six calendar stages
+## fold onto four models (kid + big kid -> adolescent, college -> teen); each stage has its own height;
+## the baby lies down; every surface is in the cast's cel shading + ink.
+func test_octavia_models() -> void:
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var want := {"baby": "octavia_baby", "toddler": "octavia_toddler", "kid": "octavia_adolescent",
+		"big_kid": "octavia_adolescent", "teen": "octavia_teen", "college": "octavia_teen"}
+	var oc: Dictionary = Art.character("octavia")
+	check(not oc.has("placeholder"), "Octavia's art slot is no longer a placeholder")
+	for stage in want:
+		var n: Node3D = Look.baby(holder, Vector3.ZERO) if stage == "baby" else Look.kid(holder, stage, Vector3.ZERO)
+		var meshes := n.find_children("*", "MeshInstance3D", true, false)
+		var from_model := false
+		var toon_ok := not meshes.is_empty()
+		for mi in meshes:
+			var m := mi as MeshInstance3D
+			if m.mesh and want[stage] in str(m.get_parent().scene_file_path) + str(m.owner.scene_file_path if m.owner else ""):
+				from_model = true
+			for i in m.mesh.get_surface_count():
+				var mat := m.get_surface_override_material(i)
+				if not (mat is ShaderMaterial and (mat as ShaderMaterial).shader == Look.TOON and mat.next_pass is ShaderMaterial):
+					toon_ok = false
+		var box := _octavia_box(n)
+		var target: float = float(Look.octavia_height(stage))
+		if stage == "baby":
+			check(from_model and box.size.y < .4 and absf(maxf(box.size.x, box.size.z) - target) < target * .05,
+				"the baby is %s lying down: %.2f m long, %.2f m high" % [want[stage], maxf(box.size.x, box.size.z), box.size.y])
+		else:
+			check(from_model and absf(box.size.y - target) < target * .03,
+				"%s uses %s at %.2f m (wants %.2f)" % [stage, want[stage], box.size.y, target])
+		check(toon_ok, "%s is in the cast's cel shading with ink" % stage)
+		n.free()
+	holder.free()
+
+## Codex fix list (PR #43, Dec 20): baby Octavia must actually sit right, not just be the right model.
+## Crib: a child of the crib, inside the mattress footprint, back on the mattress top (no clipping), face up.
+## $100 bouncer: lying on the reclined backrest along its whole length, head end raised above her feet,
+## face up toward the camera, nothing below the base.
+func test_octavia_placement() -> void:
+	var Nursery: GDScript = load("res://scripts/nursery.gd")
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var crib: Node3D = Nursery.crib(holder, Vector3.ZERO, true)
+	var oc := crib.get_node_or_null("Octavia") as Node3D
+	check(oc != null, "day 1: baby Octavia is a child of the crib")
+	if oc:
+		var box := _octavia_box(oc, crib)
+		var top: float = Nursery.CRIB_MATTRESS_Y + Nursery.CRIB_MATTRESS.y / 2
+		var half: Vector3 = Nursery.CRIB_MATTRESS / 2
+		check(absf(box.position.y - top) < .005,
+			"day 1: her back rests on the mattress top (lowest point %.3f m, mattress top %.3f m)" % [box.position.y, top])
+		check(box.position.x >= -half.x and box.end.x <= half.x and box.position.z >= -half.z and box.end.z <= half.z,
+			"day 1: she fits inside the mattress (x %.2f..%.2f, z %.2f..%.2f)" % [box.position.x, box.end.x, box.position.z, box.end.z])
+		var face := _octavia_basis(oc, crib) * Vector3(0, 0, 1)
+		check(face.normalized().dot(Vector3.UP) > .95, "day 1: she lies face up in the crib (face dir %s)" % face.normalized())
+	var b: Node3D = Nursery.bouncer(holder, Vector3.ZERO)
+	var recline := b.get_node_or_null("Recline") as Node3D
+	var baby := b.find_child("Octavia", true, false) as Node3D
+	check(recline != null and baby != null and baby.get_parent() == recline, "$100 bouncer: the baby lies on the reclined backrest")
+	if recline and baby:
+		var half_back: Vector3 = Nursery.BOUNCER_BACK / 2
+		var on := _octavia_box(baby, recline)
+		check(absf(on.position.y) < .005 and on.position.z >= -half_back.z and on.end.z <= half_back.z
+			and on.position.x >= -half_back.x and on.end.x <= half_back.x,
+			"$100 bouncer: her whole back, head included, rests on the backrest (gap %.3f m, z %.2f..%.2f)" % [on.position.y, on.position.z, on.end.z])
+		var basis := _octavia_basis(baby, b)
+		var head := (basis * Vector3(0, 1, 0)).normalized()  # glTF up = her head end
+		var face := (basis * Vector3(0, 0, 1)).normalized()
+		check(head.y > .4, "$100 bouncer: her head end is raised above her feet (head dir y %.2f)" % head.y)
+		check(face.y > .7 and face.z > 0, "$100 bouncer: she faces up and toward the camera (face dir %s)" % face)
+		var all := _octavia_box(baby, b)
+		check(all.position.y >= Nursery.BOUNCER_BASE - .005, "$100 bouncer: nothing of her dips into the base (lowest %.3f m)" % all.position.y)
+	holder.free()
+
+## Rotation from Octavia's model (the GLB root under her node) up to `space`: glTF +Y is her head, +Z her face.
+func _octavia_basis(n: Node3D, space: Node3D) -> Basis:
+	var body := n.get_child(0) as Node3D
+	var t := Transform3D.IDENTITY
+	var p: Node = body
+	while p != space and p is Node3D:
+		t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t.basis.orthonormalized()
+
+func _octavia_box(n: Node3D, space: Node3D = null) -> AABB:
+	if space == null:
+		space = n
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.material_override == Look.hull_mat():
+			continue
+		var t := Transform3D.IDENTITY  # walk up to n by hand: no running tree in _init, so no global_transform
+		var p: Node = m
+		while p != space and p is Node3D:
+			t = (p as Node3D).transform * t
+			p = p.get_parent()
+		var b: AABB = t * m.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
