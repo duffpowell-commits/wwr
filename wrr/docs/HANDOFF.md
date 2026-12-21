@@ -5,6 +5,21 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Street buildings (Dec 21, 2026, branch `claude/project-thread-pzo537`, draft)
+Duff asked for the street pieces loaded into WRR. The bus stop street (day and night), the alley behind
+The Ninth Round and the apartment doorstep are dressed with Kenney City Kit pieces (Commercial 2.1,
+Suburban 2.0, Roads 2.2; CC0, from Duff's Drive; `models/street/SOURCES.md`). `scripts/street_sets.gd`
+places them, `scripts/city_kit.gd` loads a piece, centres its footprint and puts it on the toon + ink look
+with the pack's WRR-recoloured atlas (`tools/recolor_city.py` writes `Textures/colormap_wrr.png`) times a
+per-shop tint. Street: five shopfronts replace the painted boxes, two lamps, dumpster, stop sign, traffic
+light. Alley: two dumpsters at the ends, two wall lamps, cones. Doorstep: picket fence with a gap at the
+steps, three trees, two planters, two lamps. The Ninth Round's door, signs, bus shelter, crates, stroller
+and the night lights are still the old blocks. Set dressing only: nothing is read by FightRules and
+`test_city_kit_sets` fails if a piece stands in `Tune.ARENA`; the old dumpsters that poked into the arena
+moved out to the set ends. Stills: `tools/street_stills.tscn` (see its header), landscape only like the game: `docs/renders/street_kit/compare_play_844x390.png` is the fight with the HUD on. Night shop windows no
+longer glow (the old painted panes did): a follow-up if Duff wants it. Stays clear of PR #42 (it adds
+`Look.model`; CityKit keeps its own loader so the two PRs don't touch the same lines; fold them later).
+
 ## Octavia's models (Dec 20, 2026, branch `claude/octavia-wire`, draft)
 Duff approved the four Meshy ages and said "wire her into the game". `models/octavia/octavia_<age>.glb`
 (10k tris each; masters, renders and RESULT.md on branch `claude/octavia-ladder`, not for main).

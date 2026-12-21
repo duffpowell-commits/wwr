@@ -40,6 +40,7 @@ func _init() -> void:
 	test_art_slots()
 	test_octavia_models()
 	test_octavia_placement()
+	test_city_kit_sets()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -942,6 +943,29 @@ func test_octavia_models() -> void:
 ## Crib: a child of the crib, inside the mattress footprint, back on the mattress top (no clipping), face up.
 ## $100 bouncer: lying on the reclined backrest along its whole length, head end raised above her feet,
 ## face up toward the camera, nothing below the base.
+## The street, alley and doorstep fights are dressed with Kenney city-kit pieces (CityKit), recoloured to
+## the WRR palette, and none of them stands in the fight area (set dressing only; FightRules never sees them).
+func test_city_kit_sets() -> void:
+	const WANT := {"street_night": 8, "street_day": 8, "alley": 4, "doorstep": 6}
+	for kind in WANT:
+		var st := Node3D.new()
+		get_root().add_child(st)
+		StreetSets.dress(st, kind)
+		var kit := st.find_children("*", "Node3D", true, false).filter(func(n): return n.is_in_group(CityKit.GROUP))
+		check(kit.size() >= WANT[kind], "%s: at least %d city-kit pieces in the set (%d)" % [kind, WANT[kind], kit.size()])
+		var inside := []
+		var recoloured := true
+		for k in kit:
+			if CityKit.footprint(k, st).intersects(Tune.ARENA):
+				inside.append("%s %s" % [k.name, CityKit.footprint(k, st)])
+			for mi in (k as Node).find_children("*", "MeshInstance3D", true, false):
+				var m := (mi as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+				var tex = m.get_shader_parameter("tex") if m else null
+				recoloured = recoloured and tex is Texture2D and (tex as Texture2D).resource_path.ends_with("colormap_wrr.png")
+		check(inside.is_empty(), "%s: no city-kit piece stands in the fight area %s %s" % [kind, Tune.ARENA, inside])
+		check(recoloured and not kit.is_empty(), "%s: every city-kit piece wears the WRR-recoloured atlas" % kind)
+		st.free()
+
 func test_octavia_placement() -> void:
 	var Nursery: GDScript = load("res://scripts/nursery.gd")
 	var holder := Node3D.new()
