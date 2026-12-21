@@ -5,9 +5,10 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
-const STATION_COLORS := {"crate": Color(.55, .38, .25), "grill": Color(.25, .25, .28), "fryer": Color(.7, .72, .76),
+const STATION_COLORS := {"crate": Color(.55, .38, .25), "grill": Color(.25, .25, .28),
 	"board": Color(.82, .62, .4), "trash": Color(.3, .5, .35), "plate": Color(.92, .9, .86), "pass": Color(.95, .75, .2)}
 const KK := "res://models/props/kaykit/"  ## KayKit Restaurant Bits (Duff's pick, Dec 21)
+const FRYER := "res://models/props/wrr/fryer.glb"  ## studio-made twin-basket fryer (tools/build_fryer.py)
 const FOOD := "res://models/props/kenney/food/"  ## Kenney: the knife block (KayKit has none)
 ## KayKit counters are 2 x 1 x 2 units on a 2-unit grid. Uniform 0.9 would make each counter 1.8 m
 ## wide and the two PLATE stations (1.6 m apart) would overlap, so counters and the stove keep the
@@ -36,6 +37,7 @@ var held_node: Node3D
 var held_key := ""
 var station_nodes := {}   ## id -> {"root", "item_key", "item", "bar_bg", "bar"}
 var ring: MeshInstance3D
+var fry_spot := Vector3.ZERO  ## where fries cook: the fryer model's own marker, in its lowered basket
 var bot_move := Vector2.ZERO
 var bot_driven := false   ## autoplay: the bot drives instead of the thumb
 var _rail_key := ""
@@ -106,14 +108,15 @@ func _build_set() -> void:
 		match s.kind:
 			"grill":  # W1 stove
 				Look.model(root, KK + "stove_single.gltf", Vector3.ZERO, 0, COUNTER, WRR_ATLAS, 2.0, true)
+			"fryer":  # W2 fryer: made for this station, so no squash; baskets are its own nodes
+				var fryer := Look.model(root, FRYER, Vector3.ZERO, 0, 1.0, {}, 1.3)  # thinner ink: 2 px swallows the basket wire at 390 px
+				fry_spot = (fryer.find_child("fry_spot", true, false) as Node3D).position
 			"crate", "trash":
 				Look.box(root, Vector3(1.15, h, 1.0), Vector3(0, h / 2, 0), STATION_COLORS[s.kind])
 			_:  # W2 counter: same 0.9 m counter as before, its body in the station's old colour
 				Look.model(root, KK + "kitchencounter_straight_A.gltf", Vector3.ZERO, 0, COUNTER,
 					{"@atlas": {KayKitLook.BODY: STATION_COLORS[s.kind]}}, 2.0, true)
 		match s.kind:
-			"fryer":
-				Look.box(root, Vector3(.8, .05, .7), Vector3(0, h + .02, 0), Color(.85, .65, .15), false)
 			"board":
 				Look.model(root, KK + "cuttingboard.gltf", Vector3(0, h, 0), 0, .5, WRR_ATLAS, 1.6, true)
 				# W9 KayKit knife lying on the board; the knife block stays Kenney's (KayKit has none)
@@ -352,7 +355,7 @@ func _sync_stations() -> void:
 				show = s.item
 			if show != "" or s.kind == "plate":
 				sn.item = _item(show if show != "" else "plate", s.plate)
-				sn.item.position = Vector3(0, .95, 0)
+				sn.item.position = Vector3(0, .95, 0) if s.kind != "fryer" else fry_spot
 				sn.root.add_child(sn.item)
 		var frac := -1.0
 		var col := Ui.GREEN

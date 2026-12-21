@@ -103,3 +103,13 @@ Kitchen pieces moved to KayKit on Dec 21; the Kenney kitchen files were removed.
 | `quaternius/Couch_Medium1.glb` | 22,112 | `35f1308a81582360d25de3f24b0b314f6b6c6c92f578819a98ebf84aedf7500c` |
 | `quaternius/Shelf_1.glb` | 6,296 | `41194972b56f1a172cd4e1e76fad455f1e041d3ef88d0a4350983a9c95e5fe88` |
 | `quaternius/Shelf_2.glb` | 7,568 | `e80686389a11e39db63344c65420e5eea0890541532dbfff7e82933bdacd63f6` |
+
+## wrr/ — made in the studio
+
+- Source: modelled in code by `tools/build_fryer.py` (Blender's `bpy` 5.3.1 Python module). No pack geometry, no paid tool.
+- Licence: the studio's own work.
+- 2,140 triangles, one material, one embedded 64 x 32 swatch texture. Rebuild it with the script; don't edit the GLB.
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `wrr/fryer.glb` | 56,924 | `3f58e42ae27d390a081e22158fb1929fa0bbd3d96bb90745f9b052442f3b7356` |

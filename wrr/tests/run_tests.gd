@@ -49,6 +49,7 @@ func _init() -> void:
 	test_names_guard()
 	test_food_states_read()
 	test_kaykit_wrr_atlas()
+	test_fryer_model()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -1093,3 +1094,28 @@ func test_kaykit_wrr_atlas() -> void:
 		"kaykit: a station's colour goes on its own counter's body swatch only")
 	check(KayKitLook.atlas({b: Color(.95, .75, .2)}) == KayKitLook.atlas({b: Color(.95, .75, .2)}),
 		"kaykit: each recolour is built once and shared")
+
+## The studio-made fryer (tools/build_fryer.py): fits the FRYER station at scale 1, baskets are separate
+## nodes inside their own tank, and its fry_spot marker (kitchen.gd puts the fries there) is in the lowered one.
+func test_fryer_model() -> void:
+	var f: Node3D = (load("res://models/props/wrr/fryer.glb") as PackedScene).instantiate()
+	var body := f.find_child("fryer", true, false) as MeshInstance3D
+	var box := body.get_aabb() if body else AABB()
+	check(body != null and is_zero_approx(box.position.y) and box.size.x <= 1.001 and box.position.z >= -.501,
+		"fryer: stands on the floor inside its 1 m station (%.2f wide, %.2f tall)" % [box.size.x, box.size.y])
+	var ok := true
+	for side in ["l", "r"]:
+		var b := f.find_child("basket_" + side, true, false) as MeshInstance3D
+		var o := f.find_child("oil_" + side, true, false) as MeshInstance3D
+		if b == null or o == null:
+			ok = false
+			continue
+		var bb := b.get_aabb()
+		var ob := o.get_aabb()
+		ok = ok and bb.position.x + b.position.x > ob.position.x + o.position.x and bb.end.x + b.position.x < ob.end.x + o.position.x
+	check(ok, "fryer: two separate baskets, each narrower than its own oil tank, so it can dip")
+	var spot := f.find_child("fry_spot", true, false) as Node3D
+	var dip := f.find_child("basket_l", true, false) as MeshInstance3D
+	check(spot != null and dip != null and (Transform3D(Basis(), dip.position) * dip.get_aabb()).has_point(spot.position),
+		"fryer: the spot where fries cook is inside the lowered basket")
+	f.free()
