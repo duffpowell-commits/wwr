@@ -948,9 +948,9 @@ func test_quest_bus_pass_math() -> void:
 	check(marked.is_empty(), "Bus Pass Math: Madison's lines are OK'd by Duff (Dec 21), no marker left %s" % [marked])
 	## Duff, Dec 21: leave finances out of Madison's lines. Speaker-scoped: a price in a player choice
 	## or narration is fine; a MADISON: line with a figure, rent, bills, borrowing or pay is not.
-	var money := RegEx.create_from_string("(?i)\\$|[0-9]|\\b(rent|bills?|borrow\\w*|loan|paycheck|check cashed|dollars?|cents?|money|cash|pay|paid|owe\\w*|debt)\\b")
+	var money := RegEx.create_from_string("(?i)\\$|[0-9]|\\b(rent|bills?|borrow\\w*|loan|paycheck|check cashed|dollars?|cents?|money|cash|pay|paid|owe\\w*|debt|fares?|zero|math|count\\w*|budget|price\\w*|costs?|afford\\w*|spen[dt]\\w*)\\b")
 	var said_money := func(s: String) -> bool: return s.begins_with("MADISON:") and money.search(s) != null
-	check(said_money.call("MADISON: Rent's due, hun.") and said_money.call("MADISON: That's 5 a day.") and not said_money.call("What does the bus money do now?"),
+	check(said_money.call("MADISON: Rent's due, hun.") and said_money.call("MADISON: That's 5 a day.") and said_money.call("MADISON: Hun. There and back, every single day. With the pass it's ZERO. I did the math on a napkin btw.") and not said_money.call("What does the bus money do now?"),
 		"Bus Pass Math: the no-money guard catches Madison money talk, not a player price")
 	var spent := []
 	for line in _quest_strings(q):
