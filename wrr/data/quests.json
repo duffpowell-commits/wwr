@@ -1678,7 +1678,7 @@
       "name": "ONLY WORKING WITH $1,124",
       "district": "downtown",
       "place": "The kitchen table",
-      "about": "Madison counts the month to the dollar. Rent, the phone, Octavia, the bus. The number is $1,124, and it has to stretch.",
+      "about": "Payday week at the kitchen table. The number is $1,124, and it has to stretch.",
       "unlock": {
         "day": 4
       },
@@ -1693,7 +1693,7 @@
             },
             {
               "title": "MADISON",
-              "body": "MADISON: Hun. I'm ONLY working with 1,124. Rent first, then the phone, then we see. btw I counted it three times. Still 1,124. [needs Duff's OK]"
+              "body": "MADISON: Hun. I counted it three times btw. I am NOT doing a fourth. Your turn."
             }
           ],
           "choice": {
@@ -1705,7 +1705,7 @@
                 "pages": [
                   {
                     "title": "PAID",
-                    "body": "Rent's paid. Madison writes what's left on the back of the envelope, to the dollar, and draws a little heart next to the 16. [needs Duff's OK]"
+                    "body": "Done. Madison sticks the envelope on the fridge and draws a little heart on it."
                   }
                 ],
                 "reward": {
@@ -1722,7 +1722,7 @@
                   },
                   {
                     "title": "MADISON",
-                    "body": "MADISON: Good. We are NOT borrowing. It comes from the next check. [needs Duff's OK]"
+                    "body": "MADISON: Okay. Just come home in ONE piece, hun."
                   }
                 ],
                 "reward": {
@@ -1746,11 +1746,11 @@
             "pages": [
               {
                 "title": "COUNTED",
-                "body": "Check cashed. Madison recounts at the table: rent paid, phone paid, twenty-four dollars nobody's spoken for. [needs Duff's OK]"
+                "body": "Check cashed. Madison recounts it at the table, then lets Octavia do the jar part."
               },
               {
                 "title": "MADISON",
-                "body": "MADISON: 24 goes in the jar. Not 23, not 25. Don't round it, hun. [needs Duff's OK]"
+                "body": "MADISON: That's hers. Nobody touches it, hun."
               }
             ],
             "reward": {
