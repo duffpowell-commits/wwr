@@ -33,6 +33,32 @@ Rules followed:
 | W8 | kenney/furniture/computerScreen | Offices | On each desk |
 | W21 | kenney/furniture/bear, books, chairRounded | Daycare (`street.gd` `_daycare`) | A teddy bear, book stacks and two kid-size chairs along the back |
 
+## Kitchen source: why Kenney, not KayKit (review at 68aced0, point 1)
+
+The pick sheet itself (`asset-picks-salt-wrr-2026-12-19.md`) isn't in Drive or any repo I can reach,
+so this goes by the W-rows as the Dec 20 dispatch quoted them. That dispatch said:
+
+> KITCHEN (attached KayKit Restaurant Bits + Foxboard seed models from your PR #25 branch): W1
+> kitchenStove, W2 kitchenCabinet/kitchenBar/hoodLarge, W5 food set (burger, fries, patty,
+> plate-dinner), W9 cooking-knife + knife-block, W10 kitchenFridge → Ninth Round kitchen.
+
+Every one of those names is a file in Kenney's Furniture Kit or Food Kit, as Foxboard PR #25's seed
+holds them. None is a KayKit Restaurant Bits file name:
+
+| W | Name in the dispatch | Kenney file installed | Closest KayKit file (not installed) |
+|---|---|---|---|
+| W1 | kitchenStove | `kenney/furniture/kitchenStove.glb` | `stove_single.gltf` |
+| W2 | kitchenCabinet | `kenney/furniture/kitchenCabinet.glb` | `kitchencabinet.gltf` |
+| W2 | kitchenBar | `kenney/furniture/kitchenBar.glb` | none |
+| W2 | hoodLarge | `kenney/furniture/hoodLarge.glb` | `extractorhood.gltf` |
+| W5 | burger, fries, patty, plate-dinner | `kenney/food/burger.glb`, `fries.glb`, `meat-patty.glb`, `plate-dinner.glb` | `food_burger`, no fries, `food_ingredient_burger_*`, `food_dinner` |
+| W9 | cooking-knife, knife-block | `kenney/food/cooking-knife.glb`, `knife-block.glb` | `knife.gltf`, no block |
+| W10 | kitchenFridge | `kenney/furniture/kitchenFridge.glb` | `fridge_A.gltf` |
+
+So the kitchen keeps the Kenney files the rows name, and `SOURCES.md` no longer credits KayKit (no
+KayKit file is in the build). If Duff or Torque meant the KayKit versions, swapping them is a
+placement-only change in `scenes/kitchen.gd` (station spots and rules stay); say so on the PR.
+
 ## Not installed (needs a call)
 
 - **W12 in The Pit.** The Pit's fight area is 14 x 6.8 m on the ground, and the ring is 7.1 m
@@ -48,4 +74,12 @@ files. The pack files stay unmodified, and nothing runs in the game.
 ## Stills
 
 `docs/renders/art_pass/<room>_before.png` / `_after.png` (game camera) and `_wide_*` (whole set),
-plus `kitchen_food_*` (every food state in a row). Regenerate with `tools/room_stills.tscn`.
+plus the food comparison (review point 2), rendered at two phone sizes, 844x390 and 390x844:
+`kitchen_food_game_<size>` (the six cook states at the real game camera, true size),
+`kitchen_food_states_<size>` and `kitchen_food_build_<size>` (closer, same angle, one 2D label per
+item, the room's 3D station labels and the cast hidden). `_before` is `main`, `_after` is this branch.
+Regenerate with `tools/room_stills.tscn` (run once per `--resolution`).
+
+Raw fries now fade their texture toward white before the tint (`FOOD_WASH` in `kitchen.gd`, the
+toon shader's `wash`, `Look.model` palette key `"~"`), so the three fry states read pale, gold and
+dark. Nothing else about the food changed.

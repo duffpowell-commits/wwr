@@ -10,9 +10,7 @@ const STATION_COLORS := {"crate": Color(.55, .38, .25), "grill": Color(.25, .25,
 const KIT := "res://models/props/kenney/furniture/"
 const FOOD := "res://models/props/kenney/food/"
 const KIT_SCALE := 2.0  ## Kenney furniture is about half size; x2 puts a counter at 0.9 m
-## W5 food: one model per item, tinted per state so raw, cooked and burnt still read.
-const FOOD_TINT := {"patty_raw": Color(1, .55, .6), "patty": Color.WHITE, "patty_burnt": Color(.16, .13, .12),
-	"fries_raw": Color(.62, .74, 1), "fries": Color.WHITE, "fries_burnt": Color(.24, .19, .16)}
+const FoodLook = preload("res://scripts/food_look.gd")  ## W5 food: tint (and wash) per cook state
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
@@ -140,10 +138,10 @@ func _build_set() -> void:
 ## materials), so an item changing hands never stalls a frame.
 var _food_cache := {}
 
-func _food(id: String, file: String, pos: Vector3, scale: float, tint: Color) -> Node3D:
+func _food(id: String, file: String, pos: Vector3, scale: float) -> Node3D:
 	if not _food_cache.has(id):
 		var proto := Node3D.new()
-		Look.model(proto, FOOD + file, pos, 0, scale, {"*": tint}, 1.6, true)
+		Look.model(proto, FOOD + file, pos, 0, scale, FoodLook.palette(id), 1.6, true)
 		_food_cache[id] = proto
 	return (_food_cache[id] as Node3D).duplicate()
 
@@ -160,9 +158,9 @@ func _item(key: String, plate: Array = []) -> Node3D:
 			var b := Look.ball(n, .18, Vector3(0, .1, 0), Color(.9, .62, .3))
 			b.scale = Vector3(1, .5, 1)
 		"patty_raw", "patty", "patty_burnt":
-			n.add_child(_food(key, "meat-patty.glb", Vector3(0, .02, 0), 1.15, FOOD_TINT[key]))
+			n.add_child(_food(key, "meat-patty.glb", Vector3(0, .02, 0), 1.15))
 		"fries_raw", "fries", "fries_burnt":
-			n.add_child(_food(key, "fries.glb", Vector3.ZERO, 1.0, FOOD_TINT[key]))
+			n.add_child(_food(key, "fries.glb", Vector3.ZERO, 1.0))
 		"lettuce_raw":
 			Look.ball(n, .17, Vector3(0, .15, 0), Color(.45, .85, .35))
 		"lettuce":
@@ -171,7 +169,7 @@ func _item(key: String, plate: Array = []) -> Node3D:
 		"plate":
 			Look.cyl(n, .3, .04, Vector3(0, .02, 0), Color(.98, .98, .98))
 			if plate.has("bun") and plate.has("patty") and plate.has("lettuce"):  # W5 burger once it's built
-				n.add_child(_food("burger", "burger.glb", Vector3(0, .05, 0), .8, Color.WHITE))
+				n.add_child(_food("burger", "burger.glb", Vector3(0, .05, 0), .8))
 				if plate.has("fries"):
 					var fr := _item("fries")
 					fr.position = Vector3(.2, .05, 0)

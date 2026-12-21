@@ -101,7 +101,8 @@ static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null)
 ## toon material in the model's own colour or texture, with the ink outline (skipped in LITE mode,
 ## like the primitive props). `scale` is uniform; sizes in the packs are real metres (Duff is 1.8 m).
 ## `palette` maps a pack material name to a WRR colour (the comic palette over the pack's own greys);
-## the key "*" tints every surface (multiplied with a texture: food states, raw/cooked/burnt).
+## the key "*" tints every surface (multiplied with a texture: food states, raw/cooked/burnt), and
+## the key "~" (0..1) fades a texture toward white first, so a tint can make it paler (raw fries).
 ## `center` puts the model's footprint centre on `pos` (Kenney models pivot on a corner).
 static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scale := 1.0, palette := {}, ink_px := 2.0, center := false) -> Node3D:
 	var holder := Node3D.new()
@@ -130,6 +131,8 @@ static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scal
 			elif palette.has("*"):
 				col = palette["*"]
 			var t := toon(col, tex)
+			if tex and palette.has("~"):
+				t.set_shader_parameter("wash", palette["~"])
 			if not lite:
 				t.next_pass = ink(ink_px)
 			m.set_surface_override_material(i, t)

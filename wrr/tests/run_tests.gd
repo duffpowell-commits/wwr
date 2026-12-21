@@ -44,6 +44,7 @@ func _init() -> void:
 	test_m6()
 	test_save_boundaries()
 	test_names_guard()
+	test_food_states_read()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -900,3 +901,35 @@ func _files(dir: String, exts: Array) -> Array:
 			continue
 		out += _files(dir.path_join(sub), exts)
 	return out
+
+## PR #42 review: raw and cooked fries looked alike. Each cook state gets its own look, and raw fries
+## fade their texture toward white (the toon shader's `wash`), so the three read pale, gold and dark.
+const FoodLook = preload("res://scripts/food_look.gd")
+
+func _food_look(file: String, key: String) -> Dictionary:
+	var parent := Node3D.new()
+	Look.model(parent, "res://models/props/kenney/food/" + file, Vector3.ZERO, 0, 1.0, FoodLook.palette(key), 1.6, true)
+	var mat: ShaderMaterial = null
+	for mi in parent.find_children("*", "MeshInstance3D", true, false):
+		mat = (mi as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+		break
+	var look := {"tint": mat.get_shader_parameter("albedo") if mat else null, "wash": 0.0}
+	if mat and mat.get_shader_parameter("wash") != null:
+		look["wash"] = float(mat.get_shader_parameter("wash"))
+	parent.free()
+	return look
+
+func test_food_states_read() -> void:
+	var raw := _food_look("fries.glb", "fries_raw")
+	var cooked := _food_look("fries.glb", "fries")
+	var burnt := _food_look("fries.glb", "fries_burnt")
+	check(raw["tint"] != null and cooked["tint"] != null, "food: the fries model gets the toon material")
+	check(raw["wash"] >= .4 and cooked["wash"] == 0.0 and burnt["wash"] == 0.0,
+		"food: raw fries fade toward white (wash %.2f), cooked and burnt keep the texture" % raw["wash"])
+	check(raw["tint"] != cooked["tint"] and cooked["tint"] != burnt["tint"] and raw["tint"] != burnt["tint"],
+		"food: raw, cooked and burnt fries each have their own tint")
+	var p_raw := _food_look("meat-patty.glb", "patty_raw")
+	var p_cooked := _food_look("meat-patty.glb", "patty")
+	var p_burnt := _food_look("meat-patty.glb", "patty_burnt")
+	check(p_raw["tint"] != p_cooked["tint"] and p_cooked["tint"] != p_burnt["tint"] and p_raw["tint"] != p_burnt["tint"],
+		"food: raw, cooked and burnt patties each have their own tint")

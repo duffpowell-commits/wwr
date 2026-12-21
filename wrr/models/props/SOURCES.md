@@ -1,7 +1,11 @@
 # Set props: sources, licences, hashes
 
 Every binary under `models/props/` with where it came from. All are CC0; nothing here needs credit,
-but credit is kind: Kay Lousberg (KayKit), Kenney (kenney.nl), Quaternius, 3DAssets.dev.
+but credit is kind: Kenney (kenney.nl), Quaternius, 3DAssets.dev.
+
+No KayKit files are installed. The KayKit Restaurant Bits zip came with the dispatch, but every kitchen
+W-item it named is a Kenney file (see `docs/ART_SET_PASS.md`, "Kitchen source"), so KayKit isn't
+credited here.
 
 ## dojo/ — Martial Arts Dojo and Fight Stages (3DAssets.dev)
 

@@ -9,11 +9,12 @@ uniform float use_tex = 0.0;
 uniform float rim = 0.22;
 uniform float lit = 1.0;    // 0 = flat colour (signs, screens)
 uniform float use_vcol = 0.0;  // 1 = per-vertex colour (pack models merged to one mesh, Look.model)
+uniform float wash = 0.0;      // 0..1 fades a texture toward white before the tint (raw fries, Look.model "~")
 
 void fragment() {
 	vec3 c = albedo.rgb;
 	if (use_tex > 0.5) {
-		c *= texture(tex, UV).rgb;
+		c *= mix(texture(tex, UV).rgb, vec3(1.0), wash);
 	}
 	if (use_vcol > 0.5) {
 		c *= COLOR.rgb;
