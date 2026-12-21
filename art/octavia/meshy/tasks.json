@@ -1,0 +1,46 @@
+[
+ {
+  "id": "01a2922c-0be3-732c-a7e3-4b57ce2ff026",
+  "type": "image-to-3d",
+  "status": "SUCCEEDED",
+  "consumed_credits": 30,
+  "created_at": 1797748694213,
+  "started_at": 1797748694232,
+  "finished_at": 1797748721453,
+  "texture_prompt": "Stylized cel-shaded game character, the same girl at different ages: warm medium-tan skin, brown eyes, wavy brown hair, soft hand-painted comic colors, clean flat shading, no baked shadows.",
+  "age": "baby"
+ },
+ {
+  "id": "01a2922c-20b3-754f-885c-304266d17d1c",
+  "type": "image-to-3d",
+  "status": "SUCCEEDED",
+  "consumed_credits": 30,
+  "created_at": 1797748697537,
+  "started_at": 1797748697549,
+  "finished_at": 1797748743118,
+  "texture_prompt": "Stylized cel-shaded game character, the same girl at different ages: warm medium-tan skin, brown eyes, wavy brown hair, soft hand-painted comic colors, clean flat shading, no baked shadows.",
+  "age": "toddler"
+ },
+ {
+  "id": "01a2922c-2cb0-7670-b87d-90a5d0547aaf",
+  "type": "image-to-3d",
+  "status": "SUCCEEDED",
+  "consumed_credits": 30,
+  "created_at": 1797748700721,
+  "started_at": 1797748700728,
+  "finished_at": 1797748743735,
+  "texture_prompt": "Stylized cel-shaded game character, the same girl at different ages: warm medium-tan skin, brown eyes, wavy brown hair, soft hand-painted comic colors, clean flat shading, no baked shadows.",
+  "age": "adolescent"
+ },
+ {
+  "id": "01a2922c-3906-72dd-b07f-feff2299b7c6",
+  "type": "image-to-3d",
+  "status": "SUCCEEDED",
+  "consumed_credits": 30,
+  "created_at": 1797748705424,
+  "started_at": 1797748705438,
+  "finished_at": 1797748748781,
+  "texture_prompt": "Stylized cel-shaded game character, the same girl at different ages: warm medium-tan skin, brown eyes, wavy brown hair, soft hand-painted comic colors, clean flat shading, no baked shadows.",
+  "age": "teen"
+ }
+]

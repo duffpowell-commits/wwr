@@ -257,8 +257,55 @@ static func lamp(parent: Node, pos: Vector3, color: Color, energy := 1.6, rng :=
 	parent.add_child(o)
 	return o
 
-## Octavia as a placeholder baby (no model yet): onesie, head, a bow.
+## Octavia's height in metres for a calendar stage (the baby: her length, lying down).
+static func octavia_height(stage: String) -> float:
+	return float(Art.character("octavia").get("heights", {}).get(stage, 1.0))
+
+## Octavia's Meshy model for a calendar stage (data/art.json characters.octavia folds six stages onto
+## four ages), scaled to the stage's height, feet on the ground (or lying on her back, head to -Z, when
+## `lying`), facing -Z like the rig actors, in the cast's cel shading + ink. null if there's no model.
+static func octavia_model(parent: Node, stage: String, pos: Vector3, lying := false) -> Node3D:
+	var oc: Dictionary = Art.character("octavia")
+	var path: String = oc.get("ages", {}).get(oc.get("stages", {}).get(stage, ""), "")
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var n := Node3D.new()
+	n.name = "Octavia"
+	n.position = pos
+	parent.add_child(n)
+	var body: Node3D = (load(path) as PackedScene).instantiate()
+	n.add_child(body)
+	body.scale = Vector3.ONE * (octavia_height(stage) / maxf(_box_in(body, n).size.y, .001))
+	if lying:
+		body.rotation.x = -PI / 2  # glTF up (+Y) -> head toward -Z; glTF front (+Z) -> face up
+	else:
+		body.rotation.y = PI  # glTF faces +Z; the game's characters face -Z
+	var b := _box_in(body, n)
+	body.position -= Vector3(b.get_center().x, b.position.y, b.get_center().z)
+	skin(body, 2.2)
+	return n
+
+## Bounding box of every mesh under `node`, in the space of its ancestor `space` (no scene tree needed).
+static func _box_in(node: Node3D, space: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var t := Transform3D.IDENTITY
+		var p: Node = m
+		while p != space and p is Node3D:
+			t = (p as Node3D).transform * t
+			p = p.get_parent()
+		var b: AABB = t * m.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+## Octavia as a baby, lying down (her model; the old primitives if it's missing): onesie, head, a bow.
 static func baby(parent: Node, pos: Vector3) -> Node3D:
+	var model := octavia_model(parent, "baby", pos, true)
+	if model:
+		return model
 	var b := Node3D.new()
 	b.name = "Octavia"
 	b.position = pos
@@ -295,11 +342,14 @@ static func weapon(kind: String) -> Node3D:
 			cyl(n, .05, .08, Vector3(0, .06, 0), Color(.5, .5, .55), false)
 	return n
 
-## Octavia at any age (placeholder primitives until the art pass): a baby lies down; from toddler
-## up she stands, taller each stage, hair in pigtails, a pink top.
+## Octavia at any age: her model for the stage (octavia_model); the old primitives only if a model is
+## missing: a baby lies down; from toddler up she stands, taller each stage, hair in pigtails, a pink top.
 static func kid(parent: Node, stage: String, pos: Vector3) -> Node3D:
 	if stage == "baby":
 		return baby(parent, pos)
+	var model := octavia_model(parent, stage, pos)
+	if model:
+		return model
 	var h: float = {"toddler": .8, "kid": 1.05, "big_kid": 1.3, "teen": 1.6, "college": 1.65}.get(stage, 1.0)
 	var n := Node3D.new()
 	n.name = "Octavia"

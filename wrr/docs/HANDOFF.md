@@ -5,6 +5,17 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Octavia's models (Dec 20, 2026, branch `claude/octavia-wire`, draft)
+Duff approved the four Meshy ages and said "wire her into the game". `models/octavia/octavia_<age>.glb`
+(10k tris each; masters, renders and RESULT.md on branch `claude/octavia-ladder`, not for main).
+`data/art.json` `characters.octavia` maps the six calendar stages onto the four models and sets each
+stage's height; `Look.octavia_model` scales, grounds (or lays the baby on her back), turns her to face -Z
+like the cast and skins her with the cast's toon + ink. `Look.baby` / `Look.kid` use it, so home,
+milestone and credits all show her; the primitives stay as the fallback if a model is missing.
+Home turns her 200 degrees to face the room. Stills: `tools/octavia_stills.tscn` (see its header).
+Tests: `test_octavia_models` (13 checks); autoplay `Octavia's baby model lies in the crib on day 1`.
+Placement fix (Codex fix list, PR #43): crib and $100 bouncer built by `scripts/nursery.gd`. Crib: baby on the mattress top (.58, was .55). Bouncer: backrest reclined 35 degrees, head end up, face to camera, whole back on the slab, rear post. `test_octavia_placement` (10 checks: crib parent, contact, containment, face up; bouncer support, head raised, facing, no dip into base); autoplay day-1 crib-parent check. Tint is still Duff's call.
+
 ## Early round end (Dec 18, 2026, branch `claude/wrr-early-round-end`, draft)
 Duff's Round 9 playtest call: once every customer is served (none walked, none waiting, past the
 last-ticket time) the shift ends at once, the clock stops, and each whole second left pays

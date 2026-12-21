@@ -1,0 +1,42 @@
+{
+ "baby": {
+  "src": "src/octavia_baby_meshy.glb",
+  "out": "lod/octavia_baby.glb",
+  "src_tris": 1035436,
+  "lod_tris": 9999,
+  "head_tris": 3499,
+  "body_tris": 6500,
+  "head_src": 478085,
+  "body_src": 557351
+ },
+ "toddler": {
+  "src": "src/octavia_toddler_meshy.glb",
+  "out": "lod/octavia_toddler.glb",
+  "src_tris": 1316662,
+  "lod_tris": 9998,
+  "head_tris": 3499,
+  "body_tris": 6499,
+  "head_src": 481949,
+  "body_src": 834713
+ },
+ "adolescent": {
+  "src": "src/octavia_adolescent_meshy.glb",
+  "out": "lod/octavia_adolescent.glb",
+  "src_tris": 1033236,
+  "lod_tris": 10000,
+  "head_tris": 3500,
+  "body_tris": 6500,
+  "head_src": 271404,
+  "body_src": 761832
+ },
+ "teen": {
+  "src": "src/octavia_teen_meshy.glb",
+  "out": "lod/octavia_teen.glb",
+  "src_tris": 1118756,
+  "lod_tris": 9999,
+  "head_tris": 3500,
+  "body_tris": 6499,
+  "head_src": 271770,
+  "body_src": 846986
+ }
+}
