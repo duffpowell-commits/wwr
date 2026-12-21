@@ -47,6 +47,7 @@ func _init() -> void:
 	test_save_boundaries()
 	test_names_guard()
 	test_food_states_read()
+	test_kaykit_wrr_atlas()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -1012,30 +1013,59 @@ func _octavia_box(n: Node3D, space: Node3D = null) -> AABB:
 ## fade their texture toward white (the toon shader's `wash`), so the three read pale, gold and dark.
 const FoodLook = preload("res://scripts/food_look.gd")
 
-func _food_look(file: String, key: String) -> Dictionary:
+func _food_look(key: String) -> Dictionary:
 	var parent := Node3D.new()
-	Look.model(parent, "res://models/props/kenney/food/" + file, Vector3.ZERO, 0, 1.0, FoodLook.palette(key), 1.6, true)
+	var m: Array = FoodLook.MODEL[key]
+	Look.model(parent, m[0], Vector3.ZERO, 0, m[1], FoodLook.palette(key), 1.6, true)
 	var mat: ShaderMaterial = null
 	for mi in parent.find_children("*", "MeshInstance3D", true, false):
 		mat = (mi as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
 		break
-	var look := {"tint": mat.get_shader_parameter("albedo") if mat else null, "wash": 0.0}
+	var look := {"tint": mat.get_shader_parameter("albedo") if mat else null, "wash": 0.0,
+		"tex": mat.get_shader_parameter("tex") if mat else null, "model": m[0]}
 	if mat and mat.get_shader_parameter("wash") != null:
 		look["wash"] = float(mat.get_shader_parameter("wash"))
 	parent.free()
 	return look
 
 func test_food_states_read() -> void:
-	var raw := _food_look("fries.glb", "fries_raw")
-	var cooked := _food_look("fries.glb", "fries")
-	var burnt := _food_look("fries.glb", "fries_burnt")
+	var raw := _food_look("fries_raw")
+	var cooked := _food_look("fries")
+	var burnt := _food_look("fries_burnt")
 	check(raw["tint"] != null and cooked["tint"] != null, "food: the fries model gets the toon material")
 	check(raw["wash"] >= .4 and cooked["wash"] == 0.0 and burnt["wash"] == 0.0,
 		"food: raw fries fade toward white (wash %.2f), cooked and burnt keep the texture" % raw["wash"])
 	check(raw["tint"] != cooked["tint"] and cooked["tint"] != burnt["tint"] and raw["tint"] != burnt["tint"],
 		"food: raw, cooked and burnt fries each have their own tint")
-	var p_raw := _food_look("meat-patty.glb", "patty_raw")
-	var p_cooked := _food_look("meat-patty.glb", "patty")
-	var p_burnt := _food_look("meat-patty.glb", "patty_burnt")
-	check(p_raw["tint"] != p_cooked["tint"] and p_cooked["tint"] != p_burnt["tint"] and p_raw["tint"] != p_burnt["tint"],
-		"food: raw, cooked and burnt patties each have their own tint")
+	# Dec 21 (Duff): the kitchen set is KayKit, which has its own model per patty state
+	var p_raw := _food_look("patty_raw")
+	var p_cooked := _food_look("patty")
+	var p_burnt := _food_look("patty_burnt")
+	check(p_raw["model"] != p_cooked["model"] and p_cooked["model"] != p_burnt["model"] and p_raw["model"] != p_burnt["model"]
+		and str(p_raw["model"]).contains("/kaykit/"), "food: raw, cooked and burnt patties are three KayKit models")
+	var flat: Texture2D = KayKitLook.atlas()
+	check(p_cooked["tex"] == flat and _food_look("burger")["tex"] == flat,
+		"food: KayKit food wears the flat WRR swatch atlas, not the pack's gradients")
+
+## Dec 21 (Duff): KayKit pieces are recoloured to WRR, one flat colour per swatch, and each station's
+## counter keeps its colour on the body swatch.
+const KayKitLook = preload("res://scripts/kaykit_look.gd")
+
+func _near(a: Color, b: Color) -> bool:  # 8-bit texture: within one step per channel
+	return absf(a.r - b.r) < .006 and absf(a.g - b.g) < .006 and absf(a.b - b.b) < .006
+
+func test_kaykit_wrr_atlas() -> void:
+	var img := KayKitLook.atlas().get_image()
+	var c := Vector2i(1, 1)  # the pack's red swatch -> WRR red
+	check(_near(img.get_pixel(c.x * 32 + 16, c.y * 32 + 16), Color(0.91, 0.25, 0.17)),
+		"kaykit: the red swatch is WRR red")
+	var top := img.get_pixel(c.x * 32 + 16, c.y * 32 + 2)
+	var bottom := img.get_pixel(c.x * 32 + 16, c.y * 32 + 29)
+	check(top.is_equal_approx(bottom), "kaykit: swatches are flat (no gradient for the toon bands to fight)")
+	var b := KayKitLook.BODY
+	var yellow := KayKitLook.atlas({b: Color(.95, .75, .2)}).get_image()
+	check(_near(yellow.get_pixel(b.x * 32 + 16, b.y * 32 + 16), Color(.95, .75, .2))
+		and not _near(img.get_pixel(b.x * 32 + 16, b.y * 32 + 16), Color(.95, .75, .2)),
+		"kaykit: a station's colour goes on its own counter's body swatch only")
+	check(KayKitLook.atlas({b: Color(.95, .75, .2)}) == KayKitLook.atlas({b: Color(.95, .75, .2)}),
+		"kaykit: each recolour is built once and shared")

@@ -7,10 +7,15 @@ const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
 const STATION_COLORS := {"crate": Color(.55, .38, .25), "grill": Color(.25, .25, .28), "fryer": Color(.7, .72, .76),
 	"board": Color(.82, .62, .4), "trash": Color(.3, .5, .35), "plate": Color(.92, .9, .86), "pass": Color(.95, .75, .2)}
-const KIT := "res://models/props/kenney/furniture/"
-const FOOD := "res://models/props/kenney/food/"
-const KIT_SCALE := 2.0  ## Kenney furniture is about half size; x2 puts a counter at 0.9 m
-const FoodLook = preload("res://scripts/food_look.gd")  ## W5 food: tint (and wash) per cook state
+const KK := "res://models/props/kaykit/"  ## KayKit Restaurant Bits (Duff's pick, Dec 21)
+const FOOD := "res://models/props/kenney/food/"  ## Kenney: the knife block (KayKit has none)
+## KayKit counters are 2 x 1 x 2 units on a 2-unit grid. Uniform 0.9 would make each counter 1.8 m
+## wide and the two PLATE stations (1.6 m apart) would overlap, so counters and the stove keep the
+## old 1.0 x 0.9 x 1.0 m footprint: half width and depth, 0.9 height.
+const COUNTER := Vector3(.5, .9, .5)
+const WRR_ATLAS := {"@atlas": {}}
+const FoodLook = preload("res://scripts/food_look.gd")  ## W5 food: a model (and tint) per cook state
+const KayKitLook = preload("res://scripts/kaykit_look.gd")
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
@@ -87,10 +92,11 @@ func _build_set() -> void:
 	var sign_lbl := Look.label(self, "THE NINTH ROUND", Vector3(0, 2.7, -4.0), 90, Ui.YELLOW)
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	# W10 fridge and a W2 bar against the back wall, clear of the stations and Sonny's spot
-	Look.model(self, KIT + "kitchenFridge.glb", Vector3(2.75, 0, -3.75), 0, KIT_SCALE, {}, 2.0, true)
-	Look.model(self, KIT + "kitchenBar.glb", Vector3(-4.6, 0, -3.75), 0, KIT_SCALE, {}, 2.0, true)
-	Look.model(self, FOOD + "plate-dinner.glb", Vector3(-4.6, .86, -3.8), 0, .5, {}, 1.6, true)  # staff meal
-	Look.model(self, KIT + "hoodLarge.glb", Vector3(-4.6, 1.75, -3.85), 0, KIT_SCALE, {}, 2.0, true)  # W2 hood on the back wall
+	Look.model(self, KK + "fridge_A.gltf", Vector3(2.75, 0, -3.35), 0, .7, WRR_ATLAS, 2.0, true)
+	Look.model(self, KK + "kitchencounter_straight_B.gltf", Vector3(-4.6, 0, -3.65), 0, COUNTER, WRR_ATLAS, 2.0, true)
+	var meal: Array = FoodLook.MODEL["dinner"]  # staff meal on the bar
+	Look.model(self, meal[0], Vector3(-4.6, .9, -3.7), 0, meal[1], FoodLook.palette("dinner"), 1.6, true)
+	Look.model(self, KK + "extractorhood.gltf", Vector3(-4.6, .75, -3.7), 0, .5, WRR_ATLAS, 2.0, true)  # W2 hood: its mesh starts 1 m up, so it hangs at 1.75 m
 	for id in k.stations:
 		var s: Dictionary = k.stations[id]
 		var root := Node3D.new()
@@ -99,18 +105,20 @@ func _build_set() -> void:
 		var h := .9
 		match s.kind:
 			"grill":  # W1 stove
-				Look.model(root, KIT + "kitchenStove.glb", Vector3.ZERO, 0, KIT_SCALE, {}, 2.0, true)
+				Look.model(root, KK + "stove_single.gltf", Vector3.ZERO, 0, COUNTER, WRR_ATLAS, 2.0, true)
 			"crate", "trash":
 				Look.box(root, Vector3(1.15, h, 1.0), Vector3(0, h / 2, 0), STATION_COLORS[s.kind])
-			_:  # W2 cabinet: same 0.9 m counter as before, its doors in the station's old colour
-				Look.model(root, KIT + "kitchenCabinet.glb", Vector3.ZERO, 0, KIT_SCALE, {"wood": STATION_COLORS[s.kind]}, 2.0, true)
+			_:  # W2 counter: same 0.9 m counter as before, its body in the station's old colour
+				Look.model(root, KK + "kitchencounter_straight_A.gltf", Vector3.ZERO, 0, COUNTER,
+					{"@atlas": {KayKitLook.BODY: STATION_COLORS[s.kind]}}, 2.0, true)
 		match s.kind:
 			"fryer":
 				Look.box(root, Vector3(.8, .05, .7), Vector3(0, h + .02, 0), Color(.85, .65, .15), false)
 			"board":
-				Look.box(root, Vector3(.8, .06, .6), Vector3(0, h + .03, 0), Color(.95, .82, .6))
-				# W9 knife on the board, knife block at the back corner
-				Look.model(root, FOOD + "cooking-knife.glb", Vector3(.05, h + .06, .18), 10, .45, {}, 1.6, true)
+				Look.model(root, KK + "cuttingboard.gltf", Vector3(0, h, 0), 0, .5, WRR_ATLAS, 1.6, true)
+				# W9 KayKit knife lying on the board; the knife block stays Kenney's (KayKit has none)
+				var knife := Look.model(root, KK + "knife.gltf", Vector3(.05, h + .1, .05), 80, .3, WRR_ATLAS, 1.6, true)
+				knife.rotation_degrees.x = -90
 				Look.model(root, FOOD + "knife-block.glb", Vector3(-.3, h, -.32), 20, .4, {}, 1.6, true)
 			"trash":
 				Look.cyl(root, .4, .3, Vector3(0, h + .15, 0), Color(.25, .42, .3))
@@ -138,10 +146,11 @@ func _build_set() -> void:
 ## materials), so an item changing hands never stalls a frame.
 var _food_cache := {}
 
-func _food(id: String, file: String, pos: Vector3, scale: float) -> Node3D:
+func _food(id: String) -> Node3D:
 	if not _food_cache.has(id):
 		var proto := Node3D.new()
-		Look.model(proto, FOOD + file, pos, 0, scale, FoodLook.palette(id), 1.6, true)
+		var m: Array = FoodLook.MODEL[id]
+		Look.model(proto, m[0], Vector3(0, m[2], 0), 0, m[1], FoodLook.palette(id), 1.6, true)
 		_food_cache[id] = proto
 	return (_food_cache[id] as Node3D).duplicate()
 
@@ -158,9 +167,9 @@ func _item(key: String, plate: Array = []) -> Node3D:
 			var b := Look.ball(n, .18, Vector3(0, .1, 0), Color(.9, .62, .3))
 			b.scale = Vector3(1, .5, 1)
 		"patty_raw", "patty", "patty_burnt":
-			n.add_child(_food(key, "meat-patty.glb", Vector3(0, .02, 0), 1.15))
+			n.add_child(_food(key))
 		"fries_raw", "fries", "fries_burnt":
-			n.add_child(_food(key, "fries.glb", Vector3.ZERO, 1.0))
+			n.add_child(_food(key))
 		"lettuce_raw":
 			Look.ball(n, .17, Vector3(0, .15, 0), Color(.45, .85, .35))
 		"lettuce":
@@ -169,7 +178,7 @@ func _item(key: String, plate: Array = []) -> Node3D:
 		"plate":
 			Look.cyl(n, .3, .04, Vector3(0, .02, 0), Color(.98, .98, .98))
 			if plate.has("bun") and plate.has("patty") and plate.has("lettuce"):  # W5 burger once it's built
-				n.add_child(_food("burger", "burger.glb", Vector3(0, .05, 0), .8))
+				n.add_child(_food("burger"))
 				if plate.has("fries"):
 					var fr := _item("fries")
 					fr.position = Vector3(.2, .05, 0)

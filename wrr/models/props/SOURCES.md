@@ -1,11 +1,11 @@
 # Set props: sources, licences, hashes
 
 Every binary under `models/props/` with where it came from. All are CC0; nothing here needs credit,
-but credit is kind: Kenney (kenney.nl), Quaternius, 3DAssets.dev.
+but credit is kind: Kay Lousberg (KayKit), Kenney (kenney.nl), Quaternius, 3DAssets.dev.
 
-No KayKit files are installed. The KayKit Restaurant Bits zip came with the dispatch, but every kitchen
-W-item it named is a Kenney file (see `docs/ART_SET_PASS.md`, "Kitchen source"), so KayKit isn't
-credited here.
+Dec 21: Duff picked the KayKit Restaurant Bits kitchen over Kenney's. The kitchen W-rows (W1, W2, W5,
+W9, W10) now come from `kaykit/`; Kenney keeps only what KayKit has no piece for (fries, knife block)
+and the apartment, office and daycare rows. See `docs/ART_SET_PASS.md`, "Kitchen source".
 
 ## dojo/ — Martial Arts Dojo and Fight Stages (3DAssets.dev)
 
@@ -28,7 +28,45 @@ credited here.
 | `dojo/ring-bell.glb` | 17,940 | `4450a426312420cc3cc9c1119cf7357c1f1b17d47f4f7ce3b702e8b7ba892f84` |
 | `dojo/weight-rack.glb` | 97,388 | `52c2ed88fe8bfaf0e2ad398e06d7e534d912246665087c3ae159b9ad16bd7c3c` |
 
+## kaykit/ — KayKit Restaurant Bits 1.0 (Kay Lousberg)
+
+- Source: https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0 (www.kaylousberg.com)
+- Licence: CC0 1.0 Universal (`kaykit/LICENSE.txt`, copied from the pack)
+- Pulled from: Drive 'WRR Install Packs' / kaykit-restaurant-bits.zip, 3,130,929 B, sha256 83abc343a8bc5f275e5bec99e544a8fa2b66e9e49ee24af4fa446042fc321c07 (the zip the Dec 20 dispatch attached)
+- Files copied unchanged from `addons/kaykit_restaurant_bits/Assets/gltf/` (each .gltf with its .bin and the shared texture). In game the gradient atlas is swapped for a flat WRR copy built in memory (`scripts/kaykit_look.gd`); the files on disk are not edited.
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `kaykit/LICENSE.txt` | 862 | `4da4ad3a3face68a71c11c8adc8e93017fdeb8fd67fcb0ca8286bd9c3dbbf674` |
+| `kaykit/cuttingboard.bin` | 2,212 | `5b2e7f063f3ddea8ef54e9d248cd18966d11e4a5ce4e2aa2486fc1e4ed9efb26` |
+| `kaykit/cuttingboard.gltf` | 2,966 | `8e21f1d8ed779beb58dc7e159adba88a0a0317b53ce3d75e380841ff393b0072` |
+| `kaykit/extractorhood.bin` | 11,912 | `d9a31db725f770ee6099fd3e5d84bef651c315fec104b32c87f17e13831ee319` |
+| `kaykit/extractorhood.gltf` | 2,967 | `eef870be46217dcf23c6b644b3505626b302d6ff877fa0165932b65d5c4fccaa` |
+| `kaykit/food_burger.bin` | 62,308 | `449ac7849b4bfb2dac8858d8c54435bd452a6115b5c1393cb555357cc5b1c861` |
+| `kaykit/food_burger.gltf` | 3,066 | `1d2f6b52ead42cb513f5ae7a71b56a98286c68035518b746857abd95ecdf28f6` |
+| `kaykit/food_dinner.bin` | 44,744 | `cdab092747bd4cdafaf8966e0d510f227e7becd695d71d312a3055fdfa098e47` |
+| `kaykit/food_dinner.gltf` | 3,065 | `d5882d178346c41305152ee9199d7fbee3fa8e34704292e906d13372f374a242` |
+| `kaykit/food_ingredient_burger_cooked.bin` | 7,264 | `d3fd36b8ecda288ac50c04f95045df4cff8e71dbb96894cc3efbb7b0bbffa13e` |
+| `kaykit/food_ingredient_burger_cooked.gltf` | 3,092 | `7efb5080c7cd9d21c03c39f1ba767554f186abb4fb1fcac95daaeaaf914ec2b7` |
+| `kaykit/food_ingredient_burger_trash.bin` | 7,264 | `da1b40551869253f751dc01a6ef9a2b455924d3f75a765385ea120c13a8e519b` |
+| `kaykit/food_ingredient_burger_trash.gltf` | 3,090 | `b1ded7414dad7c1e1337cd5c2e3644551e32b9bda8db1d8fa0ad7d020ab82a57` |
+| `kaykit/food_ingredient_burger_uncooked.bin` | 6,688 | `00a3325a8e73fc285260809282762bee92ac7e07230e052415736a48054f538b` |
+| `kaykit/food_ingredient_burger_uncooked.gltf` | 3,096 | `46f1e48ac0ca67a7c10dcdceae4d7c15db5e97cf2ce5a2e979996f59b43cda25` |
+| `kaykit/fridge_A.bin` | 26,980 | `58448d94b0c4799586344b2802fdb2c83dbdd80a350778621b0da096c7c77459` |
+| `kaykit/fridge_A.gltf` | 7,062 | `a1835597180f9636dd23669900c1f07fd38813fc5a50685e1d4a7ac1b988ae62` |
+| `kaykit/kitchencounter_straight_A.bin` | 8,400 | `78e3e82538faf0f03d0799b7980f006f1fe7a45ab7c64ae401d66dee576ebb19` |
+| `kaykit/kitchencounter_straight_A.gltf` | 2,989 | `500afffa4c87a579a046b67f10c8b2b7907a3dd0983544643c581b95153d6008` |
+| `kaykit/kitchencounter_straight_B.bin` | 8,048 | `764bb6b8adc0db05bcff00a665675d3fd0f9ea8344f605b017ade006a335f4f0` |
+| `kaykit/kitchencounter_straight_B.gltf` | 2,989 | `4b5c4f5e6291f0dad714a6101ca6d3d9cd02e4d5b92ae4ad6b908a7bca5bce46` |
+| `kaykit/knife.bin` | 4,560 | `6aedd2b31bb2162725ce1a58e3e7ee4d909fc9bebeeb28dc2447243e5f8bbc20` |
+| `kaykit/knife.gltf` | 3,039 | `5e2b8210e96da58603f7a03460243d3eafe5123942a0a3feaf9730092bc43022` |
+| `kaykit/restaurantbits_texture.png` | 21,070 | `1bfff8f880c5e5e1b793bc46fa1f91149b7f70766174a817b3d5962495c5e40f` |
+| `kaykit/stove_single.bin` | 36,368 | `a388f9f1668f7deec37dedf9b45113e593a4f0876d25454d9c22decd0edbaf28` |
+| `kaykit/stove_single.gltf` | 3,008 | `cce0730ec2025399a68cb6afaa8acb2f54fcb3d70537a26f62564f6f7754f679` |
+
 ## kenney/ — Kenney Furniture Kit 2.0 + Food Kit (via Foxboard library seed)
+
+Kitchen pieces moved to KayKit on Dec 21; the Kenney kitchen files were removed. Still used: fries and the knife block (KayKit has neither), and the home, office and daycare rows.
 
 - Source: https://github.com/duffpowell-commits/Foxboard/pull/25 (branch claude/library-seed-day0, head 8bb987bd817bf6172fff92732aaa62de98d85de9)
 - Licence: CC0 1.0 (kenney/kenney-furniture-kit.txt, kenney/kenney-food-kit.txt, copied from Foxboard library/LICENSES/)
@@ -38,14 +76,10 @@ credited here.
 | File | Bytes | SHA-256 |
 |---|---|---|
 | `kenney/food/Textures/colormap.png` | 10,715 | `75baf74d9483a0fc56ac21ceba346fbe16fc24a2a1bf0524c53e6bbe802e1153` |
-| `kenney/food/burger.glb` | 34,536 | `b982f15d980ef49f3aa295fda03b1926b0b9a29d3d000d139e111d734474c99b` |
-| `kenney/food/cooking-knife.glb` | 5,380 | `4bec734243cb3e8fa636e17a4ef27828bdaecfc8ac23bd847b9b86f6945cb4d2` |
 | `kenney/food/fries.glb` | 59,228 | `fa172a6333404a473db7b98a6c9a2b74adab1e1181d92bcd39625b89df55d377` |
 | `kenney/food/frying-pan-lid.glb` | 13,856 | `0ef3b50b783fdd86fb75f141b194c70d8d98a7f97dd7fd00c5c31b643b3d7af2` |
 | `kenney/food/frying-pan.glb` | 19,216 | `66cd36e3361d47f068cd1fc06df422b550058adde2017f306ed93dad7c3d2b9f` |
 | `kenney/food/knife-block.glb` | 20,204 | `cef03be799fed3befbd09f44d883ea9b1c050f9dcb00fa1e5b9cd924a4c8517e` |
-| `kenney/food/meat-patty.glb` | 9,092 | `7f4e82eed617530fa0ff583f27aa68f19632124fd0160c81354680d928f662e3` |
-| `kenney/food/plate-dinner.glb` | 27,908 | `f6085c9caae201e0d2f0e6ea816ba3ed38e22df0eb08b10c0b9356b0212ad18f` |
 | `kenney/furniture/bear.glb` | 11,884 | `fd87c08f81dcd652b1f7f61afae9d1f040fa1322ac4ddda6f543ed423b954aed` |
 | `kenney/furniture/bedDouble.glb` | 23,368 | `c49b33e7d797d2ba1111895587dba7ff63b17a712eb9b4ceeb40a598f73e476c` |
 | `kenney/furniture/bookcaseOpen.glb` | 18,020 | `750702218d68c062b15dfef6ab06a4014d1cfa8bd05f02e57c53b7e13bec157c` |
@@ -55,11 +89,6 @@ credited here.
 | `kenney/furniture/computerScreen.glb` | 6,404 | `5942cbad29a2d2b956619569926e81d50a4174403d592fece6556e57632dc643` |
 | `kenney/furniture/desk.glb` | 15,048 | `0164fe828f028b321730fb8c74502e353583f751be74da1682d42fff7d3c5a42` |
 | `kenney/furniture/dryer.glb` | 17,760 | `d8b727612fdfc141c0b56360f75b897f1b71d3420c8c0942b5ec626bd3c8303c` |
-| `kenney/furniture/hoodLarge.glb` | 4,652 | `e9b60fa02bba74d99103e8ba9d7ca99fbd99299bc57c4f5f84b2add2a6a3afcc` |
-| `kenney/furniture/kitchenBar.glb` | 6,004 | `792c3d31e60c8a8d8c7a28cf7d1efe004c5a601adc1b163a8799dde32c1b559d` |
-| `kenney/furniture/kitchenCabinet.glb` | 10,444 | `7238c57778935ae25db5e57e9f7af3ba7068c71b005ff7cfbff3b6f3b1a13200` |
-| `kenney/furniture/kitchenFridge.glb` | 20,116 | `8af4f4bbb1b5525ad8226e97926a5af60fa8fb20a3cb74dbda5328a9d320dbab` |
-| `kenney/furniture/kitchenStove.glb` | 54,324 | `3239edb36295dfca9530a9b9a6ad0aff98ce62e7cf8d13ca2a5a1a6b2a904656` |
 | `kenney/furniture/washer.glb` | 48,104 | `0c9704df1817d2699b72305b96cde097c9558bacabaef2fd5ab1ff4c03b81abf` |
 
 ## quaternius/ — Quaternius House Interior (via Foxboard library seed)

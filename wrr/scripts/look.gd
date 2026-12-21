@@ -2,6 +2,7 @@ class_name Look
 ## The cel-shaded comic look: toon materials, ink outlines, simple props, lights and labels.
 
 const TOON := preload("res://shaders/toon.gdshader")
+const KayKitLook = preload("res://scripts/kaykit_look.gd")
 const INK := preload("res://shaders/ink_outline.gdshader")
 const INK_COLOR := Color(0.05, 0.035, 0.06)
 const FONT := preload("res://fonts/Baloo2-ExtraBold.ttf")
@@ -102,13 +103,15 @@ static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null)
 ## like the primitive props). `scale` is uniform; sizes in the packs are real metres (Duff is 1.8 m).
 ## `palette` maps a pack material name to a WRR colour (the comic palette over the pack's own greys);
 ## the key "*" tints every surface (multiplied with a texture: food states, raw/cooked/burnt), and
-## the key "~" (0..1) fades a texture toward white first, so a tint can make it paler (raw fries).
+## the key "~" (0..1) fades a texture toward white first, so a tint can make it paler (raw fries),
+## and the key "@atlas" (a swatch -> colour Dictionary, may be empty) swaps a KayKit model's gradient
+## atlas for the flat WRR one (scripts/kaykit_look.gd).
 ## `center` puts the model's footprint centre on `pos` (Kenney models pivot on a corner).
-static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scale := 1.0, palette := {}, ink_px := 2.0, center := false) -> Node3D:
+static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scale: Variant = 1.0, palette := {}, ink_px := 2.0, center := false) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = pos
 	holder.rotation_degrees.y = yaw_deg
-	holder.scale = Vector3.ONE * scale
+	holder.scale = scale if scale is Vector3 else Vector3.ONE * float(scale)  # a Vector3 squashes a pack piece to a footprint
 	parent.add_child(holder)
 	var n: Node3D = (load(path) as PackedScene).instantiate()
 	holder.add_child(n)
@@ -130,6 +133,8 @@ static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scal
 				col = palette[src.resource_name]
 			elif palette.has("*"):
 				col = palette["*"]
+			if tex and palette.has("@atlas"):  # KayKit: the flat WRR swatch grid (kaykit_look.gd)
+				tex = KayKitLook.atlas(palette["@atlas"])
 			var t := toon(col, tex)
 			if tex and palette.has("~"):
 				t.set_shader_parameter("wash", palette["~"])
