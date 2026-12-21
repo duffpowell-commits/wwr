@@ -4,7 +4,7 @@
     "duff": {"model": "duff", "height": 1.8},
     "madison": {"model": "madison", "height": 1.68},
     "brittany": {"model": "brittany", "height": 1.65},
-    "sonny": {"model": "mike", "skin": "res://models/sonny_skin.jpg", "height": 1.82, "placeholder": "Sonny Dutton: Marketplace Mike's body repainted (tools/reskin.py)"},
+    "sonny": {"model": "sonny", "height": 1.865},
     "octavia": {"ages": {"baby": "res://models/octavia/octavia_baby.glb", "toddler": "res://models/octavia/octavia_toddler.glb", "adolescent": "res://models/octavia/octavia_adolescent.glb", "teen": "res://models/octavia/octavia_teen.glb"},
       "stages": {"baby": "baby", "toddler": "toddler", "kid": "adolescent", "big_kid": "adolescent", "teen": "teen", "college": "teen"},
       "heights": {"baby": 0.72, "toddler": 0.86, "kid": 1.1, "big_kid": 1.36, "teen": 1.58, "college": 1.62},
