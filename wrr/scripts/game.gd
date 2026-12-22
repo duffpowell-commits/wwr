@@ -562,6 +562,7 @@ func load_game() -> bool:
 	return true
 
 # ---------------------------------------------------------------- the test build's TRY DAY 30
+var show_try := OS.has_feature("test_build")  ## only app files made for trying things out, never a CI build
 var trying := false  ## playing a made-up later day. It has its own save file, so the real one is never touched
 const REAL_SAVE := "user://wrr_save.json"
 

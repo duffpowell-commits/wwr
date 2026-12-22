@@ -266,6 +266,57 @@ func seg_title() -> void:
 		check(signs.is_empty(), "%s: no word or button sits on a shop sign %s" % [tag, signs])
 		v.free()
 
+## The test build's TRY DAY 30, from the title and back, once each way. The real save is compared byte for byte.
+func seg_try() -> void:
+	Game.new_game()
+	Game.save_path = Game.REAL_SAVE
+	Game.debug_jump(2)
+	var mine := FileAccess.get_file_as_string(Game.REAL_SAVE)
+	Game.show_try = true
+	main.goto("title")
+	await wait(.4)
+	var full := Rect2(Vector2.ZERO, main.current.words.get_parent_area_size())
+	check(full.encloses(Rect2(main.current.row.position, main.current.row.size)), "TRY DAY 30 fits on the title with the other buttons")
+	await shot("try_title")
+	for way in ["FIGHT", "SHIFT"]:
+		await press("TRY DAY 30")
+		if way == "FIGHT": await shot("try_card")
+		await press(way)
+		await wait(.4)
+		if way == "FIGHT":
+			await press("FIGHT")
+			var street: Node = await wait_scene("Street")
+			check(Game.day == 30 and street.f.ramp > .6 and street.f.moves.size() == 3, "TRY DAY 30, FIGHT: a day 30 fight with three moves")
+			await shot("try_fight_card")
+			await press("PUT 'EM UP")
+			street.bot_driven = true
+			var who := Bots.Person.new("good")
+			while not street.over:
+				var inp: Dictionary = who.fight(street.f)
+				street.bot_move = inp.move
+				if inp.action != "": street.press(inp.action)
+				await get_tree().process_frame
+		else:
+			var kitchen: Node = await wait_scene("Kitchen")
+			check(Game.day == 30 and is_equal_approx(kitchen.k.ramp, Tune.shift_ramp(30)) and kitchen.coach == null, "TRY DAY 30, SHIFT: a day 30 shift")
+			await press("START SHIFT")
+			kitchen.bot_driven = true
+			kitchen.bot = Bots.kitchen
+			Engine.time_scale = 16.0
+			while not kitchen.finished:
+				await get_tree().process_frame
+			Engine.time_scale = 1.0
+		for i in 80:
+			await wait(.1)
+			if has_button("CONTINUE") or has_button("CLOCK OUT"): break
+		await press("CONTINUE" if way == "FIGHT" else "CLOCK OUT")
+		await wait_scene("Title")
+		check(not Game.trying and has_button("CONTINUE") and FileAccess.get_file_as_string(Game.REAL_SAVE) == mine, "%s, then back at the title with the real save exactly as it was" % way)
+	Game.show_try = false
+	await press("CONTINUE")
+	await wait_scene("Home")
+	check(Game.day == 2 and Game.moves.is_empty(), "CONTINUE is still the real day 2")
+
 ## The ending on every sideways screen shape: no card and no credits line ever covers Duff, Octavia or Madison.
 func seg_ending() -> void:
 	Game.new_game()
@@ -600,7 +651,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -829,6 +880,8 @@ func seg_life() -> void:
 	for id in Game.quests:
 		if not Quests.done(Game, id): open.append(id)
 	check(open.is_empty(), "every quest it unlocked is finished (%d of %d)" % [Game.quests.size() - open.size(), Game.quests.size()])
+	var never: Array = Quests.data().quests.filter(func(q): return not Quests.done(Game, q.id)).map(func(q): return q.id)
+	check(never.is_empty(), "and that's every quest in the game (%d in the book, not finished: %s)" % [Quests.data().quests.size(), never])
 	print("LIFE quests unlocked %d, unfinished %s, districts %s" % [Game.quests.size(), open, Game.districts])
 
 func visible_buttons() -> Array:

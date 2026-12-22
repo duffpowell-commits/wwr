@@ -47,7 +47,7 @@ func _ready() -> void:
 		_sized.append([Ui.button(row, "CONTINUE", _continue, Ui.TEAL, 32), 32, 0])
 	if Game.can_new_game_plus():
 		_sized.append([Ui.button(row, "NEW GAME+", _new_plus, Ui.PLUM, 32), 32, 0])
-	if OS.has_feature("test_build"):  # only in the app files made for trying things out, never in a CI build
+	if Game.show_try:
 		_sized.append([Ui.button(row, "TRY DAY 30", _try, Ui.PLUM, 32), 32, 0])
 	settings = Ui.button(root, "SETTINGS", _settings, Ui.YELLOW, 20)
 	settings.custom_minimum_size = Vector2(130, 48)
