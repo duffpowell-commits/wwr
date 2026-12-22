@@ -1389,7 +1389,7 @@ func test_town_gets_harder() -> void:
 	# losing in a row takes the edge off, and a win puts it back
 	var soft := FightRules.new(_one(), [], 0, 1, [], false, 1.0, [], {"ramp": 1.0, "ease": Tune.ease(5)})
 	var full := FightRules.new(_one(), [], 0, 1, [], false, 1.0, [], {"ramp": 1.0})
-	check(is_equal_approx(soft.foes[0].dmg, full.foes[0].dmg * .7) and soft.ramp < full.ramp and soft.ramp > .3, "three losses running: foes hit 30%% softer and are less sharp (%.2f)" % soft.ramp)
+	check(is_equal_approx(soft.foes[0].dmg, full.foes[0].dmg * .55) and soft.ramp < full.ramp and soft.ramp > 0.0, "three losses running: foes hit 45%% softer and are less sharp (%.2f)" % soft.ramp)
 	var gl: Node = _fresh_game()
 	for i in 2: gl.fight_over(false)
 	gl.get_paid("F")

@@ -168,7 +168,7 @@ const RAMP_SOON := 40.0            ## smaller = more of the climb comes in the f
 const RAMP_WINDUP := 0.56          ## seconds of red ring before a swing lands (0.62 at the start)
 const RAMP_COOL := 0.50            ## foes rest this share as long between swings
 const RAMP_THIRD := 0.3            ## from this far up the climb, three can come at once in a crowd of four or more
-const FOE_HP_GROWS := 0.8          ## and foes gain health a little slower than they did
+const FOE_HP_GROWS := 0.65         ## and foes gain health a little slower than they did
 const THIRD_NEEDS := 3
 const RAMP_ONE_TWO := 0.5         ## chance of a second swing right behind the first
 const ONE_TWO_WINDUP := 0.46
@@ -190,7 +190,7 @@ static func ramp(day: int) -> float:
 	return (1.0 - exp(-d / RAMP_SOON)) / (1.0 - exp(-RAMP_DAYS / RAMP_SOON))
 
 ## Losing in a row takes the edge off the next one: up to three steps, gone with the first win. Nobody gets stuck.
-const EASE_STEP := 0.1             ## a step: foes hit this much softer, and are this much less sharp twice over
+const EASE_STEP := 0.15             ## a step: foes hit this much softer, and are this much less sharp twice over
 const EASE_PATIENCE := 0.06        ## a step, after shifts graded D or F: customers wait this much longer
 
 static func ease(losses: int) -> float:
