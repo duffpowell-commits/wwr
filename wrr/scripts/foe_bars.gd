@@ -24,7 +24,7 @@ const BARE := .4     ## seconds a sliding bar may go without its line while a fa
                      ## anywhere near it: if somebody else could claim it, it goes at once
 const CHASE := .4    ## seconds a bar may slide about under a thumb button. He may be walking the same way: then it fades over instead
 const SHARED := .2   ## seconds two bars may lie over each other while one slides out: after that it fades over to its new spot
-const COVER := .3    ## how much of a bar may lie over another man's while one slides past
+const COVER := .3    ## how much of a bar, the smaller of the two, may lie over another man's while one slides past
 const BLINK := .12   ## seconds
 const TIED := 10.0   ## a bar this far from its usual spot gets a line
 
@@ -119,9 +119,13 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 ## Is this bar lying over another man's, enough to be taken for it?
 static func _covers(r: Rect2, laid: Array) -> bool:
 	for q in laid:
-		if r.intersection(q).get_area() > r.get_area() * COVER:
+		if lap(r, q) > COVER:
 			return true
 	return false
+
+## How much of the smaller one is under or over the other: a boss's long bar can hide all of a small one.
+static func lap(a: Rect2, b: Rect2) -> float:
+	return a.intersection(b).get_area() / minf(a.get_area(), b.get_area())
 
 static func _off_faces(r: Rect2, faces: Array) -> bool:
 	for q in faces:

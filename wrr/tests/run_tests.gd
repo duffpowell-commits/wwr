@@ -3,6 +3,7 @@ extends SceneTree
 ## Last line is "ALL PASS (0 failed)" or "FAILED (n failed)".
 
 const Bots = preload("res://tools/bots.gd")
+const OwnFiles = preload("res://tools/own_files.gd")
 
 var failed := 0
 var passed := 0
@@ -15,12 +16,8 @@ func check(ok: bool, what: String) -> void:
 		failed += 1
 		print("FAIL ", what)
 
-## The player's own files, byte for byte: no test may change them, or make them.
-func _own_files() -> Array:
-	return ["user://wrr_save.json", "user://wrr_meta.json", "user://wrr_try.json"].map(func(p): return FileAccess.get_file_as_string(p) if FileAccess.file_exists(p) else "none")
-
 func _init() -> void:
-	var own := _own_files()
+	var own := OwnFiles.list()
 	test_calendar()
 	test_economy()
 	test_kitchen_bot_shift()
@@ -79,7 +76,7 @@ func _init() -> void:
 	test_madison_lines_cleared()
 	test_kitchen_set_models()
 	test_milestone_quest_cards()
-	check(_own_files() == own, "no test touched the player's own save, settings or try-out file")
+	check(OwnFiles.list() == own, "no test made, changed or deleted the player's own save, settings, try-out save or photos (%d files)" % own.size())
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -1644,6 +1641,7 @@ func test_no_gain_in_losing() -> void:
 func test_try_day_30() -> void:
 	var g: Node = _fresh_game()
 	g.real_save = "user://test_real_save.json"  # stand-ins: a test never opens the player's own files
+	g.try_path = "user://test_try.json"
 	g.meta_path = "user://test_real_meta.json"
 	g.save_path = g.real_save
 	g.day = 2
@@ -1652,7 +1650,9 @@ func test_try_day_30() -> void:
 	g.save_meta()
 	var mine := FileAccess.get_file_as_string(g.real_save)
 	var meta := FileAccess.get_file_as_string(g.meta_path)
+	var before := OwnFiles.list()
 	g.start_try()
+	check(FileAccess.file_exists(g.try_path) and OwnFiles.list() == before, "TRY DAY 30 in a test saves to the test's file, never the player's try-out save")
 	check(g.day == 30 and g.trying and g.moves.size() == 3 and FileAccess.get_file_as_string(g.real_save) == mine, "TRY DAY 30: a day 30 Duff, with the real save left alone")
 	g.fight_over(true, "dine_dash")
 	g.start_shift()
@@ -1662,7 +1662,7 @@ func test_try_day_30() -> void:
 	g.save_meta()
 	check(mine != "" and meta != "" and FileAccess.get_file_as_string(g.real_save) == mine and FileAccess.get_file_as_string(g.meta_path) == meta, "after a fight and a shift there, still untouched")
 	g.stop_try()
-	check(g.load_game() and g.day == 2 and g.cash == 41.0 and not g.trying and not FileAccess.file_exists("user://wrr_try.json"), "back at the title, CONTINUE is the real game")
+	check(g.load_game() and g.day == 2 and g.cash == 41.0 and not g.trying and not FileAccess.file_exists(g.try_path), "back at the title, CONTINUE is the real game")
 	g.delete_save()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.meta_path))
 	g.free()
@@ -1895,6 +1895,11 @@ func test_foe_bars() -> void:
 	var one := FoeBars.new().step([_bar_foe(0, Rect2(400, 200, 24, 24))], [], [], .016)
 	check(absf(one[0].rect.get_center().x - 412) < .01 and one[0].rect.end.y < 200 and one[0].rect.end.y > 188 and one[0].line.is_empty(), "one foe: his bar sits just over his head, no line needed")
 
+	# a boss's long bar over half of a small one: that's a quarter of the boss's, but the small man's half is gone
+	var small := Rect2(400, 200, 52, 12)
+	var boss := Rect2(426, 200, 88, 14)
+	check(FoeBars._covers(boss, [small]) and FoeBars._covers(small, [boss]), "a boss's bar over half of a small one counts as covering it, whichever of the two was put down first")
+
 	# Vig on #56: one man right behind another. The bars used to stack the wrong way round, with nothing to say so.
 	var pair := [_bar_foe(0, Rect2(488, 188, 24, 24)), _bar_foe(1, Rect2(488, 214, 24, 24))]
 	var two := FoeBars.new().step(pair, [], [], .016)
@@ -1950,7 +1955,7 @@ func test_foe_bars_moving() -> void:
 	var slowest := 0
 	var longest := 0
 	for run in 12:
-		var over := {}
+		var over := {}  # by pair of men
 		var layout := FoeBars.new()
 		var ways := range(4).map(func(_i): return [rng.randf_range(420, 540), rng.randf_range(20, 90), rng.randf_range(.8, 2.2), rng.randf_range(0, TAU), rng.randf_range(180, 240), rng.randf_range(4, 25)])
 		var was := {}
@@ -1971,13 +1976,18 @@ func test_foe_bars_moving() -> void:
 				bad["on a face"] += int(foes.any(func(o): return o.face.intersects(b.rect)))
 				bad["read as somebody else's"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp)  # what you'd think that man has left
 				for j in got:  # two bars lying over each other look like one man's
-					if j < i and got[j].rect.intersection(b.rect).get_area() > b.rect.get_area() * FoeBars.COVER:
-						over[i] = [frame, over[i][1] + 1 if over.has(i) and over[i][0] >= frame - 1 else 1]
-						longest = maxi(longest, over[i][1])
+					if j >= i:
+						continue
+					var pair := Vector2i(j, i)
+					over[pair] = over.get(pair, 0) + 1 if FoeBars.lap(got[j].rect, b.rect) > FoeBars.COVER else 0
+					longest = maxi(longest, over[pair])
 				var off: Vector2 = b.rect.position - foes[i].top
 				if was.has(i) and b.alpha > .12:
 					bad["popped"] += int(off.distance_to(was[i]) > FoeBars.GLIDE / 60 + .01)
 				was[i] = off
+			for pair in over:
+				if not (got.has(pair.x) and got.has(pair.y)):
+					over[pair] = 0
 			for i in was.keys():
 				if not got.has(i):
 					was.erase(i)
@@ -2273,8 +2283,14 @@ func test_milestone_quest_cards() -> void:
 		var body: String = Economy.quest_card(r)
 		if body.findn("later update") != -1:
 			stale.append(m)
-		var where: String = Quests.district(r.get("district", "downtown")).name
-		if body.find(where) == -1 or body.find("GO OUT") == -1:
+		if body.find("GO OUT") == -1:
 			no_where.append(m)
+		for id in r.quest.split(","):  # where the quest itself says it is, not the district the milestone opens
+			var q := Quests.get_quest(id)
+			var where: String = Quests.district(q.district).name
+			var named: bool = Array(body.split("\n")).any(func(l): return l.begins_with(where + ": ") and l.contains(q.name))
+			var only: bool = body.contains("Find it in %s:" % where) or body.contains("Find them in %s:" % where)
+			if not named and not only or (only and Array(r.quest.split(",")).any(func(o): return Quests.get_quest(o).district != q.district)):
+				no_where.append([m, id, where])
 	check(stale.is_empty(), "no milestone quest card says the quest opens in a later update %s" % [stale])
-	check(no_where.is_empty(), "each milestone quest card names its district and the GO OUT door %s" % [no_where])
+	check(no_where.is_empty(), "each milestone quest card sends you to the GO OUT door and to where each quest really is %s" % [no_where])

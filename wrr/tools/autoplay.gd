@@ -6,6 +6,7 @@ extends Node
 
 const Bots = preload("res://tools/bots.gd")
 const Nursery = preload("res://scripts/nursery.gd")
+const OwnFiles = preload("res://tools/own_files.gd")
 
 var out_dir := "user://autoplay"
 var main: Node
@@ -16,9 +17,10 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Game.save_path = "user://autoplay_save.json"
 	Game.real_save = "user://autoplay_real_save.json"  # stands in for the player's own: the real files are never opened
+	Game.try_path = "user://autoplay_try.json"
 	Game.meta_path = "user://autoplay_meta.json"
 	Game.photo_path = "user://autoplay_photo_"
-	own = own_files()
+	own = OwnFiles.list()
 	Game.meta.merge({"finished": 0, "best_fund": 0.0, "endings": [], "lite": false}, true)
 	Game.save_meta()
 	Game.delete_save()
@@ -28,12 +30,6 @@ func _ready() -> void:
 
 ## The player's own files, by content: autoplay stands beside them and never changes or makes one.
 var own := {}
-func own_files() -> Dictionary:
-	var out := {}
-	for f in DirAccess.get_files_at("user://"):
-		if (f.begins_with("wrr_") or f.begins_with("photo_")) and f != "wrr_try.json":
-			out[f] = FileAccess.get_sha256("user://" + f)
-	return out
 
 func check(ok: bool, what: String) -> void:
 	print(("PASS " if ok else "FAIL ") + what)
@@ -457,7 +453,7 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
 		var under := {}
 		var hidden_for := {}  # all three in real seconds, slow motion taken out: what an eye would have to wait
 		var over_for := {}
@@ -486,7 +482,7 @@ func seg_bars() -> void:
 				for j in i:
 					var pair := "%d-%d" % [j, i]
 					var both: bool = street.foe_bars.has(i) and street.foe_bars.has(j) and street.foe_bars[i].alpha > .3 and street.foe_bars[j].alpha > .3
-					var lap: float = street.foe_bars[i].rect.intersection(street.foe_bars[j].rect).get_area() / street.foe_bars[i].rect.get_area() if both else 0.0
+					var lap: float = FoeBars.lap(street.foe_bars[i].rect, street.foe_bars[j].rect) if both else 0.0
 					over_for[pair] = float(over_for.get(pair, 0.0)) + real if lap > FoeBars.COVER else 0.0
 					n["longest over"] = maxf(n["longest over"], over_for[pair])
 			var thumbs: Array = street.btn.values().map(func(b): return b.get_rect())
@@ -500,6 +496,8 @@ func seg_bars() -> void:
 				hidden_for[i] = 0.0 if readable else float(hidden_for.get(i, 0.0)) + real
 				n["longest gone"] = maxf(n["longest gone"], hidden_for[i])
 				n.missing += int(not readable)
+				n.secs += real
+				n["secs missing"] += 0.0 if readable else real
 				if not street.foe_bars.has(i):
 					last.erase(i)
 					continue
@@ -528,8 +526,8 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
-		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n.missing < n.bars * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, %d px off on average" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n.reach / n.bars])
+		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, %d px off on average" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n.reach / n.bars])
 
 ## The picker: what every slot buys is on screen before you spend it, tapping a chip does it, and it helps the day it says.
 func seg_picks() -> void:
@@ -1033,7 +1031,7 @@ func _run() -> void:
 	if lf:
 		lf.store_string("\n".join(Game.play_log) + "\n")
 	print("PLAYLOG ", log_path)
-	check(own_files() == own, "the player's own save, settings and photos were never touched (%d files)" % own.size())
+	check(OwnFiles.list() == own, "the player's own save, settings, try-out save and photos were never made, changed or deleted (%d files)" % own.size())
 	print("AUTOPLAY PASS" if fails == 0 else "AUTOPLAY FAIL (%d)" % fails)
 	get_tree().quit(0 if fails == 0 else 1)
 
@@ -1219,6 +1217,29 @@ func seg_quests() -> void:
 			await wait(.4)
 	await wait_scene("Home")
 	check(Game.districts.has("eastside") and Game.milestones.has(500), "the jar's $500 milestone opens Eastside")
+	for shape in [Vector2i(844, 390), Vector2i(1024, 768), Vector2i(390, 844)]:
+		var v := SubViewport.new()
+		v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+		add_child(v)
+		var root := Control.new()
+		root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.add_child(root)
+		var out := []
+		for m in Tune.MILESTONES:
+			if Economy.reward(m).quest == "":
+				continue
+			var card := Ui.card(root, "NEW QUEST", Economy.quest_card(Economy.reward(m)), [["NEXT", func(): pass]], Ui.PLUM)
+			await frames(3)
+			if not Rect2(Vector2.ZERO, v.size).encloses(card.get_global_rect()):
+				out.append([m, card.get_global_rect()])
+			card.get_parent().free()
+		check(out.is_empty(), "%s: every milestone's NEW QUEST card fits on the screen %s" % [shape, out])
+		v.free()
+	for m in [1000, 2500]:
+		var seen := Ui.card(main.current.ui, "NEW QUEST", Economy.quest_card(Economy.reward(m)), [["NEXT", func(): pass]], Ui.PLUM)
+		await frames(3)
+		await shot("m4_new_quest_card_%d" % m)
+		seen.get_parent().free()
 	var r := await quest_evening(6, "the_league", "m4_league")
 	check(r.fight and r.won and int(Game.quest_state.the_league.step) == 1, "The League: win the rank 10 tryout at The Pit")
 	check(Game.slot == "night", "a quest spends the evening")
