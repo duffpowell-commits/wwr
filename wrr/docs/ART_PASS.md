@@ -1,5 +1,9 @@
 # Art pass: every placeholder in Wash, Rinse, Regret (after M6)
 
+**Dec 21, 2026, full art pass:** the bosses, the crowd, the 3D props and the 3D places below are DONE, built by hand
+to match Duff's model (no Meshy). How to rebuild or change them: `docs/HANDOFF.md`, "Full art pass". Still open: the
+2D rows marked below, Octavia's rigging and Brittany's corner pose.
+
 Swap any of these without code: point its slot in `data/art.json` at the new file (characters: a
 Meshy GLB + clips on the shared 24-bone rig, or a `.tscn`; props/portraits: a `.tscn` or a texture).
 Sets are built in code from primitives (`scenes/*.gd`, `_build_*` / `_street`, `_pit`...); a set can be
@@ -9,18 +13,18 @@ replaced by a `.tscn` per place when the art lands (add a `sets` slot then; it's
 ## 3D characters (Meshy)
 | Slot | Now | Needs |
 |---|---|---|
-| `sonny` | Marketplace Mike's body repainted (`tools/reskin.py sonny`) | Sonny Dutton: older ex-boxer, owner of The Ninth Round |
+| `sonny` | DONE (Dec 21): his own body, built in code (`tools/build_sonny.py`, `models/sonny.glb`), on the cast's rig and clips | finger and face bones, if a scene ever needs them |
 | `octavia` | DONE (Dec 20): four Meshy ages in `models/octavia/` for six stages (`art.json` `octavia.stages`; kid + big kid use the adolescent, college uses the teen), heights per stage, baby lies in the crib, cast cel shading (`Look.octavia_model`) | rigging (she's static), a cut-in LOD for close shots |
-| bosses | crowd bodies scaled up (`Tune.BOSS_SCALE`) | The Champ, the Coupon Queen, Ms. Prim, Vic Vargas, Inspector Grimes, Mr. Silk, Blaze Bellamy, the Landlord, the Sandman |
-| crowd | 6 reused bodies (sendback, coupon, camper, mike, pirate, allergy) | more variety for groups of five |
+| bosses | DONE (Dec 21): nine bodies of their own (`tools/cast/people_bosses.py`), still scaled by `Tune.BOSS_SCALE` | nothing |
+| crowd | DONE (Dec 21): 66 bodies (`tools/cast/people_day.py`, `people_quests.py`); the six old ones are gone | nothing |
 | Brittany | model exists, not yet on screen (text + quest pages) | her corner pose for The League |
 
-## 3D props (Meshy)
-`lid`, `pan`, `chair`, `monitor` (weapons, primitives in `Look.weapon`); kitchen stations, food items and
+## 3D props: DONE Dec 21 (`scripts/prop_shapes.gd`, `scripts/rooms.gd`, `models/props/wrr/`)
+Was: `lid`, `pan`, `chair`, `monitor` (weapons, primitives in `Look.weapon`); kitchen stations, food items and
 plates (`scenes/kitchen.gd`); crib, couch, fridge + jar, punching bag, bed, door, gym bag
 (`scenes/home.gd`); stroller, diaper box, food truck, shopping carts, dumpsters (`scenes/street.gd`).
 
-## 3D places (code-built sets)
+## 3D places: DONE Dec 21 (`scripts/places.gd`, `scripts/rooms.gd`, surfaces in `models/surfaces/`)
 Apartment (3 times of day), The Ninth Round kitchen, Sonny's ring, street (day and night), the alley,
 the doorstep, The Pit, Price Pharaoh, Little Lambs, Brittany's garage, Octavia's room at 3 AM, the walk-in,
 the offices, the civic-center stage, the Landlord's roof, the milestone photo set, the college campus.
@@ -30,7 +34,7 @@ the offices, the civic-center stage, the Landlord's roof, the milestone photo se
 |---|---|---|
 | `portraits/*` | name plates only | Sonny, Madison, Brittany, Octavia (+ bosses) for dialogue cards |
 | fridge photos | real captures of the scene, plain white frame | a frame texture / polaroid style |
-| `title_card` | drawn in code (`scenes/title.gd`) | title key art + logo |
+| `title_card` | a staged render of the cast (`tools/title_art.tscn` -> `models/title/title.jpg`) behind the code-drawn logo | painted key art and a logo, if wanted |
 | UI | code-drawn comic panels and round thumb buttons | button/panel skins, icons for LIGHT/HEAVY/DODGE/GRAB/FINISH/TAG |
 | city map | code-drawn grid (`scenes/city.gd`) | an illustrated city map with five districts |
 | studio card | text only | the approved 3i'd Fox Studios publisher card |
