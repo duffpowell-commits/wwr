@@ -8,11 +8,16 @@ GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed i
 ## Fewer names, clearer people (Dec 22, 2026, branch `duff/project-thread-81vhw4-vig`, draft, on top of #55 and #54)
 From Vig's look review: "Muddy character details at distance and too many kitchen labels."
 - **Station names.** The first shift ever shows all eleven. After that `KitchenCoach.names(k)` picks the ones to show: the
-  one he can use, the one the oldest ticket needs next, and a pan about to burn. About one at a time, four at most.
+  one he can use, the next step's, and a pan about to burn. About one at a time, four at most. Names fade in and leave at
+  once, and none shows before a later shift starts. "Next step" = a finished plate first, whoever ordered it, then the oldest ticket.
+- **Foes' health bars.** `foe_bars.gd` lays them out: about a third of the old area, over each head, never on a face (foes, Duff,
+  Madison, whoever's down), another bar or Duff's own bars. They slide to a clear spot (`BAR_GLIDE`) and jump only when a
+  face is in the way. Checks: `test_foe_bars`, `SEGMENTS=bars`.
 - **Ink by screen share.** `ink_outline.gdshader` widths are pixels of a 1080-high screen and scale with it. In plain
   pixels a small screen had ink nearly three times as heavy, which filled in faces. On a 1080-high phone nothing changed.
 - **Sharper skins.** `Look.SKIN_SHARP` reads people's textures sharper. Their scraps are packed edge to edge, so the blurred
   copies used far away bled hair colour onto Duff's shirt as scratches.
+  `tools/shimmer.tscn` measures shimmer in motion: 1.5 shimmers less than no sharpening at all. Not checked on a phone.
 - **Waiting on Duff:** `Look.INK_BEHIND` to `.06` clears everybody's faces like Octavia's. Off until he says yes.
 - Stills: `tools/distance_stills.tscn`, at 2340x1080. **Judge people at that size: 844x390 stills made them look worse than a
   phone does.** Checks: `test_station_names`, `SEGMENTS=names`.
