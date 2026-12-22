@@ -6,6 +6,7 @@ render_mode cull_back;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float use_tex = 0.0;
+uniform float sharp = 0.0;     // mip levels sharper than usual: people's skins pack scraps of every colour edge to edge, and blur mixes them
 uniform float rim = 0.22;
 uniform vec4 back_light : source_color = vec4(0.0);  // a coloured light from behind: lifts dark figures off a dark floor
 uniform float lit = 1.0;    // 0 = flat colour (signs, screens)
@@ -18,7 +19,7 @@ uniform float soft = 0.0;      // 1 = places (SetKit): the same three tones with
 void fragment() {
 	vec3 c = albedo.rgb;
 	if (use_tex > 0.5) {
-		c *= mix(texture(tex, UV).rgb, vec3(1.0), wash);
+		c *= mix(texture(tex, UV, -sharp).rgb, vec3(1.0), wash);
 	}
 	if (use_vcol > 0.5) {
 		c *= COLOR.rgb * vcol_gain;

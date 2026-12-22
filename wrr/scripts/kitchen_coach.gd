@@ -28,6 +28,24 @@ static func _to(station: String, step: String, text: String) -> Dictionary:
 	return {"station": station, "step": step, "text": text}
 
 const PLATES := ["plate_a", "plate_b"]
+const BURN_WARNING := .45  ## share of the time between cooked and burnt before a pan's name comes up
+
+## After the first shift, the station names worth showing right now: the one he's at if he can use it, the one the
+## oldest ticket needs next, and any pan that's about to burn (or has).
+static func names(k: KitchenRules) -> Array:
+	var out := []
+	if k.hint() != "":
+		out.append(k.nearest_station())
+	var n := next(k)
+	if not n.is_empty() and n.station not in out:
+		out.append(n.station)
+	for id in ["grill", "fryer"]:
+		var s: Dictionary = k.stations[id]
+		var cook: float = Tune.GRILL_COOK if id == "grill" else Tune.FRYER_COOK
+		var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
+		if id not in out and s.item != "" and not s.item.ends_with("_raw") and (s.t - cook) / (burn - cook) >= BURN_WARNING:
+			out.append(id)
+	return out
 const GRAB := {"patty": "A PATTY", "bun": "A BUN", "fries": "FRIES", "lettuce": "LETTUCE"}
 
 static func _fits(food: Array, needs: Array) -> bool:

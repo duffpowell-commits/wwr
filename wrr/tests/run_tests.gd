@@ -46,6 +46,7 @@ func _init() -> void:
 	test_kitchen_coach()
 	test_coach_detours()
 	test_square_to_stations()
+	test_station_names()
 	test_sideways()
 	test_octavia_ink()
 	test_m3_family()
@@ -1290,6 +1291,43 @@ func test_square_to_stations() -> void:
 	k.facing = Vector2(1, 0)
 	k.step(.1)
 	check(k.facing == Vector2(1, 0) and k.chef == Vector2(0, .6), "in the middle of the floor nothing turns or pulls him")
+
+## Vig, Dec 22: too many kitchen labels. After the first shift only a few show, but never without the one that's needed.
+func test_station_names() -> void:
+	var frames := 0
+	var shown := 0
+	var most := 0
+	var bad := {"next step unnamed": 0, "usable station unnamed": 0, "burning pan unnamed": 0, "burnt pan unnamed": 0}
+	var seen := {}
+	for sd in 40:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd
+		var k := KitchenRules.new(sd)
+		var messy := sd % 2 == 1  # half play well (the pointer's own steps), half do as they like
+		while not k.done():
+			var names := KitchenCoach.names(k)
+			frames += 1
+			shown += names.size()
+			most = maxi(most, names.size())
+			for id in names:
+				seen[id] = true
+			var n := KitchenCoach.next(k)
+			bad["next step unnamed"] += int(not n.is_empty() and n.station not in names)
+			bad["usable station unnamed"] += int(k.hint() != "" and k.nearest_station() not in names)
+			for id in ["grill", "fryer"]:
+				var it: String = k.stations[id].item
+				var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
+				bad["burning pan unnamed"] += int(it in ["patty", "fries"] and k.stations[id].t > burn - 3.0 and id not in names)
+				bad["burnt pan unnamed"] += int(it.ends_with("_burnt") and id not in names)
+			var to: String = n.get("station", "") if not messy or rng.randf() < .3 else k.stations.keys()[rng.randi() % k.stations.size()]
+			if to != "":
+				k.chef = k._reach_point(k.stations[to].pos)
+				k.interact()
+			k.step(rng.randf_range(.2, 1.0))
+	for what in bad:
+		check(bad[what] == 0, "%d looks at a busy kitchen: %s, %d times" % [frames, what, bad[what]])
+	check(most <= 4 and float(shown) / frames < 2.2, "names on screen: %.1f on average, never more than %d (it was 11)" % [float(shown) / frames, most])
+	check(seen.size() == 11, "every station gets its name shown sooner or later (%d of 11)" % seen.size())
 
 ## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
 func test_sideways() -> void:

@@ -25,6 +25,8 @@ const BIN_COLORS := {"crate_bun": Color(.98, .74, .38), "crate_patty": Color(.86
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
+const NAME_FADE := .18  ## seconds for a station name to come or go
+
 var main: Node
 var data := {}
 var k: KitchenRules
@@ -40,7 +42,7 @@ var started := false
 var finished := false
 var held_node: Node3D
 var held_key := ""
-var station_nodes := {}   ## id -> {"root", "body" (turned to face him), "item_key", "item", "bar_bg", "bar"}
+var station_nodes := {}   ## id -> {"root", "body" (turned to face him), "item_key", "item", "bar_bg", "bar", "name"}
 var ring: MeshInstance3D
 var fry_spot := Vector3.ZERO  ## where fries cook: the fryer model's own marker, in its lowered basket
 var bot_move := Vector2.ZERO
@@ -48,6 +50,7 @@ var bot_driven := false   ## autoplay: the bot drives instead of the thumb
 var bot := Callable()  ## autoplay: asked for its next move 60 times a game second, so a slow test machine plays the same shift
 var _bot_cool := 0.0
 var _rail_key := ""
+var first := false  ## the first shift ever
 var coach: KitchenCoach  ## first shift ever: points at the next station until the player has the loop
 var mark: Node3D
 var hint_lbl: Label
@@ -62,6 +65,7 @@ func _ready() -> void:
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
+	first = Game.day == 1 and int(Game.meta.get("finished", 0)) == 0 and data.get("mode", "") != "cookoff"
 	_build_set()
 	duff = Art.actor(self, "duff")
 	var sonny := Art.actor(self, "sonny")
@@ -73,7 +77,7 @@ func _ready() -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, 0, -.2))
 	_build_ui()
-	if Game.day == 1 and int(Game.meta.get("finished", 0)) == 0 and data.get("mode", "") != "cookoff":
+	if first:
 		coach = KitchenCoach.new()
 		mark = load("res://scripts/coach_mark.gd").new()
 		add_child(mark)
@@ -135,13 +139,13 @@ func _build_set() -> void:
 				var demo := _item(s.gives)
 				demo.position = Vector3(0, h + .05, 0)
 				body.add_child(demo)
-		var name_lbl := Look.label(root, STATION_NAMES[id], Vector3(0, h + .75, 0), 56, Color.WHITE)
+		var name_lbl := Look.label(root, STATION_NAMES[id], Vector3(0, h + .75, 0), 46 if s.kind == "crate" and first else 56, Color.WHITE)  # all four bins named at once: they stand close together
 		name_lbl.name = "Name"
 		var bg := Look.box(root, Vector3(.9, .08, .02), Vector3(0, h + 1.1, 0), Color(.1, .1, .1), false)
 		var bar := Look.box(root, Vector3(.86, .06, .03), Vector3(0, h + 1.1, .01), Ui.GREEN, false)
 		bg.visible = false
 		bar.visible = false
-		station_nodes[id] = {"root": root, "body": body, "item_key": "", "item": null, "bar_bg": bg, "bar": bar}
+		station_nodes[id] = {"root": root, "body": body, "item_key": "", "item": null, "bar_bg": bg, "bar": bar, "name": name_lbl}
 	var torus := TorusMesh.new()
 	torus.inner_radius = .55
 	torus.outer_radius = .68
@@ -307,6 +311,7 @@ func _process(dt: float) -> void:
 	duff.move_at(move.limit_length(1.0).length() * Tune.CHEF_SPEED if moving else Tune.CHEF_SPEED if over else 0.0)
 	_sync_held()
 	_sync_stations()
+	_sync_names(dt)
 	_refresh_rail()
 	_coach()
 	var left := k.time_left_at_end if k.ended_early else maxf(0, k.length - k.time)
@@ -367,6 +372,16 @@ func _sync_held() -> void:
 	if held_node:
 		var f := Vector3(k.facing.x, 0, k.facing.y) * .45
 		held_node.position = duff.position + f + Vector3(0, 1.05, 0)
+
+## First shift: every station wears its name. After that only the ones that matter right now, faded in and out.
+func _sync_names(dt: float) -> void:
+	var want: Array = k.stations.keys() if coach else (KitchenCoach.names(k) if started and not finished else [])
+	for id in station_nodes:
+		var l: Label3D = station_nodes[id].name
+		var a := move_toward(l.modulate.a, 1.0 if id in want else 0.0, dt / NAME_FADE)
+		l.modulate.a = a
+		l.outline_modulate.a = a
+		l.visible = a > 0
 
 func _sync_stations() -> void:
 	for id in k.stations:

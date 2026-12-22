@@ -305,6 +305,39 @@ func seg_ending() -> void:
 				and absf(names.end.x - other.x * .98) < 2 and absf(names.end.y - (other.y - 84)) < 2, "%s: resized to %s mid-credits, the names move with it %s" % [tag, other, names])
 		v.free()
 
+## Station names: all eleven on the first shift ever, then only the ones that matter.
+func seg_names() -> void:
+	var up := func(k: Node) -> Array: return k.station_nodes.keys().filter(func(id): return k.station_nodes[id].name.visible)
+	Game.meta.finished = 0
+	Game.new_game()
+	Game.set_slot("shift")
+	main.goto("kitchen")
+	var kitchen: Node = await wait_scene("Kitchen")
+	await press("START SHIFT")
+	await wait(.6)
+	check(up.call(kitchen).size() == 11, "first shift: every station wears its name (%d)" % up.call(kitchen).size())
+	await shot("names_first_shift")
+	Game.debug_jump(3)
+	Game.set_slot("shift")
+	main.goto("kitchen")
+	kitchen = await wait_scene("Kitchen")
+	await press("START SHIFT")
+	await wait(.6)
+	var now: Array = up.call(kitchen)
+	check(now == ["crate_patty"], "day 3, a burger ticket, empty hands: only PATTIES has its name up %s" % [now])
+	await shot("names_day_3")
+	kitchen.k.held = "patty_raw"
+	await wait(.6)
+	check("grill" in up.call(kitchen) and "crate_patty" not in up.call(kitchen), "with a raw patty in hand the name moves to the grill %s" % [up.call(kitchen)])
+	kitchen.k.held = ""
+	kitchen.k.stations.fryer.item = "fries"
+	kitchen.k.stations.fryer.t = Tune.FRYER_BURN - 2.0
+	await wait(.6)
+	check("fryer" in up.call(kitchen), "fries about to burn bring the fryer's name up %s" % [up.call(kitchen)])
+	await shot("names_about_to_burn")
+	main.goto("home")
+	await wait_scene("Home")
+
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
 func seg_stations() -> void:
 	Game.new_game()
@@ -340,7 +373,7 @@ func seg_stations() -> void:
 
 var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bots.gd Person)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "first_time", "week"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "first_time", "week"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:

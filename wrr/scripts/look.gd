@@ -7,6 +7,8 @@ const StudioLook = preload("res://scripts/studio_look.gd")
 const INK := preload("res://shaders/ink_outline.gdshader")
 const INK_COLOR := Color(0.05, 0.035, 0.06)
 const FONT := preload("res://fonts/Baloo2-ExtraBold.ttf")
+const INK_BEHIND := 0.0  ## metres. .06 keeps the ink out of everybody's faces, as it already is for Octavia. Duff's call, asked Dec 22
+const SKIN_SHARP := 1.5  ## see `sharp` in toon.gdshader: keeps hair-coloured scratches off a dark shirt seen from afar
 const HULL := 0.035  ## outline width on props, metres
 
 static var _hull_mat: StandardMaterial3D
@@ -89,7 +91,7 @@ static func flat(parent: Node, size: Vector2, pos: Vector3, color: Color) -> Mes
 ## Turn a Meshy character's own materials into cel shading + ink outline.
 ## `gain` brightens the painted texture (the hand-built cast: Art.CAST_GAIN). `ink_behind` (metres) keeps the outline
 ## to the silhouette, for faces small enough on screen that ink in the creases would fill them in.
-static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null, gain := 1.0, ink_behind := 0.0) -> void:
+static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null, gain := 1.0, ink_behind := INK_BEHIND) -> void:
 	for mi in actor.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.get_surface_override_material_count():
@@ -100,6 +102,7 @@ static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null,
 				tex = (src as StandardMaterial3D).albedo_texture
 				col = (src as StandardMaterial3D).albedo_color
 			var t := toon(Color(col.r * gain, col.g * gain, col.b * gain), tex_override if tex_override else tex)
+			t.set_shader_parameter("sharp", SKIN_SHARP)
 			t.next_pass = ink(width_px, ink_behind)
 			m.set_surface_override_material(i, t)
 

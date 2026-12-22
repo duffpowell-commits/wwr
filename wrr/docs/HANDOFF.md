@@ -5,6 +5,18 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Fewer names, clearer people (Dec 22, 2026, branch `duff/project-thread-81vhw4-vig`, draft, on top of #55 and #54)
+From Vig's look review: "Muddy character details at distance and too many kitchen labels."
+- **Station names.** The first shift ever shows all eleven. After that `KitchenCoach.names(k)` picks the ones to show: the
+  one he can use, the one the oldest ticket needs next, and a pan about to burn. About one at a time, four at most.
+- **Ink by screen share.** `ink_outline.gdshader` widths are pixels of a 1080-high screen and scale with it. In plain
+  pixels a small screen had ink nearly three times as heavy, which filled in faces. On a 1080-high phone nothing changed.
+- **Sharper skins.** `Look.SKIN_SHARP` reads people's textures sharper. Their scraps are packed edge to edge, so the blurred
+  copies used far away bled hair colour onto Duff's shirt as scratches.
+- **Waiting on Duff:** `Look.INK_BEHIND` to `.06` clears everybody's faces like Octavia's. Off until he says yes.
+- Stills: `tools/distance_stills.tscn`, at 2340x1080. **Judge people at that size: 844x390 stills made them look worse than a
+  phone does.** Checks: `test_station_names`, `SEGMENTS=names`.
+
 ## Stations face the cook (Dec 22, 2026, branch `duff/project-thread-81vhw4-stations`, draft, on top of #54)
 Duff, after playing build 65 on his phone: "twist the kitchen props to face Duff when he's using them".
 - `KitchenRules.front(id)` is the way a station looks: at the spot he works from. `kitchen.gd` turns each station's
