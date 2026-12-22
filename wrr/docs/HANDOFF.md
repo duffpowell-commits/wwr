@@ -5,7 +5,7 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
-## Full art pass (Dec 21, 2026, branch `duff/project-thread-rjwoct`, draft)
+## Full art pass (Dec 21, 2026, merged in #50)
 Duff asked for a full art pass based on his own model, with a new body for every NPC that doesn't match it. Built by
 hand in code, no Meshy. 75 bodies cover 110 named foes: some roles share a body across fights (Stage Mom is Cousin
 Dale's wife), never inside one fight except the league twins. The CC0 gym, burger and fries pieces from #42 stay. Stacked on #42, #48 (fryer), #49 (Sonny) and #47 (Madison's lines).
@@ -21,6 +21,9 @@ Dale's wife), never inside one fight except the league twins. The CC0 gym, burge
   exception), 24 bones, fight clips, 15,500 triangles at most over all surfaces, every joint and weight on every surface
   real, and nothing standing in `Tune.ARENA`. `_cast_checks_catch_breaks` feeds the checks broken data on purpose.
 - **Look tools:** `tools/cast_audit`, `cast_close`, `cast_lab`, `cast_lineup`, `cast_motion` (people; the last plays whole clips at the fight camera) and `set_audit` (every place at the game camera).
+- **Title:** two pictures from `tools/title_art.tscn` (`--shot=wide` and `--shot=tall`), which also saves where Duff and
+  the signs landed to `data/title_marks.json`. `scenes/title.gd` lays the words out round those marks. Re-render both
+  shots after changing either. Check: `SEGMENTS=title tools/autoplay.sh` (nine screen shapes).
 - `docs/` is out of the game build now (`docs/.gdignore`). Stills: `docs/renders/full_art_pass/`.
 - **Trap:** the autoplay kitchen bot runs at 4x and drops tickets when frames are slow. Run the `day` segment alone.
 - Not checked on a phone: frame rate, memory and how dark the night fights read outdoors.

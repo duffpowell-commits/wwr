@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plays the game through the real screens and saves phone-size screenshots + a play log.
-# Usage: [SEGMENTS=day,family,quests,endgame,replay] tools/autoplay.sh [out_dir]
+# Usage: [SEGMENTS=day,family,quests,endgame,replay,title] tools/autoplay.sh [out_dir]
 # Last line is "AUTOPLAY PASS" only when every check passed and no script error was printed.
 cd "$(dirname "$0")/.."
 OUT="${1:-/tmp/wrr-autoplay}"

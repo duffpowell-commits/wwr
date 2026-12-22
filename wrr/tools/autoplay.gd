@@ -224,7 +224,47 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
-var segments := ["day", "family", "quests", "endgame", "replay"]
+## The title on real screen shapes: Duff whole and in frame, the words clear of him, of the shop signs and of each other.
+func seg_title() -> void:
+	for shape in [[844, 390], [2340, 1080], [1920, 1080], [2520, 1080], [390, 844], [1080, 2340], [1080, 1920], [1024, 768], [768, 1024]]:
+		var v := SubViewport.new()  # the game's canvas: 960 x 540, stretched to the screen's shape ("expand")
+		var k := minf(shape[0] / 960.0, shape[1] / 540.0)
+		v.size = Vector2i(Vector2(shape[0], shape[1]) / k)
+		add_child(v)
+		var t: Node = load("res://scenes/title.gd").new()
+		v.add_child(t)
+		for n in ["CONTINUE", "NEW GAME+"]:  # the fullest row: a finished save
+			if not t._sized.any(func(w): return w[0].text == n):
+				t._sized.append([Ui.button(t.row, n, func(): pass, Ui.TEAL, 32), 32, 0])
+		await get_tree().process_frame
+		t._layout()
+		await get_tree().process_frame
+		t._layout()
+		var full := Rect2(Vector2.ZERO, v.size)
+		var tag := "title %dx%d" % shape
+		var shot: Dictionary = t.marks["wide" if t.is_wide() else "tall"]
+		var him: Rect2 = t.on_screen(shot.duff)
+		var words := []
+		for w in [t.words, t.row, t.settings, t.studio]:
+			words.append(Rect2(w.position, w.size))
+		check(full.encloses(him), "%s: Duff is in frame from hair to boots %s in %s" % [tag, him, full])
+		check(Rect2(t.art.position, t.art.size).grow(.5).encloses(full), "%s: the picture covers the screen" % tag)
+		check(words.all(func(r): return full.encloses(r)), "%s: every word and button is on the screen %s" % [tag, words])
+		var hits := []
+		for i in words.size():
+			for j in range(i + 1, words.size()):
+				if words[i].intersects(words[j]): hits.append([i, j])
+		check(hits.is_empty(), "%s: words and buttons don't overlap %s" % [tag, hits])
+		var on_him := words.filter(func(r): return r.intersects(him)) if t.is_wide() else words.slice(0, 1).filter(func(r): return r.intersects(him))
+		check(on_him.is_empty(), "%s: %s clear of Duff" % [tag, "words and buttons are" if t.is_wide() else "the logo is"])
+		var signs := []
+		for sign_text in shot.signs:
+			for r in words:
+				if r.intersects(t.on_screen(shot.signs[sign_text])): signs.append(sign_text)
+		check(signs.is_empty(), "%s: no word or button sits on a shop sign %s" % [tag, signs])
+		v.free()
+
+var segments := ["day", "family", "quests", "endgame", "replay", "title"]
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
