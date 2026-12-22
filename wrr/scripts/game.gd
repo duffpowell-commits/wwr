@@ -27,6 +27,8 @@ var moves: Array = []         ## learned moves (Sonny teaches them)
 var run_seed := 1             ## random days: each run draws its own days from this
 var events_seen: Array = []   ## family events already lived through (M3)
 var twist_day := 0            ## last day whose twist cash was paid out
+var losses := 0               ## street fights lost in a row (Tune.ease)
+var bad_shifts := 0           ## shifts graded D or F in a row
 var buffs := {}               ## buff id -> the days it helps (Buffs)
 
 func new_game() -> void:
@@ -40,6 +42,8 @@ func new_game() -> void:
 	family = 0
 	bond = 0
 	buffs = {}
+	losses = 0
+	bad_shifts = 0
 	perks = []
 	quests = []
 	milestones = []
@@ -223,6 +227,7 @@ func bill_lines() -> Array:
 		var amt: float = b.amount
 		if b.name == Tune.BILLS[0].name:
 			if perks.has("no_rent"):
+				out.append({"name": "Building upkeep", "amount": roundf(Tune.UPKEEP * pm)})
 				continue
 			if perks.has("tenant_union"):
 				amt -= Tune.TENANT_UNION_RENT
@@ -413,6 +418,7 @@ func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
 	cash += p.wage + p.tips  # the time bonus is not spendable cash: it goes straight into Octavia's jar
 	p["crossed"] = deposit_gift(p.bonus) if p.bonus > 0 else []
 	last_grade = grade
+	bad_shifts = bad_shifts + 1 if grade in ["D", "F"] else 0
 	last_tips = p.tips
 	if not done_today.has("paid"):
 		done_today.append("paid")
@@ -425,6 +431,7 @@ func fight_over(won: bool, key := "") -> void:
 	last_fight_won = won
 	if key != "" and not done_today.has("fight:" + key):
 		done_today.append("fight:" + key)
+	losses = 0 if won else losses + 1
 	if won:
 		fights_won += 1
 		strength += 1
@@ -483,7 +490,7 @@ func to_dict() -> Dictionary:
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
-		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "event_day": event_day,
+		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
 		"credits_seen": credits_seen, "ng_level": ng_level, "done_today": done_today, "pending_moments": pending_moments}
 
@@ -511,6 +518,8 @@ func from_dict(d: Dictionary) -> void:
 	run_seed = int(d.get("run_seed", 1))
 	events_seen = Array(d.get("events_seen", []))
 	twist_day = int(d.get("twist_day", 0))
+	losses = int(d.get("losses", 0))
+	bad_shifts = int(d.get("bad_shifts", 0))
 	buffs = {}
 	for id in d.get("buffs", {}):  # none in saves from before Dec 22
 		buffs[id] = Array(d.buffs[id]).map(func(x): return int(x))

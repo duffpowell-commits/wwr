@@ -104,10 +104,10 @@ const SWEEP_MIN_FOES := 2
 
 # --- M2: street weapons ---
 const WEAPONS := {
-	"lid": {"name": "TRASH CAN LID", "mult": 1.7, "uses": 5, "reach": .25, "finisher": "LID LOCK"},
-	"pan": {"name": "FRYING PAN", "mult": 1.9, "uses": 6, "reach": .3, "finisher": "PAN-DEMONIUM"},
-	"chair": {"name": "FOLDING CHAIR", "mult": 2.4, "uses": 3, "reach": .45, "finisher": "CHAIR-ITY CASE", "knockdown": true},
-	"monitor": {"name": "BABY MONITOR", "mult": 1.3, "uses": 4, "reach": .2, "finisher": "NAP TIME", "screech": 2.4},
+	"lid": {"name": "TRASH CAN LID", "mult": 1.7, "uses": 7, "reach": .25, "finisher": "LID LOCK"},
+	"pan": {"name": "FRYING PAN", "mult": 1.9, "uses": 8, "reach": .3, "finisher": "PAN-DEMONIUM"},
+	"chair": {"name": "FOLDING CHAIR", "mult": 2.4, "uses": 5, "reach": .45, "finisher": "CHAIR-ITY CASE", "knockdown": true},
+	"monitor": {"name": "BABY MONITOR", "mult": 1.3, "uses": 5, "reach": .2, "finisher": "NAP TIME", "screech": 2.4},
 }
 const SCREECH_STUN := 0.9
 
@@ -164,17 +164,17 @@ const LITE_FPS := 40.0             ## below this in the first seconds, LITE mode
 # --- The town gets harder (Duff, Dec 22: "too easy all around", "all equally", "dont over do it, no dark souls") ---
 const RAMP_FROM := 3               ## the first days stay as they are
 const RAMP_DAYS := 110.0            ## then it climbs for this long, and stays there
-const RAMP_EARLY := 0.6            ## under 1 = more of the climb comes in the first weeks, while he's learning moves
+const RAMP_SOON := 40.0            ## smaller = more of the climb comes in the first weeks, while he's learning moves
 const RAMP_WINDUP := 0.56          ## seconds of red ring before a swing lands (0.62 at the start)
 const RAMP_COOL := 0.50            ## foes rest this share as long between swings
 const RAMP_THIRD := 0.3            ## from this far up the climb, three can come at once in a crowd of four or more
 const FOE_HP_GROWS := 0.8          ## and foes gain health a little slower than they did
-const FOE_DMG_GROWS := 0.1        ## a foe's hits grow this share as fast as his health does: more of them come, each hurts less
 const THIRD_NEEDS := 3
-const RAMP_ONE_TWO := 0.40         ## chance of a second swing right behind the first
+const RAMP_ONE_TWO := 0.5         ## chance of a second swing right behind the first
 const ONE_TWO_WINDUP := 0.46
 const RAMP_GUARD := 0.55           ## chance a foe covers up when jabbed. Jabs bounce off; HEAVY, a counter, a weapon or FINISH breaks it
 const RAMP_LUNGE := 3.0            ## metres a second a foe steps in while he winds up: backing off isn't enough, dodge it
+const RAMP_SPREAD := 0.4           ## a swing that hits a crowd lands in full on the nearest man, and this share on the rest
 const RAMP_STEADY := 3.5           ## seconds after getting up that a foe keeps his feet: no more knocking a crowd down over and over
 const GUARD_TIME := 1.1            ## and when he comes out of it he swings
 const GUARD_LEAK := 0.2            ## what a jab still does to a covered-up foe
@@ -182,10 +182,19 @@ const RAMP_TICKET := 0.86          ## tickets come this share as far apart
 const RAMP_PATIENCE := 0.86        ## and wait this share as long
 const RAMP_MAIN_EVENT := 4         ## and the three-part plate gets ordered this often (2 at the start)
 const RAMP_RENT := 7.0             ## a day's rent goes up by this much
-const RAMP_GROCERIES := 6.0        ## and food for a growing kid turns up on the bills
+const UPKEEP := 12.0               ## owning the building ends the rent, not the plumbing
+const RAMP_GROCERIES := 8.0        ## and food for a growing kid turns up on the bills
 
 static func ramp(day: int) -> float:
-	return pow(clampf((day - RAMP_FROM) / RAMP_DAYS, 0.0, 1.0), RAMP_EARLY)
+	var d := clampf(day - RAMP_FROM, 0.0, RAMP_DAYS)
+	return (1.0 - exp(-d / RAMP_SOON)) / (1.0 - exp(-RAMP_DAYS / RAMP_SOON))
+
+## Losing in a row takes the edge off the next one: up to three steps, gone with the first win. Nobody gets stuck.
+const EASE_STEP := 0.1             ## a step: foes hit this much softer, and are this much less sharp twice over
+const EASE_PATIENCE := 0.06        ## a step, after shifts graded D or F: customers wait this much longer
+
+static func ease(losses: int) -> float:
+	return mini(losses, 3) * EASE_STEP
 
 static func strength_dmg(strength: int) -> float:
 	var past := maxf(0.0, strength - STRENGTH_QUICK)

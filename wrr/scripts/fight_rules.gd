@@ -30,7 +30,8 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 		madison := false, power := 1.0, perk_list: Array = [], help := {}) -> void:
 	buff_dmg = help.get("dmg", 0.0)
 	hearts = int(help.get("hearts", 0))
-	ramp = help.get("ramp", 0.0)
+	ramp = help.get("ramp", 0.0) * (1.0 - 2.0 * float(help.get("ease", 0.0)))
+	var soft: float = help.get("ease", 0.0)  # after losses in a row (Tune.ease)
 	perks = perk_list.duplicate()
 	rng.seed = seed_value
 	strength = strength_value
@@ -50,7 +51,7 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 		var hp: float = f.hp * (1.0 + (power - 1.0) * Tune.FOE_HP_GROWS)
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,
 			"state": "approach", "t": 0.0, "cool": rng.randf_range(0.3, 1.5), "strafe": 1.0 if rng.randf() < .5 else -1.0,
-			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * (1.0 + (power - 1.0) * Tune.FOE_DMG_GROWS), "speed": f.get("speed", Tune.FOE_SPEED),
+			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * (1.0 - soft), "speed": f.get("speed", Tune.FOE_SPEED),
 			"boss": f.get("boss", false)})
 	for w in weapon_list:
 		var spec: Dictionary = Tune.WEAPONS.get(w.kind, Tune.WEAPONS.lid)
@@ -366,7 +367,7 @@ func _swing() -> void:
 			continue
 		if it.state == "guard":
 			events.append("guard_broken:%d" % t[1])
-		_damage(t[1], dmg, hit_kind)
+		_damage(t[1], dmg * (1.0 if landed == 0 else lerpf(1.0, Tune.RAMP_SPREAD, ramp)), hit_kind)
 		landed += 1
 		if kind == "jab" and not armed and it.state == "hurt" and rng.randf() < Tune.RAMP_GUARD * ramp:
 			it.state = "guard"  # he's had enough of jabs: up go the hands
@@ -389,7 +390,7 @@ func _swing() -> void:
 				if g.state in ["approach", "circle", "windup"] and g.pos.distance_to(duff.pos) <= spec.screech:
 					g.state = "hurt"
 					g.t = Tune.SCREECH_STUN
-		duff.weapon.uses -= 1
+		duff.weapon.uses -= maxi(1, landed)  # every head it hits wears it out
 		if duff.weapon.uses <= 0:
 			events.append("weapon_break:" + duff.weapon.kind)
 			duff.weapon = {}

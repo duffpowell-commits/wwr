@@ -45,6 +45,7 @@ func _ready() -> void:
 	var help := Buffs.total(Game.buffs, Game.day)
 	help["hearts"] = Game.hearts()
 	help["ramp"] = Tune.ramp(Game.day)
+	help["ease"] = Tune.ease(Game.losses)
 	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
 		with_madison, Game.fight_power(), Game.perks, help)
 	_build_set(enc.set)

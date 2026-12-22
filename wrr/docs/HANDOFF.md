@@ -5,6 +5,19 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## The town gets harder (Dec 22, 2026, branch `duff/project-thread-81vhw4-harder`, draft, on top of #57)
+Duff: "Wrr is too easy all around", "All equally", "Dont over do it, no dark souls".
+- **The climb:** `Tune.ramp(day)`, 0 for the first three days, half by about day 30, 1 at day 113. Every number is in `tune.gd`.
+- **Fights** (`fight_rules.gd`, `help.ramp`): foes block after a jab (HEAVY, a counter, a weapon or FINISH breaks it), swing twice,
+  step in as they swing, keep their feet after getting up, and come three at a time from a crowd. Strength climbs slowly
+  instead of peaking by day 10, a weapon multiplies the swing but not Strength, and one swing hits a crowd for less.
+- **Shifts** (`kitchen_rules.gd`, `ramp`): tickets closer together, less patient, more Main Events.
+- **Money** (`economy.gd`, `Game.bill_lines`): rent climbs, groceries arrive, Octavia costs more, and the building has upkeep.
+- **Falling behind:** `Game.losses` and `bad_shifts` ease the next fight or shift, up to three steps, until the first good one.
+  An F every single day still covers the bills to day 211 (`test_town_gets_harder`).
+- Look: a blue ring and raised fists = blocking. `rig_actor.hold()` freezes a clip for it. Stills: `tools/guard_stills.tscn`.
+- Balance: `tools/difficulty.gd` (days across the calendar, with and without home buffs), `tools/whole_run.sh`.
+
 ## Every time slot gives a buff, home's the strongest (Dec 22, 2026, branch `duff/project-thread-81vhw4-madison`, draft, on top of #56)
 Duff: "there should be a bonus for spending time with Madison", "every time slot taken provides a buff, madison doesnt, home
 buffs should be the strongest".

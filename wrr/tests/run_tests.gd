@@ -655,7 +655,7 @@ func test_m5() -> void:
 		check(g.quests.has(qid), "%s is open by $5,000" % qid)
 	var bills: float = g.bills_total()
 	g.perks.append("no_rent")
-	check(g.bills_total() == bills - roundf(Economy.bills(g.day)[0].amount * g.price_mult()), "owning your building ends rent")
+	check(g.bills_total() == bills - roundf(Economy.bills(g.day)[0].amount * g.price_mult()) + roundf(Tune.UPKEEP * g.price_mult()), "owning your building ends rent")
 	check(Endings.pick(["kept_block", "rival_partner", "league_champ"]).id == "ninth_round_ours", "keep the block + partner with Vic = The Ninth Round is ours")
 	check(Endings.pick(["league_champ"]).id == "champion_dad", "the belt alone = Champion Dad")
 	check(Endings.pick(["sold_out"]).id == "sold_out" and Endings.pick([]).id == "just_dad", "selling out and the default ending")
@@ -1385,6 +1385,22 @@ func test_town_gets_harder() -> void:
 		return f.duff.hp < 100.0
 	check(not back_off.call(0.0) and back_off.call(1.0), "backing off gets you clear at the start, later he steps in and you have to dodge")
 	check(near.call(1.0, 4).max_attackers() == 3 and near.call(1.0, 2).max_attackers() == 2 and near.call(0.0, 5).max_attackers() == 2, "three at once only later, and only from a crowd")
+
+	# losing in a row takes the edge off, and a win puts it back
+	var soft := FightRules.new(_one(), [], 0, 1, [], false, 1.0, [], {"ramp": 1.0, "ease": Tune.ease(5)})
+	var full := FightRules.new(_one(), [], 0, 1, [], false, 1.0, [], {"ramp": 1.0})
+	check(is_equal_approx(soft.foes[0].dmg, full.foes[0].dmg * .7) and soft.ramp < full.ramp and soft.ramp > .3, "three losses running: foes hit 30%% softer and are less sharp (%.2f)" % soft.ramp)
+	var gl: Node = _fresh_game()
+	for i in 2: gl.fight_over(false)
+	gl.get_paid("F")
+	var gr: Node = _reload(gl)
+	check(gr.losses == 2 and gr.bad_shifts == 1, "the run of bad luck is saved")
+	gr.fight_over(true)
+	gr.get_paid("B")
+	check(gr.losses == 0 and gr.bad_shifts == 0, "and one good night ends it")
+	gr.free()
+	gl.delete_save()
+	gl.free()
 
 	# shifts
 	var rush := func(r: float) -> Array:

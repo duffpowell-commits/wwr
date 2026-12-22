@@ -11,9 +11,11 @@ func _init() -> void:
 	var seeds := 10
 	var flat := false
 	var only := ""
+	var ease_by := 0.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="): seeds = int(a.get_slice("=", 1))
 		if a == "--flat": flat = true
+		if a.begins_with("--ease="): ease_by = float(a.get_slice("=", 1))
 		if a.begins_with("--only="): only = a.get_slice("=", 1)
 	for kind in ["average", "sloppy"]:
 		for help in ([[], ["bag"], ["madison"], ["octavia"], ["madison", "octavia"]] if only == "" else [[], ["madison", "octavia"]]):
@@ -23,6 +25,7 @@ func _init() -> void:
 				var on := {}
 				for id in help: on[id] = [1]
 				var h := Buffs.total(on, 1)
+				h["ease"] = ease_by
 				h["ramp"] = 0.0 if flat else Tune.ramp(at[0])
 				h["hearts"] = Buffs.hearts(at[0] / 2 if help.has("madison") else 0)
 				var won := 0
