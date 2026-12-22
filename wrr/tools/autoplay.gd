@@ -140,29 +140,26 @@ func wait_scene(name: String, timeout := 6.0) -> Node:
 	await wait(.4)
 	return main.current
 
+## The bot works the whole shift at 4x. `mid_shot` = also save a picture part way through.
+func run_shift(kitchen: Node, mid_shot := "") -> void:
+	kitchen.bot_driven = true
+	kitchen.bot = Bots.kitchen
+	Engine.time_scale = 4.0
+	while not kitchen.finished:
+		if mid_shot != "" and kitchen.k.time > 40 and kitchen.k.held != "":
+			Engine.time_scale = .05  # hold the moment while the picture is taken
+			await shot(mid_shot)
+			mid_shot = ""
+			Engine.time_scale = 4.0
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+
 func play_kitchen(tag: String) -> void:
 	var kitchen: Node = await wait_scene("Kitchen")
 	check(kitchen.name == "Kitchen", "%s: on to the shift at The Ninth Round" % tag)
 	await shot(tag + "_shift_intro")
 	await press("START SHIFT")
-	kitchen.bot_driven = true
-	Engine.time_scale = 4.0
-	var cool := 0.0
-	var mid_shot := false
-	while not kitchen.finished:
-		var inp := Bots.kitchen(kitchen.k)
-		kitchen.bot_move = inp.move
-		cool -= get_process_delta_time()
-		if inp.use and cool <= 0:
-			kitchen.press_use()
-			cool = .12
-		if not mid_shot and kitchen.k.time > 40 and kitchen.k.held != "":
-			mid_shot = true
-			Engine.time_scale = 1.0
-			await shot(tag + "_shift")
-			Engine.time_scale = 4.0
-		await get_tree().process_frame
-	Engine.time_scale = 1.0
+	await run_shift(kitchen, tag + "_shift")
 	check(kitchen.k.served >= 5, "%s: the shift serves real tickets (%d served, grade %s)" % [tag, kitchen.k.served, kitchen.k.grade()])
 	await wait(1.2)
 	await shot(tag + "_shift_grade")
@@ -296,18 +293,7 @@ func seg_first_time() -> void:
 	await wait(.4)
 	check(kitchen.coach != null and kitchen.mark.visible and kitchen.hint_lbl.text != "", "first shift: the pointer is up (%s)" % kitchen.hint_lbl.text)
 	await shot("first_shift")
-	kitchen.bot_driven = true
-	Engine.time_scale = 4.0
-	var cool := 0.0
-	while not kitchen.finished:
-		var inp := Bots.kitchen(kitchen.k)
-		kitchen.bot_move = inp.move
-		cool -= get_process_delta_time()
-		if inp.use and cool <= 0:
-			kitchen.press_use()
-			cool = .12
-		await get_tree().process_frame
-	Engine.time_scale = 1.0
+	await run_shift(kitchen)
 	check(kitchen.coach.knows("pass") and kitchen.coach.knows("plate") and not kitchen.mark.visible, "by the end of the shift the pointer has gone quiet")
 	Game.debug_jump(2)
 	main.goto("home", {"quiet": true})
@@ -654,18 +640,7 @@ func seg_endgame() -> void:
 	check(kitchen.name == "Kitchen" and kitchen.data.get("mode", "") == "cookoff", "The Rival: the cook-off is a real kitchen round")
 	await shot("m5_cookoff_intro")
 	await press("START SHIFT")
-	kitchen.bot_driven = true
-	Engine.time_scale = 4.0
-	var cool := 0.0
-	while not kitchen.finished:
-		var inp := Bots.kitchen(kitchen.k)
-		kitchen.bot_move = inp.move
-		cool -= get_process_delta_time()
-		if inp.use and cool <= 0:
-			kitchen.press_use()
-			cool = .12
-		await get_tree().process_frame
-	Engine.time_scale = 1.0
+	await run_shift(kitchen)
 	await wait(1.2)
 	await shot("m5_cookoff_judges")
 	await press("CONTINUE")

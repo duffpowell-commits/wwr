@@ -45,6 +45,8 @@ var ring: MeshInstance3D
 var fry_spot := Vector3.ZERO  ## where fries cook: the fryer model's own marker, in its lowered basket
 var bot_move := Vector2.ZERO
 var bot_driven := false   ## autoplay: the bot drives instead of the thumb
+var bot := Callable()  ## autoplay: asked for its next move 60 times a game second, so a slow test machine plays the same shift
+var _bot_cool := 0.0
 var _rail_key := ""
 var coach: KitchenCoach  ## first shift ever: points at the next station until the player has the loop
 var mark: Node3D
@@ -262,12 +264,28 @@ func press_use() -> void:
 	else:
 		Game.sfx("pickup", 1.2)
 
+func _bot_steps(dt: float) -> void:
+	while dt > 0 and not k.done():
+		var h := minf(dt, 1.0 / 60)
+		dt -= h
+		var inp: Dictionary = bot.call(k)
+		bot_move = inp.move
+		k.step(h, inp.move)
+		_bot_cool -= h
+		if inp.use and _bot_cool <= 0:
+			_bot_cool = .12
+			press_use()
+
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
 		return
 	var move: Vector2 = bot_move if bot_driven else stick.value
 	if started and not finished:
-		k.step(dt, move)
+		if bot.is_valid():
+			_bot_steps(dt)
+			move = bot_move
+		else:
+			k.step(dt, move)
 		if Input.is_action_just_pressed("use"):
 			press_use()
 		for e in k.take_events():

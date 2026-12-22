@@ -5,6 +5,23 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## First-time player fixes (Dec 22, 2026, branch `duff/project-thread-81vhw4`, draft, on top of #51)
+From Blitzo's playtest of main 38dd32f (sideways PASS, upright FAIL, days 1 and 2 only).
+- **Sideways only.** The app is locked by `window/handheld/orientation=4`. A browser page usually can't lock an iPhone,
+  so `scripts/turn_phone.gd` covers an upright page with TURN YOUR PHONE SIDEWAYS and pauses the game until it's turned.
+  It uses #51's upright title picture, so #51 merges first.
+- **Sonny first.** On day 1 of a first game Duff starts by the gym bag: arrow, glowing button, hint. Heading for work
+  untrained asks once (TRAIN FIRST / SKIP IT). `home.gd` `first_morning()`.
+- **Kitchen pointer.** `scripts/kitchen_coach.gd` (pure rules) says which station is next for the oldest ticket. First
+  shift only; each kind of step goes quiet after the player has done it a few times. `scripts/coach_mark.gd` draws it.
+- **Easier to see.** Pickups in fights get a pale floor ring and the pan is bright steel. The nightmare foes get a
+  moonlit edge (`Look.back_light`), and Closet Shadow is lifted by `"gain"` on its row in `data/art.json`.
+- **Cost.** `tools/fight_cost.tscn` prints what each part of a fight costs. Ink outlines were drawn again in the shadow
+  pass; `depth_draw_never` in `ink_outline.gdshader` stops that. Shadows are still the dearest thing left.
+- Checks: `SEGMENTS=first_time` and `SEGMENTS=week` (days 3 to 5 with no jumps), `test_kitchen_coach`, `test_sideways`.
+- The autoplay kitchen bot now decides 60 times a game second (`kitchen.gd` `bot`), so a slow test machine plays the
+  same shift as a fast one. The old "run `day` alone" trap is gone.
+
 ## Full art pass (Dec 21, 2026, merged in #50)
 Duff asked for a full art pass based on his own model, with a new body for every NPC that doesn't match it. Built by
 hand in code, no Meshy. 75 bodies cover 110 named foes: some roles share a body across fights (Stage Mom is Cousin
@@ -25,7 +42,6 @@ Dale's wife), never inside one fight except the league twins. The CC0 gym, burge
   the signs landed to `data/title_marks.json`. `scenes/title.gd` lays the words out round those marks. Re-render both
   shots after changing either. Check: `SEGMENTS=title tools/autoplay.sh` (nine screen shapes).
 - `docs/` is out of the game build now (`docs/.gdignore`). Stills: `docs/renders/full_art_pass/`.
-- **Trap:** the autoplay kitchen bot runs at 4x and drops tickets when frames are slow. Run the `day` segment alone.
 - Not checked on a phone: frame rate, memory and how dark the night fights read outdoors.
 
 ## Street buildings (Dec 21, 2026, merged in #45; replaced by the full art pass above)
