@@ -20,11 +20,7 @@ func _ready() -> void:
 	Look.world(self, Color(.12, .1, .14), Color(.7, .62, .68), .45)
 	Look.sun(self, -40, -20, Color(1, .82, .62), .75)
 	Look.lamp(self, Vector3(-1.5, 2.4, 1.2), Color(1, .85, .65), .5, 5)
-	Look.box(self, Vector3(8, .2, 6), Vector3(0, -.1, 0), Color(.62, .43, .28), false)
-	Look.box(self, Vector3(8, 3.2, .2), Vector3(0, 1.6, -1.8), Color(.55, .7, .78))
-	Look.box(self, Vector3(1.0, 2.1, .8), Vector3(1.9, 1.05, -1.3), Color(.88, .94, .98))
-	Look.box(self, Vector3(1.3, .95, .75), Vector3(-1.9, .47, -1.3), Color(.92, .88, .78))
-	Look.cyl(self, .17, .36, Vector3(-1.85, 1.13, -1.2), Color(.75, .92, .95))
+	Rooms.photo_wall(self)
 	var banner := Look.label(self, "$%d!" % m if m > 0 else data.get("title", ""), Vector3(0, 2.6, -1.6), 140 if m > 0 else 90, Ui.YELLOW)
 	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	duff = Art.actor(self, "duff")
@@ -57,7 +53,7 @@ func _ready() -> void:
 	_run(m, key)
 
 func _run(m: int, key: String) -> void:
-	var open_line := Game.line("milestone_open").replace("MONEY", "$%d" % m).replace(" [Madison line: needs Duff's OK]", "")
+	var open_line := Game.line("milestone_open").replace("MONEY", "$%d" % m)
 	Ui.toast(ui, open_line if m > 0 else data.get("caption", ""), Color.WHITE, 2.4, .08)
 	await get_tree().create_timer(2.6).timeout
 	Ui.toast(ui, Game.line("milestone_cheese"), Ui.YELLOW, .75, .08)

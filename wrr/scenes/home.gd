@@ -8,6 +8,8 @@ const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
 const Nursery = preload("res://scripts/nursery.gd")
 const ROOM := Rect2(-4.6, -2.3, 9.2, 5.3)
+const PROPS := "res://models/props/"
+const KIT := "res://models/props/kenney/furniture/"
 const SPOTS := {
 	"crib": {"at": Vector2(-3.1, -1.6), "look": Vector2(-3.7, -2.8)},
 	"couch": {"at": Vector2(0.3, -1.5), "look": Vector2(0.3, -2.8)},
@@ -99,76 +101,39 @@ func _family_event(e: Dictionary) -> void:
 		buttons.append([label, func():
 			var c := Game.choose_family(e, i)
 			Ui.refresh_top(top)
-			Ui.card(ui, e.title, c.line.replace(" [needs Duff's OK]", ""), [["NICE", func():
+			Ui.card(ui, e.title, c.line, [["NICE", func():
 				busy = false
 				if e.has("photo"):
 					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})
 				elif Game.moment_to_show() > 0:
 					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL), Ui.GREEN])
-	Ui.card(ui, e.title, e.body.replace(" [needs Duff's OK]", ""), buttons, Ui.PLUM)
+	Ui.card(ui, e.title, e.body, buttons, Ui.PLUM)
 
 # ---------------------------------------------------------------- set
 func _build_room() -> void:
 	env = Look.world(self, Color(.12, .1, .14), Color(.75, .72, .8), .55)
 	sun = Look.sun(self, -50, -25, Color(1, .95, .85), 1.1)
-	Look.box(self, Vector3(10.4, .2, 6.6), Vector3(0, -.1, 0), Color(.62, .43, .28), false)  # floor
-	for i in 9:  # floor boards
-		Look.box(self, Vector3(.04, .01, 6.6), Vector3(-4.6 + i * 1.15, .005, 0), Color(.48, .32, .2), false)
-	Look.box(self, Vector3(10.4, 3.2, .2), Vector3(0, 1.6, -3.4), Color(.55, .7, .78))   # back wall
-	Look.box(self, Vector3(.2, 3.2, 6.6), Vector3(-5.2, 1.6, 0), Color(.5, .64, .72))    # left wall
-	Look.box(self, Vector3(.2, 3.2, 6.6), Vector3(5.2, 1.6, 0), Color(.5, .64, .72))     # right wall
-	Look.box(self, Vector3(10.4, .25, .25), Vector3(0, .12, -3.25), Color(.95, .93, .88))  # skirting
-	var win := Look.box(self, Vector3(2.2, 1.3, .08), Vector3(-1.4, 1.9, -3.28), Color(.6, .8, 1))
-	window_mat = win.material_override
-	window_mat.set_shader_parameter("lit", 0.0)
-	Look.box(self, Vector3(2.3, .1, .14), Vector3(-1.4, 1.2, -3.24), Color(.95, .93, .88))
-	Look.box(self, Vector3(.08, 1.3, .1), Vector3(-1.4, 1.9, -3.22), Color(.95, .93, .88))
-	Look.box(self, Vector3(3.4, .02, 2.2), Vector3(0.3, .02, -1.2), Color(.85, .35, .3), false)  # rug
-	# crib + Octavia
 	var stage := Cal.stage(Game.day)
+	window_mat = Rooms.apartment(self, stage).window
+	# crib + Octavia
 	var crib := Nursery.crib(self, Vector3(-3.7, 0, -2.85), stage == "baby")
 	if stage != "baby":
 		crib.visible = false
-		Look.box(self, Vector3(1.6, .02, 1.2), Vector3(-3.6, .02, -2.6), Color(.45, .75, .95), false)  # play mat
-		for i in 3:
-			Look.box(self, Vector3(.2, .2, .2), Vector3(-4.0 + i * .3, .1, -2.3 + (i % 2) * .2), [Ui.RED, Ui.YELLOW, Ui.TEAL][i])
 		if stage != "college":  # in college she's away; the play corner stays as she left it
 			var kid := Look.kid(self, stage, Vector3(-3.6, 0, -2.6))
 			kid.rotation_degrees.y = 200  # her model faces -Z like the cast; turn her to the room
-	# couch
-	var couch := Node3D.new()
-	couch.position = Vector3(0.3, 0, -2.85)
-	add_child(couch)
-	Look.box(couch, Vector3(2.4, .45, .9), Vector3(0, .32, 0), Color(.86, .32, .22))
-	Look.box(couch, Vector3(2.4, .7, .25), Vector3(0, .75, -.35), Color(.8, .28, .2))
-	Look.box(couch, Vector3(.25, .6, .9), Vector3(-1.2, .45, 0), Color(.8, .28, .2))
-	Look.box(couch, Vector3(.25, .6, .9), Vector3(1.2, .45, 0), Color(.8, .28, .2))
-	Look.box(self, Vector3(1.0, .4, .55), Vector3(0.3, .2, -1.55), Color(.4, .27, .18))  # coffee table
-	# kitchenette: counter, jar, fridge
-	Look.box(self, Vector3(1.2, .95, .75), Vector3(2.7, .47, -2.95), Color(.92, .88, .78))
-	Look.box(self, Vector3(1.25, .06, .8), Vector3(2.7, .97, -2.95), Color(.3, .3, .34))
-	var jar := Look.cyl(self, .17, .36, Vector3(2.75, 1.18, -2.8), Color(.75, .92, .95, 1))
+	# the college fund jar on the kitchenette, where everything in this apartment points
+	var jk := SetKit.new()
+	Rooms.jar(jk, Vector3.ZERO, clampf(.18 + Game.fund / 6000.0, .18, .95))
+	var jar := jk.done(self, 1.6)
 	jar.name = "Jar"
-	Look.cyl(self, .18, .07, Vector3(2.75, 1.39, -2.8), Color(.95, .7, .2))
+	jar.position = Vector3(2.75, .985, -2.8)
 	Look.label(self, "COLLEGE\nFUND", Vector3(2.75, 1.85, -2.7), 44, Ui.YELLOW)
-	Look.box(self, Vector3(1.0, 2.1, .8), Vector3(3.9, 1.05, -3.0), Color(.88, .94, .98))
-	Look.box(self, Vector3(.06, .5, .06), Vector3(3.5, 1.3, -2.58), Color(.5, .5, .55), false)
+	# W6 frying pan with its lid on the counter
+	Look.model(self, PROPS + "kenney/food/frying-pan.glb", Vector3(2.3, 1.0, -3.0), 120, .45, {}, 1.6, true)
+	Look.model(self, PROPS + "kenney/food/frying-pan-lid.glb", Vector3(2.3, 1.05, -3.05), 0, .45, {}, 1.6, true)
 	_fridge_photos()
-	# punching bag
-	Look.cyl(self, .03, 1.0, Vector3(-3.9, 2.6, 1.9), Color(.35, .35, .38), false)
-	Look.cyl(self, .3, 1.15, Vector3(-3.9, 1.55, 1.9), Color(.85, .2, .18))
-	# bed
-	Look.box(self, Vector3(2.0, .4, 1.9), Vector3(3.6, .25, 1.85), Color(.4, .3, .25))
-	Look.box(self, Vector3(1.9, .2, 1.8), Vector3(3.6, .52, 1.85), Color(.45, .55, .85))
-	Look.box(self, Vector3(.5, .15, 1.2), Vector3(4.35, .68, 1.85), Color(.97, .95, .9))
-	# door
-	Look.box(self, Vector3(.12, 2.2, 1.1), Vector3(-5.08, 1.1, -0.1), Color(.55, .3, .18))
-	Look.ball(self, .06, Vector3(-5.0, 1.05, .3), Color(.95, .75, .2), false)
 	Look.label(self, "WORK", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE)
-	var gym_bag := Look.box(self, Vector3(.6, .35, .3), Vector3(-4.85, .18, -1.35), Color(.15, .15, .2))
-	gym_bag.rotation_degrees.y = 90
-	var strap := Look.box(self, Vector3(.03, .3, .5), Vector3(-4.85, .45, -1.35), Ui.RED, false)
-	strap.rotation_degrees.z = 20
 	# ring that marks what USE would use
 	var torus := TorusMesh.new()
 	torus.inner_radius = .42
@@ -183,7 +148,7 @@ func _fridge_photos() -> void:
 		var img := Image.load_from_file(path) if FileAccess.file_exists(path) else null
 		if i >= 9:
 			break
-		var at := Vector3(3.62 + (i % 3) * .27, 1.75 - int(i / 3) * .3, -2.585)
+		var at := Vector3(3.68 + (i % 3) * .27, 1.90 - int(i / 3) * .3, -2.565)
 		var frame := Look.box(self, Vector3(.25, .23, .02), at, Color(.98, .98, .96))
 		frame.rotation_degrees.z = -6 + (i * 7) % 13
 		if img:

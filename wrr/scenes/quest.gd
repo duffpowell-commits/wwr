@@ -30,7 +30,7 @@ func _ready() -> void:
 func _clean(pages: Array) -> Array:
 	var out := []
 	for p in pages:
-		out.append({"title": p.get("title", ""), "body": str(p.get("body", "")).replace(" [needs Duff's OK]", "")})
+		out.append({"title": p.get("title", ""), "body": str(p.get("body", ""))})
 	return out
 
 func _pages(pages: Array, then: Callable, i := 0) -> void:

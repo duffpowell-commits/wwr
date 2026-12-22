@@ -43,6 +43,7 @@ func _ready() -> void:
 		var a := Art.actor(self, spec.model, 3.0)
 		if spec.get("boss", false):
 			a.scale = Vector3.ONE * Tune.BOSS_SCALE
+		a.player.seek(fmod(foe_actors.size() * 1.37, 4.0), true)  # they don't all breathe in step
 		foe_actors.append(a)
 		var torus := TorusMesh.new()
 		torus.inner_radius = .5
@@ -74,55 +75,66 @@ func _build_set(kind: String) -> void:
 		"street_day":
 			Look.world(self, Color(.55, .75, .95), Color(.85, .85, .9), .65)
 			Look.sun(self, -50, 30, Color(1, .95, .85), 1.1)
-			_street(false)
+			Places.dress(self, kind)
 		"alley":
 			Look.world(self, Color(.06, .05, .1), Color(.5, .42, .55), .65)
 			Look.sun(self, -60, 20, Color(.6, .6, .95), .4)
-			_alley()
+			Places.dress(self, kind)
+			Look.lamp(self, Vector3(-1.0, 2.9, -3.0), Color(1, .8, .5), 2.0, 8.0)
+			Look.lamp(self, Vector3(5.0, 3.0, -2.5), Color(.6, .85, 1), 1.2, 8.0)
 		"doorstep":
 			Look.world(self, Color(.35, .2, .4), Color(.62, .55, .7), .6)
 			Look.sun(self, -45, 40, Color(1, .7, .5), .6)
-			_doorstep()
+			Places.dress(self, kind)
+			Look.lamp(self, Vector3(2.0, 3.0, -3.8), Color(1, .8, .55), 2.0, 8.0)
 		"pit":
 			Look.world(self, Color(.04, .04, .06), Color(.45, .42, .5), .6)
 			Look.sun(self, -70, 10, Color(.9, .9, 1), .35)
-			_pit()
+			Places.dress(self, kind)
+			Look.lamp(self, Vector3(0, 4.5, 0), Color(1, .95, .8), 3.0, 10.0)
 		"grocery":
 			Look.world(self, Color(.85, .9, .9), Color(.75, .78, .75), .42)
 			Look.sun(self, -60, 20, Color(1, 1, .95), .55)
-			_grocery()
+			Places.dress(self, kind, enc.get("sign", ""))
 		"daycare":
 			Look.world(self, Color(.95, .85, .9), Color(.8, .75, .8), .42)
 			Look.sun(self, -50, -20, Color(1, .95, .9), .55)
-			_daycare()
+			Places.dress(self, kind)
 		"nightmare":
 			Look.world(self, Color(.1, .04, .18), Color(.45, .3, .7), .6)
 			Look.sun(self, -50, 30, Color(.6, .4, 1.0), .5)
-			_nightmare()
+			Places.dress(self, kind)
+			Look.lamp(self, Vector3(6, 4.0, -3.0), Color(1, .9, .6), 1.6, 10.0)
 		"walkin":
 			Look.world(self, Color(.75, .88, .95), Color(.6, .75, .9), .5)
 			Look.sun(self, -70, 10, Color(.85, .95, 1), .6)
-			_walkin()
+			Places.dress(self, kind)
 		"office":
 			Look.world(self, Color(.8, .82, .85), Color(.7, .72, .75), .45)
 			Look.sun(self, -60, 20, Color(1, 1, .98), .6)
-			_office()
+			Places.dress(self, kind)
 		"stage":
 			Look.world(self, Color(.12, .05, .15), Color(.55, .4, .6), .5)
 			Look.sun(self, -45, 0, Color(1, .85, .7), .7)
-			_stage()
+			Places.dress(self, kind)
+			Look.lamp(self, Vector3(-3, 4, 0), Color(1, .9, .7), 1.6, 9)
+			Look.lamp(self, Vector3(3, 4, 0), Color(1, .7, .9), 1.6, 9)
 		"roof":
 			Look.world(self, Color(.95, .6, .4), Color(.75, .6, .6), .55)
 			Look.sun(self, -25, 50, Color(1, .7, .45), .9)
-			_roof()
+			Places.dress(self, kind)
 		"garage":
 			Look.world(self, Color(.08, .06, .1), Color(.5, .45, .55), .65)
 			Look.sun(self, -60, 30, Color(.7, .7, 1), .4)
-			_garage()
+			Places.dress(self, kind)
+			Look.lamp(self, Vector3(-3, 3.4, -2.5), Color(1, .8, .55), 1.8, 9.0)
+			Look.lamp(self, Vector3(5, 3.4, -1.5), Color(1, .86, .62), 1.6, 9.0)
 		_:
 			Look.world(self, Color(.05, .05, .12), Color(.35, .38, .62), .7)
 			Look.sun(self, -55, 30, Color(.55, .62, 1.0), .45)
-			_street(true)
+			Places.dress(self, "street_night")
+			for x in [-6.4, 0.0, 6.4]:
+				Look.lamp(self, Vector3(x, 3.6, -2.6), Color(1, .82, .5), 2.0, 8.0)
 	for w in f.weapons:
 		var node := Art.prop(w.kind)
 		node.position = Vector3(w.pos.x, .04, w.pos.y)
@@ -130,222 +142,6 @@ func _build_set(kind: String) -> void:
 			node.rotation_degrees.y = 30
 		add_child(node)
 		weapon_nodes.append(node)
-
-func _ground(col: Color) -> void:
-	Look.box(self, Vector3(22, .2, 9), Vector3(0, -.1, .5), col, false)
-
-func _street(night: bool) -> void:
-	_ground(Color(.2, .2, .25) if night else Color(.38, .38, .42))
-	for x in range(-9, 10, 3):
-		Look.box(self, Vector3(1.4, .01, .14), Vector3(x, .005, 2.2), Color(.95, .82, .3), false)
-	Look.box(self, Vector3(22, .2, 1.6), Vector3(0, .05, -4.2), Color(.55, .55, .6))
-	Look.box(self, Vector3(22, .22, .18), Vector3(0, .06, -3.38), Color(.75, .75, .78))
-	var colors := [Color(.55, .25, .3), Color(.3, .35, .55), Color(.45, .4, .3), Color(.3, .45, .4), Color(.5, .3, .5)]
-	for i in 5:
-		var x := -9.0 + i * 4.5
-		Look.box(self, Vector3(4.4, 5.5, .4), Vector3(x, 2.75, -5.3), colors[i])
-		var w := Look.box(self, Vector3(2.6, 1.4, .1), Vector3(x, 1.6, -5.05), Color(1, .85, .45) if night else Color(.6, .8, .95))
-		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0 if night else 1.0)
-		Look.box(self, Vector3(4.4, .3, .5), Vector3(x, 3.0, -5.0), Color(.15, .15, .18))
-	var sign_lbl := Look.label(self, "FIGHT NIGHT EVERY NIGHT", Vector3(0, 4.05, -5.0), 70, Ui.RED.lightened(.2))
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	for x in [-6.0, 0.0, 6.0]:
-		Look.cyl(self, .07, 4.0, Vector3(x, 2.0, -3.7), Color(.2, .22, .25))
-		Look.box(self, Vector3(.6, .15, .35), Vector3(x, 4.0, -3.5), Color(.2, .22, .25))
-		if night:
-			Look.lamp(self, Vector3(x, 3.6, -2.8), Color(1, .82, .5), 2.2, 7.5)
-	Look.box(self, Vector3(2.8, .08, 1.0), Vector3(7.2, 2.4, -4.0), Color(.3, .5, .55))
-	Look.box(self, Vector3(2.8, 2.3, .06), Vector3(7.2, 1.2, -4.5), Color(.6, .8, .85))
-	Look.box(self, Vector3(2.0, .1, .45), Vector3(7.2, .5, -4.2), Color(.4, .3, .2))
-	var bus := Look.label(self, "BUS", Vector3(5.6, 2.8, -3.5), 50, Ui.TEAL.lightened(.4))
-	bus.name = "BusSign"
-	Look.box(self, Vector3(1.8, 1.2, 1.0), Vector3(-7.2, .6, -3.0), Color(.2, .45, .3))
-	Look.box(self, Vector3(1.9, .12, 1.1), Vector3(-7.2, 1.25, -3.0), Color(.15, .35, .22))
-	Look.cyl(self, .3, .75, Vector3(-2.7, .37, -1.95), Color(.6, .62, .65))
-
-## Behind The Ninth Round: the kitchen door, dumpsters, crates and a string of bulbs.
-func _alley() -> void:
-	_ground(Color(.22, .2, .22))
-	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -4.6), Color(.6, .24, .2))
-	for y in 7:
-		Look.box(self, Vector3(22, .04, .05), Vector3(0, .4 + y * .8, -4.38), Color(.45, .17, .14), false)
-	Look.box(self, Vector3(1.6, 2.4, .2), Vector3(-1.0, 1.2, -4.35), Color(.35, .35, .4))
-	var lit := Look.box(self, Vector3(1.2, .6, .06), Vector3(-1.0, 1.9, -4.24), Color(1, .85, .5))
-	(lit.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
-	var sign_lbl := Look.label(self, "THE NINTH ROUND · DELIVERIES", Vector3(-1.0, 3.1, -4.3), 54, Ui.YELLOW)
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	Look.lamp(self, Vector3(-1.0, 2.8, -3.2), Color(1, .8, .5), 2.0, 7.0)
-	Look.lamp(self, Vector3(5.0, 3.0, -2.5), Color(.6, .9, 1), 1.2, 7.0)
-	for x in [-6.8, 4.6]:
-		Look.box(self, Vector3(1.8, 1.2, 1.0), Vector3(x, .6, -3.7), Color(.2, .45, .3))
-		Look.box(self, Vector3(1.9, .12, 1.1), Vector3(x, 1.25, -3.7), Color(.15, .35, .22))
-	for i in 3:
-		Look.box(self, Vector3(.7, .5, .6), Vector3(2.2 + (i % 2) * .4, .25 + (i / 2) * .5, -3.9), Color(.55, .38, .22))
-	Look.cyl(self, .32, .9, Vector3(7.4, .45, -3.6), Color(.3, .32, .4))
-	for i in 12:  # string lights
-		var b := Look.ball(self, .07, Vector3(-8 + i * 1.45, 3.9 - sin(i * .9) * .15, -4.0), Color(1, .9, .5), false)
-		(b.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
-
-## In front of the apartment building at dusk: steps, the door, the stolen diaper box.
-func _doorstep() -> void:
-	_ground(Color(.42, .4, .42))
-	Look.box(self, Vector3(22, .1, 2.6), Vector3(0, .0, -3.6), Color(.3, .55, .28))  # lawn strip
-	Look.box(self, Vector3(22, .12, 1.2), Vector3(0, .0, -1.8), Color(.6, .6, .62))   # sidewalk
-	Look.box(self, Vector3(22, 7, .4), Vector3(0, 3.5, -5.2), Color(.55, .35, .3))
-	for x in [-6.0, -2.0, 6.0]:
-		var w := Look.box(self, Vector3(1.4, 1.2, .08), Vector3(x, 2.6, -4.96), Color(1, .8, .5))
-		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
-	Look.box(self, Vector3(1.4, 2.3, .15), Vector3(2.0, 1.75, -4.95), Color(.3, .18, .12))
-	for i in 3:
-		Look.box(self, Vector3(2.4, .2, .5), Vector3(2.0, .1 + i * .2, -4.0 - i * .35), Color(.7, .68, .65))
-	Look.lamp(self, Vector3(2.0, 3.2, -4.2), Color(1, .8, .55), 2.0, 7.5)
-	Look.box(self, Vector3(.5, .4, .5), Vector3(5.2, .2, 0.8), Color(.75, .6, .4))  # the diaper box
-	Look.label(self, "DIAPERS", Vector3(5.2, .7, 0.8), 36, Color.WHITE)
-	Look.box(self, Vector3(.35, 1.0, .35), Vector3(-5.5, .5, -3.3), Color(.25, .4, .7))  # mailbox
-	# the stroller the baby monitor fell out of
-	Look.box(self, Vector3(.7, .45, .5), Vector3(-3.4, .7, -2.6), Color(.85, .4, .6))
-	for x in [-3.65, -3.15]:
-		var wheel := Look.cyl(self, .12, .05, Vector3(x, .14, -2.35), Color(.15, .15, .15))
-		wheel.rotation_degrees.x = 90
-
-## The Pit: a parking garage with a ring in it, under one hard light, crowd in the dark.
-func _pit() -> void:
-	_ground(Color(.32, .32, .34))
-	for x in range(-9, 10, 3):
-		Look.box(self, Vector3(.12, .01, 2.6), Vector3(x, .005, -2.2), Color(.85, .8, .3), false)
-	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -5.0), Color(.35, .35, .38))
-	for x in [-6.0, 0.0, 6.0]:
-		Look.box(self, Vector3(.8, 6, .8), Vector3(x, 3, -4.4), Color(.45, .45, .48))
-	var sign_lbl := Look.label(self, "THE PIT · LEVEL B2", Vector3(0, 4.2, -4.75), 70, Ui.RED.lightened(.2))
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	Look.lamp(self, Vector3(0, 4.5, 0), Color(1, .95, .8), 3.0, 9.0)
-	for i in 14:  # the crowd: shapes in the dark at the back
-		var x := -8.5 + i * 1.3
-		var p := Look.cyl(self, .3, 1.6, Vector3(x, .8, -3.9 + (i % 2) * .4), Color(.12, .1, .14), false)
-		p.scale = Vector3(1, .9 + (i % 3) * .1, 1)
-		Look.ball(self, .2, Vector3(x, 1.75 + (i % 3) * .1, -3.9 + (i % 2) * .4), Color(.15, .12, .17), false)
-	for x in [-7.5, 7.5]:  # corner posts and rope
-		Look.cyl(self, .08, 1.4, Vector3(x, .7, -3.2), Color(.9, .9, .92))
-	var rope := Look.cyl(self, .03, 15, Vector3(0, 1.0, -3.2), Ui.RED, false)
-	rope.rotation_degrees.z = 90
-
-## Price Pharaoh grocery: aisles of colourful boxes, a sale banner, shopping carts.
-func _grocery() -> void:
-	_ground(Color(.62, .64, .6))
-	for x in range(-10, 11, 2):
-		for z in range(-1, 5, 2):
-			Look.box(self, Vector3(1, .01, 1), Vector3(x, .005, z - 1), Color(.5, .54, .5), false)
-	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.85, .8, .62))
-	var shelf_cols := [Ui.RED, Ui.YELLOW, Ui.TEAL, Ui.GREEN, Ui.PLUM, Color(.95, .6, .2)]
-	for x in [-6.5, -2.0, 2.5, 7.0]:
-		Look.box(self, Vector3(3.6, 2.0, .8), Vector3(x, 1.0, -4.2), Color(.7, .72, .76))
-		for row in 3:
-			for i in 6:
-				Look.box(self, Vector3(.45, .35, .3), Vector3(x - 1.4 + i * .56, .45 + row * .6, -3.8), shelf_cols[(i + row + int(x)) % 6], false)
-	var banner := Look.label(self, enc.get("sign", "PRICE PHARAOH · DOUBLE COUPONS"), Vector3(0, 3.6, -4.75), 70, Ui.RED)
-	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	for x in [6.2, 6.9]:  # carts
-		Look.box(self, Vector3(.6, .45, .9), Vector3(x, .6, 1.8), Color(.75, .78, .82))
-
-## Little Lambs Academy: a bright playroom with blocks, a rug and tiny chairs.
-func _daycare() -> void:
-	_ground(Color(.78, .6, .45))
-	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.55, .72, .9))
-	Look.box(self, Vector3(6, .02, 3), Vector3(0, .02, -1.0), Color(.98, .7, .8), false)
-	var letters := ["A", "B", "C", "1", "2", "3"]
-	for i in 6:
-		Look.box(self, Vector3(.45, .45, .45), Vector3(-7.5 + i * .55, .22, -3.6), [Ui.RED, Ui.YELLOW, Ui.TEAL][i % 3])
-		Look.label(self, letters[i], Vector3(-7.5 + i * .55, .3, -3.35), 40, Color.WHITE)
-	for x in [4.5, 5.3, 6.1]:
-		Look.box(self, Vector3(.4, .35, .4), Vector3(x, .18, -3.6), [Ui.GREEN, Ui.PLUM, Color(.95, .6, .2)][int(x) % 3])
-	var banner := Look.label(self, "LITTLE LAMBS ACADEMY · WAITLIST: 2 YEARS", Vector3(0, 3.5, -4.75), 64, Ui.PLUM)
-	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	for i in 5:
-		var art := Look.box(self, Vector3(.8, .6, .05), Vector3(-6 + i * 3, 2.2, -4.78), [Ui.RED, Ui.YELLOW, Ui.TEAL, Ui.GREEN, Ui.PLUM][i])
-		art.rotation_degrees.z = -5 + i * 3
-
-## No Sleep: Octavia's room at 3 AM, as Duff sees it after four days awake.
-func _nightmare() -> void:
-	_ground(Color(.25, .2, .35))
-	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -5.0), Color(.3, .2, .45))
-	for i in 7:
-		var star := Look.ball(self, .12 + (i % 3) * .05, Vector3(-8 + i * 2.6, 3.2 + sin(i) * .8, -4.6), Color(1, .95, .6), false)
-		(star.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
-	var moon := Look.ball(self, .7, Vector3(6, 4, -4.6), Color(1, .95, .75), false)
-	(moon.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
-	Look.box(self, Vector3(1.6, 1.0, .9), Vector3(-6.5, .5, -3.8), Color(.97, .95, .9))  # the crib, giant
-	for i in 5:  # mobile sheep, floating
-		Look.ball(self, .25, Vector3(-6.5 + (i - 2) * .4, 2.4 + (i % 2) * .2, -3.8), Color(.95, .95, .95))
-	var sign_lbl := Look.label(self, "3:07 AM", Vector3(0, 4.3, -4.7), 90, Color(1, .3, .3))
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-
-## The walk-in freezer: ice-blue shelves, hanging meat, frost.
-func _walkin() -> void:
-	_ground(Color(.65, .75, .82))
-	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.75, .85, .92))
-	for x in [-6.5, -2.0, 2.5, 7.0]:
-		Look.box(self, Vector3(3.4, 2.4, .7), Vector3(x, 1.2, -4.3), Color(.6, .65, .7))
-		for i in 4:
-			Look.box(self, Vector3(.6, .35, .5), Vector3(x - 1.1 + i * .7, .6 + (i % 2) * .9, -4.0), Color(.95, .95, .98))
-	for x in [-4.0, 0.0, 4.0]:
-		Look.cyl(self, .2, .8, Vector3(x, 3.3, -3.0), Color(.8, .35, .35))
-	var sign_lbl := Look.label(self, "WALK-IN · KEEP DOOR CLOSED", Vector3(0, 4.0, -4.75), 60, Ui.TEAL.darkened(.3))
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-
-## Glass-and-carpet offices: Flambé Nation HQ, the Landlord's lobby.
-func _office() -> void:
-	_ground(Color(.45, .5, .6))
-	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -5.0), Color(.85, .87, .9))
-	for x in [-7.0, -3.5, 0.0, 3.5, 7.0]:
-		var w := Look.box(self, Vector3(2.8, 2.6, .08), Vector3(x, 2.8, -4.76), Color(.6, .8, .95))
-		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
-	for x in [-6.0, 5.5]:
-		Look.box(self, Vector3(1.8, .75, .9), Vector3(x, .37, -3.6), Color(.55, .4, .3))
-		Look.cyl(self, .15, .3, Vector3(x + .4, .9, -3.6), Color(.3, .7, .3))
-	var sign_lbl := Look.label(self, "WE ARE A FAMILY™", Vector3(0, 4.6, -4.7), 70, Ui.PLUM)
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-
-## The civic center stage: curtains, spotlights, a banner.
-func _stage() -> void:
-	_ground(Color(.5, .32, .22))
-	Look.box(self, Vector3(22, 6, .4), Vector3(0, 3, -5.0), Color(.6, .1, .15))
-	for x in range(-10, 11, 2):
-		Look.box(self, Vector3(.6, 6, .3), Vector3(x, 3, -4.75), Color(.72, .14, .18))
-	var sign_lbl := Look.label(self, "CUTEST BABY PAGEANT", Vector3(0, 4.3, -4.5), 90, Ui.YELLOW)
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	Look.lamp(self, Vector3(-3, 4, 0), Color(1, .9, .7), 2.0, 8)
-	Look.lamp(self, Vector3(3, 4, 0), Color(1, .7, .9), 2.0, 8)
-
-## The Landlord's roof at sunset: water tower, HVAC units, the whole town below.
-func _roof() -> void:
-	_ground(Color(.4, .38, .4))
-	Look.box(self, Vector3(22, .8, .4), Vector3(0, .4, -4.2), Color(.55, .5, .5))
-	for i in 8:
-		Look.box(self, Vector3(1.4, 2 + (i % 4) * 1.3, 1.4), Vector3(-9 + i * 2.6, 1 + (i % 4) * .65, -9), Color(.35, .3, .4))
-	Look.cyl(self, 1.0, 2.0, Vector3(6.5, 2.6, -3.4), Color(.55, .35, .2))
-	for x in [-6.0, -3.5]:
-		Look.box(self, Vector3(1.6, 1.2, 1.2), Vector3(x, .6, -3.4), Color(.7, .7, .72))
-
-## Brittany's garage: the door rolled up, a food truck, string lights.
-func _garage() -> void:
-	_ground(Color(.3, .3, .32))
-	Look.box(self, Vector3(22, 5, .4), Vector3(0, 2.5, -5.0), Color(.5, .42, .38))
-	Look.box(self, Vector3(4.5, 3.0, .2), Vector3(-3.0, 1.5, -4.75), Color(.15, .15, .18))
-	Look.box(self, Vector3(4.6, .5, .25), Vector3(-3.0, 3.2, -4.7), Color(.75, .75, .78))
-	var truck := Node3D.new()
-	truck.position = Vector3(4.0, 0, -3.6)
-	add_child(truck)
-	Look.box(truck, Vector3(3.4, 1.9, 1.6), Vector3(0, 1.25, 0), Color(.98, .8, .25))
-	Look.box(truck, Vector3(1.6, .8, .05), Vector3(-.3, 1.5, .82), Color(.15, .15, .18))
-	for x in [-1.1, 1.1]:
-		var wheel := Look.cyl(truck, .35, .25, Vector3(x, .35, .8), Color(.1, .1, .1))
-		wheel.rotation_degrees.x = 90
-	var name_lbl := Look.label(truck, "BRITT'S BITES", Vector3(0, 2.4, .85), 56, Ui.RED)
-	name_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	Look.lamp(self, Vector3(-3, 3.2, -3.5), Color(1, .8, .55), 2.0, 7.0)
-	for i in 12:
-		var b := Look.ball(self, .07, Vector3(-8 + i * 1.45, 3.9 - sin(i * .9) * .15, -4.2), Color(1, .9, .5), false)
-		(b.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
@@ -412,7 +208,7 @@ func _animate_duff(action: String, kind: String) -> void:
 			get_tree().create_timer(.35, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 		"tag":
 			Game.sfx("achievement", 1.2)
-			Ui.toast(ui, Game.line("tag_in").replace(" [needs Duff's OK]", ""), Color(1, .7, .85), 1.4, .2)
+			Ui.toast(ui, Game.line("tag_in"), Color(1, .7, .85), 1.4, .2)
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):

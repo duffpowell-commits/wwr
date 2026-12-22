@@ -2,6 +2,7 @@ extends RefCounted
 ## Baby Octavia's furniture, built where she actually lies: the crib at home and the $100 milestone
 ## bouncer. Kept apart from the scenes (no autoloads) so the tests can build and measure the real thing.
 
+const WOOD := Color(.50, .35, .22)  ## the apartment's warm wood (Rooms.apartment)
 const CRIB_MATTRESS := Vector3(1.1, .1, .6)  ## mattress size; its centre sits at CRIB_MATTRESS_Y in the crib
 const CRIB_MATTRESS_Y := .53
 
@@ -12,14 +13,14 @@ static func crib(parent: Node3D, pos: Vector3, with_baby: bool) -> Node3D:
 	c.name = "Crib"
 	c.position = pos
 	parent.add_child(c)
-	Look.box(c, Vector3(1.3, .12, .75), Vector3(0, .45, 0), Color(.97, .95, .9))
-	Look.box(c, CRIB_MATTRESS, Vector3(0, CRIB_MATTRESS_Y, 0), Color(.75, .88, .98), false)
+	Look.box(c, Vector3(1.3, .12, .75), Vector3(0, .45, 0), WOOD)
+	Look.box(c, CRIB_MATTRESS, Vector3(0, CRIB_MATTRESS_Y, 0), Color(.56, .60, .66), false)
 	for x in [-.62, .62]:
 		for z in [-.34, .34]:
-			Look.box(c, Vector3(.08, 1.0, .08), Vector3(x, .5, z), Color(.97, .95, .9))
+			Look.box(c, Vector3(.08, 1.0, .08), Vector3(x, .5, z), WOOD)
 	for i in 7:
-		Look.box(c, Vector3(.04, .45, .04), Vector3(-.5 + i * .166, .8, .34), Color(.97, .95, .9), false)
-	Look.box(c, Vector3(1.3, .06, .06), Vector3(0, 1.0, .34), Color(.97, .95, .9))
+		Look.box(c, Vector3(.04, .45, .04), Vector3(-.5 + i * .166, .8, .34), WOOD, false)
+	Look.box(c, Vector3(1.3, .06, .06), Vector3(0, 1.0, .34), WOOD)
 	if with_baby:
 		var baby := Look.baby(c, Vector3(0, CRIB_MATTRESS_Y + CRIB_MATTRESS.y / 2, 0))
 		baby.rotation_degrees.y = 90
@@ -33,7 +34,7 @@ const BOUNCER_BACK := Vector3(.46, .05, .84)  ## backrest slab: wider and longer
 ## BOUNCER_RECLINE degrees with her lying on it, head at the raised back end and face up toward the
 ## camera, so her whole back (head included) rests on the slab. A post holds up the raised end.
 static func bouncer(parent: Node3D, at: Vector3) -> Node3D:
-	var col := Color(.4, .75, .85)
+	var col := Color(.24, .44, .48)
 	var b := Node3D.new()
 	b.name = "Bouncer"
 	b.position = at
