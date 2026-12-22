@@ -147,3 +147,7 @@ const CALENDAR_HARDER := 220.0     ## foes get +100% tougher over this many play
 const NG_PLUS_POWER := 0.35        ## each New Game+ adds this much to foe toughness
 const PRICE_SWING := 0.12          ## each run's prices move up to this much either way
 const LITE_FPS := 40.0             ## below this in the first seconds, LITE mode turns itself on
+
+## The game is played sideways; a browser page taller than it is wide gets asked to turn (scripts/turn_phone.gd).
+static func upright(size: Vector2) -> bool:
+	return size.y > size.x

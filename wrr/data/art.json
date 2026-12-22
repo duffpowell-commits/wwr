@@ -52,7 +52,7 @@
     "the_notary": {"model": "cast/the_notary", "clips": "cast", "height": 1.683},
     "the_ref": {"model": "cast/the_ref", "clips": "cast", "height": 1.785},
     "the_shadow": {"model": "cast/the_shadow", "clips": "cast", "height": 1.819},
-    "closet_shadow": {"model": "cast/closet_shadow", "clips": "cast", "height": 1.635},
+    "closet_shadow": {"model": "cast/closet_shadow", "clips": "cast", "height": 1.635, "gain": 2.1},
     "the_super": {"model": "cast/the_super", "clips": "cast", "height": 1.77},
     "the_twin": {"model": "cast/the_twin", "clips": "cast", "height": 1.76},
     "undercard": {"model": "cast/undercard", "clips": "cast", "height": 1.789},

@@ -43,6 +43,8 @@ func _init() -> void:
 	test_octavia_placement()
 	test_places()
 	test_cast_bodies()
+	test_kitchen_coach()
+	test_sideways()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -1133,6 +1135,56 @@ func _cast_checks_catch_breaks(hall: Node3D) -> void:
 	sound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, good)
 	check(_skin_faults(sound, mi.skin, a.skeleton).is_empty(), "a sound mesh passes the same check")
 	a.free()
+
+## The first shift's pointer: a player who does only what it says runs a real shift, and it goes quiet once they know how.
+func test_kitchen_coach() -> void:
+	for seed_value in [3, 11, 29]:
+		var k := KitchenRules.new(seed_value)
+		var c := KitchenCoach.new()
+		var lost := 0
+		var still := 0.0
+		var pointed := {}
+		var after_ten := 0
+		var cool := 0.0
+		while not k.done():
+			var n := KitchenCoach.next(k)
+			var p := c.point(k)
+			if not p.is_empty():
+				pointed[p.step] = int(pointed.get(p.step, 0)) + 1
+				if k.served >= 6: after_ten += 1
+			var move := Vector2.ZERO
+			cool -= 1.0 / 60
+			if not n.is_empty():
+				var to: Vector2 = k._reach_point(k.stations[n.station].pos) - k.chef
+				if to.length() > .12:
+					move = to.normalized()
+				elif cool <= 0 and n.text != "WAIT FOR IT":
+					cool = .2
+					if k.interact() == "": lost += 1
+			k.step(1.0 / 60, move)
+			for e in k.take_events(): c.saw(e)
+		check(k.served >= 6 and k.wrong == 0 and k.burnt <= 1, "seed %d: following only the pointer serves %d, wrong %d, burnt %d" % [seed_value, k.served, k.wrong, k.burnt])
+		check(lost <= 2, "seed %d: every station it sends you to has something to do (%d dead presses)" % [seed_value, lost])
+		check(["grab", "grill", "plate", "pickup", "pass"].all(func(s): return pointed.has(s)), "seed %d: it teaches grab, cook, plate, pick up and pass %s" % [seed_value, pointed.keys()])
+		check(c.knows("pass") and c.knows("plate") and c.knows("grab"), "seed %d: it has stopped pointing at what they've done enough" % seed_value)
+	var b := KitchenRules.new(3)
+	b.step(.1)
+	b.held = "patty_burnt"
+	check(KitchenCoach.next(b).station == "trash", "a burnt patty in hand points at the trash")
+	b.held = "fries_raw"
+	check(KitchenCoach.next(b).station == "fryer", "raw fries in hand point at the fryer")
+	b.held = "lettuce"
+	b.tickets = [{"id": 1, "dish": "knockout", "age": 0.0, "patience": 60.0}]
+	check(KitchenCoach.next(b).station == "trash", "food nobody ordered points at the trash")
+	b.held = "plate"
+	b.held_plate = ["bun", "patty"]
+	check(KitchenCoach.next(b).station == "pass", "a finished plate points at the pass")
+
+## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
+func test_sideways() -> void:
+	check(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == DisplayServer.SCREEN_SENSOR_LANDSCAPE, "the phone app is locked sideways (either way round)")
+	check(Tune.upright(Vector2(390, 844)) and Tune.upright(Vector2(768, 1024)), "an upright phone or tablet page is asked to turn")
+	check(not Tune.upright(Vector2(844, 390)) and not Tune.upright(Vector2(1024, 768)), "a sideways one never is")
 
 func test_octavia_placement() -> void:
 	var Nursery: GDScript = load("res://scripts/nursery.gd")

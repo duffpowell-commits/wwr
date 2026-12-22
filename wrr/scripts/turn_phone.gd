@@ -11,9 +11,6 @@ var small: Label
 var _t := 0.0
 var _paused_it := false
 
-static func upright(size: Vector2) -> bool:
-	return size.y > size.x
-
 func _ready() -> void:
 	layer = 120
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -44,7 +41,7 @@ func _ready() -> void:
 
 func check() -> void:
 	var full := get_viewport().get_visible_rect().size
-	var show_it := on and upright(full)
+	var show_it := on and Tune.upright(full)
 	if show_it:
 		_lay_out(full)
 	if show_it == visible:

@@ -305,7 +305,7 @@ func _coach() -> void:
 	if p.is_empty():
 		return
 	var at: Vector2 = k.stations[p.station].pos
-	mark.point(Vector3(at.x, 1.55, at.y), k._reach_point(at), p.text)
+	mark.point(Vector3(at.x, 1.95, at.y), k._reach_point(at), "")  # the words sit at the bottom, clear of the station names
 	hint_lbl.size = Vector2(ui.size.x, 34)
 	hint_lbl.position = Vector2(0, ui.size.y - 44)
 

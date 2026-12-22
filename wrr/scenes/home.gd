@@ -137,7 +137,7 @@ func _build_room() -> void:
 	Look.model(self, PROPS + "kenney/food/frying-pan.glb", Vector3(2.3, 1.0, -3.0), 120, .45, {}, 1.6, true)
 	Look.model(self, PROPS + "kenney/food/frying-pan-lid.glb", Vector3(2.3, 1.05, -3.05), 0, .45, {}, 1.6, true)
 	_fridge_photos()
-	Look.label(self, "WORK", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE)
+	Look.label(self, "WORK", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE).name = "WorkSign"
 	# ring that marks what USE would use
 	var torus := TorusMesh.new()
 	torus.inner_radius = .42
@@ -356,6 +356,7 @@ func _point_at_gym() -> void:
 	if mark == null:
 		return
 	mark.visible = on
+	get_node("WorkSign").visible = not on
 	if on:
 		mark.point(Vector3(SPOTS.gym.look.x, .95, SPOTS.gym.look.y), SPOTS.gym.at, "START HERE")
 	use_btn.glow = on and near == "gym"

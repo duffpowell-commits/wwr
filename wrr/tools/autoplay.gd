@@ -37,6 +37,9 @@ func shot(name: String) -> void:
 		img.save_png(path)
 		print("SHOT ", path)
 
+func has_button(text: String) -> bool:
+	return main.find_children("*", "Button", true, false).any(func(b): return b.is_visible_in_tree() and b.text == text)
+
 func press(text: String) -> void:
 	for i in 40:
 		if Ui.press(main, text):
@@ -264,7 +267,138 @@ func seg_title() -> void:
 		check(signs.is_empty(), "%s: no word or button sits on a shop sign %s" % [tag, signs])
 		v.free()
 
-var segments := ["day", "family", "quests", "endgame", "replay", "title"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "first_time", "week"]
+
+## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
+func seg_first_time() -> void:
+	Game.meta.finished = 0
+	Game.new_game()
+	Game.set_slot("morning")
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	await wait(.6)
+	check(home.near == "gym" and home.use_btn.text.begins_with("SONNY'S") and home.use_btn.glow, "first morning: the big button starts on Sonny's gym and glows (%s)" % home.near)
+	check(home.mark != null and home.mark.visible and "gym bag" in home.hint.text, "first morning: an arrow and the hint both point at the gym bag")
+	await wait(2.6)
+	await shot("first_morning")
+	await walk_to(home, home.SPOTS.door.at)
+	check(home.near == "door", "the door is still there to use")
+	home.use()
+	await wait(.4)
+	check(Game.slot == "morning" and has_button("TRAIN FIRST"), "heading to work untrained asks once first")
+	await shot("first_morning_skip")
+	await press("SKIP IT")
+	await wait(.6)
+	check(Game.slot == "shift" and not Game.moves.has("counter"), "SKIP IT really goes to work")
+	await press("NEXT")
+	var kitchen: Node = await wait_scene("Kitchen")
+	await press("START SHIFT")
+	await wait(.4)
+	check(kitchen.coach != null and kitchen.mark.visible and kitchen.hint_lbl.text != "", "first shift: the pointer is up (%s)" % kitchen.hint_lbl.text)
+	await shot("first_shift")
+	kitchen.bot_driven = true
+	Engine.time_scale = 4.0
+	var cool := 0.0
+	while not kitchen.finished:
+		var inp := Bots.kitchen(kitchen.k)
+		kitchen.bot_move = inp.move
+		cool -= get_process_delta_time()
+		if inp.use and cool <= 0:
+			kitchen.press_use()
+			cool = .12
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	check(kitchen.coach.knows("pass") and kitchen.coach.knows("plate") and not kitchen.mark.visible, "by the end of the shift the pointer has gone quiet")
+	Game.debug_jump(2)
+	main.goto("home", {"quiet": true})
+	home = await wait_scene("Home")
+	check(home.mark == null and home.use_btn.color == Ui.YELLOW, "day 2: no arrow, no nudge")
+	Game.set_slot("shift")
+	main.goto("kitchen")
+	kitchen = await wait_scene("Kitchen")
+	check(kitchen.coach == null, "day 2: no kitchen pointer")
+	await press("START SHIFT")
+	var was := get_window().size
+	main.turn_phone.on = true  # what the browser build turns on
+	get_window().size = Vector2i(390, 844)
+	await wait(.5)
+	var clock: float = kitchen.k.time
+	await get_tree().create_timer(1.0, true).timeout
+	check(main.turn_phone.visible and get_tree().paused and is_equal_approx(kitchen.k.time, clock), "held upright in a browser: it asks you to turn, and the shift waits")
+	await shot("turn_your_phone")
+	get_window().size = was
+	await get_tree().create_timer(.5, true).timeout
+	clock = kitchen.k.time
+	await wait(.6)
+	check(not main.turn_phone.visible and not get_tree().paused and kitchen.k.time > clock, "turned back: the shift carries on")
+	main.turn_phone.on = false
+	get_window().size = Vector2i(390, 844)
+	await get_tree().create_timer(.4, true).timeout
+	check(not main.turn_phone.visible, "the app never shows it: its screen is locked sideways")
+	get_window().size = was
+	await wait(.3)
+
+## Days 3 to 5 back to back, every screen, no jumps between days: past where the Dec 21 playtest stopped.
+func seg_week() -> void:
+	Game.new_game()
+	Game.cash = 60.0
+	Game.fund = 120.0
+	Game.milestones = [100]
+	Game.strength = 4
+	Game.moves = ["counter"]
+	Game.debug_jump(3)
+	Game.refresh_unlocks()
+	main.goto("home")
+	for day in [3, 4, 5]:
+		var tag := "d%d" % day
+		await settle_moments()
+		var home: Node = await wait_scene("Home")
+		check(Game.day == day and Game.slot == "morning", "%s: morning at home" % tag)
+		await wait(1.2)
+		await shot(tag + "_morning")
+		await walk_to(home, home.SPOTS.door.at)
+		home.use()
+		await wait(.8)
+		await press("NEXT")
+		var fights := 0
+		for i in 400:
+			var cur: Node = main.current
+			if cur.name == "Home":
+				break
+			if cur.name == "Kitchen":
+				await play_kitchen(tag)
+			elif cur.name == "Street":
+				var r: Dictionary = await play_fight_here("%s_%d" % [tag, fights])
+				fights += 1
+				check(r.won, "%s: fight %d won" % [tag, fights])
+			elif cur.name in ["Milestone", "Story"]:
+				if not Ui.press(main, "FIGHT"): Ui.press(main, "NEXT")
+				await wait(.4)
+			else:
+				await wait(.3)
+		await settle_moments()
+		home = await wait_scene("Home")
+		await wait(1.0)
+		for i in 8:  # a family evening card, if there is one tonight
+			if not home.busy: break
+			for b in home.find_children("*", "Button", true, false):
+				if b.is_visible_in_tree() and b.text != "SAVE & QUIT":
+					b.pressed.emit()
+					break
+			await wait(.8)
+			await settle_moments()
+			home = await wait_scene("Home")
+		check(Game.slot == "evening", "%s: home for the evening after %d fights" % [tag, fights])
+		await shot(tag + "_evening")
+		await walk_to(home, home.SPOTS.couch.at, 10.0)
+		home.use()
+		await wait(3.4)
+		await walk_to(home, home.SPOTS.bed.at, 10.0)
+		home.use()
+		await wait(.9)
+		check(Game.day == day + 1, "%s: slept, day %d starts" % [tag, Game.day])
+		await press("NEXT")
+		await press("WAKE UP")
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
