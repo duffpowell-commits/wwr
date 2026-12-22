@@ -15,6 +15,9 @@ var ally_used := false
 var events: Array = []
 var time := 0.0
 var strength := 0
+var buff_dmg := 0.0   ## today's buffs (Buffs)
+var max_hp := Tune.DUFF_HP
+var hearts := 0       ## Madison's: her TAG starts fuller and she hits harder
 var moves: Array = []
 var foe_power := 1.0      ## New Game+ and harder days scale foe damage and health
 var rng := RandomNumberGenerator.new()
@@ -23,7 +26,9 @@ var last_finisher := ""
 var perks: Array = []
 
 func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value := 1, known_moves: Array = [],
-		madison := false, power := 1.0, perk_list: Array = []) -> void:
+		madison := false, power := 1.0, perk_list: Array = [], help := {}) -> void:
+	buff_dmg = help.get("dmg", 0.0)
+	hearts = int(help.get("hearts", 0))
 	perks = perk_list.duplicate()
 	rng.seed = seed_value
 	strength = strength_value
@@ -34,9 +39,11 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 		"t": 0.0, "hit_done": false, "combo": 0, "combo_t": 0.0, "iframe": 0.0, "heat": 0.0,
 		"weapon": {}, "target": -1, "counter_t": 0.0, "swing": "", "tag": 0.0}
 	if madison:
-		duff.tag = Tune.TAG_START
+		duff.tag = minf(100.0, Tune.TAG_START + Tune.HEART_TAG * hearts)
 	if perks.has("full_night"):
 		duff.hp += Tune.FULL_NIGHT_HP
+	duff.hp += help.get("hp", 0.0)
+	max_hp = duff.hp
 	for f in foe_list:
 		var hp: float = f.hp * power
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,
@@ -375,7 +382,7 @@ func _strength_dmg() -> float:
 	return mini(strength, Tune.STRENGTH_CAP) * Tune.STRENGTH_DMG
 
 func _perk_dmg() -> float:
-	return (Tune.HAND_WRAPS_DMG if perks.has("hand_wraps") else 0.0) + (Tune.CHAMP_BELT_DMG if perks.has("champ_belt") else 0.0)
+	return (Tune.HAND_WRAPS_DMG if perks.has("hand_wraps") else 0.0) + (Tune.CHAMP_BELT_DMG if perks.has("champ_belt") else 0.0) + buff_dmg
 
 func _damage(i: int, dmg: float, kind: String) -> void:
 	var f: Dictionary = foes[i]
@@ -437,10 +444,10 @@ func _tick_ally(dt: float) -> void:
 			events.append("ally_swing:bag")
 			for i in foes.size():
 				if foes[i].state not in ["ko", "held"] and foes[i].pos.distance_to(ally.pos) <= Tune.ALLY_BAG_RANGE:
-					_damage(i, Tune.ALLY_BAG, "knockdown")
+					_damage(i, Tune.ALLY_BAG + Tune.HEART_ALLY_DMG * hearts, "knockdown")
 		else:
 			events.append("ally_swing:jab")
-			_damage(best, Tune.ALLY_JAB, "hurt")
+			_damage(best, Tune.ALLY_JAB + Tune.HEART_ALLY_DMG * hearts, "hurt")
 
 func _tick_foe(i: int, dt: float, attackers: int) -> int:
 	var f: Dictionary = foes[i]

@@ -52,6 +52,8 @@ func _init() -> void:
 	test_next_with_mixed_tickets()
 	test_foe_bars()
 	test_foe_bars_moving()
+	test_slot_buffs()
+	test_madison_hearts()
 	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
@@ -1189,6 +1191,100 @@ func test_kitchen_coach() -> void:
 	check(KitchenCoach.next(b).station == "pass", "a finished plate points at the pass")
 
 ## Her face is small on screen: ink in its creases drew a black moustache on her at the ending (Dec 22).
+func _fresh_game() -> Node:
+	var g: Node = load("res://scripts/game.gd").new()
+	g.save_path = "user://test_buffs_save.json"
+	g.new_game()
+	return g
+
+## Duff, Dec 22: every time slot gives a buff, Madison's too, and home's are the strongest.
+func test_slot_buffs() -> void:
+	# every pick the apartment offers buys something, and says so
+	var empty := []
+	for slot in Buffs.PICKS:
+		for s in Buffs.PICKS[slot]:
+			var lines := Buffs.lines(s[1], 0)
+			if lines.is_empty() or lines.size() > 2 or lines.any(func(l): return l == ""):
+				empty.append([slot, s[1], lines])
+	check(empty.is_empty(), "every pick in every slot buys something, in one or two short lines %s" % [empty])
+	# strongest at home: judged on the same scale, as a share of what each thing is worth without it
+	var worth := func(id: String) -> float:
+		var b := Buffs.day(id)
+		return b.get("dmg", 0.0) / Tune.LIGHT_DMG + b.get("hp", 0.0) / Tune.DUFF_HP + b.get("patience", 1.0) - 1 + b.get("tips", 1.0) - 1
+	var away := maxf(worth.call("gym"), worth.call("out"))
+	check(["madison", "octavia", "bag"].all(func(id): return worth.call(id) > away * 3) and worth.call("madison") > worth.call("bag") and worth.call("octavia") > worth.call("bag"),
+		"home beats going out: %s" % [Buffs.ORDER.map(func(id): return "%s %.2f" % [id, worth.call(id)])])
+
+	var g: Node = _fresh_game()
+	g.debug_jump(5)
+	g.do_activity("bond")  # coffee: helps today
+	check(Buffs.active(g.buffs, 5) == ["madison"] and Buffs.active(g.buffs, 6).is_empty(), "coffee with Madison helps today only")
+	g.set_slot("evening")
+	g.do_activity("bond", "night")
+	g.do_activity("bond")
+	check(Buffs.active(g.buffs, 6) == ["madison"] and Buffs.total(g.buffs, 6).dmg == Tune.MADISON_DMG, "couch time helps tomorrow, and twice for one day is still one buff")
+	check(g.bond == 3, "but every time with her counts toward her hearts")
+	var h: Node = _reload(g)
+	check(h.buffs == g.buffs and Buffs.active(h.buffs, 6) == ["madison"], "buffs survive a reload %s" % [h.buffs])
+	h.day = 7
+	h.slot = "morning"
+	h.do_activity("family")
+	check(Buffs.active(h.buffs, 7) == ["octavia"] and Buffs.total(h.buffs, 7).dmg == 0.0, "a day later Madison's is over and Octavia's is on")
+	h.free()
+
+	# what they do where they count
+	var e := Encounters.get_fight("bus_stop")
+	var both := Buffs.total({"madison": [1], "octavia": [1]}, 1)
+	var plain := FightRules.new(_one(500.0), [], 0, 1)
+	var helped := FightRules.new(_one(500.0), [], 0, 1, [], false, 1.0, [], both)
+	for f in [plain, helped]:
+		f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+		f.light()
+		for i in 12: f.step(1 / 60.0)
+	check(is_equal_approx(plain.foes[0].hp - helped.foes[0].hp, Tune.MADISON_DMG), "Madison's day: every punch lands %s harder" % Tune.MADISON_DMG)
+	check(helped.max_hp == Tune.DUFF_HP + Tune.OCTAVIA_HP and plain.max_hp == Tune.DUFF_HP and e.foes.size() == 3, "Octavia's day: %d health instead of %d" % [helped.max_hp, plain.max_hp])
+	g.day = 9
+	g.run_seed = 1
+	g.buffs = {}
+	var before: float = g.get_paid("A").tips
+	g.buffs = {"octavia": [9]}
+	var after: float = g.get_paid("A").tips
+	check(after > before * 1.2 and after < before * 1.3, "Octavia's day: tips go from $%d to $%d" % [before, after])
+	g.buffs = {}
+	g.slot = "evening"
+	g.add_buff("out")
+	check(Buffs.active(g.buffs, 10) == ["out"], "an evening out counts for tomorrow too")
+	g.delete_save()
+	g.free()
+
+func test_madison_hearts() -> void:
+	check(Buffs.hearts(0) == 0 and Buffs.hearts(Tune.HEARTS[0]) == 1 and Buffs.hearts(999) == 5 and Buffs.to_next(0) == Tune.HEARTS[0] and Buffs.to_next(999) == 0, "hearts fill from time with Madison")
+	var g: Node = _fresh_game()
+	g.bond = 15
+	g.save_game()
+	var d: Dictionary = g.to_dict()
+	d.erase("buffs")
+	d.version = 6
+	var h: Node = load("res://scripts/game.gd").new()
+	h.from_dict(d)
+	check(h.hearts() == 3 and h.buffs == {}, "an older save opens with the hearts it had already earned (%d) and no buffs" % h.hearts())
+	h.free()
+	g.delete_save()
+	g.free()
+	var tags := range(6).map(func(n): return FightRules.new(_one(), [], 0, 1, [], true, 1.0, [], {"hearts": n}).duff.tag)
+	check(tags[0] == Tune.TAG_START and tags[5] == 100.0 and range(5).all(func(i): return tags[i + 1] > tags[i]), "each heart starts her TAG fuller, five have it ready %s" % [tags])
+	var hits := []
+	for n in [0, 5]:
+		var f := FightRules.new(_one(900.0), [], 0, 1, [], true, 1.0, [], {"hearts": n})
+		f.duff.tag = 100.0
+		f.tag_in()
+		for i in 60 * 6: f._tick_ally(1 / 60.0)
+		hits.append(900.0 - f.foes[0].hp)
+	check(hits[1] > hits[0] * 1.3, "and she hits harder: %d with none, %d with five" % hits)
+	var need := Encounters.HEARTS_TO_JOIN
+	check(need.keys().all(func(id): return Encounters.exists(id) and not Encounters.get_fight(id).madison), "the fights her hearts open are real ones she wasn't in")
+	check(not Buffs.joins("coupon_lot", false, 0) and Buffs.joins("coupon_lot", false, Tune.HEARTS[1]) and Buffs.joins("garage_1", true, 0) and not Buffs.joins("bus_stop", false, 999), "she joins when she has the hearts, and where the story has her anyway")
+
 func test_octavia_ink() -> void:
 	var holder := Node3D.new()
 	for stage in ["baby", "toddler", "kid", "big_kid", "teen", "college"]:

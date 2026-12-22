@@ -82,6 +82,17 @@ const ARENA := Rect2(-7.0, -3.4, 14.0, 6.8)
 # --- Life stats from slot activities ---
 const ACTIVITY_GAIN := 1
 
+# --- What a time slot buys (scripts/buffs.gd). One day each; home's are the strongest (Duff, Dec 22) ---
+const MADISON_DMG := 4.0         ## on every punch
+const MADISON_PATIENCE := 1.2    ## customers wait this much longer
+const OCTAVIA_HP := 20.0
+const OCTAVIA_TIPS := 1.25
+const BAG_DMG := 1.5             ## on top of the Strength it leaves behind
+const OUT_TIPS := 1.05
+const HEARTS := [2, 6, 14, 28, 50]  ## time with Madison (bond) each heart takes
+const HEART_TAG := 9.0           ## each heart starts her TAG meter this much fuller (five = ready at the bell)
+const HEART_ALLY_DMG := 1.5      ## and adds this to her hits
+
 # --- M2: moves Duff learns (strength needed for Sonny to teach them) ---
 const COUNTER_WINDOW := 0.6       ## after a dodge, LIGHT becomes a counter for this long
 const COUNTER_DMG := 20.0

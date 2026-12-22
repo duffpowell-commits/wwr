@@ -5,6 +5,19 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Every time slot gives a buff, home's the strongest (Dec 22, 2026, branch `duff/project-thread-81vhw4-madison`, draft, on top of #56)
+Duff: "there should be a bonus for spending time with Madison", "every time slot taken provides a buff, madison doesnt, home
+buffs should be the strongest".
+- **Rules:** `scripts/buffs.gd`, numbers in `tune.gd`. A morning's pick helps that day, an evening's or night's helps the next.
+  The same buff twice for one day is one buff. `Game.buffs` holds buff id -> days; older saves have none and open fine.
+- **Madison's hearts** come from `bond`, which every save already had. Each heart starts her TAG fuller and adds to her hits.
+  `Encounters.HEARTS_TO_JOIN` says which fights she joins at how many.
+- **Screens:** `scripts/picker.gd` in the apartment (chips, hearts, what's on), the DAY card, the shift card, the fight card.
+- **Placeholder text:** labels only, no new lines for Madison or anyone else.
+- `family` (time with Octavia) is still not read by anything else. Her buff is the first thing it does.
+- Checks: `test_slot_buffs`, `test_madison_hearts`, `SEGMENTS=picks`. Balance: `tools/slot_value.gd`, and
+  `tools/whole_run.sh log sloppy bag|mix|madison|octavia`. Stills: `tools/home_stills.tscn`.
+
 ## Fewer names, clearer people (Dec 22, 2026, branch `duff/project-thread-81vhw4-vig`, draft, on top of #55 and #54)
 From Vig's look review: "Muddy character details at distance and too many kitchen labels."
 - **Station names.** The first shift ever shows all eleven. After that `KitchenCoach.names(k)` picks the ones to show: the

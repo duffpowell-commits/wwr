@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
-const SAVE_VERSION := 6
+const SAVE_VERSION := 7
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -27,6 +27,7 @@ var moves: Array = []         ## learned moves (Sonny teaches them)
 var run_seed := 1             ## random days: each run draws its own days from this
 var events_seen: Array = []   ## family events already lived through (M3)
 var twist_day := 0            ## last day whose twist cash was paid out
+var buffs := {}               ## buff id -> the days it helps (Buffs)
 
 func new_game() -> void:
 	day = 1
@@ -38,6 +39,7 @@ func new_game() -> void:
 	strength = 0
 	family = 0
 	bond = 0
+	buffs = {}
 	perks = []
 	quests = []
 	milestones = []
@@ -73,9 +75,30 @@ func set_slot(s: String) -> void:
 	activity_done = false
 	save_game()
 
+## A pick's day of help: this morning's is for today, tonight's is for tomorrow. Old days are dropped.
+func add_buff(id: String) -> void:
+	if Buffs.day(id).is_empty():
+		return
+	var on: Array = Array(buffs.get(id, [])).filter(func(d): return d >= day)
+	var when := buff_day()
+	if not on.has(when):
+		on.append(when)
+	buffs[id] = on
+	note("%s for day %d: %s." % [Buffs.NAMES[id], when, Buffs.short(Buffs.day(id))])
+
+## The day a pick made now would help.
+func buff_day() -> int:
+	return day if slot in ["morning", "shift"] else day + 1
+
+func hearts() -> int:
+	return Buffs.hearts(bond)
+
 ## One slot's activity. `next_slot` moves the day on in the same save (evening -> night), so a
 ## reload can never hand out the same slot twice.
-func do_activity(stat: String, next_slot := "") -> void:
+func do_activity(stat: String, next_slot := "", buff := "") -> void:
+	if buff == "":
+		buff = {"strength": "bag", "family": "octavia", "bond": "madison"}.get(stat, "")
+	add_buff(buff)
 	match stat:
 		"strength": strength += Tune.ACTIVITY_GAIN
 		"family": family += Tune.ACTIVITY_GAIN
@@ -384,8 +407,8 @@ func choose_family(e: Dictionary, i: int) -> Dictionary:
 	return c
 
 func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
-	var tips := Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
-		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0)
+	var tips: float = Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
+		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0) * Buffs.total(buffs, day).tips
 	var p := Economy.pay(grade, tips, wage_bonus, time_bonus)
 	cash += p.wage + p.tips  # the time bonus is not spendable cash: it goes straight into Octavia's jar
 	p["crossed"] = deposit_gift(p.bonus) if p.bonus > 0 else []
@@ -460,7 +483,7 @@ func to_dict() -> Dictionary:
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
-		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day,
+		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
 		"credits_seen": credits_seen, "ng_level": ng_level, "done_today": done_today, "pending_moments": pending_moments}
 
@@ -488,6 +511,9 @@ func from_dict(d: Dictionary) -> void:
 	run_seed = int(d.get("run_seed", 1))
 	events_seen = Array(d.get("events_seen", []))
 	twist_day = int(d.get("twist_day", 0))
+	buffs = {}
+	for id in d.get("buffs", {}):  # none in saves from before Dec 22
+		buffs[id] = Array(d.buffs[id]).map(func(x): return int(x))
 	event_day = int(d.get("event_day", 0))
 	quest_state = {}
 	var qs: Dictionary = d.get("quest_state", {})

@@ -15,6 +15,7 @@ var enc: Dictionary
 var f: FightRules
 var duff: Node3D
 var madison: Node3D
+var with_madison := false  ## she can tag in here
 var foe_actors: Array = []
 var weapon_nodes: Array = []
 var cam: Camera3D
@@ -37,8 +38,11 @@ var _cam_focus := Vector3.ZERO
 
 func _ready() -> void:
 	enc = Encounters.get_fight(data.get("enc", "bus_stop"))
+	with_madison = Buffs.joins(data.get("enc", "bus_stop"), enc.madison, Game.bond)
+	var help := Buffs.total(Game.buffs, Game.day)
+	help["hearts"] = Game.hearts()
 	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
-		enc.madison, Game.fight_power(), Game.perks)
+		with_madison, Game.fight_power(), Game.perks, help)
 	_build_set(enc.set)
 	duff = Art.actor(self, "duff", 3.0)
 	for spec in enc.foes:
@@ -55,7 +59,7 @@ func _ready() -> void:
 		var r := Look.mesh(self, torus, Vector3.ZERO, Ui.RED, false, false)
 		r.visible = false
 		rings.append(r)
-	if enc.madison:
+	if with_madison:
 		madison = Art.actor(self, "madison", 3.0)
 		madison.visible = false
 	cam = Camera3D.new()
@@ -64,8 +68,11 @@ func _ready() -> void:
 	_build_ui()
 	_sync(0.0)
 	var how := "LIGHT for combos, HEAVY knocks down, DODGE rolls through a swing (watch the red ring), GRAB picks up what's lying around. Fill HEAT and FINISH lights up."
-	if enc.madison:
+	if with_madison:
 		how += " Fill TAG and Madison jumps in."
+	var on := Buffs.summary(Game.buffs, Game.day, Buffs.FIGHT)
+	if on != "":
+		how += "\n" + on
 	if not Game.moves.is_empty():
 		how += "\nYour moves: " + ", ".join(Game.moves.map(func(m): return Moves.by_id(m).name))
 	Ui.card(ui, enc.title, "%d of them. One of you.\n\n%s" % [enc.foes.size(), how],
@@ -173,7 +180,7 @@ func _build_ui() -> void:
 		["grab", "GRAB", Ui.GREEN, 44, Vector2(230, 222)],
 		["finisher", "FINISH", Ui.PLUM, 50, Vector2(360, 140)],
 	]
-	if enc.madison:
+	if with_madison:
 		specs.append(["tag", "TAG", Color(.95, .45, .7), 44, Vector2(350, 268)])
 	for s in specs:
 		var b = Pad.new()
@@ -402,7 +409,7 @@ func _sync(dt: float) -> void:
 func _draw_bars() -> void:
 	var d: Dictionary = f.duff
 	var w := 300.0
-	_bar(Vector2(16, 14), w, 26, d.hp / Tune.DUFF_HP, Ui.GREEN, "DUFF")
+	_bar(Vector2(16, 14), w, 26, d.hp / f.max_hp, Ui.GREEN, "DUFF")
 	_bar(Vector2(16, 48), w * .8, 16, d.heat / 100.0, Ui.PLUM.lightened(.25) if d.heat >= 100 else Ui.YELLOW, "HEAT")
 	if f.ally_ready:
 		var tag_frac: float = 0.0 if f.ally_used and f.ally.is_empty() else (f.ally.t / Tune.ALLY_TIME if not f.ally.is_empty() else d.tag / 100.0)

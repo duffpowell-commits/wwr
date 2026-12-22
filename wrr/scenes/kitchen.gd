@@ -58,7 +58,7 @@ var hint_lbl: Label
 func _ready() -> void:
 	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
 	var t := Game.today()
-	k.patience_mult = Family.mod(t, "patience", 1.0)
+	k.patience_mult = Family.mod(t, "patience", 1.0) * Buffs.total(Game.buffs, Game.day).patience
 	k.every_mult = Family.mod(t, "every", 1.0)
 	if data.get("mode", "") == "cookoff":
 		k.length = Tune.COOKOFF_SECONDS
@@ -84,12 +84,13 @@ func _ready() -> void:
 		hint_lbl = Ui.label(ui, "", 28, Ui.YELLOW, 10)
 		hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Game.music("mus_edm_kitchen")
+	var on := Buffs.summary(Game.buffs, Game.day, Buffs.SHIFT)
 	if data.get("mode", "") == "cookoff":
 		Ui.card(ui, "THE COOK-OFF", "VIC VARGAS: Same tickets, same clock, the neighborhood judges. Loser eats it.%s" % (
 			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
 			[["START SHIFT", _start, Ui.RED]], Ui.RED)
 	else:
-		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS.",
+		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on),
 			[["START SHIFT", _start, Ui.RED]], Ui.RED)
 
 func _start() -> void:

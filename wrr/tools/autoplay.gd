@@ -439,6 +439,81 @@ func seg_bars() -> void:
 		check(n.bars > 60 and n["on a face"] == 0 and n.popped == 0 and n.missing < n.bars * .03 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d popped, %d faded over, %d had no room, %d under a button, %d with a line, %d px off on average" % [
 			enc, n.bars, secs, n["on a face"], n.old, n.popped, street.bar_layout.fades, n.missing, n["under a button"], n["with a line"], n.reach / n.bars])
 
+## The picker: what every slot buys is on screen before you spend it, tapping a chip does it, and it helps the day it says.
+func seg_picks() -> void:
+	Game.new_game()
+	Game.debug_jump(12)
+	Game.bond = Tune.HEARTS[0] - 1
+	Game.quests = ["the_league"]
+	Game.districts = ["downtown", "eastside"]
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await wait(.4)
+	for shape in [Vector2i(844, 390), Vector2i(2340, 1080), Vector2i(1024, 768), Vector2i(1280, 800)]:
+		var v := SubViewport.new()
+		v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+		v.own_world_3d = true
+		add_child(v)
+		for slot in ["morning", "evening", "night"]:
+			Game.slot = slot
+			var h: Node = load("res://scenes/home.gd").new()
+			h.main = main
+			h.data = {"quiet": true}
+			v.add_child(h)
+			await frames(3)
+			var full := Rect2(Vector2.ZERO, v.size)
+			var rects: Array = h.picker.chips.values().map(func(c): return c.get_global_rect())
+			var use: Rect2 = h.use_btn.get_global_rect()
+			var thumb := Rect2(h.stick.global_position + h.stick._center - Vector2.ONE * 100, Vector2.ONE * 200)
+			var clear: bool = rects.all(func(r): return full.encloses(r) and not r.intersects(use) and not r.intersects(thumb) and not r.intersects(h.hint.get_global_rect()))
+			for i in rects.size():
+				for j in i: clear = clear and not rects[i].intersects(rects[j])
+			var cut: Array = h.picker.find_children("*", "Label", true, false).filter(func(l): return l.get_parent() is VBoxContainer and l.get_minimum_size().x > l.get_parent().get_parent().size.x - 10)
+			check(rects.size() == (2 if slot == "night" else 4) and clear and cut.is_empty() and full.encloses(h.picker.hearts.get_global_rect()),
+				"%s %s: %d picks, each saying what it buys, clear of the thumbs and each other" % [shape, slot, rects.size()])
+			h.free()
+		v.free()
+	Game.slot = "evening"
+	main.goto("home", {"quiet": true})
+	await frames(2)
+	home = await wait_scene("Home")
+	await wait(.4)
+	await shot("picks_evening")
+	var chip: Button = home.picker.chips.couch
+	chip.pressed.emit()
+	for i in 60:
+		await wait(.1)
+		if has_button("NICE"): break
+	check(Game.slot == "night" and Game.hearts() == 1 and has_button("NICE"), "tapping MADISON walks him to the couch, spends the evening, and her first heart gets its card")
+	await shot("picks_heart")
+	await press("NICE")
+	await wait(.4)
+	check("TOMORROW" in home.picker.on_lbl.text and "MADISON" in home.picker.on_lbl.text and home.picker.chips.size() == 2, "then it says what's on for tomorrow: %s" % home.picker.on_lbl.text)
+	await shot("picks_night")
+	await walk_to(home, home.SPOTS.bed.at, 10.0)
+	home.use()
+	await wait(.8)
+	await press("NEXT")
+	await wait(.3)
+	var card: String = " ".join(main.find_children("*", "Label", true, false).map(func(l): return l.text))
+	check("HELPING YOU TODAY" in card and "MADISON: +" in card, "the morning card says it again")
+	await shot("picks_morning_card")
+	await press("WAKE UP")
+	home = await wait_scene("Home")
+	check("TODAY" in home.picker.on_lbl.text and home.picker.already("madison") and not home.picker.already("octavia"), "and so does the apartment, where coffee now says it's already on")
+	main.goto("street", {"enc": "daycare_parents"})
+	var street: Node = await wait_scene("Street")
+	check(street.f.buff_dmg == Tune.MADISON_DMG and street.with_madison and street.f.ally_ready and street.madison != null and street.btn.has("tag"), "in the fight: +%s damage, and with one heart she's in at the daycare" % street.f.buff_dmg)
+	await shot("picks_fight")
+	main.goto("kitchen")
+	var kitchen: Node = await wait_scene("Kitchen")
+	check(kitchen.k.patience_mult >= Tune.MADISON_PATIENCE * .79, "in the kitchen: customers wait longer (x%.2f with today's twist)" % kitchen.k.patience_mult)
+	await shot("picks_kitchen")
+	Game.day += 1
+	check(Buffs.active(Game.buffs, Game.day).is_empty(), "and the day after it's gone")
+	main.goto("home")
+	await wait_scene("Home")
+
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
 func seg_stations() -> void:
 	Game.new_game()
@@ -473,8 +548,9 @@ func seg_stations() -> void:
 	await wait_scene("Home")
 
 var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bots.gd Person)
+var home_time := "couch"  ## seg_life at home: couch (evenings only, as before), madison, octavia, bag (no family time at all) or mix
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "first_time", "week"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -675,11 +751,14 @@ func seg_life() -> void:
 						jar_day = Game.day
 					continue
 				var to := "bed"
+				var spot: String = {"madison": "couch", "octavia": "crib", "bag": "bag"}.get(home_time, ["couch", "crib", "bag"][Game.day % 3])
 				if Game.slot == "morning":
-					to = "gym" if Game.day == 1 or Game.day % 7 == 0 else "door"
+					to = "gym" if Game.day == 1 or Game.day % 7 == 0 else ("door" if Game.activity_done or home_time == "couch" else spot)
+				elif Game.slot == "night" and home_time != "couch" and not Game.activity_done:
+					to = "bag" if spot == "couch" else spot  # Madison's asleep
 				elif Game.slot == "evening":
-					to = "jar" if jar_day != Game.day else "couch"
-					if to == "couch" and Quests.board(Game).any(func(e): return e.blocked == "" and not tried.has("%d %s" % [Game.day, e.quest.id])):
+					to = "jar" if jar_day != Game.day else ("couch" if home_time == "couch" else spot)
+					if to != "jar" and Quests.board(Game).any(func(e): return e.blocked == "" and not tried.has("%d %s" % [Game.day, e.quest.id])):
 						to = "door"
 				cur.pos = cur.SPOTS[to].at
 				await wait(.1)
@@ -690,7 +769,7 @@ func seg_life() -> void:
 	var where := "%s, buttons %s" % [last, visible_buttons()]
 	check(main.current.name == "Credits", "the whole game plays from day 1 to the credits with no jumps (%s)" % where)
 	check(Game.day == Cal.college_day(), "the credits land on day %d (day %d)" % [Cal.college_day(), Game.day])
-	print("LIFE END ", player, " ", tally, " jar ", Game.fund, " ending ", Endings.pick(Game.flags).id, " lost ", lost)
+	print("LIFE END ", player, " ", home_time, " hearts ", Game.hearts(), " ", tally, " jar ", Game.fund, " ending ", Endings.pick(Game.flags).id, " lost ", lost)
 	var open := []
 	for id in Game.quests:
 		if not Quests.done(Game, id): open.append(id)
@@ -715,6 +794,8 @@ func _run() -> void:
 			segments = Array(a.get_slice("=", 1).split(","))
 		if a.begins_with("--player="):
 			player = a.get_slice("=", 1)
+		if a.begins_with("--home="):
+			home_time = a.get_slice("=", 1)
 	if segments.has("day"):
 		await seg_day()
 	else:

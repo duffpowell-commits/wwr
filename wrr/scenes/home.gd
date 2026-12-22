@@ -6,6 +6,7 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
+const Picker = preload("res://scripts/picker.gd")
 const Nursery = preload("res://scripts/nursery.gd")
 const ROOM := Rect2(-4.6, -2.3, 9.2, 5.3)
 const PROPS := "res://models/props/"
@@ -47,6 +48,7 @@ var _taps := {}  ## finger index -> press point, for presses outside the stick t
 var tap_time := 0.0
 var mark: Node3D  ## first morning only: points at the gym bag
 var asked_skip := false
+var picker: Control  ## what each pick buys, Madison's hearts, and the buffs already on
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
 
 func _ready() -> void:
@@ -201,11 +203,22 @@ func _build_ui() -> void:
 	use_btn.pressed.connect(use)
 	hint = Ui.label(ui, "", 22, Color.WHITE, 7)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	picker = Picker.new()
+	ui.add_child(picker)
+	picker.chosen.connect(func(id: String):
+		if not busy and jar_panel == null and not Game.activity_done:
+			tap_target = id
+			tap_time = 0.0)
+	_refresh_picker()
 	var quit := Ui.button(ui, "SAVE & QUIT", func():
 		Game.save_game()
 		main.goto("title"), Ui.PLUM, 18)
 	quit.custom_minimum_size = Vector2(120, 44)
 	quit.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+
+## The chips stay away on a brand-new player's first morning (one thing to learn at a time) and once the slot is spent.
+func _refresh_picker() -> void:
+	picker.refresh(not Game.activity_done and not first_morning(), func(id): return action(id)[0] != "")
 
 ## What USE does at a spot in this slot: [button label, kind, stat]. Empty label = nothing.
 func action(id: String) -> Array:
@@ -274,6 +287,8 @@ func _process(dt: float) -> void:
 		if d < best and action(id)[0] != "":
 			best = d
 			near = id
+	picker.light(near)
+	picker.visible = not busy and jar_panel == null
 	if near != "" and not busy:
 		var a := action(near)
 		use_btn.set_label(a[0])
@@ -381,11 +396,11 @@ func _hint_text() -> String:
 		return "Start with the black gym bag: tap it to go train with Sonny. Work can wait five minutes."
 	match Game.slot:
 		"morning":
-			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the black gym bag by the door = train with Sonny), then head out the door."
+			return "Head out the door for your shift." if Game.activity_done else "Pick ONE for today, then head out the door."
 		"evening":
-			return "Pick ONE thing tonight%s. The jar on the fridge is always open." % (" (the door = quests around town)" if not Game.quests.is_empty() else "")
+			return "Pick ONE tonight. It helps you tomorrow. The jar on the fridge is always open."
 		"night":
-			return "One last thing, or straight to bed."
+			return "One last thing for tomorrow, or straight to bed."
 	return ""
 
 func use() -> void:
@@ -430,10 +445,17 @@ func _activity(stat: String) -> void:
 		key = "family_time/%s/%s" % [stage, Game.slot]
 	Ui.toast(ui, Game.line(key), Color.WHITE, 2.4)
 	var was := Game.slot
+	var hearts := Game.hearts()
 	Game.do_activity(stat, "night" if was == "evening" else "")  # the slot moves on in the same save
 	await get_tree().create_timer(2.7).timeout
 	if not is_inside_tree():
 		return
+	_refresh_picker()
+	if Game.hearts() > hearts:
+		Game.sfx("achievement")
+		await _heart_card()
+		if not is_inside_tree():
+			return
 	busy = false
 	match was:
 		"evening":
@@ -443,6 +465,13 @@ func _activity(stat: String) -> void:
 			_sleep()
 		_:
 			Ui.refresh_top(top)
+
+## A new heart: say plainly what it brought.
+func _heart_card() -> void:
+	var read := [false]
+	Ui.card(ui, "MADISON: HEART %d" % Game.hearts(), Buffs.heart_text(Game.hearts()), [["NICE", func(): read[0] = true]], Ui.PLUM)
+	while not read[0] and is_inside_tree():
+		await get_tree().process_frame
 
 func _sleep() -> void:
 	busy = true
@@ -460,8 +489,13 @@ func _sleep() -> void:
 	main.goto("story", {"pages": [
 		{"title": "BILLS", "body": body, "color": Ui.PLUM},
 		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
-			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""], "button": "WAKE UP", "color": Ui.TEAL},
+			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL},
 	], "next": "home", "bg": Color(.08, .08, .16)})
+
+## Last night's picks, on the morning card.
+func _today_line() -> String:
+	var on := Buffs.summary(Game.buffs, Game.day)
+	return "" if on == "" else "\n\nHELPING YOU TODAY\n" + on
 
 # ---------------------------------------------------------------- the jar
 func open_jar() -> void:
