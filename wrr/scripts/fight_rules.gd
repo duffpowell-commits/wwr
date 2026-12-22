@@ -50,7 +50,7 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 	duff.hp += help.get("hp", 0.0)
 	max_hp = duff.hp
 	for f in foe_list:
-		var hp: float = f.hp * (1.0 + (power - 1.0) * Tune.FOE_HP_GROWS) * (1.0 - soft * Tune.EASE_HP)
+		var hp: float = f.hp * float(help.get("tough", 1.0)) * (1.0 + (power - 1.0) * Tune.FOE_HP_GROWS) * (1.0 - soft * Tune.EASE_HP)
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,
 			"state": "approach", "t": 0.0, "cool": rng.randf_range(0.3, 1.5), "strafe": 1.0 if rng.randf() < .5 else -1.0,
 			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * Tune.FOE_HITS * (1.0 - soft), "speed": f.get("speed", Tune.FOE_SPEED),

@@ -742,13 +742,13 @@ func test_m6() -> void:
 	var fresh_t := 0.0
 	for sd in range(1, 9):
 		var e := Encounters.get_fight("dine_dash")
-		var f := FightRules.new(e.foes, e.weapons, 25, sd, ["counter", "haymaker", "sweep"], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes"], {"ramp": Tune.ramp(150)})
+		var f := FightRules.new(e.foes, e.weapons, 25, sd, ["counter", "haymaker", "sweep"], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes"], {"ramp": 1.0, "tough": Tune.tough(150)})
 		while f.result == "" and f.time < 240:
 			_act(f, Bots.fight(f, .4))
 		late_w += 1 if f.result == "win" else 0
 		late_hp += f.duff.hp / 8.0
 		late_t += f.time / 8.0
-		var f2 := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, [], {"ramp": Tune.ramp(150)})
+		var f2 := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, [], {"ramp": 1.0, "tough": Tune.tough(150)})
 		while f2.result == "" and f2.time < 240:
 			_act(f2, Bots.fight(f2, .4))
 		fresh_hp += f2.duff.hp / 8.0
@@ -1571,7 +1571,7 @@ func test_opening_bites() -> void:
 		var n := 0
 		for sd in 40:
 			var e := Encounters.get_fight("bus_stop")
-			var f := FightRules.new(e.foes, e.weapons, (day - 1) * 3, sd, [], false, 1.0 + day / Tune.CALENDAR_HARDER, [], {"ramp": Tune.fight_ramp(day)})
+			var f := FightRules.new(e.foes, e.weapons, (day - 1) * 3, sd, [], false, 1.0 + day / Tune.CALENDAR_HARDER, [], {"ramp": Tune.fight_ramp(day), "tough": Tune.tough(day)})
 			var who := Bots.Person.new(kind, sd)
 			while f.result == "" and f.time < 120:
 				_act(f, who.fight(f))

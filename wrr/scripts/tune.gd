@@ -181,6 +181,8 @@ const GUARD_LEAK := 0.2            ## what a jab still does to a covered-up foe
 const TOWN_STARTS := 0.25          ## fights begin this far up the climb (Duff, Dec 22, after playing it: "Still too easy")
 const FOE_HITS := 1.25              ## and a punch that lands costs this much more than it did, all game long
 const FOE_TOUGH := 1.2             ## and he takes this much more putting down: a fight should last long enough to be one
+const TOUGH_MORE := 0.6
+const TOUGH_SOON := 12.0
 const TURN_GAP := 0.5             ## a crowd takes turns: seconds between one man's swing starting and the next man's
 const RAMP_GAP := 0.42
 const HURT_SAFE := 0.36            ## and a hit gives Duff this long before the next one can land. Under RAMP_GAP, so it's a breath, not a shield
@@ -216,6 +218,10 @@ static func ramp(day: int) -> float:
 ## The same climb for fights, which start part of the way up.
 static func fight_ramp(day: int) -> float:
 	return lerpf(TOWN_STARTS, 1.0, ramp(day))
+
+## How much more a man takes as Duff gets stronger. His punches double in the first two weeks, so this climbs early too.
+static func tough(day: int) -> float:
+	return 1.0 + TOUGH_MORE * (1.0 - exp(-(day - 1) / TOUGH_SOON))
 
 ## And for shifts.
 static func shift_ramp(day: int) -> float:

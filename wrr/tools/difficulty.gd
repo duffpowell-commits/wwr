@@ -30,6 +30,7 @@ func _init() -> void:
 				for id in help: on[id] = [1]
 				var h := Buffs.total(on, 1)
 				h["ease"] = ease_by
+				h["tough"] = 1.0 if flat else Tune.tough(at[0])
 				h["ramp"] = 0.0 if flat else (Tune.fight_ramp(at[0]) if only != "shifts" else Tune.ramp(at[0]))
 				h["hearts"] = Buffs.hearts(at[0] / 2 if help.has("madison") else 0)
 				var won := 0

@@ -20,9 +20,10 @@ Duff: "Wrr is too easy all around", "All equally", "Dont over do it, no dark sou
 
 ### After Duff played it ("Still too easy", on day 1 to 3)
 - **Fights start part way up the climb:** `Tune.fight_ramp(day)` is 0.25 on day 1, `Tune.shift_ramp(day)` 0.3. Money still starts at 0.
+- **Foes keep up with him:** Duff's punches double in two weeks, so `Tune.tough(day)` adds health early (up to 60%), and `FOE_TOUGH` 20% to all.
 - **Crowds take turns:** `gate` in `fight_rules.gd` spaces the swings out (`TURN_GAP`, `RAMP_GAP`), and a hit gives Duff `HURT_SAFE` seconds.
 - **Rings say everything:** growing red = a swing, still blue = blocking, wide yellow = he missed, hit him now (`OPEN_DMG`), shrinking
-  white = he pulled it and the real one is coming (from about day 9, `FAKE_FROM`). Stills: `tools/guard_stills.tscn`.
+  white = he pulled it and the real one is coming (from about day 15, `FAKE_FROM`). Stills: `tools/guard_stills.tscn`.
 - **No one-button wins:** a second HEAVY running gets ducked, and hitting a man on the floor doesn't keep him there.
 - **Shifts:** one rush a shift (`SQUEEZE`), two tickets at once.
 - **TRY DAY 30** on the title, only in app files exported with the `test_build` feature. Its own save (`Game.start_try`), segment `try`.
