@@ -391,7 +391,8 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "with a line": 0, "reach": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0}
+		var under := {}
 		var last := {}
 		var shot_at := 3.0
 		var began: float = street.f.time
@@ -425,7 +426,13 @@ func seg_bars() -> void:
 				var b: Dictionary = street.foe_bars[i]
 				n["with a line"] += int(not b.line.is_empty())
 				n["on a face"] += int(faces.any(func(q): return q.intersects(b.rect)))
-				n["under a button"] += int(thumbs.any(func(q): return q.intersects(b.rect)))
+				var hidden: bool = thumbs.any(func(q): return q.intersects(b.rect))
+				n["under a button"] += int(hidden)
+				under[i] = float(under.get(i, 0.0)) + dt if hidden and not street.bar_layout.state[i].boxed else 0.0
+				n["stuck under"] += int(under[i] > .6)
+				if not b.line.is_empty():
+					var mine: Rect2 = faces[i]
+					n["line on a face"] += int(faces.any(func(q): return q != mine and FoeBars.crosses(b.line[0], b.line[1], q.grow(FoeBars.LINE / 2))))
 				var off: Vector2 = street.bar_layout.state[i].off
 				n.popped += int(b.alpha > .2 and last.has(i) and off.distance_to(last[i]) > FoeBars.GLIDE * maxf(dt, was_dt) + .1)
 				last[i] = off
@@ -436,7 +443,7 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
-		check(n.bars > 60 and n["on a face"] == 0 and n.popped == 0 and n.missing < n.bars * .03 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d popped, %d faded over, %d had no room, %d under a button, %d with a line, %d px off on average" % [
+		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n.missing < n.bars * .03 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d popped, %d faded over, %d had no room, %d under a button, %d with a line, %d px off on average" % [
 			enc, n.bars, secs, n["on a face"], n.old, n.popped, street.bar_layout.fades, n.missing, n["under a button"], n["with a line"], n.reach / n.bars])
 
 ## The picker: what every slot buys is on screen before you spend it, tapping a chip does it, and it helps the day it says.
