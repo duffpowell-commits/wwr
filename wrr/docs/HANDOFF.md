@@ -5,7 +5,25 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
-## Street buildings (Dec 21, 2026, branch `claude/project-thread-pzo537`, draft)
+## Full art pass (Dec 21, 2026, branch `duff/project-thread-rjwoct`, draft)
+Duff asked for a full art pass based on his own model, with a new body for every NPC that doesn't match it. Built by
+hand in code, no Meshy. The CC0 gym, burger and fries pieces from #42 stay. Stacked on #42, #48 (fryer), #49 (Sonny) and #47 (Madison's lines).
+- **Kept:** Duff, Sonny, Madison, Brittany and Octavia are untouched.
+- **Cast:** `tools/cast/` (signed-distance bodies, painted skins, Duff's proportions and ink weight, 24 shared bones).
+  `python3 tools/cast/build.py [name ...]` writes `models/cast/<name>.glb`, then run `tools/cast/imports.sh`. A new
+  person is one function in `people_day.py`, `people_quests.py` or `people_bosses.py`, a row in `data/art.json` and
+  their id as `model` in `scripts/encounters.gd`. All use `models/cast_clips.res`, fitted to each hip height.
+- **Places:** `scripts/places.gd` (12 fight places), `scripts/rooms.gd` (kitchen, home, gym, photo wall, college),
+  built with `scripts/set_kit.gd` and `scripts/prop_shapes.gd` from tiles painted by `tools/places/surfaces.py`.
+  Set dressing only: FightRules and KitchenRules read none of it. The Kenney street and furniture packs are removed.
+- **Rules that guard it:** no two foes in one fight share a body (twins aside), 70+ bodies, 24 bones, fight clips,
+  15,500 triangles at most, skin weights that add up, and nothing standing in `Tune.ARENA`.
+- **Look tools:** `tools/cast_audit`, `cast_close`, `cast_lab`, `cast_lineup` (people) and `set_audit` (every place at the game camera).
+- `docs/` is out of the game build now (`docs/.gdignore`). Stills: `docs/renders/full_art_pass/`.
+- **Trap:** the autoplay kitchen bot runs at 4x and drops tickets when frames are slow. Run the `day` segment alone.
+- Not checked on a phone: frame rate, memory and how dark the night fights read outdoors.
+
+## Street buildings (Dec 21, 2026, merged in #45; replaced by the full art pass above)
 Duff asked for the street pieces loaded into WRR. The bus stop street (day and night), the alley behind
 The Ninth Round and the apartment doorstep are dressed with Kenney City Kit pieces (Commercial 2.1,
 Suburban 2.0, Roads 2.2; CC0, from Duff's Drive; `models/street/SOURCES.md`). `scripts/street_sets.gd`

@@ -342,7 +342,7 @@ static func college(parent: Node3D) -> void:
 	for i in 26:  # leaves down
 		k.box(Vector3(.12, .006, .09), Vector3(-6.4 + fmod(i * 2.37, 12.8), .02, -2.6 + fmod(i * 1.31, 5.2)), "paint", [Color(1.1, .52, .22), P.MUSTARD, Color(.88, .30, .20)][i % 3], Vector3(0, i * 47, 0), .001, "flat")
 	P.bench(k, Vector3(3.3, 0, -1.4), 1.8)
-	P.lamp_post(k, Vector3(-2.35, 0, -1.6), true, 2.9)
+	P.lamp_post(k, Vector3(-1.72, 0, -1.6), true, 2.9)
 	P.lamp_post(k, Vector3(8.0, 0, -3.0), true, 2.9)
 	for q in [[-2.35, 0, .8, .62, .46, 8], [-1.78, 0, .55, .50, .40, -10], [-2.25, .46, .78, .50, .36, -4]]:  # the dorm boxes
 		P.carton(k, Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], .46), q[5])
