@@ -42,6 +42,7 @@ func _init() -> void:
 	test_sonny_model()
 	test_octavia_placement()
 	test_places()
+	test_truck_name_and_carts()
 	test_cast_bodies()
 	test_m3_family()
 	test_m4_quests()
@@ -1006,6 +1007,39 @@ func test_places() -> void:
 		check(ok, "%s: built from painted surfaces (%d of them)" % [kind, place.get_child_count() if place else 0])
 		st.free()
 	SetKit.audit = null
+
+## The food truck wears its name on its roof board, and the two carts show the camera their noses, one loaded
+## and one empty, clear of the fight.
+func test_truck_name_and_carts() -> void:
+	var st := Node3D.new()
+	get_root().add_child(st)
+	Places.dress(st, "garage")
+	var body := st.find_child("food_truck", true, false) as Node3D
+	var holder: Node = body
+	while holder and holder.get_parent() != st:
+		holder = holder.get_parent()
+	var names := (holder.find_children("*", "Label3D", true, false) if holder else []).filter(func(l): return l.text == "BRITT'S BITES")
+	var roof := (body as MeshInstance3D).get_aabb().end if body else Vector3.ZERO
+	check(names.size() == 1 and names[0].position.y > 2.2 and names[0].position.y < roof.y, "garage: the truck's roof board says BRITT'S BITES")
+	st.free()
+	st = Node3D.new()
+	get_root().add_child(st)
+	Places.dress(st, "grocery")
+	var carts := st.find_children("shopping_cart", "MeshInstance3D", true, false)
+	var noses := 0
+	var clear := 0
+	for c: MeshInstance3D in carts:
+		var xf := Transform3D.IDENTITY
+		var up: Node = c
+		while up != st:  # by hand: nodes have no global transform this early in the test run
+			xf = (up as Node3D).transform * xf
+			up = up.get_parent()
+		noses += int((xf.basis * Vector3.RIGHT).z > .5)  # the model's nose is +x, the camera is at +z
+		var box := xf * c.get_aabb()
+		clear += int(not Tune.ARENA.intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)))
+	var loaded := st.find_children("groceries", "MeshInstance3D", true, false).filter(func(g): return g.visible).size()
+	check(carts.size() == 2 and noses == 2 and clear == 2 and loaded == 1, "grocery: two carts, noses to the camera, one loaded, clear of the fight (%d, %d, %d, %d)" % [carts.size(), noses, clear, loaded])
+	st.free()
 
 ## Two foes in one fight never wear the same GLB, whatever their ids say. The only exception is named here, by fight.
 const TWINS := {"league_7": "the_twin"}
