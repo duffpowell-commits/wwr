@@ -486,8 +486,44 @@ func seg_picks() -> void:
 	home = await wait_scene("Home")
 	await wait(.4)
 	await shot("picks_evening")
-	var chip: Button = home.picker.chips.couch
-	chip.pressed.emit()
+	# real fingers: chips lie partly in the stick's zone, so a tap picks, and a drag that starts on one still steers
+	for id in home.picker.chips:
+		var r: Rect2 = home.picker.chips[id].get_global_rect().grow(-5)
+		for p in [r.get_center(), r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+			home.tap_target = ""
+			home.pos = Vector2(0, .6)  # far from everything, so there's time to look at what the tap means before he gets there
+			touch(p, true)
+			await frames(2)
+			var steering: bool = home.stick._touch >= 0
+			touch(p, false)
+			await frames(1)
+			var meant: String = home.tap_target
+			home.tap_target = ""
+			if steering or meant != id:
+				check(false, "a finger on the %s chip at %s means %s (stick took it: %s)" % [id, p, meant, steering])
+		home.pos = Vector2(0, 0)
+		var from: Vector2 = home.pos
+		var down := Vector2(r.position.x, r.get_center().y)  # the left edge: in the stick's zone for the left chips
+		touch(down, true)
+		await frames(2)
+		drag(down + Vector2(0, -60))
+		await wait(.3)
+		var moved: bool = home.pos.distance_to(from) > .1 or home.stick._touch < 0
+		touch(down + Vector2(0, -60), false)
+		await frames(2)
+		var in_zone: bool = down.x < 360
+		var steered: bool = home.pos.distance_to(from) > .1
+		check(moved and steered == in_zone and home.tap_target == "" and Game.slot == "evening", "%s chip: a drag that starts on it %s and picks nothing" % [id, "steers" if in_zone else "does nothing"])
+		touch(down, true)
+		await frames(2)
+		touch(down, false, 0, true)
+		await frames(3)
+		check(home.tap_target == "" and Game.slot == "evening", "%s chip: a canceled touch picks nothing" % id)
+	check(true, "every chip answers a real finger at its middle and all four corners")
+	var on_her: Vector2 = home.picker.chips.couch.get_global_rect().get_center()
+	touch(on_her, true)
+	await wait(.08)
+	touch(on_her, false)
 	for i in 60:
 		await wait(.1)
 		if has_button("NICE"): break
@@ -514,7 +550,8 @@ func seg_picks() -> void:
 	await shot("picks_fight")
 	main.goto("kitchen")
 	var kitchen: Node = await wait_scene("Kitchen")
-	check(kitchen.k.patience_mult >= Tune.MADISON_PATIENCE * .79, "in the kitchen: customers wait longer (x%.2f with today's twist)" % kitchen.k.patience_mult)
+	var twist := Family.mod(Game.today(), "patience", 1.0)
+	check(is_equal_approx(kitchen.k.patience_mult, twist * Tune.MADISON_PATIENCE), "in the kitchen: customers wait exactly %d%% longer than today's twist alone (x%.2f, twist x%.2f)" % [roundi((Tune.MADISON_PATIENCE - 1) * 100), kitchen.k.patience_mult, twist])
 	await shot("picks_kitchen")
 	Game.day += 1
 	check(Buffs.active(Game.buffs, Game.day).is_empty(), "and the day after it's gone")
@@ -555,7 +592,10 @@ func seg_stations() -> void:
 	await wait_scene("Home")
 
 var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bots.gd Person)
-var home_time := "couch"  ## seg_life at home: couch (evenings only, as before), madison, octavia, bag (no family time at all) or mix
+## seg_life at home. Quests and a weekly gym trip always come first. couch = Madison in the evenings, nothing else. madison =
+## her first, the bag at night when she's asleep. octavia, bag = that one in every slot. mix = a different one each day.
+var home_time := "couch"
+var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
 var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week"]
 
@@ -693,6 +733,8 @@ func seg_week() -> void:
 ## every quest the map offers and answers every card. No pictures, so run it with tools/whole_run.sh (headless, minutes).
 func seg_life() -> void:
 	Game.new_game()
+	if life_seed > 0:
+		Game.run_seed = life_seed
 	main.goto("home")
 	who = null if player == "machine" else Bots.Person.new(player)
 	var tally := {"shifts": 0, "won": 0, "lost": 0, "moments": 0, "quests": 0, "kitchen_s": 0.0, "fight_s": 0.0}
@@ -779,10 +821,11 @@ func seg_life() -> void:
 	var where := "%s, buttons %s" % [last, visible_buttons()]
 	check(main.current.name == "Credits", "the whole game plays from day 1 to the credits with no jumps (%s)" % where)
 	check(Game.day == Cal.college_day(), "the credits land on day %d (day %d)" % [Cal.college_day(), Game.day])
-	print("LIFE END ", player, " ", home_time, " hearts ", Game.hearts(), " ", tally, " jar ", Game.fund, " ending ", Endings.pick(Game.flags).id, " lost ", lost)
+	print("LIFE END ", player, " ", home_time, " hearts ", Game.hearts(), " seed ", Game.run_seed, " ", tally, " jar ", Game.fund, " ending ", Endings.pick(Game.flags).id, " lost ", lost)
 	var open := []
 	for id in Game.quests:
 		if not Quests.done(Game, id): open.append(id)
+	check(open.is_empty(), "every quest it unlocked is finished (%d of %d)" % [Game.quests.size() - open.size(), Game.quests.size()])
 	print("LIFE quests unlocked %d, unfinished %s, districts %s" % [Game.quests.size(), open, Game.districts])
 
 func visible_buttons() -> Array:
@@ -806,6 +849,8 @@ func _run() -> void:
 			player = a.get_slice("=", 1)
 		if a.begins_with("--home="):
 			home_time = a.get_slice("=", 1)
+		if a.begins_with("--seed="):
+			life_seed = int(a.get_slice("=", 1))
 	if segments.has("day"):
 		await seg_day()
 	else:

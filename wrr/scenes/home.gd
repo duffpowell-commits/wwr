@@ -193,7 +193,7 @@ func _build_ui() -> void:
 	top = Ui.top_bar(ui)
 	stick = Stick.new()
 	ui.add_child(stick)
-	stick.hold_at = func(p: Vector2) -> bool: return cam != null and spot_at(p) != ""  # the gym bag etc. sit in the stick zone
+	stick.hold_at = func(p: Vector2) -> bool: return cam != null and target_at(p) != ""  # the gym bag and some chips sit in the stick zone
 	stick.on_tap = tap
 	stick.steer_started.connect(func(): _taps.clear())  # steering voids taps waiting outside the stick too
 	use_btn = Pad.new()
@@ -205,10 +205,6 @@ func _build_ui() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	picker = Picker.new()
 	ui.add_child(picker)
-	picker.chosen.connect(func(id: String):
-		if not busy and jar_panel == null and not Game.activity_done:
-			tap_target = id
-			tap_time = 0.0)
 	_refresh_picker()
 	var quit := Ui.button(ui, "SAVE & QUIT", func():
 		Game.save_game()
@@ -320,7 +316,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			if stick._touch >= 0 or stick._pending.has(event.index) or cam == null:
 				return  # the stick owns this finger, or another finger is steering
-			if spot_at(event.position) != "":
+			if target_at(event.position) != "":
 				_taps[event.index] = event.position
 				get_viewport().set_input_as_handled()
 		elif _taps.has(event.index):
@@ -336,10 +332,15 @@ func _unhandled_input(event: InputEvent) -> void:
 func tap(at: Vector2) -> void:
 	if busy or jar_panel != null or cam == null:
 		return
-	var id := spot_at(at)
+	var id := target_at(at)
 	if id != "":
 		tap_target = id
 		tap_time = 0.0
+
+## What a finger here means: the chip it's on, else the thing in the room it's on.
+func target_at(p: Vector2) -> String:
+	var chip: String = picker.pick_at(p) if picker else ""
+	return chip if chip != "" else spot_at(p)
 
 ## The usable spot whose object is under a screen point, or "".
 func spot_at(screen: Vector2) -> String:

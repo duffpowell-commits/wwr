@@ -1237,6 +1237,31 @@ func test_slot_buffs() -> void:
 	h.do_activity("family")
 	check(Buffs.active(h.buffs, 7) == ["octavia"] and Buffs.total(h.buffs, 7).dmg == 0.0, "a day later Madison's is over and Octavia's is on")
 	h.free()
+	# picks a player can really repeat: Octavia in the evening and again at night, the bag morning after morning, and the
+	# turn of a week and of a year, reloaded on both sides of the night
+	for from in [6, 11, 23, 58]:
+		var w: Node = _fresh_game()
+		w.debug_jump(from)
+		var wrong := []
+		for d in 3:
+			var today: int = w.day
+			w.set_slot("morning")
+			w.do_activity("strength")
+			if Buffs.active(w.buffs, today) != (["bag"] if d == 0 else ["octavia", "bag"]): wrong.append("day %d %s" % [today, w.buffs])
+			w.set_slot("evening")
+			w.do_activity("family", "night")
+			w.do_activity("family")
+			var before_sleep: Node = _reload(w)
+			before_sleep.end_day()
+			var after_sleep: Node = _reload(before_sleep)
+			var t := Buffs.total(after_sleep.buffs, after_sleep.day)
+			if after_sleep.day != today + 1 or Buffs.active(after_sleep.buffs, today + 1) != ["octavia"] or t.hp != Tune.OCTAVIA_HP or t.dmg != 0.0: wrong.append("after day %d %s" % [today, after_sleep.buffs])
+			w.free()
+			before_sleep.free()
+			w = after_sleep
+		check(wrong.is_empty(), "from day %d (%s): Octavia twice and the bag each morning, three days running with reloads, each helps only its own day %s" % [from, Cal.label(from), wrong])
+		w.delete_save()
+		w.free()
 
 	# what they do where they count
 	var e := Encounters.get_fight("bus_stop")

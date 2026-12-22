@@ -1,9 +1,8 @@
 extends Control
 ## The apartment's picker: one chip for each thing this slot can go on, all saying what it buys in the same two lines, so
-## they can be compared before spending the slot. Tapping a chip walks Duff there and does it, like tapping the thing itself.
+## they can be compared before spending the slot. Tapping a chip walks Duff there and does it: home.gd
+## treats a finger on a chip exactly like a finger on the thing itself, because some chips lie in the stick's zone.
 ## Also Madison's hearts, and a line with the buffs that are already on.
-
-signal chosen(spot: String)
 
 const CHIP := Vector2(262, 72)
 const GAP := 8.0
@@ -36,7 +35,7 @@ func refresh(show_chips: bool, usable: Callable) -> void:
 	if show_chips:
 		for s in Buffs.PICKS.get(Game.slot, []):
 			if usable.call(s[0]):
-				chips[s[0]] = _chip(s[0], s[1])
+				chips[s[0]] = _chip(s[1])
 	var out := []
 	for w in [["TODAY", Game.day], ["TOMORROW", Game.day + 1]]:
 		if w[0] == "TODAY" and Game.slot == "night":
@@ -49,15 +48,14 @@ func refresh(show_chips: bool, usable: Callable) -> void:
 	hearts.queue_redraw()
 	_place()
 
-func _chip(spot: String, buff: String) -> Button:
-	var b := Button.new()
+func _chip(buff: String) -> PanelContainer:
+	var b := PanelContainer.new()
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.name = "Pick_" + buff
 	b.custom_minimum_size = CHIP
 	b.size = CHIP
-	b.focus_mode = Control.FOCUS_NONE
 	add_child(b)
 	var v := VBoxContainer.new()
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", -5)
 	b.add_child(v)
@@ -65,11 +63,9 @@ func _chip(spot: String, buff: String) -> Button:
 	if buff == "madison":  # time with her always counts toward the next heart, buff or no buff
 		var mark := Control.new()
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		mark.position += Vector2(-22, 20)
 		mark.draw.connect(func():
-			_heart(mark, Vector2.ZERO, 11, Ui.INK)
-			_heart(mark, Vector2.ZERO, 8.5, PINK))
+			_heart(mark, Vector2(mark.size.x - 14, 14), 11, Ui.INK)
+			_heart(mark, Vector2(mark.size.x - 14, 14), 8.5, PINK))
 		b.add_child(mark)
 	var lines := Buffs.lines(buff)
 	if already(buff):
@@ -78,19 +74,28 @@ func _chip(spot: String, buff: String) -> Button:
 	for line in lines:
 		var l := Ui.label(v, line.left(1).to_upper() + line.substr(1), 15, Color.WHITE, 5)
 		l.add_theme_font_override("font", Ui.BODY_FONT)
-	b.pressed.connect(func(): chosen.emit(spot))
 	_style(b, false)
 	return b
 
 func already(buff: String) -> bool:
 	return Buffs.active(Game.buffs, Game.buff_day()).has(buff)
 
-func _style(b: Button, lit: bool) -> void:
+func _style(b: PanelContainer, lit: bool) -> void:
 	var box := Ui.box_style(Color(.1, .08, .12, .88), 4, 12, 0)
 	if lit:
 		box.border_color = Ui.YELLOW
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(st, box)
+	for side in ["left", "right", "top", "bottom"]:
+		box.set("content_margin_" + side, 6 if side != "bottom" else 2)
+	b.add_theme_stylebox_override("panel", box)
+
+## The pick under a finger, or "".
+func pick_at(p: Vector2) -> String:
+	if not visible:
+		return ""
+	for id in chips:
+		if chips[id].get_global_rect().has_point(p):
+			return id
+	return ""
 
 ## Light up the chip for the thing he's standing at.
 func light(spot: String) -> void:
