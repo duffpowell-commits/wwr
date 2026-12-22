@@ -107,7 +107,8 @@ tools/export.sh      # web zip + debug APK
   `look.gd` cel shading + ink outlines + props, `ui.gd` comic UI, `stick.gd`, `pad_button.gd`.
 - `scenes/` each screen, built in code: `title`, `home`, `story` (cards), `kitchen`, `street`, `milestone`.
 - `data/lines.json` all player-facing lines (placeholder writing, see below).
-- `models/` Duff, Madison, Brittany and the crowd (sendback, coupon, camper, mike) with their clips,
+- `models/` Duff, Madison, Brittany, Sonny and Octavia; `models/cast/` the 75 hand-built foes and bosses
+  (`tools/cast/`), all on `cast_clips.res`; `models/surfaces/` painted tiles (`tools/places/`).
   `rig_actor.gd`, `shaders/ink_outline.gdshader`: copied unchanged from `neighborhood_3d/`.
   `audio/` copied clips, see `audio/SOURCES.md`.
 - `tests/run_tests.gd`, `tools/` bots, autoplay, export, script check. `tools/` and `tests/` don't ship.
@@ -118,7 +119,7 @@ tools/export.sh      # web zip + debug APK
 - One played day = one month of Octavia's life (M3), so the story reaches college in about 20 hours.
 - The jar starts at $62 so a decent first day can reach the $100 milestone.
 - Shift is 150 seconds; first ticket is always a Knockout Burger.
-- Sonny Dutton has no model yet (lines only). Octavia is a placeholder primitive baby. Brittany appears
+- Brittany appears
   as a text in the evening and in the quest unlock; her model is already here for later.
 - All writing is placeholder by Claude (`data/lines.json`) for the WRR writing pass. Lines with Madison
   need Duff's OK before any build leaves the studio.

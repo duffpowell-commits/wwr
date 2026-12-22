@@ -5,8 +5,23 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
-const STATION_COLORS := {"crate": Color(.55, .38, .25), "grill": Color(.25, .25, .28), "fryer": Color(.7, .72, .76),
+const STATION_COLORS := {"crate": Color(.55, .38, .25), "grill": Color(.25, .25, .28),
 	"board": Color(.82, .62, .4), "trash": Color(.3, .5, .35), "plate": Color(.92, .9, .86), "pass": Color(.95, .75, .2)}
+const KK := "res://models/props/kaykit/"  ## KayKit Restaurant Bits (Duff's pick, Dec 21)
+const FRYER := "res://models/props/wrr/fryer.glb"  ## studio-made twin-basket fryer (tools/build_fryer.py)
+const STOVE := "res://models/props/wrr/stove.glb"      ## same shape kit as the fryer (tools/build_kitchen_set.py)
+const COUNTER_WRR := "res://models/props/wrr/counter.glb"
+const StudioLook = preload("res://scripts/studio_look.gd")
+const SET_INK := 1.3  ## one ink weight for the studio set
+const FOOD := "res://models/props/kenney/food/"  ## Kenney: the knife block (KayKit has none)
+## KayKit counters are 2 x 1 x 2 units on a 2-unit grid. Uniform 0.9 would make each counter 1.8 m
+## wide and the two PLATE stations (1.6 m apart) would overlap, so counters and the stove keep the
+## old 1.0 x 0.9 x 1.0 m footprint: half width and depth, 0.9 height.
+const COUNTER := Vector3(.5, .9, .5)
+const WRR_ATLAS := {"@atlas": {}}
+const FoodLook = preload("res://scripts/food_look.gd")  ## W5 food: a model (and tint) per cook state
+const KayKitLook = preload("res://scripts/kaykit_look.gd")
+const BIN_COLORS := {"crate_bun": Color(.98, .74, .38), "crate_patty": Color(.86, .34, .28), "crate_fries": Color(1.0, .82, .30), "crate_lettuce": Color(.48, .72, .36)}
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
@@ -27,6 +42,7 @@ var held_node: Node3D
 var held_key := ""
 var station_nodes := {}   ## id -> {"root", "item_key", "item", "bar_bg", "bar"}
 var ring: MeshInstance3D
+var fry_spot := Vector3.ZERO  ## where fries cook: the fryer model's own marker, in its lowered basket
 var bot_move := Vector2.ZERO
 var bot_driven := false   ## autoplay: the bot drives instead of the thumb
 var _rail_key := ""
@@ -68,41 +84,36 @@ func _start() -> void:
 
 # ---------------------------------------------------------------- set
 func _build_set() -> void:
-	Look.box(self, Vector3(11, .2, 8.4), Vector3(0, -.1, 0), Color(.86, .86, .82), false)
-	for x in range(-5, 6):  # checker tiles
-		for z in range(-4, 5):
-			if (x + z) % 2 == 0:
-				Look.box(self, Vector3(1, .01, 1), Vector3(x, .005, z), Color(.2, .2, .22), false)
-	Look.box(self, Vector3(11, 3, .2), Vector3(0, 1.5, -4.2), Color(.7, .2, .18))
-	Look.box(self, Vector3(.2, 3, 8.4), Vector3(-5.4, 1.5, 0), Color(.62, .18, .16))
-	Look.box(self, Vector3(.2, 3, 8.4), Vector3(5.4, 1.5, 0), Color(.62, .18, .16))
-	# ring ropes on the back wall: The Ninth Round used to be a boxing gym
-	for i in 3:
-		var rope := Look.cyl(self, .04, 10.6, Vector3(0, 1.6 + i * .35, -4.05), [Ui.RED, Color.WHITE, Ui.TEAL][i], false)
-		rope.rotation_degrees.z = 90
-	var sign_lbl := Look.label(self, "THE NINTH ROUND", Vector3(0, 2.7, -4.0), 90, Ui.YELLOW)
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	Rooms.kitchen(self)
+	var meal: Array = FoodLook.MODEL["dinner"]  # staff meal on the bar
+	Look.model(self, meal[0], Vector3(-4.35, .93, -3.6), 0, meal[1], FoodLook.palette("dinner"), 1.6, true)
 	for id in k.stations:
 		var s: Dictionary = k.stations[id]
 		var root := Node3D.new()
 		root.position = Vector3(s.pos.x, 0, s.pos.y)
 		add_child(root)
 		var h := .9
-		Look.box(root, Vector3(1.15, h, 1.0), Vector3(0, h / 2, 0), STATION_COLORS[s.kind])
 		match s.kind:
-			"grill":
-				Look.box(root, Vector3(.9, .04, .8), Vector3(0, h + .02, 0), Color(.08, .08, .08), false)
-				for i in 4:
-					Look.box(root, Vector3(.85, .03, .03), Vector3(0, h + .05, -.3 + i * .2), Color(.4, .4, .42), false)
-			"fryer":
-				Look.box(root, Vector3(.8, .05, .7), Vector3(0, h + .02, 0), Color(.85, .65, .15), false)
-			"board":
-				Look.box(root, Vector3(.8, .06, .6), Vector3(0, h + .03, 0), Color(.95, .82, .6))
+			"grill":  # W1 stove
+				Look.model(root, STOVE, Vector3.ZERO, 0, 1.0, {}, SET_INK)
+			"fryer":  # W2 fryer: made for this station, so no squash; baskets are its own nodes
+				var fryer := Look.model(root, FRYER, Vector3.ZERO, 0, 1.0, {}, SET_INK)  # thinner ink: 2 px swallows the basket wire at 390 px
+				fry_spot = (fryer.find_child("fry_spot", true, false) as Node3D).position
+			"crate":
+				Rooms.bin(root, BIN_COLORS.get(id, Ui.TEAL))
 			"trash":
-				Look.cyl(root, .4, .3, Vector3(0, h + .15, 0), Color(.25, .42, .3))
+				Rooms.trash(root)
+			_:  # W2 counter: same 0.9 m counter as before, its body in the station's old colour
+				Look.model(root, COUNTER_WRR, Vector3.ZERO, 0, 1.0, {"@body": StudioLook.STATION[s.kind]}, SET_INK)
+		match s.kind:
+			"board":
+				Look.model(root, KK + "cuttingboard.gltf", Vector3(0, h, 0), 0, .5, WRR_ATLAS, 1.6, true)
+				# W9 KayKit knife lying on the board; the knife block stays Kenney's (KayKit has none)
+				var knife := Look.model(root, KK + "knife.gltf", Vector3(.05, h + .1, .05), 80, .3, WRR_ATLAS, 1.6, true)
+				knife.rotation_degrees.x = -90
+				Look.model(root, FOOD + "knife-block.glb", Vector3(-.3, h, -.32), 20, .4, {}, 1.6, true)
 			"pass":
-				Look.box(root, Vector3(1.1, .05, .9), Vector3(0, h + .03, 0), Color(.98, .98, .95), false)
-				Look.ball(root, .1, Vector3(.35, h + .12, .25), Color(.95, .8, .2))  # the bell
+				Rooms.pass_top(root, h)
 			"crate":
 				var demo := _item(s.gives)
 				demo.position = Vector3(0, h + .05, 0)
@@ -120,28 +131,44 @@ func _build_set() -> void:
 	ring = Look.mesh(self, torus, Vector3.ZERO, Ui.YELLOW, false, false)
 	ring.visible = false
 
-## A food item (or a plate of them) as cel-shaded primitives.
+## W5 food models are built once per state and copied after that (copies share meshes and
+## materials), so an item changing hands never stalls a frame.
+var _food_cache := {}
+
+func _food(id: String) -> Node3D:
+	if not _food_cache.has(id):
+		var proto: Node3D
+		if FoodLook.MODEL.has(id):
+			proto = Node3D.new()
+			var m: Array = FoodLook.MODEL[id]
+			Look.model(proto, m[0], Vector3(0, m[2], 0), 0, m[1], FoodLook.palette(id), 1.6, true)
+		else:  # plate, bun, lettuce: the studio's own shapes
+			proto = PropShapes.food(id)
+		_food_cache[id] = proto
+	return (_food_cache[id] as Node3D).duplicate()
+
+func _exit_tree() -> void:
+	for proto in _food_cache.values():
+		(proto as Node).free()
+	_food_cache.clear()
+
+## A food item (or a plate of them) as cel-shaded models.
 func _item(key: String, plate: Array = []) -> Node3D:
 	var n := Node3D.new()
 	match key:
-		"bun":
-			var b := Look.ball(n, .18, Vector3(0, .1, 0), Color(.9, .62, .3))
-			b.scale = Vector3(1, .5, 1)
-		"patty_raw", "patty", "patty_burnt":
-			var col: Color = {"patty_raw": Color(.92, .45, .5), "patty": Color(.45, .25, .12), "patty_burnt": Color(.08, .06, .05)}[key]
-			Look.cyl(n, .17, .07, Vector3(0, .05, 0), col)
+		"patty_raw", "patty", "patty_burnt", "bun", "lettuce_raw", "lettuce":
+			n.add_child(_food(key))
 		"fries_raw", "fries", "fries_burnt":
-			var col: Color = {"fries_raw": Color(.98, .95, .75), "fries": Color(.98, .78, .2), "fries_burnt": Color(.2, .14, .08)}[key]
-			Look.box(n, Vector3(.24, .2, .16), Vector3(0, .1, 0), Ui.RED)
-			for i in 5:
-				Look.box(n, Vector3(.03, .18, .03), Vector3(-.08 + i * .04, .24, 0), col, false)
-		"lettuce_raw":
-			Look.ball(n, .17, Vector3(0, .15, 0), Color(.45, .85, .35))
-		"lettuce":
-			for i in 4:
-				Look.box(n, Vector3(.1, .03, .1), Vector3(-.1 + (i % 2) * .2, .03, -.08 + (i / 2) * .16), Color(.45, .85, .35), false)
+			n.add_child(_food(key))
 		"plate":
-			Look.cyl(n, .3, .04, Vector3(0, .02, 0), Color(.98, .98, .98))
+			n.add_child(_food("plate"))
+			if plate.has("bun") and plate.has("patty") and plate.has("lettuce"):  # W5 burger once it's built
+				n.add_child(_food("burger"))
+				if plate.has("fries"):
+					var fr := _item("fries")
+					fr.position = Vector3(.2, .05, 0)
+					n.add_child(fr)
+				return n
 			var y := .05
 			for p in ["bun", "patty", "lettuce", "fries"]:
 				if plate.has(p):
@@ -310,7 +337,7 @@ func _sync_stations() -> void:
 				show = s.item
 			if show != "" or s.kind == "plate":
 				sn.item = _item(show if show != "" else "plate", s.plate)
-				sn.item.position = Vector3(0, .95, 0)
+				sn.item.position = Vector3(0, .95, 0) if s.kind != "fryer" else fry_spot
 				sn.root.add_child(sn.item)
 		var frac := -1.0
 		var col := Ui.GREEN

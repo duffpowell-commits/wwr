@@ -39,7 +39,10 @@ func _init() -> void:
 	test_m2_moves_and_plan()
 	test_art_slots()
 	test_octavia_models()
+	test_sonny_model()
 	test_octavia_placement()
+	test_places()
+	test_cast_bodies()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -47,6 +50,12 @@ func _init() -> void:
 	test_save_boundaries()
 	test_names_guard()
 	test_quest_bus_pass_math()
+
+	test_food_states_read()
+	test_kaykit_wrr_atlas()
+	test_fryer_model()
+	test_madison_lines_cleared()
+	test_kitchen_set_models()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -868,13 +877,13 @@ func test_art_slots() -> void:
 	for id in Art.data().characters:
 		var c: Dictionary = Art.data().characters[id]
 		if c.has("model"):
-			for f in ["res://models/%s.glb" % c.model, "res://models/%s_clips.res" % c.model]:
+			for f in ["res://models/%s.glb" % c.model, "res://models/%s_clips.res" % c.get("clips", c.model)]:
 				if not ResourceLoader.exists(f):
 					missing.append(f)
 		if c.has("skin") and not ResourceLoader.exists(c.skin):
 			missing.append(c.skin)
 	check(missing.is_empty(), "every art slot points at a file that exists %s" % [missing])
-	check(Art.placeholders().size() >= 5, "placeholder art is listed for the art pass (%d slots)" % Art.placeholders().size())
+	check(Art.placeholders().size() >= 4, "placeholder art still to come is listed (%d slots: the portraits)" % Art.placeholders().size())
 
 ## Duff's rule: never the real restaurant's name or the real chef's name in this game.
 ## (This test file is skipped: it has to spell the patterns.)
@@ -976,6 +985,36 @@ func _quest_strings(v) -> Array:
 ## Duff, Dec 20: Octavia's four Meshy models replace the placeholder primitives. Six calendar stages
 ## fold onto four models (kid + big kid -> adolescent, college -> teen); each stage has its own height;
 ## the baby lies down; every surface is in the cast's cel shading + ink.
+## Sonny Dutton has his own body (built by code, models/sonny.glb) on the cast's shared 24-bone rig, so the
+## clips he needs in the kitchen and the gym play on him, at the cast's size and triangle budget.
+func test_sonny_model() -> void:
+	var c: Dictionary = Art.character("sonny")
+	check(c.model == "sonny" and not c.has("skin") and not c.has("placeholder"), "Sonny has his own model, not a repainted Mike")
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var sonny: Node3D = Art.actor(holder, "sonny")
+	var duff: Node3D = Art.actor(holder, "duff")
+	var same: bool = sonny.skeleton.get_bone_count() == duff.skeleton.get_bone_count()
+	for i in duff.skeleton.get_bone_count():
+		var b: String = duff.skeleton.get_bone_name(i)
+		var at: int = sonny.skeleton.find_bone(b)
+		if at < 0:
+			same = false
+			continue
+		var up: int = duff.skeleton.get_bone_parent(i)
+		var mine: int = sonny.skeleton.get_bone_parent(at)
+		if (up < 0) != (mine < 0) or (up >= 0 and sonny.skeleton.get_bone_name(mine) != duff.skeleton.get_bone_name(up)):
+			same = false
+	check(same, "Sonny's skeleton has the cast's %d bones, joined the same way" % duff.skeleton.get_bone_count())
+	for clip in ["idle", "walking", "hit", "jab"]:
+		check(sonny.has_clip(clip), "Sonny can play %s" % clip)
+	var mi: MeshInstance3D = sonny.find_children("*", "MeshInstance3D", true, false)[0]
+	var tris := mi.mesh.get_faces().size() / 3
+	check(tris > 8000 and tris <= 15000 and mi.mesh.get_surface_count() == 1, "Sonny is one mesh of %d triangles (cast: 12,000 to 15,000)" % tris)
+	var height: float = mi.mesh.get_aabb().size.y * sonny.get_child(0).scale.y
+	check(height > 2.0 and height < 2.25, "Sonny stands %.2f m on screen (Duff is about 2.02)" % height)
+	holder.free()
+
 func test_octavia_models() -> void:
 	var holder := Node3D.new()
 	get_root().add_child(holder)
@@ -1012,6 +1051,160 @@ func test_octavia_models() -> void:
 ## Crib: a child of the crib, inside the mattress footprint, back on the mattress top (no clipping), face up.
 ## $100 bouncer: lying on the reclined backrest along its whole length, head end raised above her feet,
 ## face up toward the camera, nothing below the base.
+## Every fight place is hand-built (scripts/places.gd). Nothing that stands up may stand where people fight,
+## and every surface is one of the painted ones.
+func test_places() -> void:
+	var kinds := {}
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		kinds[Encounters.get_fight(id).set] = true
+	check(kinds.size() >= 12, "the fights use %d places" % kinds.size())
+	SetKit.audit = []
+	for kind in kinds:
+		var st := Node3D.new()
+		get_root().add_child(st)
+		SetKit.audit.clear()
+		var place := Places.dress(st, kind)
+		var inside := []
+		for box: AABB in SetKit.audit:
+			# flat things (mats, tiles, a tape line) may lie in the arena; anything taller than a hand may not
+			if box.end.y > .2 and box.position.y < 2.4 and Tune.ARENA.grow(-.02).intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
+				inside.append(box)
+		check(inside.is_empty(), "%s: nothing stands in the fight area %s" % [kind, inside.slice(0, 3)])
+		var ok: bool = place != null and place.get_child_count() >= 6
+		for mi in (place.get_children() if place else []):
+			var m := (mi as MeshInstance3D).material_override as ShaderMaterial
+			ok = ok and m != null and m.get_shader_parameter("tex") is Texture2D
+		check(ok, "%s: built from painted surfaces (%d of them)" % [kind, place.get_child_count() if place else 0])
+		st.free()
+	SetKit.audit = null
+
+## Two foes in one fight never wear the same GLB, whatever their ids say. The only exception is named here, by fight.
+const TWINS := {"league_7": "the_twin"}
+
+func _body_file(id: String) -> String:
+	return "res://models/%s.glb" % Art.character(id).model
+
+func _shared_bodies(fight: String, ids: Array) -> Array:
+	var here := {}
+	var out := []
+	for id in ids:
+		var file := _body_file(id)
+		if here.has(file) and not (id == TWINS.get(fight, "") and here[file] == id):
+			out.append("%s: %s and %s are both %s" % [fight, here[file], id, file.get_file()])
+		here[file] = id
+	return out
+
+## What is wrong with a skinned mesh: every surface, every influence, against the skeleton it hangs on.
+func _skin_faults(mesh: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
+	var out := []
+	for i in skin.get_bind_count():
+		var bone := skin.get_bind_bone(i) if skin.get_bind_name(i) == &"" else skel.find_bone(skin.get_bind_name(i))
+		if bone < 0 or bone >= skel.get_bone_count():
+			out.append("bind %d has no bone" % i)
+	var binds := skin.get_bind_count()
+	for si in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(si)
+		var verts: int = arr[Mesh.ARRAY_VERTEX].size()
+		if arr[Mesh.ARRAY_WEIGHTS] == null or arr[Mesh.ARRAY_BONES] == null:
+			out.append("surface %d has no weights" % si)
+			continue
+		var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var per := w.size() / verts
+		for v in verts:
+			var sum := 0.0
+			var bad := ""
+			for k in per:
+				var x := w[v * per + k]
+				if not is_finite(x) or x < 0.0:
+					bad = "weight %f" % x
+				elif x > 0.0:
+					sum += x
+					if b[v * per + k] < 0 or b[v * per + k] >= binds:
+						bad = "joint %d in slot %d" % [b[v * per + k], k]
+			if bad == "" and absf(sum - 1.0) > .02:
+				bad = "weights add up to %f" % sum
+			if bad != "":
+				out.append("surface %d vertex %d: %s" % [si, v, bad])
+				break
+	return out
+
+## Every named foe stands on a hand-built body: on the cast's 24 bones, moving, inside the phone budget.
+func test_cast_bodies() -> void:
+	var hall := Node3D.new()
+	get_root().add_child(hall)
+	var duff: Node3D = Art.actor(hall, "duff")
+	var bones := range(duff.skeleton.get_bone_count()).map(func(i): return duff.skeleton.get_bone_name(i))
+	bones.sort()
+	var seen := {}
+	var files := {}
+	var shared := []
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		var ids: Array = Encounters.get_fight(id).foes.map(func(f): return f.model)
+		for x in ids:
+			seen[x] = true
+			files[_body_file(x)] = true
+		shared += _shared_bodies(id, ids)
+	check(shared.is_empty(), "no two foes in a fight wear the same body file, the named twins aside %s" % [shared])
+	check(files.size() >= 75, "the crowd has %d different body files" % files.size())
+	var slot := []; var rig := []; var fat := []; var loose := []; var still := []
+	for id in seen:
+		if not Art.data().characters.has(id) or not ResourceLoader.exists(_body_file(id)):
+			slot.append(id)
+			continue
+		var a: Node3D = Art.actor(hall, id)
+		var mine := range(a.skeleton.get_bone_count()).map(func(i): return a.skeleton.get_bone_name(i))
+		mine.sort()
+		if mine != bones:
+			rig.append(id)
+		for clip in ["idle", "walking", "running", "jab", "hit", "ko", "taunt", "flyup", "flail"]:
+			if not a.has_clip(clip):
+				still.append("%s/%s" % [id, clip])
+		var tris := 0
+		for mi in a.find_children("*", "MeshInstance3D", true, false):
+			for si in mi.mesh.get_surface_count():
+				tris += mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_INDEX].size() / 3
+			var f := _skin_faults(mi.mesh, mi.skin, a.skeleton) if mi.skin else ["no skin"]
+			if not f.is_empty():
+				loose.append("%s %s" % [id, f])
+		if tris > 15500:
+			fat.append("%s %d" % [id, tris])
+		a.free()
+	check(slot.is_empty(), "every foe's body is in data/art.json and on disk %s" % [slot])
+	check(rig.is_empty(), "every foe stands on the cast's 24 bones %s" % [rig])
+	check(still.is_empty(), "every foe has the fight clips %s" % [still])
+	check(fat.is_empty(), "no foe is over 15,500 triangles on all surfaces (Duff is 14,555) %s" % [fat])
+	check(loose.is_empty(), "every vertex on every surface is fully weighted to real bones %s" % [loose])
+	_cast_checks_catch_breaks(hall)
+	hall.free()
+
+## The two checks above, fed broken data on purpose.
+func _cast_checks_catch_breaks(hall: Node3D) -> void:
+	Art.data().characters["_twin_in_disguise"] = Art.character("the_champ").duplicate()
+	check(_shared_bodies("test", ["the_champ", "_twin_in_disguise"]).size() == 1, "two ids on one body file in a fight are caught")
+	check(_shared_bodies("test", ["the_twin", "the_twin"]).size() == 1, "twins outside their own fight are caught")
+	Art.data().characters.erase("_twin_in_disguise")
+	var a: Node3D = Art.actor(hall, "the_champ")
+	var mi: MeshInstance3D = a.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.skin != null)[0]
+	var good := mi.mesh.surface_get_arrays(0)
+	var breaks := {
+		"a bad joint in the second slot": func(x): x[Mesh.ARRAY_BONES][1] = 99; x[Mesh.ARRAY_WEIGHTS][0] = .5; x[Mesh.ARRAY_WEIGHTS][1] = .5; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = 0.0,
+		"a bad joint in the fourth slot": func(x): x[Mesh.ARRAY_BONES][3] = 99; x[Mesh.ARRAY_WEIGHTS][0] = .5; x[Mesh.ARRAY_WEIGHTS][1] = 0.0; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = .5,
+		"weights that don't add up": func(x): x[Mesh.ARRAY_WEIGHTS][0] = .2; x[Mesh.ARRAY_WEIGHTS][1] = .2; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = 0.0,
+	}
+	for what in breaks:
+		var bad := good.duplicate(true)
+		breaks[what].call(bad)
+		var m := ArrayMesh.new()  # the break sits on the second surface, the first is sound
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, good)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bad)
+		var f := _skin_faults(m, mi.skin, a.skeleton)
+		check(f.size() == 1 and str(f[0]).begins_with("surface 1 vertex 0"), "%s on a second surface is caught %s" % [what, f])
+	var sound := ArrayMesh.new()
+	sound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, good)
+	check(_skin_faults(sound, mi.skin, a.skeleton).is_empty(), "a sound mesh passes the same check")
+	a.free()
+
 func test_octavia_placement() -> void:
 	var Nursery: GDScript = load("res://scripts/nursery.gd")
 	var holder := Node3D.new()
@@ -1076,3 +1269,118 @@ func _octavia_box(n: Node3D, space: Node3D = null) -> AABB:
 		box = b if first else box.merge(b)
 		first = false
 	return box
+
+## PR #42 review: raw and cooked fries looked alike. Each cook state gets its own look, and raw fries
+## fade their texture toward white (the toon shader's `wash`), so the three read pale, gold and dark.
+const FoodLook = preload("res://scripts/food_look.gd")
+
+func _food_look(key: String) -> Dictionary:
+	var parent := Node3D.new()
+	var m: Array = FoodLook.MODEL[key]
+	Look.model(parent, m[0], Vector3.ZERO, 0, m[1], FoodLook.palette(key), 1.6, true)
+	var mat: ShaderMaterial = null
+	for mi in parent.find_children("*", "MeshInstance3D", true, false):
+		mat = (mi as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+		break
+	var look := {"tint": mat.get_shader_parameter("albedo") if mat else null, "wash": 0.0,
+		"tex": mat.get_shader_parameter("tex") if mat else null, "model": m[0]}
+	if mat and mat.get_shader_parameter("wash") != null:
+		look["wash"] = float(mat.get_shader_parameter("wash"))
+	parent.free()
+	return look
+
+func test_food_states_read() -> void:
+	var raw := _food_look("fries_raw")
+	var cooked := _food_look("fries")
+	var burnt := _food_look("fries_burnt")
+	check(raw["tint"] != null and cooked["tint"] != null, "food: the fries model gets the toon material")
+	check(raw["wash"] >= .4 and cooked["wash"] == 0.0 and burnt["wash"] == 0.0,
+		"food: raw fries fade toward white (wash %.2f), cooked and burnt keep the texture" % raw["wash"])
+	check(raw["tint"] != cooked["tint"] and cooked["tint"] != burnt["tint"] and raw["tint"] != burnt["tint"],
+		"food: raw, cooked and burnt fries each have their own tint")
+	# Dec 21 (Duff): the kitchen set is KayKit, which has its own model per patty state
+	var p_raw := _food_look("patty_raw")
+	var p_cooked := _food_look("patty")
+	var p_burnt := _food_look("patty_burnt")
+	check(p_raw["model"] != p_cooked["model"] and p_cooked["model"] != p_burnt["model"] and p_raw["model"] != p_burnt["model"]
+		and str(p_raw["model"]).contains("/kaykit/"), "food: raw, cooked and burnt patties are three KayKit models")
+	var flat: Texture2D = KayKitLook.atlas()
+	check(p_cooked["tex"] == flat and _food_look("burger")["tex"] == flat,
+		"food: KayKit food wears the flat WRR swatch atlas, not the pack's gradients")
+
+## Dec 21 (Duff): KayKit pieces are recoloured to WRR, one flat colour per swatch, and each station's
+## counter keeps its colour on the body swatch.
+const KayKitLook = preload("res://scripts/kaykit_look.gd")
+
+func _near(a: Color, b: Color) -> bool:  # 8-bit texture: within one step per channel
+	return absf(a.r - b.r) < .006 and absf(a.g - b.g) < .006 and absf(a.b - b.b) < .006
+
+func test_kaykit_wrr_atlas() -> void:
+	var img := KayKitLook.atlas().get_image()
+	var c := Vector2i(1, 1)  # the pack's red swatch -> WRR red
+	check(_near(img.get_pixel(c.x * 32 + 16, c.y * 32 + 16), Color(0.91, 0.25, 0.17)),
+		"kaykit: the red swatch is WRR red")
+	var top := img.get_pixel(c.x * 32 + 16, c.y * 32 + 2)
+	var bottom := img.get_pixel(c.x * 32 + 16, c.y * 32 + 29)
+	check(top.is_equal_approx(bottom), "kaykit: swatches are flat (no gradient for the toon bands to fight)")
+	var b := KayKitLook.BODY
+	var yellow := KayKitLook.atlas({b: Color(.95, .75, .2)}).get_image()
+	check(_near(yellow.get_pixel(b.x * 32 + 16, b.y * 32 + 16), Color(.95, .75, .2))
+		and not _near(img.get_pixel(b.x * 32 + 16, b.y * 32 + 16), Color(.95, .75, .2)),
+		"kaykit: a station's colour goes on its own counter's body swatch only")
+	check(KayKitLook.atlas({b: Color(.95, .75, .2)}) == KayKitLook.atlas({b: Color(.95, .75, .2)}),
+		"kaykit: each recolour is built once and shared")
+
+## The stove and counter made to match the fryer (tools/build_kitchen_set.py): station size at scale 1,
+## one surface each (two draws with ink), the working surface at 0.9 m, and one shared metal.
+func test_kitchen_set_models() -> void:
+	var steel := {}
+	for n in ["fryer", "stove", "counter"]:
+		var f: Node3D = (load("res://models/props/wrr/%s.glb" % n) as PackedScene).instantiate()
+		var body := f.find_child(n, true, false) as MeshInstance3D
+		var box := body.get_aabb()
+		check(absf(box.position.y) < .01 and box.size.x <= 1.02 and box.size.z <= 1.07 and box.end.y >= .9 and box.end.y <= 1.25,
+			"kitchen set: %s stands on the floor inside its station (%.2f x %.2f x %.2f)" % [n, box.size.x, box.size.y, box.size.z])
+		check(body.mesh.get_surface_count() == 1, "kitchen set: %s body is one surface" % n)
+		var img := (body.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		steel[n] = [img.get_pixel(4, 4), img.get_pixel(12, 4), img.get_pixel(28, 4)]
+		f.free()
+	check(steel.stove == steel.fryer and steel.counter == steel.fryer, "kitchen set: all three use the same steel, door and band colours")
+
+## The studio-made fryer (tools/build_fryer.py): fits the FRYER station at scale 1, baskets are separate
+## nodes inside their own tank, and its fry_spot marker (kitchen.gd puts the fries there) is in the lowered one.
+func test_fryer_model() -> void:
+	var f: Node3D = (load("res://models/props/wrr/fryer.glb") as PackedScene).instantiate()
+	var body := f.find_child("fryer", true, false) as MeshInstance3D
+	var box := body.get_aabb() if body else AABB()
+	check(body != null and is_zero_approx(box.position.y) and box.size.x <= 1.001 and box.position.z >= -.501,
+		"fryer: stands on the floor inside its 1 m station (%.2f wide, %.2f tall)" % [box.size.x, box.size.y])
+	var ok := true
+	for side in ["l", "r"]:
+		var b := f.find_child("basket_" + side, true, false) as MeshInstance3D
+		var o := f.find_child("oil_" + side, true, false) as MeshInstance3D
+		if b == null or o == null:
+			ok = false
+			continue
+		var bb := b.get_aabb()
+		var ob := o.get_aabb()
+		ok = ok and bb.position.x + b.position.x > ob.position.x + o.position.x and bb.end.x + b.position.x < ob.end.x + o.position.x
+	check(ok, "fryer: two separate baskets, each narrower than its own oil tank, so it can dip")
+	var spot := f.find_child("fry_spot", true, false) as Node3D
+	var dip := f.find_child("basket_l", true, false) as MeshInstance3D
+	check(spot != null and dip != null and (Transform3D(Basis(), dip.position) * dip.get_aabb()).has_point(spot.position),
+		"fryer: the spot where fries cook is inside the lowered basket")
+	f.free()
+## Duff OK'd Madison's lines (Dec 21, 2026), so no "needs Duff's OK" marker is left in the game, where
+## one used to reach the screen (the Porch Pirates fight card). Locked tag-in bark: "Down but never out."
+func test_madison_lines_cleared() -> void:
+	var bad := []
+	for path in _files("res://data", ["json"]) + _files("res://scenes", ["gd"]) + _files("res://scripts", ["gd"]):
+		if FileAccess.get_file_as_string(path).contains("needs Duff's OK"):
+			bad.append(path)
+	check(bad.is_empty(), "no Madison OK marker left in game text %s" % [bad])
+	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	check(str(lines.fights.porch_pirate.intro).contains("HERS"), "Porch Pirates card has Madison's line")
+	check(lines.get("tag_in", []) == ["MADISON: Down but never out."], "Madison's tag-in bark is Duff's lock")

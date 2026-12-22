@@ -5,6 +5,41 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Full art pass (Dec 21, 2026, branch `duff/project-thread-rjwoct`, draft)
+Duff asked for a full art pass based on his own model, with a new body for every NPC that doesn't match it. Built by
+hand in code, no Meshy. 75 bodies cover 110 named foes: some roles share a body across fights (Stage Mom is Cousin
+Dale's wife), never inside one fight except the league twins. The CC0 gym, burger and fries pieces from #42 stay. Stacked on #42, #48 (fryer), #49 (Sonny) and #47 (Madison's lines).
+- **Kept:** Duff, Sonny, Madison, Brittany and Octavia are untouched.
+- **Cast:** `tools/cast/` (signed-distance bodies, painted skins, Duff's proportions and ink weight, 24 shared bones).
+  `python3 tools/cast/build.py [name ...]` writes `models/cast/<name>.glb`, then run `tools/cast/imports.sh`. A new
+  person is one function in `people_day.py`, `people_quests.py` or `people_bosses.py`, a row in `data/art.json` and
+  their id as `model` in `scripts/encounters.gd`. All use `models/cast_clips.res`, fitted to each hip height.
+- **Places:** `scripts/places.gd` (12 fight places), `scripts/rooms.gd` (kitchen, home, gym, photo wall, college),
+  built with `scripts/set_kit.gd` and `scripts/prop_shapes.gd` from tiles painted by `tools/places/surfaces.py`.
+  Set dressing only: FightRules and KitchenRules read none of it. The Kenney street and furniture packs are removed.
+- **Rules that guard it** (`test_cast_bodies`): no two foes in one fight resolve to the same GLB (`TWINS` names the one
+  exception), 24 bones, fight clips, 15,500 triangles at most over all surfaces, every joint and weight on every surface
+  real, and nothing standing in `Tune.ARENA`. `_cast_checks_catch_breaks` feeds the checks broken data on purpose.
+- **Look tools:** `tools/cast_audit`, `cast_close`, `cast_lab`, `cast_lineup`, `cast_motion` (people; the last plays whole clips at the fight camera) and `set_audit` (every place at the game camera).
+- `docs/` is out of the game build now (`docs/.gdignore`). Stills: `docs/renders/full_art_pass/`.
+- **Trap:** the autoplay kitchen bot runs at 4x and drops tickets when frames are slow. Run the `day` segment alone.
+- Not checked on a phone: frame rate, memory and how dark the night fights read outdoors.
+
+## Street buildings (Dec 21, 2026, merged in #45; replaced by the full art pass above)
+Duff asked for the street pieces loaded into WRR. The bus stop street (day and night), the alley behind
+The Ninth Round and the apartment doorstep are dressed with Kenney City Kit pieces (Commercial 2.1,
+Suburban 2.0, Roads 2.2; CC0, from Duff's Drive; `models/street/SOURCES.md`). `scripts/street_sets.gd`
+places them, `scripts/city_kit.gd` loads a piece, centres its footprint and puts it on the toon + ink look
+with the pack's WRR-recoloured atlas (`tools/recolor_city.py` writes `Textures/colormap_wrr.png`) times a
+per-shop tint. Street: five shopfronts replace the painted boxes, two lamps, dumpster, stop sign, traffic
+light. Alley: two dumpsters at the ends, two wall lamps, cones. Doorstep: picket fence with a gap at the
+steps, three trees, two planters, two lamps. The Ninth Round's door, signs, bus shelter, crates, stroller
+and the night lights are still the old blocks. Set dressing only: nothing is read by FightRules and
+`test_city_kit_sets` fails if a piece stands in `Tune.ARENA`; the old dumpsters that poked into the arena
+moved out to the set ends. Stills: `tools/street_stills.tscn` (see its header), landscape only like the game: `docs/renders/street_kit/compare_play_844x390.png` is the fight with the HUD on. Night shop windows no
+longer glow (the old painted panes did): a follow-up if Duff wants it. Stays clear of PR #42 (it adds
+`Look.model`; CityKit keeps its own loader so the two PRs don't touch the same lines; fold them later).
+
 ## Octavia's models (Dec 20, 2026, branch `claude/octavia-wire`, draft)
 Duff approved the four Meshy ages and said "wire her into the game". `models/octavia/octavia_<age>.glb`
 (10k tris each; masters, renders and RESULT.md on branch `claude/octavia-ladder`, not for main).
@@ -16,6 +51,18 @@ Home turns her 200 degrees to face the room. Stills: `tools/octavia_stills.tscn`
 Tests: `test_octavia_models` (13 checks); autoplay `Octavia's baby model lies in the crib on day 1`.
 Placement fix (Codex fix list, PR #43): crib and $100 bouncer built by `scripts/nursery.gd`. Crib: baby on the mattress top (.58, was .55). Bouncer: backrest reclined 35 degrees, head end up, face to camera, whole back on the slab, rear post. `test_octavia_placement` (10 checks: crib parent, contact, containment, face up; bouncer support, head raised, facing, no dip into base); autoplay day-1 crib-parent check. Tint is still Duff's call.
 
+## Sonny's own body (Dec 21, 2026, branch `claude/wrr-sonny-3d-e7ht8c`, draft)
+Duff asked for Sonny modelled and rigged without Meshy, and OK'd the look and this PR. `models/sonny.glb`
+(14,260 triangles, one 2048 texture) replaces the repainted Marketplace Mike in `data/art.json`; nothing in
+the scenes changed. `tools/build_sonny.py` + `tools/sonny_paint.py` rebuild it from `models/sendback.glb`'s
+skeleton (Blender's Python module; command in the file's header). `tools/sonny_clips.gd` copies sendback's
+clips: same 24 bones and same rest rotations, so nothing is retargeted. Loose coat rule: the coat's skirt and
+the trousers must share the same hip weights, or a thigh comes through the hem. A GLB needs at least one clip
+or Godot makes no AnimationPlayer and `rig_actor.gd` fails, hence the one-pose `rest` clip. Test:
+`test_sonny_model`. Views: `tools/sonny_view.tscn` (turnaround, bends, bones, clips), `tools/sonny_stills.tscn`
+(kitchen and gym, `--old` for the repaint). `models/sonny_skin.jpg` is now only used by `--old`. Stills:
+`docs/renders/sonny/`. Not checked on a phone.
+
 ## Early round end (Dec 18, 2026, branch `claude/wrr-early-round-end`, draft)
 Duff's Round 9 playtest call: once every customer is served (none walked, none waiting, past the
 last-ticket time) the shift ends at once, the clock stops, and each whole second left pays
@@ -26,7 +73,7 @@ the grade card always shows the row `Wage + tips + time bonus = total`, $0 inclu
 ## Next
 - Duff's phone check (S26) of the M6 APK, then the art pass (`docs/ART_PASS.md`): Meshy for 3D
   characters/props/places, Foxboard for 2D portraits, fridge photo frames, UI and the title card.
-- Writing pass: everything in `data/*.json` is placeholder; Madison lines are marked [needs Duff's OK].
+- Writing pass: everything in `data/*.json` is placeholder; Madison's lines were OK'd by Duff on Dec 21, 2026 (written to her voice profile; `test_madison_lines_cleared` keeps the old marker off screen). Any new Madison line still needs his OK.
 - Real-device performance (LITE thresholds), and a real human difficulty check of the bosses.
 
 ## Gotchas
