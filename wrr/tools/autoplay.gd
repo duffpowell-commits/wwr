@@ -664,11 +664,16 @@ func seg_text() -> void:
 		if way == "NOT NOW":
 			await shot("text_up")
 			var at: Vector2 = home.phone.find_children("*", "Button", true, false)[1].get_global_rect().get_center()
-			touch(at, true)
-			await frames(3)
-			touch(at, false)
-			await wait(.4)
-			check(not has_button("TEXT BACK") and not home.busy and home.tap_target == "" and Game.texts.is_empty(), "a finger on NOT NOW puts it away and moves nobody")
+			for p in [box.position + Vector2(60, 16), box.end - Vector2(20, 14), at]:  # the door is right behind it
+				check(has_button("TEXT BACK") and home.target_at(p) == "", "a finger on the text at %s isn't on the room behind it" % p)
+				touch(p, true)
+				await frames(3)
+				touch(p, false)
+				await frames(3)
+			for i in 30:
+				await wait(.1)
+				if not has_button("TEXT BACK"): break
+			check(not has_button("TEXT BACK") and not home.busy and home.tap_target == "" and Game.texts.is_empty(), "a finger on NOT NOW puts it away and moves nobody (still up %s, target '%s', busy %s, %d fps)" % [has_button("TEXT BACK"), home.tap_target, home.busy, Engine.get_frames_per_second()])
 			Game.end_day()
 		else:
 			await press("TEXT BACK")

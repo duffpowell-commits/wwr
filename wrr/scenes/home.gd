@@ -48,6 +48,7 @@ var _taps := {}  ## finger index -> press point, for presses outside the stick t
 var tap_time := 0.0
 var mark: Node3D  ## first morning only: points at the gym bag
 var asked_skip := false
+var _put_away := -9999
 var phone: Control  ## Brittany's text, up until he answers it or puts it away
 var picker: Control  ## what each pick buys, Madison's hearts, and the buffs already on
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
@@ -342,6 +343,8 @@ func tap(at: Vector2) -> void:
 
 ## What a finger here means: the chip it's on, else the thing in the room it's on.
 func target_at(p: Vector2) -> String:
+	if (is_instance_valid(phone) and phone.visible and phone.get_global_rect().has_point(p)) or Time.get_ticks_msec() < _put_away + 500:
+		return ""  # that finger is on Brittany's text (or was, a double tap), not on the door behind it
 	var chip: String = picker.pick_at(p) if picker else ""
 	return chip if chip != "" else spot_at(p)
 
@@ -359,9 +362,13 @@ func _phone_buzz() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
-	for b in [["TEXT BACK", _text_back, Ui.TEAL], ["NOT NOW", phone.queue_free, Ui.PLUM]]:
+	for b in [["TEXT BACK", _text_back, Ui.TEAL], ["NOT NOW", _put_phone_away, Ui.PLUM]]:
 		Ui.button(row, b[0], b[1], b[2], 20).custom_minimum_size = Vector2(130, 48)
 	Game.sfx("pickup", 1.4)
+
+func _put_phone_away() -> void:
+	_put_away = Time.get_ticks_msec()
+	phone.queue_free()
 
 func _text_back() -> void:
 	if busy or jar_panel != null:
