@@ -19,6 +19,9 @@ From Blitzo's playtest of main 38dd32f (sideways PASS, upright FAIL, days 1 and 
 - **Cost.** `tools/fight_cost.tscn` prints what each part of a fight costs. Ink outlines were drawn again in the shadow
   pass; `depth_draw_never` in `ink_outline.gdshader` stops that. Shadows are still the dearest thing left.
 - Checks: `SEGMENTS=first_time` and `SEGMENTS=week` (days 3 to 5 with no jumps), `test_kitchen_coach`, `test_sideways`.
+- **Whole game, no jumps:** `tools/whole_run.sh` plays day 1 to the credits headless (about ten minutes, no pictures) and
+  prints money, strength and quests each morning. The bot is a near-perfect player, so read its totals as a ceiling.
+- Stills: `docs/renders/playtest_fixes/`.
 - The autoplay kitchen bot now decides 60 times a game second (`kitchen.gd` `bot`), so a slow test machine plays the
   same shift as a fast one. The old "run `day` alone" trap is gone.
 

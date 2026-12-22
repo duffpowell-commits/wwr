@@ -29,6 +29,8 @@ func wait(s: float) -> void:
 	await get_tree().create_timer(s, true, false, true).timeout
 
 func shot(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	await RenderingServer.frame_post_draw
 	shot_n += 1
 	var img := get_viewport().get_texture().get_image()
@@ -385,6 +387,107 @@ func seg_week() -> void:
 		check(Game.day == day + 1, "%s: slept, day %d starts" % [tag, Game.day])
 		await press("NEXT")
 		await press("WAKE UP")
+
+## The whole game, day 1 to the ending, no jumps and nothing handed over: trains, works, fights, fills the jar, takes
+## every quest the map offers and answers every card. No pictures, so run it with tools/whole_run.sh (headless, minutes).
+func seg_life() -> void:
+	Game.new_game()
+	main.goto("home")
+	var tally := {"shifts": 0, "won": 0, "lost": 0, "drills": 0, "moments": 0, "quests": 0}
+	var lost := []
+	var last := ""
+	var stuck := 0
+	var jar_day := 0
+	var tried := {}
+	while stuck < 600:
+		await wait(.05)
+		var cur: Node = main.current
+		var now := "%d %s %s %d" % [Game.day, Game.slot, cur.name, cur.get_instance_id()]
+		stuck = stuck + 1 if now == last else 0
+		if now != last and cur.name == "Home" and Game.slot == "morning":
+			print("LIFE day %d cash %.0f jar %.0f strength %d %s" % [Game.day, Game.cash, Game.fund, Game.strength, tally])
+		last = now
+		match str(cur.name):
+			"Credits":
+				break
+			"Kitchen":
+				if not cur.started:
+					Ui.press(main, "START SHIFT")
+				elif not cur.finished:
+					cur.bot_driven = true
+					cur.bot = Bots.kitchen
+					Engine.time_scale = 16.0
+					while not cur.finished:
+						await get_tree().process_frame
+					Engine.time_scale = 1.0
+					tally.shifts += 1
+				elif not Ui.press(main, "CLOCK OUT"):
+					Ui.press(main, "CONTINUE")
+			"Street":
+				var cur_enc: String = cur.data.get("enc", "?")
+				var r := await play_fight_here("life")
+				tally["won" if r.won else "lost"] += 1
+				if not r.won:
+					lost.append("day %d %s" % [Game.day, cur_enc])
+			"Training":
+				if not Ui.press(main, "GLOVES ON") and not cur.finished and cur.dr.current() != "" and cur.dr.t > .25:
+					cur.press(cur.dr.current())
+				elif cur.finished:
+					Ui.press(main, "TO THE KITCHEN")
+			"Milestone":
+				if DisplayServer.get_name() == "headless":
+					RenderingServer.frame_post_draw.emit()  # nothing is drawn, so the fridge photo would wait for ever
+				if Ui.press(main, "NEXT"):
+					tally.moments += 1
+			"City":
+				var went := false
+				for e in Quests.board(Game):
+					if e.blocked == "" and not went and not tried.has("%d %s" % [Game.day, e.quest.id]):
+						tried["%d %s" % [Game.day, e.quest.id]] = true
+						tally.quests += 1
+						went = await press_prefix(e.quest.name)
+				if not went:
+					Ui.press(main, "STAY HOME")
+			"Home":
+				if cur.busy or cur.jar_panel != null:
+					press_any(["SPARE", "DONE"] if cur.jar_panel != null and jar_day != Game.day else ["DONE"])
+					if cur.jar_panel == null or jar_day != Game.day:
+						jar_day = Game.day
+					continue
+				var to := "bed"
+				if Game.slot == "morning":
+					to = "gym" if Game.day == 1 or Game.day % 7 == 0 else "door"
+				elif Game.slot == "evening":
+					to = "jar" if jar_day != Game.day else "couch"
+					if to == "couch" and Quests.board(Game).any(func(e): return e.blocked == "" and not tried.has("%d %s" % [Game.day, e.quest.id])):
+						to = "door"
+				cur.pos = cur.SPOTS[to].at
+				await wait(.1)
+				if is_instance_valid(cur) and main.current == cur and not cur.busy:
+					cur.use()
+			_:
+				press_any([])
+	var where := "%s, buttons %s" % [last, visible_buttons()]
+	check(main.current.name == "Credits", "the whole game plays from day 1 to the credits with no jumps (%s)" % where)
+	check(Game.day == Cal.college_day(), "the credits land on day %d (day %d)" % [Cal.college_day(), Game.day])
+	print("LIFE END ", tally, " jar ", Game.fund, " ending ", Endings.pick(Game.flags).id, " lost ", lost)
+	var open := []
+	for id in Game.quests:
+		if not Quests.done(Game, id): open.append(id)
+	print("LIFE quests unlocked %d, unfinished %s, districts %s" % [Game.quests.size(), open, Game.districts])
+
+func visible_buttons() -> Array:
+	return main.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled).map(func(b): return b.text)
+
+## Presses the first of `first` that's up, else whatever a card is offering.
+func press_any(first: Array) -> void:
+	for t in first:
+		if Ui.press(main, t):
+			return
+	for t in visible_buttons():
+		if t not in ["SAVE & QUIT", "SETTINGS", "+$10", "+$25", "ALL", "SPARE", "DONE"]:
+			Ui.press(main, t)
+			return
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
