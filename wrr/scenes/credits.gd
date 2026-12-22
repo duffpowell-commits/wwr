@@ -6,6 +6,7 @@ var main: Node
 var data := {}
 var ui: Control
 var roll: Label
+var column: Control  ## what the credits pass through
 var rolling := false
 var cam: Camera3D
 var family: Array = []  ## Duff, Octavia, Madison: they keep the left of the screen, words keep the right
@@ -33,7 +34,7 @@ func _ready() -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, 1.4, -1))
 	ui = Ui.layer(self)
-	ui.resized.connect(_place_card)
+	ui.resized.connect(_place_words)
 	Game.music("mus_edm_home")
 	Game.note("Credits: Octavia's first day of college (day %d)." % Game.day)
 	_pages()
@@ -76,6 +77,18 @@ func _place_card() -> void:
 	card.reset_size()
 	card.position = side.position + (side.size - card.size) / 2
 
+## The screen changed shape: whatever words are up move with it. The names keep their place in the roll.
+func _place_words() -> void:
+	_place_card()
+	if column == null:
+		return
+	var side := words_side()
+	var passed := column.size.y - roll.position.y  # how far up they've come
+	column.position = side.position
+	column.size = side.size - Vector2(0, 84)  # stop short of the button
+	roll.size = Vector2(side.size.x, 0)
+	roll.position = Vector2(0, column.size.y - passed)
+
 func words_side() -> Rect2:
 	var full := ui.size
 	return Rect2(full.x * WORDS_FROM, 0, full.x * (.98 - WORDS_FROM), full.y)
@@ -112,17 +125,14 @@ func _roll() -> void:
 	dim.anchor_left = WORDS_FROM
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(dim)
-	var column := Control.new()  # the names pass through here and stop short of the button
+	column = Control.new()
 	column.clip_contents = true
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(column)
-	column.position = words_side().position
-	column.size = words_side().size - Vector2(0, 84)
 	roll = Ui.label(column, "\n".join(lines), 30, Color.WHITE, 8)
 	roll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	roll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	roll.size = Vector2(words_side().size.x, 0)
-	roll.position = Vector2(0, column.size.y)
+	_place_words()
 	rolling = true
 	var keep := Ui.button(ui, "KEEP PLAYING", _done, Ui.TEAL, 24)
 	keep.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)

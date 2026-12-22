@@ -294,6 +294,15 @@ func seg_ending() -> void:
 		var names: Rect2 = c.roll.get_parent().get_global_rect()
 		var keep: Button = c.find_children("*", "Button", true, false).filter(func(b): return b.text == "KEEP PLAYING")[0]
 		check(not them.any(func(r): return r.intersects(names)) and not names.intersects(keep.get_global_rect()), "%s: the credits roll beside the family and above the button" % tag)
+		# the screen changes shape under it: a browser window, a foldable, a turned tablet
+		for other in [Vector2i(960, 720), Vector2i(1260, 540), Vector2i(960, 540)]:
+			v.size = other
+			await frames(3)
+			them = c.family_on_screen()
+			names = c.roll.get_parent().get_global_rect()
+			var line := Rect2(c.roll.global_position.x, names.position.y, c.roll.size.x, names.size.y)
+			check(Rect2(Vector2.ZERO, other).encloses(names) and names.grow(1).encloses(line) and not them.any(func(r): return r.intersects(names)) and not names.intersects(keep.get_global_rect())
+				and absf(names.end.x - other.x * .98) < 2 and absf(names.end.y - (other.y - 84)) < 2, "%s: resized to %s mid-credits, the names move with it %s" % [tag, other, names])
 		v.free()
 
 var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bots.gd Person)
