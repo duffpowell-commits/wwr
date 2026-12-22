@@ -3,6 +3,7 @@ class_name Look
 
 const TOON := preload("res://shaders/toon.gdshader")
 const KayKitLook = preload("res://scripts/kaykit_look.gd")
+const StudioLook = preload("res://scripts/studio_look.gd")
 const INK := preload("res://shaders/ink_outline.gdshader")
 const INK_COLOR := Color(0.05, 0.035, 0.06)
 const FONT := preload("res://fonts/Baloo2-ExtraBold.ttf")
@@ -84,7 +85,8 @@ static func flat(parent: Node, size: Vector2, pos: Vector3, color: Color) -> Mes
 	return mesh(parent, p, pos, color, false)
 
 ## Turn a Meshy character's own materials into cel shading + ink outline.
-static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null) -> void:
+## `gain` brightens the painted texture (the hand-built cast: Art.CAST_GAIN).
+static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null, gain := 1.0) -> void:
 	for mi in actor.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.get_surface_override_material_count():
@@ -94,7 +96,7 @@ static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null)
 			if src is StandardMaterial3D:
 				tex = (src as StandardMaterial3D).albedo_texture
 				col = (src as StandardMaterial3D).albedo_color
-			var t := toon(col, tex_override if tex_override else tex)
+			var t := toon(Color(col.r * gain, col.g * gain, col.b * gain), tex_override if tex_override else tex)
 			t.next_pass = ink(width_px)
 			m.set_surface_override_material(i, t)
 
@@ -135,6 +137,8 @@ static func model(parent: Node, path: String, pos: Vector3, yaw_deg := 0.0, scal
 				col = palette["*"]
 			if tex and palette.has("@atlas"):  # KayKit: the flat WRR swatch grid (kaykit_look.gd)
 				tex = KayKitLook.atlas(palette["@atlas"])
+			if tex and palette.has("@body"):  # studio counter: its fronts in the station's colour (studio_look.gd)
+				tex = StudioLook.sheet(tex, palette["@body"])
 			var t := toon(col, tex)
 			if tex and palette.has("~"):
 				t.set_shader_parameter("wash", palette["~"])
@@ -325,27 +329,9 @@ static func baby(parent: Node, pos: Vector3) -> Node3D:
 	ball(b, .045, Vector3(-.07, .3, -.27), Color(.95, .25, .45))
 	return b
 
-## A weapon as props (lid, pan, chair, baby monitor), centred on its grip.
+## A weapon (lid, pan, chair, baby monitor), centred on its grip: hand-built, scripts/prop_shapes.gd.
 static func weapon(kind: String) -> Node3D:
-	var n := Node3D.new()
-	match kind:
-		"pan":
-			cyl(n, .22, .06, Vector3.ZERO, Color(.12, .12, .14))
-			box(n, Vector3(.06, .04, .36), Vector3(0, .02, .38), Color(.35, .2, .12))
-		"chair":
-			box(n, Vector3(.5, .05, .45), Vector3(0, .45, 0), Color(.75, .75, .8))
-			box(n, Vector3(.5, .5, .05), Vector3(0, .72, -.22), Color(.75, .75, .8))
-			for x in [-.22, .22]:
-				box(n, Vector3(.04, .9, .04), Vector3(x, .45, .1), Color(.4, .4, .45), false)
-				box(n, Vector3(.04, .9, .04), Vector3(x, .45, -.18), Color(.4, .4, .45), false)
-		"monitor":
-			box(n, Vector3(.18, .26, .1), Vector3(0, .13, 0), Color(.96, .96, .98))
-			box(n, Vector3(.12, .1, .02), Vector3(0, .18, .055), Color(.3, .75, .95))
-			cyl(n, .012, .22, Vector3(.06, .36, 0), Color(.3, .3, .35), false)
-		_:
-			cyl(n, .34, .05, Vector3.ZERO, Color(.72, .74, .78))
-			cyl(n, .05, .08, Vector3(0, .06, 0), Color(.5, .5, .55), false)
-	return n
+	return PropShapes.weapon(kind)
 
 ## Octavia at any age: her model for the stage (octavia_model); the old primitives only if a model is
 ## missing: a baby lies down; from toddler up she stands, taller each stage, hair in pigtails, a pink top.

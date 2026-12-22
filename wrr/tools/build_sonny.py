@@ -3,9 +3,9 @@
 No Meshy, no paid tools. Look reference: the studio's Sonny turnaround draft (prompt A4).
 
     pip install bpy scikit-image xatlas pillow scipy
-    python3 build_sonny.py <path to wrr/models/sendback.glb> <out.glb> [texture size]
+    python3 build_sonny.py cast/rig.glb <out.glb> [texture size]
 
-The skeleton is the cast's shared 24-bone rig (sendback's rest pose with wider shoulders and hips),
+The skeleton is the cast's shared 24-bone rig (tools/cast/rig.glb's rest pose with wider shoulders and hips),
 so every clip in the game plays on him. Each body part is a signed distance field that gets meshed,
 thinned out in Blender, given smooth normals from the field, weighted by hand-written rules and painted.
 Units: metres, +Y up, +Z front, +X his left.
