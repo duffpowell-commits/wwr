@@ -5,6 +5,16 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Duffphone (Dec 22, 2026, branch `duff/project-thread-81vhw4-duffphone`, draft, on top of #58)
+Duff: "Yes, add Duffphone" (Messages and Glitch only), "Use the fox" (Glitch's face).
+- **PHONE** at home, under the top bar, from the first evening on. It spends no slot and no money, and the room holds still while it's out.
+- **Messages** (`scripts/texts.gd`): Brittany's text, the reply and her answer. `Game.texts` keeps the day and the reply's number.
+- **Glitch** (`scripts/glitch.gd`): only lines that are true in the save, never the same twice running, no quest named. Words are in
+  `data/lines.json` "glitch" and are drafts until Duff says yes to them.
+- Screen: `scripts/duffphone.gd`, drawn in code. Face: `models/phone/glitch.png` (see PROVENANCE.md). Look: panel C of the approved board.
+- Not in: Banking, Calendar, Maps and the rest of the old design.
+- Checks: `test_duffphone`, `SEGMENTS=phone,text`.
+
 ## The town gets harder (Dec 22, 2026, branch `duff/project-thread-81vhw4-harder`, draft, on top of #57)
 Duff: "Wrr is too easy all around", "All equally", "Dont over do it, no dark souls".
 - **The climb:** `Tune.ramp(day)`, 0 for the first three days (fights and shifts now start higher, see below), half by about day 30, 1 at day 113. Every number is in `tune.gd`.

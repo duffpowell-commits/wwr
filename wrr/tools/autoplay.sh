@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plays the game through the real screens and saves phone-size screenshots + a play log.
-# Usage: [SEGMENTS=day,family,quests,endgame,replay,title,ending,stations,names,bars,picks,first_time,week,try,text] tools/autoplay.sh [out_dir]
+# Usage: [SEGMENTS=day,family,quests,endgame,replay,title,ending,stations,names,bars,picks,first_time,week,try,text,phone] tools/autoplay.sh [out_dir]
 # FPS=60 steps the game at a true 60 a second however slowly it draws. HEADLESS=1 plays with no pictures (fast).
 # Last line is "AUTOPLAY PASS" only when every check passed and no script error was printed.
 cd "$(dirname "$0")/.."

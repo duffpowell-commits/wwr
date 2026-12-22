@@ -66,6 +66,7 @@ func _init() -> void:
 	test_opening_bites()
 	test_no_gain_in_losing()
 	test_try_day_30()
+	test_duffphone()
 	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
@@ -1639,6 +1640,76 @@ func test_no_gain_in_losing() -> void:
 	fair.delete_save()
 	fair.free()
 	check(Tune.TIPS.F * 2 + Tune.TIPS.D + Tune.TIPS["A+"] < Tune.TIPS.C * 4, "and three bad shifts thrown for one great one pay less than four plain Cs")
+
+## Duffphone's rules: Glitch only says what's so, with the numbers right, and Messages remembers.
+func test_duffphone() -> void:
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	var g: Node = _fresh_game()
+	g.lines = words
+	g.debug_jump(5)
+	var ids := func() -> Array: return Glitch.true_lines(g).map(func(l): return l[0])
+	g.set_slot("evening")
+	g.cash = 500.0
+	check(ids.call() == ["quiet"], "nothing going on: one quiet line %s" % [ids.call()])
+	g.cash = g.bills_total() - 1.0
+	var short: Array = Glitch.true_lines(g)[0]
+	check(short[0] == "short" and Economy.money(g.bills_total()) in short[1] and Economy.money(g.cash) in short[1] and not ids.call().has("quiet"), "a dollar short: he says so, with both numbers (%s)" % short[1])
+	g.owed = 12.0
+	check(Economy.money(g.bills_total() + 12.0) in Glitch.true_lines(g)[0][1], "what's still owed counts too")
+	g.owed = 0.0
+	g.cash = g.bills_total()
+	check(ids.call() == ["quiet"], "exactly enough is enough")
+	g.set_slot("shift")
+	var had: float = g.cash
+	g.get_paid("A+")
+	g.set_slot("evening")
+	var paid: Array = Glitch.true_lines(g).filter(func(l): return l[0] == "paid")
+	check(ids.call().has("a_plus") and paid.size() == 1 and Economy.money(g.cash - had) in paid[0][1], "after an A+ shift: the grade, and exactly what came in (%s)" % paid[0][1])
+	g.perks.append("no_rent")
+	check(not ids.call().has("paid"), "no rent joke once there's no rent")
+	g.fight_over(false)
+	check(ids.call().has("loss"), "a lost fight gets the tip")
+	g.fight_over(true)
+	check(not ids.call().has("loss"), "and a win ends it")
+	Texts.arrive(g)
+	check(ids.call()[0] == "text" and not ids.call().has("quiet"), "a waiting text comes first, and it isn't quiet then")
+	var last := ""
+	var twice := false
+	for i in 20:
+		var said := Glitch.next(g, last)
+		twice = twice or said[0] == last
+		last = said[0]
+	check(not twice and Glitch.true_lines(g).size() > 1, "twenty taps: never the same line twice running")
+	var gave_away := []
+	for q in Quests.data().quests:
+		for id in g.lines.glitch:
+			if g.lines.glitch[id].findn(q.name) >= 0: gave_away.append(id)
+	check(gave_away.is_empty(), "no line names a quest")
+
+	# Messages
+	var m: Node = _fresh_game()
+	m.lines = words
+	check(Texts.thread(m).is_empty() and not Texts.waiting(m), "no texts to begin with")
+	m.set_slot("evening")
+	check(Texts.due(m), "Brittany's text is due in the evening")
+	Texts.arrive(m)
+	check(Texts.thread(m).size() == 1 and Texts.waiting(m) and Texts.due(m), "it's there, unanswered")
+	for i in m.lines.brittany_replies.size():
+		m.texts = {}
+		Texts.reply(m, i)
+		var r: Node = _reload(m)
+		r.lines = words
+		var talk := Texts.thread(r)
+		check(talk.size() == 3 and talk[1].me and talk[1].text == m.lines.brittany_replies[i].say and not Texts.due(r) and not Texts.waiting(r) and not r.quests.has("brittanys_big_idea"), "reply %d is still there after a reload, and opens nothing" % (i + 1))
+		r.free()
+	m.texts = {"brittany_idea": {"day": 2.0, "reply": 1.0}}  # as the last app file saved it
+	check(Texts.thread(m).size() == 3, "a reply sent from the older build shows up")
+	m.texts = {"brittany_idea": {"day": 2.0}}
+	m.quests.append("brittanys_big_idea")
+	check(Texts.thread(m).size() == 1 and not Texts.waiting(m), "once her quest is open the old text stays, with nothing left to answer")
+	for n in [g, m]:
+		n.delete_save()
+		n.free()
 
 ## The test build's TRY DAY 30 has its own save, and the real one comes back untouched.
 func test_try_day_30() -> void:

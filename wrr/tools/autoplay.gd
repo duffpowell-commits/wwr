@@ -690,7 +690,7 @@ func seg_text() -> void:
 		await wait(4.0)  # longer than it used to stay up
 		check(has_button("TEXT BACK") and has_button("NOT NOW"), "Brittany's text waits, with a way to answer it")
 		var box: Rect2 = home.phone.get_global_rect()
-		var clear: bool = not home.picker.chips.values().any(func(c): return c.get_global_rect().intersects(box)) and not home.top.get_global_rect().intersects(box) and not home.use_btn.get_rect().intersects(box) and not home.stick.get_rect().intersects(box)
+		var clear: bool = not home.picker.chips.values().any(func(c): return c.get_global_rect().intersects(box)) and not home.top.get_global_rect().intersects(box) and not home.phone_btn.get_global_rect().intersects(box) and not home.use_btn.get_rect().intersects(box) and not home.stick.get_rect().intersects(box)
 		check(clear and Rect2(Vector2.ZERO, home.ui.size).encloses(box), "it covers no chip, button, stick or top bar %s" % box)
 		if way == "NOT NOW":
 			await shot("text_up")
@@ -704,7 +704,7 @@ func seg_text() -> void:
 			for i in 30:
 				await wait(.1)
 				if not has_button("TEXT BACK"): break
-			check(not has_button("TEXT BACK") and not home.busy and home.tap_target == "" and Game.texts.is_empty(), "a finger on NOT NOW puts it away and moves nobody (still up %s, target '%s', busy %s, %d fps)" % [has_button("TEXT BACK"), home.tap_target, home.busy, Engine.get_frames_per_second()])
+			check(not has_button("TEXT BACK") and not home.busy and home.tap_target == "" and not Texts.answered(Game), "a finger on NOT NOW puts it away and moves nobody (still up %s, target '%s', busy %s, %d fps)" % [has_button("TEXT BACK"), home.tap_target, home.busy, Engine.get_frames_per_second()])
 			Game.end_day()
 		else:
 			await press("TEXT BACK")
@@ -712,7 +712,9 @@ func seg_text() -> void:
 			check(home.busy, "Duff stands still while he texts")
 			await press("IS IT LEGAL?")
 			await shot("text_answer")
-			await press("OK")
+			check(not has_button("NO.") and home.duffphone.page.find_children("*", "Label", true, false).any(func(l): return l.text == Game.lines.brittany_replies[1].back.trim_prefix("BRITTANY (text): ")), "his reply and her answer are both in the conversation")
+			await press("BACK")
+			await press("PUT AWAY")
 			check(not home.busy and int(Game.texts.get("brittany_idea", {}).get("reply", -1)) == 1 and Game.slot == "evening" and not Game.activity_done, "answered: the evening isn't spent")
 			check(not Game.quests.has("brittanys_big_idea"), "and her quest still waits for the jar's first $100")
 	Game.end_day()
@@ -723,6 +725,73 @@ func seg_text() -> void:
 	await wait_scene("Home")
 	await wait(4.5)
 	check(not has_button("TEXT BACK"), "she doesn't ask again once he's answered")
+
+## Duffphone by finger: opens, says true things, never the same twice running, holds the room still, spends nothing, closes clean.
+func seg_phone() -> void:
+	Game.new_game()
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	check(not has_button("PHONE"), "a brand-new player's first morning has no phone button yet")
+	Game.debug_jump(12)
+	Game.set_slot("evening")
+	Texts.arrive(Game)
+	Game.cash = 11.0
+	Game.losses = 1
+	main.goto("home")
+	home = await wait_scene("Home")
+	await wait(.4)
+	var before := JSON.stringify(Game.to_dict())
+	var area: Rect2 = home.phone_btn.get_global_rect()
+	check(not area.intersects(home.top.get_global_rect()) and not home.picker.chips.values().any(func(c): return c.get_global_rect().intersects(area)) and not area.intersects(home.stick.get_global_rect()) and Rect2(Vector2.ZERO, home.ui.size).encloses(area) and area.size.y >= 44 and home.phone_btn.has_node("Badge"), "PHONE sits clear of the top bar, with a dot for the waiting text %s" % area)
+	await shot("phone_button")
+	await tap_at(area.get_center())
+	check(is_instance_valid(home.duffphone) and home.busy and has_button("PUT AWAY"), "a finger on PHONE opens Duffphone")
+	await shot("phone_home")
+	var full := Rect2(Vector2.ZERO, home.ui.size)
+	var case_box := Rect2(home.duffphone.body.position, home.duffphone.SIZE * home.duffphone.body.scale)
+	check(full.encloses(case_box) and case_box.size.y > full.size.y * .75, "the whole phone is on the screen %s in %s" % [case_box, full.size])
+	var heard := []
+	var fits := true
+	for i in 6:
+		heard.append(home.duffphone.bubble.text)
+		var said: Label = home.duffphone.bubble
+		fits = fits and said.get_line_count() * said.get_line_height() <= 180
+		await press("WHAT ELSE?")
+	check(range(5).all(func(i): return heard[i] != heard[i + 1]) and fits, "Glitch never says the same thing twice running, and every line fits its bubble")
+	check(heard.any(func(t): return Economy.money(Game.bills_total() + Game.owed) in t and "$11" in t), "he has tonight's bills and the cash right: %s" % [heard])
+	var was: Vector2 = home.pos
+	touch(Vector2(150, home.ui.size.y - 150), true)  # where the stick is, behind the phone
+	await frames(2)
+	drag(Vector2(220, home.ui.size.y - 150))
+	await wait(.4)
+	touch(Vector2(220, home.ui.size.y - 150), false)
+	await wait(.2)
+	check(home.pos == was and home.stick._touch < 0, "the room stays still while the phone is out")
+	await press("MESSAGES")
+	check(has_button("NO.") and has_button("BACK"), "Messages has Brittany's text, with the replies under it")
+	await shot("phone_messages")
+	await press("BACK")
+	await tap_at(home.duffphone.page.find_children("*", "Button", true, false).filter(func(b): return b.text == "PUT AWAY")[0].get_global_rect().get_center())
+	await wait(.6)
+	check(not is_instance_valid(home.duffphone) and not home.busy and home.tap_target == "" and Game.slot == "evening", "PUT AWAY gives the room back, and nothing behind it was tapped")
+	check(JSON.stringify(Game.to_dict()) == before, "looking at the phone changes nothing in the save: no slot, no money")
+	for shape in [[2340, 1080], [1920, 1080], [1024, 768]]:
+		var v := SubViewport.new()
+		var k := minf(shape[0] / 960.0, shape[1] / 540.0)
+		v.size = Vector2i(Vector2(shape[0], shape[1]) / k)
+		add_child(v)
+		var p: Control = load("res://scripts/duffphone.gd").new()
+		v.add_child(p)
+		p.show_home()
+		await frames(2)
+		check(Rect2(Vector2.ZERO, v.size).encloses(Rect2(p.body.position, p.SIZE * p.body.scale)) and p.body.scale.x > .8, "Duffphone fits a %dx%d screen" % shape)
+		v.free()
+
+func tap_at(at: Vector2) -> void:
+	touch(at, true)
+	await frames(3)
+	touch(at, false)
+	await wait(.4)
 
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
 func seg_stations() -> void:
@@ -763,7 +832,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
