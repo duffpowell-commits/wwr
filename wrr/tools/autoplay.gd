@@ -672,6 +672,9 @@ func seg_week() -> void:
 		await walk_to(home, home.SPOTS.couch.at, 10.0)
 		home.use()
 		await wait(3.4)
+		if day == 4:  # the second evening with Madison: her first heart
+			check(has_button("NICE") and Game.hearts() == 1, "d4: her first heart gets its card")
+			await press("NICE")
 		await walk_to(home, home.SPOTS.bed.at, 10.0)
 		home.use()
 		await wait(.9)
