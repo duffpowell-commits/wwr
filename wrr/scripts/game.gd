@@ -29,6 +29,7 @@ var events_seen: Array = []   ## family events already lived through (M3)
 var twist_day := 0            ## last day whose twist cash was paid out
 var losses := 0               ## street fights lost in a row (Tune.ease)
 var bad_shifts := 0           ## shifts graded D or F in a row
+var texts := {}               ## text id -> {"day", "reply"}: what he texted back, and when
 var buffs := {}               ## buff id -> the days it helps (Buffs)
 
 func new_game() -> void:
@@ -42,6 +43,7 @@ func new_game() -> void:
 	family = 0
 	bond = 0
 	buffs = {}
+	texts = {}
 	losses = 0
 	bad_shifts = 0
 	perks = []
@@ -492,7 +494,7 @@ func to_dict() -> Dictionary:
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
-		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
+		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "texts": texts, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
 		"credits_seen": credits_seen, "ng_level": ng_level, "done_today": done_today, "pending_moments": pending_moments}
 
@@ -521,6 +523,7 @@ func from_dict(d: Dictionary) -> void:
 	events_seen = Array(d.get("events_seen", []))
 	twist_day = int(d.get("twist_day", 0))
 	losses = int(d.get("losses", 0))
+	texts = Dictionary(d.get("texts", {}))
 	bad_shifts = int(d.get("bad_shifts", 0))
 	buffs = {}
 	for id in d.get("buffs", {}):  # none in saves from before Dec 22

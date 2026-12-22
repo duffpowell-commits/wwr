@@ -609,8 +609,84 @@ func seg_picks() -> void:
 	await shot("picks_kitchen")
 	Game.day += 1
 	check(Buffs.active(Game.buffs, Game.day).is_empty(), "and the day after it's gone")
+	# every other chip, by finger, from the tap to the day it helps
+	for slot in Buffs.PICKS:
+		for s in Buffs.PICKS[slot]:
+			if slot == "evening" and s[0] == "couch": continue  # played through above
+			Game.new_game()
+			Game.debug_jump(12)
+			Game.quests = ["brittanys_big_idea"]
+			Game.bond = 1
+			Game.set_slot(slot)
+			main.goto("home")
+			home = await wait_scene("Home")
+			await wait(.4)
+			if not home.picker.chips.has(s[0]):
+				check(false, "%s: the %s chip is there" % [slot, s[0]])
+				continue
+			var spot: Vector2 = home.picker.chips[s[0]].get_global_rect().get_center()
+			var strength: int = Game.strength
+			touch(spot, true)
+			await wait(.08)
+			touch(spot, false)
+			var left := false
+			for i in 80:
+				await wait(.1)
+				left = main.current != home
+				if left or Game.activity_done or Game.slot != slot: break
+			if s[1] in ["gym", "out"]:
+				check(left and main.current.name == ("City" if s[1] == "out" else "Story"), "%s, %s: a tap walks him out the door (%s)" % [slot, s[1], main.current.name])
+				continue
+			var helps: int = 12 if slot == "morning" else 13
+			var total := Buffs.total(Game.buffs, helps)
+			var want := Buffs.day(s[1])
+			check(Buffs.active(Game.buffs, helps) == [s[1]] and want.keys().all(func(k): return is_equal_approx(total[k], want[k])) and Game.strength == strength + int(s[1] == "bag"),
+				"%s, %s: a tap does it, and it helps day %d: %s" % [slot, s[1], helps, want])
 	main.goto("home")
 	await wait_scene("Home")
+
+## Brittany's text: it waits for an answer, NOT NOW brings it back tomorrow, a reply is remembered and opens nothing early.
+func seg_text() -> void:
+	Game.new_game()
+	Game.debug_jump(1)
+	for way in ["NOT NOW", "TEXT BACK"]:
+		Game.set_slot("evening")
+		main.goto("home")
+		var home: Node = await wait_scene("Home")
+		for i in 60:
+			await wait(.1)
+			if has_button("TEXT BACK"): break
+		await wait(4.0)  # longer than it used to stay up
+		check(has_button("TEXT BACK") and has_button("NOT NOW"), "Brittany's text waits, with a way to answer it")
+		var box: Rect2 = home.phone.get_global_rect()
+		var clear: bool = not home.picker.chips.values().any(func(c): return c.get_global_rect().intersects(box)) and not home.top.get_global_rect().intersects(box) and not home.use_btn.get_rect().intersects(box) and not home.stick.get_rect().intersects(box)
+		check(clear and Rect2(Vector2.ZERO, home.ui.size).encloses(box), "it covers no chip, button, stick or top bar %s" % box)
+		if way == "NOT NOW":
+			await shot("text_up")
+			var at: Vector2 = home.phone.find_children("*", "Button", true, false)[1].get_global_rect().get_center()
+			touch(at, true)
+			await frames(3)
+			touch(at, false)
+			await wait(.4)
+			check(not has_button("TEXT BACK") and not home.busy and home.tap_target == "" and Game.texts.is_empty(), "a finger on NOT NOW puts it away and moves nobody")
+			Game.end_day()
+		else:
+			await press("TEXT BACK")
+			await shot("text_replies")
+			check(home.busy, "Duff stands still while he texts")
+			await press("IS IT LEGAL?")
+			await shot("text_answer")
+			await press("OK")
+			check(not home.busy and int(Game.texts.get("brittany_idea", {}).get("reply", -1)) == 1 and Game.slot == "evening" and not Game.activity_done, "answered: the evening isn't spent")
+			check(not Game.quests.has("brittanys_big_idea"), "and her quest still waits for the jar's first $100")
+	Game.end_day()
+	Game.set_slot("evening")
+	Game.save_game()
+	Game.load_game()
+	main.goto("home")
+	await wait_scene("Home")
+	await wait(4.5)
+	check(not has_button("TEXT BACK"), "she doesn't ask again once he's answered")
 
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
 func seg_stations() -> void:
@@ -651,7 +727,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:

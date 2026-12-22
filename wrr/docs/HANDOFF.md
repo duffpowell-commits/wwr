@@ -7,7 +7,7 @@ GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed i
 
 ## The town gets harder (Dec 22, 2026, branch `duff/project-thread-81vhw4-harder`, draft, on top of #57)
 Duff: "Wrr is too easy all around", "All equally", "Dont over do it, no dark souls".
-- **The climb:** `Tune.ramp(day)`, 0 for the first three days, half by about day 30, 1 at day 113. Every number is in `tune.gd`.
+- **The climb:** `Tune.ramp(day)`, 0 for the first three days (fights and shifts now start higher, see below), half by about day 30, 1 at day 113. Every number is in `tune.gd`.
 - **Fights** (`fight_rules.gd`, `help.ramp`): foes block after a jab (HEAVY, a counter, a weapon or FINISH breaks it), swing twice,
   step in as they swing, keep their feet after getting up, and come three at a time from a crowd. Strength climbs slowly
   instead of peaking by day 10, a weapon multiplies the swing but not Strength, and one swing hits a crowd for less.
@@ -17,6 +17,17 @@ Duff: "Wrr is too easy all around", "All equally", "Dont over do it, no dark sou
   An F every single day still covers the bills to day 211 (`test_town_gets_harder`).
 - Look: a blue ring and raised fists = blocking. `rig_actor.hold()` freezes a clip for it. Stills: `tools/guard_stills.tscn`.
 - Balance: `tools/difficulty.gd` (days across the calendar, with and without home buffs), `tools/whole_run.sh`.
+
+### After Duff played it ("Still too easy", on day 1 to 3)
+- **Fights start part way up the climb:** `Tune.fight_ramp(day)` is 0.35 on day 1, `Tune.shift_ramp(day)` 0.3. Money still starts at 0.
+- **Crowds take turns:** `gate` in `fight_rules.gd` spaces the swings out (`TURN_GAP`, `RAMP_GAP`), and a hit gives Duff `HURT_SAFE` seconds.
+- **Rings say everything:** growing red = a swing, still blue = blocking, wide yellow = he missed, hit him now (`OPEN_DMG`), shrinking
+  white = he pulled it and the real one is coming (from about day 9, `FAKE_FROM`). Stills: `tools/guard_stills.tscn`.
+- **No one-button wins:** a second HEAVY running gets ducked, and hitting a man on the floor doesn't keep him there.
+- **Shifts:** one rush a shift (`SQUEEZE`), two tickets at once.
+- **TRY DAY 30** on the title, only in app files exported with the `test_build` feature. Its own save (`Game.start_try`), segment `try`.
+- **Brittany's text** waits for a reply (`home.gd _phone_buzz`, `lines.json` "brittany_replies", `Game.texts`), segment `text`.
+- Made-up players: `masher`, `kicker`, `sloppy`, `average`, `good` (`tools/bots.gd`). `tools/difficulty.gd -- --only=fights --bare`.
 
 ## Every time slot gives a buff, home's the strongest (Dec 22, 2026, branch `duff/project-thread-81vhw4-madison`, draft, on top of #56)
 Duff: "there should be a bonus for spending time with Madison", "every time slot taken provides a buff, madison doesnt, home

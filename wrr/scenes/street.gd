@@ -28,6 +28,7 @@ var btn := {}
 const BLOCK_BLUE := Color(.25, .6, 1.0)
 const RING := {"windup": Ui.RED, "guard": BLOCK_BLUE, "fake": Color(.95, .9, .85), "open": Ui.YELLOW}  ## growing red = a swing's coming, still blue = blocking, shrinking white = he pulled it, wide yellow = he missed, hit him
 const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
+var tip: Label
 var told := {}  ## the first time each trick turns up in a fight, it gets explained
 var started := false
 var over := false
@@ -335,7 +336,9 @@ func _on_event(e: String) -> void:
 func _tell(what: String, words: String) -> void:
 	if not told.has(what):
 		told[what] = true
-		Ui.toast(ui, words, Ui.TEAL.lightened(.4), 1.8, .06)
+		if is_instance_valid(tip):
+			tip.queue_free()  # one at a time, or they print over each other
+		tip = Ui.toast(ui, words, Ui.TEAL.lightened(.4), 1.8, .06)
 
 ## A word over one foe's head: what just happened to your punch.
 func _say(a: Node3D, word: String, col: Color) -> void:

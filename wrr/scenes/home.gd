@@ -48,6 +48,7 @@ var _taps := {}  ## finger index -> press point, for presses outside the stick t
 var tap_time := 0.0
 var mark: Node3D  ## first morning only: points at the gym bag
 var asked_skip := false
+var phone: Control  ## Brittany's text, up until he answers it or puts it away
 var picker: Control  ## what each pick buys, Madison's hearts, and the buffs already on
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
 
@@ -77,10 +78,10 @@ func _ready() -> void:
 	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
 	if not data.get("quiet", false):
 		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .18)
-		if Game.slot == "evening" and not Game.quests.has("brittanys_big_idea"):
+		if Game.slot == "evening" and not Game.quests.has("brittanys_big_idea") and not Game.texts.has("brittany_idea"):
 			get_tree().create_timer(3.2).timeout.connect(func():
 				if is_instance_valid(ui):
-					Ui.toast(ui, Game.line("brittany_text"), Ui.TEAL.lightened(.3), 2.6, .3))
+					_phone_buzz())
 	Game.music("mus_edm_home")
 	Game.save_game()
 	if Game.slot == "morning" and not data.get("quiet", false):
@@ -285,6 +286,8 @@ func _process(dt: float) -> void:
 			near = id
 	picker.light(near)
 	picker.visible = not busy and jar_panel == null
+	if is_instance_valid(phone):
+		phone.visible = picker.visible
 	if near != "" and not busy:
 		var a := action(near)
 		use_btn.set_label(a[0])
@@ -341,6 +344,38 @@ func tap(at: Vector2) -> void:
 func target_at(p: Vector2) -> String:
 	var chip: String = picker.pick_at(p) if picker else ""
 	return chip if chip != "" else spot_at(p)
+
+## Brittany texts. It stays up until it's answered or closed, and closed means she tries again tomorrow evening.
+func _phone_buzz() -> void:
+	phone = PanelContainer.new()
+	phone.name = "BrittanyText"
+	phone.mouse_filter = Control.MOUSE_FILTER_STOP
+	phone.add_theme_stylebox_override("panel", Ui.box_style(Color(.1, .08, .12, .92), 4, 12, 0))
+	phone.position = Vector2(12, 66)
+	ui.add_child(phone)
+	var v := VBoxContainer.new()
+	phone.add_child(v)
+	Ui.label(v, Game.line("brittany_text"), 21, Ui.TEAL.lightened(.45), 6)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	for b in [["TEXT BACK", _text_back, Ui.TEAL], ["NOT NOW", phone.queue_free, Ui.PLUM]]:
+		Ui.button(row, b[0], b[1], b[2], 20).custom_minimum_size = Vector2(130, 48)
+	Game.sfx("pickup", 1.4)
+
+func _text_back() -> void:
+	if busy or jar_panel != null:
+		return
+	busy = true
+	phone.queue_free()
+	var picks := []
+	for i in Game.lines.brittany_replies.size():
+		var r: Dictionary = Game.lines.brittany_replies[i]
+		picks.append([r.say, func():
+			Game.texts["brittany_idea"] = {"day": Game.day, "reply": i}  # she's had her answer. The quest still opens with the jar's first $100
+			Game.save_game()
+			Ui.card(ui, "BRITTANY", r.back, [["OK", func(): busy = false, Ui.TEAL]], Ui.TEAL), Ui.TEAL])
+	Ui.card(ui, "TEXT BACK", Game.line("brittany_text"), picks, Ui.TEAL)
 
 ## The usable spot whose object is under a screen point, or "".
 func spot_at(screen: Vector2) -> String:
