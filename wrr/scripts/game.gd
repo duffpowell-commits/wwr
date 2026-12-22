@@ -161,13 +161,14 @@ func price_mult() -> float:
 	return 1.0 + rng.randf_range(-Tune.PRICE_SWING, Tune.PRICE_SWING)
 
 # ---------------------------------------------------------------- New Game+ and settings (M6)
-const META_PATH := "user://wrr_meta.json"
+var meta_path := "user://wrr_meta.json"
+var photo_path := "user://photo_"  ## fridge photos, then the milestone and .png
 var ng_level := 0
 var meta := {"finished": 0, "best_fund": 0.0, "endings": [], "lite": false, "music": true, "sfx": true}
 
 func load_meta() -> void:
-	if FileAccess.file_exists(META_PATH):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	if FileAccess.file_exists(meta_path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(meta_path))
 		if typeof(d) == TYPE_DICTIONARY:
 			for k in d:
 				meta[k] = d[k]
@@ -177,7 +178,7 @@ func load_meta() -> void:
 func save_meta() -> void:
 	if trying:
 		return
-	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(meta_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(meta, "\t"))
 
@@ -567,7 +568,7 @@ func load_game() -> bool:
 # ---------------------------------------------------------------- the test build's TRY DAY 30
 var show_try := OS.has_feature("test_build")  ## only app files made for trying things out, never a CI build
 var trying := false  ## playing a made-up later day. It has its own save file, so the real one is never touched
-const REAL_SAVE := "user://wrr_save.json"
+var real_save := "user://wrr_save.json"  ## where the player's own game is. Tests point it somewhere else, so they can never touch it
 
 func start_try(to_day := 30) -> void:
 	trying = true
@@ -585,7 +586,7 @@ func stop_try() -> void:
 	if trying:
 		delete_save()
 		trying = false
-		save_path = REAL_SAVE
+		save_path = real_save
 
 ## Autoplay and tests only: jump the calendar to a day's morning (keeps money and progress).
 func debug_jump(to_day: int) -> void:

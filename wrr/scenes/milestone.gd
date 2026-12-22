@@ -111,7 +111,7 @@ func _snap(key: String) -> String:
 	var side := mini(w, int(h * 1.35))
 	img = img.get_region(Rect2i((w - side) / 2, 0, side, h))
 	img.resize(400, int(400.0 * h / side))
-	var path := "user://photo_%s.png" % key
+	var path := Game.photo_path + "%s.png" % key
 	if img.save_png(path) != OK:
 		return ""
 	return path

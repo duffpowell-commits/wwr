@@ -15,7 +15,12 @@ func check(ok: bool, what: String) -> void:
 		failed += 1
 		print("FAIL ", what)
 
+## The player's own files, byte for byte: no test may change them, or make them.
+func _own_files() -> Array:
+	return ["user://wrr_save.json", "user://wrr_meta.json", "user://wrr_try.json"].map(func(p): return FileAccess.get_file_as_string(p) if FileAccess.file_exists(p) else "none")
+
 func _init() -> void:
+	var own := _own_files()
 	test_calendar()
 	test_economy()
 	test_kitchen_bot_shift()
@@ -74,6 +79,7 @@ func _init() -> void:
 	test_madison_lines_cleared()
 	test_kitchen_set_models()
 	test_milestone_quest_cards()
+	check(_own_files() == own, "no test touched the player's own save, settings or try-out file")
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -221,6 +227,7 @@ func test_time_bonus_owner_rules() -> void:
 		check(is_equal_approx(Economy.time_bonus(secs), Tune.TIME_BONUS_CAP) and Tune.TIME_BONUS_CAP == 10.0,
 			"time bonus: %d s pays the $10 cap" % secs)
 	var g = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
 	g.save_path = "user://test_bonus_save.json"
 	g.new_game()
 	var cash: float = g.cash
@@ -483,6 +490,7 @@ func test_fight_attacker_cap() -> void:
 
 func test_game_day_and_save() -> void:
 	var g = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
 	g.save_path = "user://test_save.json"
 	g.new_game()
 	g.set_slot("shift")
@@ -501,6 +509,7 @@ func test_game_day_and_save() -> void:
 	check(is_equal_approx(s.paid, due) and absf(due - Economy.bills_total()) <= Economy.bills_total() * Tune.PRICE_SWING + 3,
 		"bills paid at night (this run's prices)")
 	var h = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.save_path = "user://test_save.json"
 	check(h.load_game() and h.day == g.day and is_equal_approx(h.fund, g.fund) and h.perks == g.perks
 		and h.milestones == [100], "save/load keeps day, fund, perks and milestones")
@@ -541,6 +550,7 @@ func test_m3_family() -> void:
 	check(Economy.bills_total(5, {"mods": {"bills": 8}}) == Economy.bills_total(5) + 8, "a rent-hike day adds to tonight's bills")
 	check(Economy.pay("A", 1.5).tips == roundf(Tune.TIPS["A"] * 1.5), "big tippers multiply tips")
 	var g = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
 	g.save_path = "user://test_save3.json"
 	g.new_game()
 	g.debug_jump(7)
@@ -550,6 +560,7 @@ func test_m3_family() -> void:
 	check(g.fund == fund_before + 10 and g.family == 1, "a family choice has its effects (cupcake + $10 in the jar)")
 	check(g.family_event().is_empty(), "the same event doesn't come twice in a day")
 	var h = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.save_path = "user://test_save3.json"
 	check(h.load_game() and h.events_seen == g.events_seen and h.run_seed == g.run_seed, "the save keeps family events and the run seed")
 	g.delete_save()
@@ -558,6 +569,7 @@ func test_m3_family() -> void:
 
 func _fresh(path: String):
 	var g = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
 	g.save_path = path
 	g.new_game()
 	return g
@@ -614,6 +626,7 @@ func test_m4_quests() -> void:
 		_swing_once(f)
 	check(300.0 - wrapped.foes[0].hp > 300.0 - plain.foes[0].hp, "Sonny's wraps add damage")
 	var h = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.save_path = "user://test_save4.json"
 	check(h.load_game() and h.quest_state == g.quest_state and h.districts == g.districts and h.flags == g.flags,
 		"the save keeps quests, districts and flags")
@@ -773,6 +786,7 @@ func test_m6() -> void:
 
 func _reload(g):
 	var h = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.save_path = g.save_path
 	h.load_game()
 	return h
@@ -820,6 +834,7 @@ func test_save_boundaries() -> void:
 	fl.store_string(JSON.stringify(old))
 	fl.close()
 	var o = load("res://scripts/game.gd").new()
+	o.meta_path = "user://test_meta.json"
 	o.save_path = "user://test_save9.json"
 	o.load_game()
 	check(o.milestones == [100] and o.perks.has("bus_pass") and o.pending_moments == [100], "an older save that passed $100 without the milestone gets it on load")
@@ -1205,6 +1220,7 @@ func test_kitchen_coach() -> void:
 ## Her face is small on screen: ink in its creases drew a black moustache on her at the ending (Dec 22).
 func _fresh_game() -> Node:
 	var g: Node = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
 	g.save_path = "user://test_buffs_save.json"
 	g.new_game()
 	return g
@@ -1303,6 +1319,7 @@ func test_madison_hearts() -> void:
 	d.erase("buffs")
 	d.version = 6
 	var h: Node = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.from_dict(d)
 	check(h.hearts() == 3 and h.buffs == {}, "an older save opens with the hearts it had already earned (%d) and no buffs" % h.hearts())
 	h.free()
@@ -1606,8 +1623,11 @@ func test_opening_bites() -> void:
 ## Vig on #58: does it pay to lose on purpose, for the easier night after? A thrown fight or shift earns nothing.
 func test_no_gain_in_losing() -> void:
 	var lost: Node = _fresh_game()
+	lost.quests = ["the_league"]
+	var steps := JSON.stringify([lost.quest_state, lost.quests, lost.districts, lost.flags])
 	var before := [lost.strength, lost.fights_won, lost.cash, lost.fund]
 	for i in 3: lost.fight_over(false, "bus_stop")
+	check(JSON.stringify([lost.quest_state, lost.quests, lost.districts, lost.flags]) == steps, "and no quest, district or story choice moves")
 	check([lost.strength, lost.fights_won, lost.cash, lost.fund] == before, "three thrown fights: no Strength, no money, nothing toward a quest")
 	lost.fight_over(true, "bus_stop")
 	var thrown: int = lost.strength
@@ -1623,27 +1643,28 @@ func test_no_gain_in_losing() -> void:
 ## The test build's TRY DAY 30 has its own save, and the real one comes back untouched.
 func test_try_day_30() -> void:
 	var g: Node = _fresh_game()
-	g.save_path = g.REAL_SAVE
-	var had: String = FileAccess.get_file_as_string(g.REAL_SAVE) if g.has_save() else ""
+	g.real_save = "user://test_real_save.json"  # stand-ins: a test never opens the player's own files
+	g.meta_path = "user://test_real_meta.json"
+	g.save_path = g.real_save
 	g.day = 2
 	g.cash = 41.0
 	g.save_game()
-	var mine := FileAccess.get_file_as_string(g.REAL_SAVE)
-	var meta := FileAccess.get_file_as_string(g.META_PATH)
+	g.save_meta()
+	var mine := FileAccess.get_file_as_string(g.real_save)
+	var meta := FileAccess.get_file_as_string(g.meta_path)
 	g.start_try()
-	check(g.day == 30 and g.trying and g.moves.size() == 3 and FileAccess.get_file_as_string(g.REAL_SAVE) == mine, "TRY DAY 30: a day 30 Duff, with the real save left alone")
+	check(g.day == 30 and g.trying and g.moves.size() == 3 and FileAccess.get_file_as_string(g.real_save) == mine, "TRY DAY 30: a day 30 Duff, with the real save left alone")
 	g.fight_over(true, "dine_dash")
 	g.start_shift()
 	g.get_paid("C")
 	g.save_game()
+	g.meta.finished = 9
 	g.save_meta()
-	check(FileAccess.get_file_as_string(g.REAL_SAVE) == mine and FileAccess.get_file_as_string(g.META_PATH) == meta, "after a fight and a shift there, still untouched")
+	check(mine != "" and meta != "" and FileAccess.get_file_as_string(g.real_save) == mine and FileAccess.get_file_as_string(g.meta_path) == meta, "after a fight and a shift there, still untouched")
 	g.stop_try()
 	check(g.load_game() and g.day == 2 and g.cash == 41.0 and not g.trying and not FileAccess.file_exists("user://wrr_try.json"), "back at the title, CONTINUE is the real game")
 	g.delete_save()
-	if had != "":
-		var w := FileAccess.open(g.REAL_SAVE, FileAccess.WRITE)
-		w.store_string(had)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.meta_path))
 	g.free()
 
 func test_octavia_ink() -> void:

@@ -15,10 +15,25 @@ var shot_n := 0
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Game.save_path = "user://autoplay_save.json"
+	Game.real_save = "user://autoplay_real_save.json"  # stands in for the player's own: the real files are never opened
+	Game.meta_path = "user://autoplay_meta.json"
+	Game.photo_path = "user://autoplay_photo_"
+	own = own_files()
+	Game.meta.merge({"finished": 0, "best_fund": 0.0, "endings": [], "lite": false}, true)
+	Game.save_meta()
 	Game.delete_save()
 	for p in Game.photos.values():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	_run.call_deferred()
+
+## The player's own files, by content: autoplay stands beside them and never changes or makes one.
+var own := {}
+func own_files() -> Dictionary:
+	var out := {}
+	for f in DirAccess.get_files_at("user://"):
+		if (f.begins_with("wrr_") or f.begins_with("photo_")) and f != "wrr_try.json":
+			out[f] = FileAccess.get_sha256("user://" + f)
+	return out
 
 func check(ok: bool, what: String) -> void:
 	print(("PASS " if ok else "FAIL ") + what)
@@ -269,9 +284,9 @@ func seg_title() -> void:
 ## The test build's TRY DAY 30, from the title and back, once each way. The real save is compared byte for byte.
 func seg_try() -> void:
 	Game.new_game()
-	Game.save_path = Game.REAL_SAVE
+	Game.save_path = Game.real_save
 	Game.debug_jump(2)
-	var mine := FileAccess.get_file_as_string(Game.REAL_SAVE)
+	var mine := FileAccess.get_file_as_string(Game.real_save)
 	Game.show_try = true
 	main.goto("title")
 	await wait(.4)
@@ -311,7 +326,7 @@ func seg_try() -> void:
 			if has_button("CONTINUE") or has_button("CLOCK OUT"): break
 		await press("CONTINUE" if way == "FIGHT" else "CLOCK OUT")
 		await wait_scene("Title")
-		check(not Game.trying and has_button("CONTINUE") and FileAccess.get_file_as_string(Game.REAL_SAVE) == mine, "%s, then back at the title with the real save exactly as it was" % way)
+		check(not Game.trying and has_button("CONTINUE") and FileAccess.get_file_as_string(Game.real_save) == mine, "%s, then back at the title with the real save exactly as it was" % way)
 	Game.show_try = false
 	await press("CONTINUE")
 	await wait_scene("Home")
@@ -442,9 +457,11 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
 		var under := {}
-		var hidden_for := {}
+		var hidden_for := {}  # all three in real seconds, slow motion taken out: what an eye would have to wait
+		var over_for := {}
+		var boxed_for := {}
 		var last := {}
 		var shot_at := 3.0
 		var began: float = street.f.time
@@ -464,6 +481,14 @@ func seg_bars() -> void:
 				faces.append(street.face_on_screen(street.madison))
 			var was_dt := dt  # slow motion can start between the two
 			dt = get_process_delta_time()
+			var real := dt / maxf(Engine.time_scale, .01)
+			for i in street.f.foes.size():
+				for j in i:
+					var pair := "%d-%d" % [j, i]
+					var both: bool = street.foe_bars.has(i) and street.foe_bars.has(j) and street.foe_bars[i].alpha > .3 and street.foe_bars[j].alpha > .3
+					var lap: float = street.foe_bars[i].rect.intersection(street.foe_bars[j].rect).get_area() / street.foe_bars[i].rect.get_area() if both else 0.0
+					over_for[pair] = float(over_for.get(pair, 0.0)) + real if lap > FoeBars.COVER else 0.0
+					n["longest over"] = maxf(n["longest over"], over_for[pair])
 			var thumbs: Array = street.btn.values().map(func(b): return b.get_rect())
 			for i in street.f.foes.size():
 				if street.f.foes[i].state == "ko":
@@ -471,13 +496,13 @@ func seg_bars() -> void:
 				n.bars += 1
 				var old: Vector2 = street.cam.unproject_position(street.foe_actors[i].position + Vector3(0, 2.15, 0)) - Vector2(50, 0)
 				n.old += int(faces.any(func(q): return q.intersects(Rect2(old, Vector2(100, 12)).grow(4))))
+				var readable: bool = street.foe_bars.has(i) and street.foe_bars[i].alpha > .5
+				hidden_for[i] = 0.0 if readable else float(hidden_for.get(i, 0.0)) + real
+				n["longest gone"] = maxf(n["longest gone"], hidden_for[i])
+				n.missing += int(not readable)
 				if not street.foe_bars.has(i):
-					n.missing += 1
-					hidden_for[i] = float(hidden_for.get(i, 0.0)) + dt
-					n["longest gone"] = maxf(n["longest gone"], hidden_for[i])
 					last.erase(i)
 					continue
-				hidden_for[i] = 0.0
 				var b: Dictionary = street.foe_bars[i]
 				n["with a line"] += int(not b.line.is_empty())
 				n["on a face"] += int(faces.any(func(q): return q.intersects(b.rect)))
@@ -485,6 +510,8 @@ func seg_bars() -> void:
 				n["under a button"] += int(hidden)
 				under[i] = float(under.get(i, 0.0)) + dt if hidden and not street.bar_layout.state[i].boxed else 0.0
 				n["stuck under"] += int(under[i] > .6)
+				boxed_for[i] = float(boxed_for.get(i, 0.0)) + real if hidden else 0.0
+				n["longest boxed"] = maxf(n["longest boxed"], boxed_for[i])
 				if not b.line.is_empty():
 					var mine: Rect2 = faces[i]
 					n["line on a face"] += int(faces.any(func(q): return q != mine and FoeBars.crosses(b.line[0], b.line[1], q.grow(FoeBars.LINE / 2))))
@@ -501,8 +528,8 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
-		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n.missing < n.bars * .08 and n["longest gone"] <= 1.0 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d had no room (%.2f s at the longest), %d under a button, %d with a line, %d px off on average" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["longest gone"], n["under a button"], n["with a line"], n.reach / n.bars])
+		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n.missing < n.bars * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, %d px off on average" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n.reach / n.bars])
 
 ## The picker: what every slot buys is on screen before you spend it, tapping a chip does it, and it helps the day it says.
 func seg_picks() -> void:
@@ -1006,6 +1033,7 @@ func _run() -> void:
 	if lf:
 		lf.store_string("\n".join(Game.play_log) + "\n")
 	print("PLAYLOG ", log_path)
+	check(own_files() == own, "the player's own save, settings and photos were never touched (%d files)" % own.size())
 	print("AUTOPLAY PASS" if fails == 0 else "AUTOPLAY FAIL (%d)" % fails)
 	get_tree().quit(0 if fails == 0 else 1)
 
