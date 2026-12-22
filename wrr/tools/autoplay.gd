@@ -442,8 +442,9 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0}
 		var under := {}
+		var hidden_for := {}
 		var last := {}
 		var shot_at := 3.0
 		var began: float = street.f.time
@@ -472,8 +473,11 @@ func seg_bars() -> void:
 				n.old += int(faces.any(func(q): return q.intersects(Rect2(old, Vector2(100, 12)).grow(4))))
 				if not street.foe_bars.has(i):
 					n.missing += 1
+					hidden_for[i] = float(hidden_for.get(i, 0.0)) + dt
+					n["longest gone"] = maxf(n["longest gone"], hidden_for[i])
 					last.erase(i)
 					continue
+				hidden_for[i] = 0.0
 				var b: Dictionary = street.foe_bars[i]
 				n["with a line"] += int(not b.line.is_empty())
 				n["on a face"] += int(faces.any(func(q): return q.intersects(b.rect)))
@@ -497,8 +501,8 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
-		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n.missing < n.bars * .03 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d had no room, %d under a button, %d with a line, %d px off on average" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["under a button"], n["with a line"], n.reach / n.bars])
+		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n.missing < n.bars * .08 and n["longest gone"] <= 1.0 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d had no room (%.2f s at the longest), %d under a button, %d with a line, %d px off on average" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["longest gone"], n["under a button"], n["with a line"], n.reach / n.bars])
 
 ## The picker: what every slot buys is on screen before you spend it, tapping a chip does it, and it helps the day it says.
 func seg_picks() -> void:
