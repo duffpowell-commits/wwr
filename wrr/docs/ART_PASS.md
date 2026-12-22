@@ -16,7 +16,7 @@ replaced by a `.tscn` per place when the art lands (add a `sets` slot then; it's
 | `sonny` | DONE (Dec 21): his own body, built in code (`tools/build_sonny.py`, `models/sonny.glb`), on the cast's rig and clips | finger and face bones, if a scene ever needs them |
 | `octavia` | DONE (Dec 20): four Meshy ages in `models/octavia/` for six stages (`art.json` `octavia.stages`; kid + big kid use the adolescent, college uses the teen), heights per stage, baby lies in the crib, cast cel shading (`Look.octavia_model`) | rigging (she's static), a cut-in LOD for close shots |
 | bosses | DONE (Dec 21): nine bodies of their own (`tools/cast/people_bosses.py`), still scaled by `Tune.BOSS_SCALE` | nothing |
-| crowd | DONE (Dec 21): 65 bodies (`tools/cast/people_day.py`, `people_quests.py`); the six old ones are gone | nothing |
+| crowd | DONE (Dec 21): 66 bodies (`tools/cast/people_day.py`, `people_quests.py`); the six old ones are gone | nothing |
 | Brittany | model exists, not yet on screen (text + quest pages) | her corner pose for The League |
 
 ## 3D props: DONE Dec 21 (`scripts/prop_shapes.gd`, `scripts/rooms.gd`, `models/props/wrr/`)

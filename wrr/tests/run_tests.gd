@@ -1007,7 +1007,58 @@ func test_places() -> void:
 		st.free()
 	SetKit.audit = null
 
-## Every named foe has a body of their own: hand-built, on the cast's 24 bones, inside the phone budget.
+## Two foes in one fight never wear the same GLB, whatever their ids say. The only exception is named here, by fight.
+const TWINS := {"league_7": "the_twin"}
+
+func _body_file(id: String) -> String:
+	return "res://models/%s.glb" % Art.character(id).model
+
+func _shared_bodies(fight: String, ids: Array) -> Array:
+	var here := {}
+	var out := []
+	for id in ids:
+		var file := _body_file(id)
+		if here.has(file) and not (id == TWINS.get(fight, "") and here[file] == id):
+			out.append("%s: %s and %s are both %s" % [fight, here[file], id, file.get_file()])
+		here[file] = id
+	return out
+
+## What is wrong with a skinned mesh: every surface, every influence, against the skeleton it hangs on.
+func _skin_faults(mesh: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
+	var out := []
+	for i in skin.get_bind_count():
+		var bone := skin.get_bind_bone(i) if skin.get_bind_name(i) == &"" else skel.find_bone(skin.get_bind_name(i))
+		if bone < 0 or bone >= skel.get_bone_count():
+			out.append("bind %d has no bone" % i)
+	var binds := skin.get_bind_count()
+	for si in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(si)
+		var verts: int = arr[Mesh.ARRAY_VERTEX].size()
+		if arr[Mesh.ARRAY_WEIGHTS] == null or arr[Mesh.ARRAY_BONES] == null:
+			out.append("surface %d has no weights" % si)
+			continue
+		var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var per := w.size() / verts
+		for v in verts:
+			var sum := 0.0
+			var bad := ""
+			for k in per:
+				var x := w[v * per + k]
+				if not is_finite(x) or x < 0.0:
+					bad = "weight %f" % x
+				elif x > 0.0:
+					sum += x
+					if b[v * per + k] < 0 or b[v * per + k] >= binds:
+						bad = "joint %d in slot %d" % [b[v * per + k], k]
+			if bad == "" and absf(sum - 1.0) > .02:
+				bad = "weights add up to %f" % sum
+			if bad != "":
+				out.append("surface %d vertex %d: %s" % [si, v, bad])
+				break
+	return out
+
+## Every named foe stands on a hand-built body: on the cast's 24 bones, moving, inside the phone budget.
 func test_cast_bodies() -> void:
 	var hall := Node3D.new()
 	get_root().add_child(hall)
@@ -1015,20 +1066,19 @@ func test_cast_bodies() -> void:
 	var bones := range(duff.skeleton.get_bone_count()).map(func(i): return duff.skeleton.get_bone_name(i))
 	bones.sort()
 	var seen := {}
+	var files := {}
 	var shared := []
 	for id in Encounters.LIST.keys() + Encounters.M5.keys():
-		var here := {}
-		for foe in Encounters.get_fight(id).foes:
-			seen[foe.model] = foe.name
-			if here.has(foe.model) and foe.model != "the_twin":
-				shared.append("%s: %s" % [id, foe.model])
-			here[foe.model] = true
-	check(shared.is_empty(), "no two foes in a fight share a body, twins aside %s" % [shared])
-	check(seen.size() >= 70, "the crowd has %d different bodies" % seen.size())
+		var ids: Array = Encounters.get_fight(id).foes.map(func(f): return f.model)
+		for x in ids:
+			seen[x] = true
+			files[_body_file(x)] = true
+		shared += _shared_bodies(id, ids)
+	check(shared.is_empty(), "no two foes in a fight wear the same body file, the named twins aside %s" % [shared])
+	check(files.size() >= 75, "the crowd has %d different body files" % files.size())
 	var slot := []; var rig := []; var fat := []; var loose := []; var still := []
 	for id in seen:
-		var c := Art.character(id)
-		if not Art.data().characters.has(id) or not ResourceLoader.exists("res://models/%s.glb" % c.model):
+		if not Art.data().characters.has(id) or not ResourceLoader.exists(_body_file(id)):
 			slot.append(id)
 			continue
 		var a: Node3D = Art.actor(hall, id)
@@ -1041,23 +1091,48 @@ func test_cast_bodies() -> void:
 				still.append("%s/%s" % [id, clip])
 		var tris := 0
 		for mi in a.find_children("*", "MeshInstance3D", true, false):
-			var arr := (mi as MeshInstance3D).mesh.surface_get_arrays(0)
-			tris += arr[Mesh.ARRAY_INDEX].size() / 3
-			var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
-			var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]
-			for v in range(0, w.size(), 4):
-				if absf(w[v] + w[v + 1] + w[v + 2] + w[v + 3] - 1.0) > .02 or b[v] >= 24:
-					loose.append(id)
-					break
+			for si in mi.mesh.get_surface_count():
+				tris += mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_INDEX].size() / 3
+			var f := _skin_faults(mi.mesh, mi.skin, a.skeleton) if mi.skin else ["no skin"]
+			if not f.is_empty():
+				loose.append("%s %s" % [id, f])
 		if tris > 15500:
 			fat.append("%s %d" % [id, tris])
 		a.free()
-	hall.free()
 	check(slot.is_empty(), "every foe's body is in data/art.json and on disk %s" % [slot])
 	check(rig.is_empty(), "every foe stands on the cast's 24 bones %s" % [rig])
 	check(still.is_empty(), "every foe has the fight clips %s" % [still])
-	check(fat.is_empty(), "no foe is over 15,500 triangles (Duff is 14,555) %s" % [fat])
-	check(loose.is_empty(), "every vertex is fully weighted to real bones %s" % [loose])
+	check(fat.is_empty(), "no foe is over 15,500 triangles on all surfaces (Duff is 14,555) %s" % [fat])
+	check(loose.is_empty(), "every vertex on every surface is fully weighted to real bones %s" % [loose])
+	_cast_checks_catch_breaks(hall)
+	hall.free()
+
+## The two checks above, fed broken data on purpose.
+func _cast_checks_catch_breaks(hall: Node3D) -> void:
+	Art.data().characters["_twin_in_disguise"] = Art.character("the_champ").duplicate()
+	check(_shared_bodies("test", ["the_champ", "_twin_in_disguise"]).size() == 1, "two ids on one body file in a fight are caught")
+	check(_shared_bodies("test", ["the_twin", "the_twin"]).size() == 1, "twins outside their own fight are caught")
+	Art.data().characters.erase("_twin_in_disguise")
+	var a: Node3D = Art.actor(hall, "the_champ")
+	var mi: MeshInstance3D = a.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.skin != null)[0]
+	var good := mi.mesh.surface_get_arrays(0)
+	var breaks := {
+		"a bad joint in the second slot": func(x): x[Mesh.ARRAY_BONES][1] = 99; x[Mesh.ARRAY_WEIGHTS][0] = .5; x[Mesh.ARRAY_WEIGHTS][1] = .5; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = 0.0,
+		"a bad joint in the fourth slot": func(x): x[Mesh.ARRAY_BONES][3] = 99; x[Mesh.ARRAY_WEIGHTS][0] = .5; x[Mesh.ARRAY_WEIGHTS][1] = 0.0; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = .5,
+		"weights that don't add up": func(x): x[Mesh.ARRAY_WEIGHTS][0] = .2; x[Mesh.ARRAY_WEIGHTS][1] = .2; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = 0.0,
+	}
+	for what in breaks:
+		var bad := good.duplicate(true)
+		breaks[what].call(bad)
+		var m := ArrayMesh.new()  # the break sits on the second surface, the first is sound
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, good)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bad)
+		var f := _skin_faults(m, mi.skin, a.skeleton)
+		check(f.size() == 1 and str(f[0]).begins_with("surface 1 vertex 0"), "%s on a second surface is caught %s" % [what, f])
+	var sound := ArrayMesh.new()
+	sound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, good)
+	check(_skin_faults(sound, mi.skin, a.skeleton).is_empty(), "a sound mesh passes the same check")
+	a.free()
 
 func test_octavia_placement() -> void:
 	var Nursery: GDScript = load("res://scripts/nursery.gd")

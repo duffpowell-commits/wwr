@@ -107,7 +107,7 @@ tools/export.sh      # web zip + debug APK
   `look.gd` cel shading + ink outlines + props, `ui.gd` comic UI, `stick.gd`, `pad_button.gd`.
 - `scenes/` each screen, built in code: `title`, `home`, `story` (cards), `kitchen`, `street`, `milestone`.
 - `data/lines.json` all player-facing lines (placeholder writing, see below).
-- `models/` Duff, Madison, Brittany, Sonny and Octavia; `models/cast/` the 74 hand-built foes and bosses
+- `models/` Duff, Madison, Brittany, Sonny and Octavia; `models/cast/` the 75 hand-built foes and bosses
   (`tools/cast/`), all on `cast_clips.res`; `models/surfaces/` painted tiles (`tools/places/`).
   `rig_actor.gd`, `shaders/ink_outline.gdshader`: copied unchanged from `neighborhood_3d/`.
   `audio/` copied clips, see `audio/SOURCES.md`.

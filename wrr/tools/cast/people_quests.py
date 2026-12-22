@@ -216,13 +216,26 @@ def lawyer_f():
 # ---------------------------------------------------------------- 3 AM
 @cast
 def the_shadow():
-    """Hallway Shadow, Closet Shadow. It's a coat. It was a coat. Two lamps for eyes, a hem that never ends."""
+    """Hallway Shadow. It's a coat. It was a coat. Two lamps for eyes, a hem that never ends."""
     P = Person("the_shadow", bones=dict(Arm=.95, ForeArm=1.25, Hand=1.2, neck=1.2, UpLeg=1.05, Leg=1.05), skin=(.105, .075, .19), body=dict(slim=.9, hand=1.25), head=dict(w=.86, jaw=.7, jawlen=.02, nose=(.6, .7, 0, 0), ear=.5), seed=51)
     def eyes_(V, P):
         for s in (1, -1): V.poly([(s * .012, .000), (s * .030, .015), (s * .052, .012), (s * .044, -.006), (s * .026, -.010)], (.66, .60, .28)); V.oval((s * .034, .003), .0040, .0070, (.30, .10, .28))
         V.poly([(-.036, -.055), (-.020, -.064), (-.008, -.058), (.004, -.067), (.016, -.058), (.036, -.052), (.022, -.080), (0, -.088), (-.022, -.081)], (.60, .52, .30)); V.line([(-.034, -.062), (0, -.074), (.032, -.060)], .0035, INK)
     P.head(eyes=dict(style="closed"), brows=dict(thick=0), mouth="flat", extra=eyes_, blush=0); hood(P, (.12, .085, .215), lining=(.055, .035, .10), peak=.045, lift=.022)
     P.coat((.12, .085, .215), gap=(.02, .012, .012, .02), hem=P.J["LeftFoot"][1] + .06, sleeve=1.97, ease=.024, sease=.020, flare=.035, folds=1.3, tris=2700, lining=(.05, .035, .10)); P.hands(tris=700); P.pants((.075, .055, .14), folds=.6); P.shoes("boot", (.075, .055, .14), (.05, .04, .10), lace=(.075, .055, .14)); return P
+
+@cast
+def closet_shadow():
+    """Closet Shadow. Every winter thing you own, in a heap, in a hat. Two coat buttons watch you sleep."""
+    P = Person("closet_shadow", bones=dict(Arm=.90, ForeArm=.90, neck=.6, UpLeg=.80, Leg=.80, Hand=1.1), skin=(.075, .115, .17), body=dict(fat=.9, belly=1.0, hand=1.2), head=dict(size=1.12, w=1.12, jaw=1.1, fat=.8, nose=(.7, .7, 0, 0), ear=.5), seed=74)
+    def eyes_(V, P):
+        for s, r in ((1, .0185), (-1, .0145)):
+            V.oval((s * .032, .004), r, r, (.70, .55, .22)); V.oval((s * .032, .004), r * .72, r * .72, (.58, .42, .15))
+            for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1)): V.dot((s * .032 + a * .0045, .004 + b * .0045), .0022, INK)
+        V.line([(-.030, -.060), (-.015, -.052), (0, -.060), (.015, -.052), (.030, -.060)], .0040, (.60, .52, .30))
+    P.head(eyes=dict(style="closed"), brows=dict(thick=0), mouth="flat", extra=eyes_, blush=0); brimhat(P, (.10, .15, .22), band=(.42, .16, .12), y=.050, tall=.080, brim=.066, dent=1.2, curl=.020, tilt=8)
+    P.coat((.095, .165, .215), gap=(.03, .02, .02, .04), hem=P.J["LeftLeg"][1] - .16, sleeve=1.95, ease=.040, sease=.034, flare=.060, folds=1.6, tris=2700, lining=(.05, .07, .12)); P.collar((.42, .16, .12), h=.050, open=0)
+    P.hands(tris=700, glove=(.40, .15, .12)); P.pants((.06, .09, .14), folds=.6); P.shoes("boot", (.10, .13, .18), (.05, .06, .10), lace=(.42, .16, .12)); return P
 
 @cast
 def ceiling_fan():

@@ -7,7 +7,8 @@ GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed i
 
 ## Full art pass (Dec 21, 2026, branch `duff/project-thread-rjwoct`, draft)
 Duff asked for a full art pass based on his own model, with a new body for every NPC that doesn't match it. Built by
-hand in code, no Meshy. The CC0 gym, burger and fries pieces from #42 stay. Stacked on #42, #48 (fryer), #49 (Sonny) and #47 (Madison's lines).
+hand in code, no Meshy. 75 bodies cover 110 named foes: some roles share a body across fights (Stage Mom is Cousin
+Dale's wife), never inside one fight except the league twins. The CC0 gym, burger and fries pieces from #42 stay. Stacked on #42, #48 (fryer), #49 (Sonny) and #47 (Madison's lines).
 - **Kept:** Duff, Sonny, Madison, Brittany and Octavia are untouched.
 - **Cast:** `tools/cast/` (signed-distance bodies, painted skins, Duff's proportions and ink weight, 24 shared bones).
   `python3 tools/cast/build.py [name ...]` writes `models/cast/<name>.glb`, then run `tools/cast/imports.sh`. A new
@@ -16,9 +17,10 @@ hand in code, no Meshy. The CC0 gym, burger and fries pieces from #42 stay. Stac
 - **Places:** `scripts/places.gd` (12 fight places), `scripts/rooms.gd` (kitchen, home, gym, photo wall, college),
   built with `scripts/set_kit.gd` and `scripts/prop_shapes.gd` from tiles painted by `tools/places/surfaces.py`.
   Set dressing only: FightRules and KitchenRules read none of it. The Kenney street and furniture packs are removed.
-- **Rules that guard it:** no two foes in one fight share a body (twins aside), 70+ bodies, 24 bones, fight clips,
-  15,500 triangles at most, skin weights that add up, and nothing standing in `Tune.ARENA`.
-- **Look tools:** `tools/cast_audit`, `cast_close`, `cast_lab`, `cast_lineup` (people) and `set_audit` (every place at the game camera).
+- **Rules that guard it** (`test_cast_bodies`): no two foes in one fight resolve to the same GLB (`TWINS` names the one
+  exception), 24 bones, fight clips, 15,500 triangles at most over all surfaces, every joint and weight on every surface
+  real, and nothing standing in `Tune.ARENA`. `_cast_checks_catch_breaks` feeds the checks broken data on purpose.
+- **Look tools:** `tools/cast_audit`, `cast_close`, `cast_lab`, `cast_lineup`, `cast_motion` (people; the last plays whole clips at the fight camera) and `set_audit` (every place at the game camera).
 - `docs/` is out of the game build now (`docs/.gdignore`). Stills: `docs/renders/full_art_pass/`.
 - **Trap:** the autoplay kitchen bot runs at 4x and drops tickets when frames are slow. Run the `day` segment alone.
 - Not checked on a phone: frame rate, memory and how dark the night fights read outdoors.

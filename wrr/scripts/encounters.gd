@@ -132,7 +132,7 @@ const LIST := {
 }
 ## M5 quest fights, written short: [title, set, foes [[name, model, hp, dmg, boss]], weapons [[kind, x, y]], madison]
 const M5 := {
-	"nosleep_1": ["NIGHT ONE", "nightmare", [["HALLWAY SHADOW", "the_shadow", 50], ["CLOSET SHADOW", "the_shadow_small", 50]], [["monitor", -2.4, -1.6]], true],
+	"nosleep_1": ["NIGHT ONE", "nightmare", [["HALLWAY SHADOW", "the_shadow", 50], ["CLOSET SHADOW", "closet_shadow", 50]], [["monitor", -2.4, -1.6]], true],
 	"nosleep_2": ["NIGHT NINE", "nightmare", [["THE CEILING FAN", "ceiling_fan", 60, 11], ["GIANT MOBILE SHEEP", "mobile_sheep", 60], ["SLEEP DEBT", "sleep_debt", 50]], [["monitor", -2.4, -1.6]], true],
 	"nosleep_boss": ["THE SANDMAN", "nightmare", [["THE SANDMAN", "the_sandman", 170, 14, true], ["A YAWN", "sleep_debt", 45]], [["monitor", -2.4, -1.6], ["chair", 0.4, 2.2]], true],
 	"rival_crew": ["GRAND OPENING", "street_day", [["THE POACHED DISHWASHER", "dishwasher", 55], ["THE POACHED SERVER", "server_f", 50], ["THE OTHER POACHED SERVER", "server_m", 50]], [["pan", -2.4, -1.6]], false],
