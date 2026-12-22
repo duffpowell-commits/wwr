@@ -1,6 +1,6 @@
 class_name Texts
 ## What's in Duffphone's Messages, as rules. Game.texts remembers when a text came and which reply went back
-## ({"day", "reply"}); the words stay in data/lines.json. One conversation so far: Brittany's.
+## ({"day", "reply", "on" = the day he replied}); the words stay in data/lines.json. One conversation so far: Brittany's.
 
 const IDEA := "brittany_idea"
 
@@ -11,6 +11,12 @@ static func due(g) -> bool:
 static func arrive(g) -> void:
 	if not g.texts.has(IDEA):
 		g.texts[IDEA] = {"day": g.day}
+		g.save_game()  # it's in Messages from now on, even if he quits this second
+
+## Did she text today, the first time or back?
+static func today(g) -> bool:
+	var t: Dictionary = g.texts.get(IDEA, {})
+	return int(t.get("day", 0)) == g.day or int(t.get("on", 0)) == g.day
 
 static func answered(g) -> bool:
 	return g.texts.get(IDEA, {}).has("reply")
@@ -21,6 +27,7 @@ static func waiting(g) -> bool:
 
 static func reply(g, i: int) -> void:
 	arrive(g)
+	g.texts[IDEA]["on"] = g.day
 	g.texts[IDEA]["reply"] = i  # her quest still opens with the jar's first $100, not with this
 	g.save_game()
 

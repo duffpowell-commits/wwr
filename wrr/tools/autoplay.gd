@@ -717,6 +717,31 @@ func seg_text() -> void:
 			await press("PUT AWAY")
 			check(not home.busy and int(Game.texts.get("brittany_idea", {}).get("reply", -1)) == 1 and Game.slot == "evening" and not Game.activity_done, "answered: the evening isn't spent")
 			check(not Game.quests.has("brittanys_big_idea"), "and her quest still waits for the jar's first $100")
+	# PHONE opened before the text comes: it lands in his hand, it's saved there and then, and it waits outside if he didn't look
+	for way in ["PUT AWAY", "MESSAGES"]:
+		Game.texts = {}
+		Game.set_slot("evening")
+		main.goto("home")
+		var home: Node = await wait_scene("Home")
+		await tap_at(home.phone_btn.get_global_rect().get_center())
+		check(is_instance_valid(home.duffphone) and not Texts.waiting(Game), "PHONE is open before her text comes")
+		if way == "MESSAGES":
+			await press("MESSAGES")
+		for i in 60:
+			await wait(.1)
+			if Texts.waiting(Game): break
+		await frames(3)
+		var kept = JSON.parse_string(FileAccess.get_file_as_string(Game.save_path))
+		check(Texts.waiting(Game) and kept.texts.has("brittany_idea"), "it comes in anyway, and it's in the save at once")
+		if way == "MESSAGES":
+			check(has_button("NO."), "with Messages open it shows up right there")
+			await press("BACK")
+		else:
+			check(home.duffphone.page.find_child("Badge", true, false) != null and home.duffphone.bubble.text == Game.line("glitch/text"), "a dot on MESSAGES, and Glitch says so: %s" % home.duffphone.bubble.text)
+		await press("PUT AWAY")
+		await wait(.3)
+		check(home.phone_btn.has_node("Badge") and has_button("TEXT BACK") == (way == "PUT AWAY") and not home.busy, "phone away: a dot on PHONE%s" % (", and her text is up, waiting" if way == "PUT AWAY" else ". He's read it, so it doesn't pop up too"))
+	Texts.reply(Game, 1)
 	Game.end_day()
 	Game.set_slot("evening")
 	Game.save_game()
@@ -775,6 +800,33 @@ func seg_phone() -> void:
 	await wait(.6)
 	check(not is_instance_valid(home.duffphone) and not home.busy and home.tap_target == "" and Game.slot == "evening", "PUT AWAY gives the room back, and nothing behind it was tapped")
 	check(JSON.stringify(Game.to_dict()) == before, "looking at the phone changes nothing in the save: no slot, no money")
+	# a thumb still down on the stick when the phone goes away: PUT AWAY pressed, the stick dragged, PUT AWAY let go
+	await wait(.6)
+	home.pos = was
+	await tap_at(home.phone_btn.get_global_rect().get_center())
+	var away: Vector2 = home.duffphone.page.find_children("*", "Button", true, false).filter(func(b): return b.text == "PUT AWAY")[0].get_global_rect().get_center()
+	var c := Vector2(150, home.ui.size.y - 150)
+	touch(away, true, 0)
+	await frames(2)
+	touch(c, true, 1)
+	await frames(2)
+	drag(c + Vector2(70, 0), 1)
+	await frames(2)
+	touch(away, false, 0)
+	await frames(4)
+	drag(c + Vector2(80, 0), 1)
+	await wait(.5)
+	check(not is_instance_valid(home.duffphone) and not home.busy and home.pos == was and home.stick.value == Vector2.ZERO, "the phone goes away with a thumb still dragging behind it: Duff doesn't walk off (%s, %s)" % [home.pos - was, home.stick.value])
+	touch(c + Vector2(80, 0), false, 1)
+	await frames(2)
+	touch(c, true, 1)
+	await frames(2)
+	drag(c + Vector2(80, 0), 1)
+	await wait(.4)
+	touch(c + Vector2(80, 0), false, 1)
+	await frames(2)
+	check(home.pos.distance_to(was) > .3, "a fresh press on the stick walks him again")
+	await _phone_shapes()
 	for shape in [[2340, 1080], [1920, 1080], [1024, 768]]:
 		var v := SubViewport.new()
 		var k := minf(shape[0] / 960.0, shape[1] / 540.0)
@@ -786,6 +838,59 @@ func seg_phone() -> void:
 		await frames(2)
 		check(Rect2(Vector2.ZERO, v.size).encloses(Rect2(p.body.position, p.SIZE * p.body.scale)) and p.body.scale.x > .8, "Duffphone fits a %dx%d screen" % shape)
 		v.free()
+
+## Real windows, not only sizes: every button on the phone answers a finger near each of its corners, and in a browser an
+## upright phone asks to be turned, with Duffphone still open and working when it's back.
+func _phone_shapes() -> void:
+	var was := get_window().size
+	for shape in [Vector2i(844, 390), Vector2i(1024, 768), Vector2i(960, 540)]:
+		get_window().size = shape
+		await wait(.3)
+		Game.texts = {"brittany_idea": {"day": Game.day}}
+		main.goto("home", {"quiet": true})
+		var home: Node = await wait_scene("Home")
+		await wait(.3)
+		var dead := []
+		var spots := func(b: Control) -> Array:
+			var r := b.get_global_rect().grow(-6)
+			return [r.get_center(), r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]
+		var find := func(t: String) -> Button: return home.duffphone.page.find_children("*", "Button", true, false).filter(func(b): return b.text == t)[0]
+		for i in 5:
+			await tap_at(spots.call(home.phone_btn)[i])
+			if not is_instance_valid(home.duffphone):
+				dead.append(["PHONE", i])
+				home.open_phone()
+				await frames(2)
+			var said: String = home.duffphone.bubble.text
+			await tap_at(spots.call(find.call("WHAT ELSE?"))[i])
+			if home.duffphone.bubble.text == said: dead.append(["WHAT ELSE?", i])
+			await tap_at(spots.call(find.call("MESSAGES"))[i])
+			if not home.duffphone.in_messages:
+				dead.append(["MESSAGES", i])
+				home.duffphone.show_messages()
+			await tap_at(spots.call(find.call("BACK"))[i])
+			if home.duffphone.in_messages:
+				dead.append(["BACK", i])
+				home.duffphone.show_home()
+			if i == 0:
+				main.turn_phone.on = true
+				get_window().size = Vector2i(shape.y, shape.x)
+				await wait(.4)
+				check(main.turn_phone.visible and get_tree().paused and is_instance_valid(home.duffphone), "%s turned upright in a browser: it asks you to turn, and Duffphone stays open behind it" % shape)
+				get_window().size = shape
+				await wait(.4)
+				main.turn_phone.on = false
+				var full := Rect2(Vector2.ZERO, home.ui.size)
+				check(not get_tree().paused and full.encloses(Rect2(home.duffphone.body.position, home.duffphone.SIZE * home.duffphone.body.scale)), "%s turned back: the whole phone is on the screen again" % shape)
+			await tap_at(spots.call(find.call("PUT AWAY"))[i])
+			await wait(.6)
+			if is_instance_valid(home.duffphone):
+				dead.append(["PUT AWAY", i])
+				home.duffphone.close()
+				await frames(2)
+		check(dead.is_empty() and Game.slot == "evening" and not Game.activity_done and home.tap_target == "", "%s: PHONE and every button on it answer a finger in the middle and at all four corners %s" % [shape, dead])
+	get_window().size = was
+	await wait(.3)
 
 func tap_at(at: Vector2) -> void:
 	touch(at, true)

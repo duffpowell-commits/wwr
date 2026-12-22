@@ -10,7 +10,9 @@ Duff: "Yes, add Duffphone" (Messages and Glitch only), "Use the fox" (Glitch's f
 - **PHONE** at home, under the top bar, from the first evening on. It spends no slot and no money, and the room holds still while it's out.
 - **Messages** (`scripts/texts.gd`): Brittany's text, the reply and her answer. `Game.texts` keeps the day and the reply's number.
 - **Glitch** (`scripts/glitch.gd`): only lines that are true in the save, never the same twice running, no quest named. Words are in
-  `data/lines.json` "glitch" and are drafts until Duff says yes to them.
+  `data/lines.json` "glitch" (Duff, Dec 22: "Keep Glitch's lines"). Pay is what the shift paid (`Game.last_pay`), not today's wage.
+- A text that comes while the phone is out lands in it, is saved at once, and pops up after if he didn't look.
+- While the phone, a card or the jar is up, the stick and USE take no fingers (`blocked`), held ones included.
 - Screen: `scripts/duffphone.gd`, drawn in code. Face: `models/phone/glitch.png` (see PROVENANCE.md). Look: panel C of the approved board.
 - Not in: Banking, Calendar, Maps and the rest of the old design.
 - Checks: `test_duffphone`, `SEGMENTS=phone,text`.

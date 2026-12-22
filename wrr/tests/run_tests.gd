@@ -1665,6 +1665,18 @@ func test_duffphone() -> void:
 	g.set_slot("evening")
 	var paid: Array = Glitch.true_lines(g).filter(func(l): return l[0] == "paid")
 	check(ids.call().has("a_plus") and paid.size() == 1 and Economy.money(g.cash - had) in paid[0][1], "after an A+ shift: the grade, and exactly what came in (%s)" % paid[0][1])
+	g.wage_bonus += 1.5  # a raise from a quest that same evening
+	var later: Array = Glitch.true_lines(g).filter(func(l): return l[0] == "paid")
+	check(later[0][1] == paid[0][1], "a raise that evening doesn't change what today's shift paid (%s)" % later[0][1])
+	g.save_game()
+	var again: Node = _reload(g)
+	again.lines = words
+	check(paid[0] in Glitch.true_lines(again), "and he still has it right after a reload")
+	var old: Dictionary = again.to_dict()
+	old.erase("last_pay")
+	again.from_dict(old)
+	check(not Glitch.true_lines(again).any(func(l): return l[0] == "paid"), "a save from before the pay was kept: he leaves it out, no guessing")
+	again.free()
 	g.perks.append("no_rent")
 	check(not ids.call().has("paid"), "no rent joke once there's no rent")
 	g.fight_over(false)
@@ -1694,6 +1706,26 @@ func test_duffphone() -> void:
 	check(Texts.due(m), "Brittany's text is due in the evening")
 	Texts.arrive(m)
 	check(Texts.thread(m).size() == 1 and Texts.waiting(m) and Texts.due(m), "it's there, unanswered")
+	var quit: Node = _reload(m)
+	check(Texts.waiting(quit), "it was saved the moment it came: quitting right then doesn't lose it")
+	quit.free()
+	m.cash = 500.0
+	var says := func() -> Array: return Glitch.true_lines(m).map(func(l): return l[0])
+	m.day += 3
+	Texts.reply(m, 0)
+	check(says.call() == ["text"], "right after a reply, and her answer, he doesn't say nobody texted %s" % [says.call()])
+	m.day += 1
+	check(says.call() == ["quiet"], "the day after, nobody did %s" % [says.call()])
+	var dumb := []
+	for cash in [0.0, 500.0]:
+		for t in [{}, {"day": m.day}, {"day": m.day, "on": m.day, "reply": 0}, {"day": 2, "reply": 0}, {"day": 2}]:
+			for open in [false, true]:
+				m.cash = cash
+				m.texts = {"brittany_idea": t} if not t.is_empty() else {}
+				m.quests = ["brittanys_big_idea"] if open else []
+				if Glitch.true_lines(m).is_empty(): dumb.append([cash, t, open])
+	check(dumb.is_empty(), "he always has something true to say %s" % [dumb])
+	m.quests = []
 	for i in m.lines.brittany_replies.size():
 		m.texts = {}
 		Texts.reply(m, i)

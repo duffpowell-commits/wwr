@@ -1,7 +1,7 @@
 class_name Glitch
 ## The helper in Duffphone, as rules (no nodes). Works offline and says only what the save shows: every number in a line is
 ## worked out here from the game, never made up. No line twice running, and no quest given away.
-## The words are in data/lines.json "glitch". They're drafts until Duff has said yes to them.
+## The words are in data/lines.json "glitch" (Duff, Dec 22: "Keep Glitch's lines").
 
 ## Every line that's true right now: [[id, text]], the most pressing first.
 static func true_lines(g) -> Array:
@@ -16,9 +16,12 @@ static func true_lines(g) -> Array:
 		out.append(_line(g, "loss"))
 	if paid and g.last_grade == "A+":
 		out.append(_line(g, "a_plus"))
-	if paid and not g.perks.has("no_rent"):
-		out.append(_line(g, "paid", [Economy.money((Tune.WAGE + g.wage_bonus) * Tune.SHIFT_HOURS + g.last_tips)]))
-	if g.cash >= due and not Texts.waiting(g):
+	if paid and g.last_pay >= 0 and not g.perks.has("no_rent"):  # what he was paid, whatever a raise has done to his wage since
+		out.append(_line(g, "paid", [Economy.money(g.last_pay)]))
+	if Texts.today(g):
+		if not Texts.waiting(g):  # answered, but she did text
+			out.append(_line(g, "text"))
+	elif g.cash >= due and not Texts.waiting(g):
 		out.append(_line(g, "quiet"))
 	return out
 

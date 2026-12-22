@@ -14,6 +14,8 @@ var body: Control   ## the case, centred
 var page: Control   ## what's on the screen: the home page or Messages
 var last_said := "" ## Glitch doesn't say the same thing twice running
 var bubble: Label
+var in_messages := false
+var read := false  ## he's seen what was waiting in Messages
 
 func _ready() -> void:
 	name = "Duffphone"
@@ -46,6 +48,7 @@ func _new_page() -> void:
 # ---------------------------------------------------------------- the home page
 func show_home() -> void:
 	_new_page()
+	in_messages = false
 	_label("DUFFPHONE", Vector2(54, 38), 34, Color.WHITE, 8)
 	var when := _label("%s  %s" % [Cal.label(Game.day).left(3).to_upper(), Game.slot.to_upper()], Vector2(520, 44), 22, Color(1, .9, .8), 6)
 	when.size.x = 160
@@ -89,6 +92,13 @@ func show_home() -> void:
 		badge(msg, Vector2(212, 8))
 	_button("PUT AWAY", close, Ui.PLUM, Rect2(540, 266, 230, 152)).add_theme_font_size_override("font_size", 30)
 
+## A text came in while the phone was in his hand.
+func new_text() -> void:
+	if in_messages:
+		show_messages()
+	else:
+		show_home()
+
 func ask_glitch() -> void:
 	var said := Glitch.next(Game, last_said)
 	last_said = said[0]
@@ -97,6 +107,8 @@ func ask_glitch() -> void:
 # ---------------------------------------------------------------- Messages
 func show_messages() -> void:
 	_new_page()
+	in_messages = true
+	read = read or Texts.waiting(Game)
 	_button("BACK", show_home, Ui.PLUM, Rect2(52, 38, 110, 52))
 	var talk := Texts.thread(Game)
 	_label("BRITTANY" if not talk.is_empty() else "MESSAGES", Vector2(184, 38), 34, Color.WHITE, 8)

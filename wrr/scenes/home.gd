@@ -52,6 +52,7 @@ const Duffphone = preload("res://scripts/duffphone.gd")
 var duffphone: Control  ## Duffphone, while it's open
 var phone_btn: Button
 var _put_away := -9999
+var _buzzed := false  ## Brittany's text came while Duffphone was open
 var phone: Control  ## Brittany's text, up until he answers it or puts it away
 var picker: Control  ## what each pick buys, Madison's hearts, and the buffs already on
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
@@ -200,12 +201,14 @@ func _build_ui() -> void:
 	ui.add_child(stick)
 	stick.hold_at = func(p: Vector2) -> bool: return cam != null and target_at(p) != ""  # the gym bag and some chips sit in the stick zone
 	stick.on_tap = tap
+	stick.blocked = func() -> bool: return busy or jar_panel != null  # a phone, a card or the jar is up
 	stick.steer_started.connect(func(): _taps.clear())  # steering voids taps waiting outside the stick too
 	use_btn = Pad.new()
 	use_btn.setup("USE", Ui.YELLOW, 78)
 	use_btn.dock = Vector2(120, 120)
 	ui.add_child(use_btn)
 	use_btn.pressed.connect(use)
+	use_btn.blocked = stick.blocked
 	hint = Ui.label(ui, "", 22, Color.WHITE, 7)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	picker = Picker.new()
@@ -359,10 +362,18 @@ func target_at(p: Vector2) -> String:
 
 ## Brittany texts. It stays up until it's answered or closed, and closed means she tries again tomorrow evening.
 func _phone_buzz() -> void:
-	if is_instance_valid(duffphone) or not Texts.due(Game):
+	if not Texts.due(Game):
 		return
 	Texts.arrive(Game)
 	_phone_dot()
+	Game.sfx("pickup", 1.4)
+	if is_instance_valid(duffphone):  # it's in his hand: it lands there, and waits outside if he puts the phone away without looking
+		duffphone.new_text()
+		_buzzed = true
+	else:
+		_show_text()
+
+func _show_text() -> void:
 	phone = PanelContainer.new()
 	phone.name = "BrittanyText"
 	phone.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -377,7 +388,6 @@ func _phone_buzz() -> void:
 	v.add_child(row)
 	for b in [["TEXT BACK", _text_back, Ui.TEAL], ["NOT NOW", _put_phone_away, Ui.PLUM]]:
 		Ui.button(row, b[0], b[1], b[2], 20).custom_minimum_size = Vector2(130, 48)
-	Game.sfx("pickup", 1.4)
 
 func _put_phone_away() -> void:
 	_put_away = Time.get_ticks_msec()
@@ -395,6 +405,7 @@ func open_phone(messages := false) -> void:
 		return
 	busy = true
 	tap_target = ""
+	_taps.clear()  # a finger already down in the room means nothing any more
 	if is_instance_valid(phone):
 		phone.queue_free()
 	duffphone = Duffphone.new()
@@ -402,7 +413,10 @@ func open_phone(messages := false) -> void:
 	duffphone.put_away.connect(func():
 		_put_away = Time.get_ticks_msec()
 		busy = false
-		_phone_dot())
+		_phone_dot()
+		if _buzzed and not duffphone.read and Texts.waiting(Game):
+			_show_text()
+		_buzzed = false)
 	Game.sfx("pickup", 1.2)
 	if messages:
 		duffphone.show_messages()
