@@ -46,6 +46,9 @@ var fry_spot := Vector3.ZERO  ## where fries cook: the fryer model's own marker,
 var bot_move := Vector2.ZERO
 var bot_driven := false   ## autoplay: the bot drives instead of the thumb
 var _rail_key := ""
+var coach: KitchenCoach  ## first shift ever: points at the next station until the player has the loop
+var mark: Node3D
+var hint_lbl: Label
 
 func _ready() -> void:
 	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
@@ -68,6 +71,12 @@ func _ready() -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, 0, -.2))
 	_build_ui()
+	if Game.day == 1 and int(Game.meta.get("finished", 0)) == 0 and data.get("mode", "") != "cookoff":
+		coach = KitchenCoach.new()
+		mark = load("res://scripts/coach_mark.gd").new()
+		add_child(mark)
+		hint_lbl = Ui.label(ui, "", 28, Ui.YELLOW, 10)
+		hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Game.music("mus_edm_kitchen")
 	if data.get("mode", "") == "cookoff":
 		Ui.card(ui, "THE COOK-OFF", "VIC VARGAS: Same tickets, same clock, the neighborhood judges. Loser eats it.%s" % (
@@ -262,6 +271,8 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("use"):
 			press_use()
 		for e in k.take_events():
+			if coach:
+				coach.saw(e)
 			_on_event(e)
 		if k.done():
 			_finish()
@@ -272,6 +283,7 @@ func _process(dt: float) -> void:
 	_sync_held()
 	_sync_stations()
 	_refresh_rail()
+	_coach()
 	var left := k.time_left_at_end if k.ended_early else maxf(0, k.length - k.time)
 	clock.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
 	score_lbl.text = "SERVED %d   WALKED %d" % [k.served, k.missed]
@@ -283,6 +295,19 @@ func _process(dt: float) -> void:
 	if near != "":
 		var p: Vector2 = k._reach_point(k.stations[near].pos)
 		ring.position = Vector3(p.x, .03, p.y)
+
+func _coach() -> void:
+	if coach == null:
+		return
+	var p := coach.point(k) if started and not finished else {}
+	mark.visible = not p.is_empty()
+	hint_lbl.text = p.get("text", "")
+	if p.is_empty():
+		return
+	var at: Vector2 = k.stations[p.station].pos
+	mark.point(Vector3(at.x, 1.55, at.y), k._reach_point(at), p.text)
+	hint_lbl.size = Vector2(ui.size.x, 34)
+	hint_lbl.position = Vector2(0, ui.size.y - 44)
 
 func _on_event(e: String) -> void:
 	var kind := e.get_slice(":", 0)

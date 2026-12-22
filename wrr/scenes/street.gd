@@ -44,6 +44,8 @@ func _ready() -> void:
 		if spec.get("boss", false):
 			a.scale = Vector3.ONE * Tune.BOSS_SCALE
 		a.player.seek(fmod(foe_actors.size() * 1.37, 4.0), true)  # they don't all breathe in step
+		if enc.set == "nightmare":
+			Look.back_light(a, Color(.62, .58, 1.0))  # moonlight behind them: two of them are shadows on a dark rug
 		foe_actors.append(a)
 		var torus := TorusMesh.new()
 		torus.inner_radius = .5
@@ -140,8 +142,17 @@ func _build_set(kind: String) -> void:
 		node.position = Vector3(w.pos.x, .04, w.pos.y)
 		if w.kind == "chair":
 			node.rotation_degrees.y = 30
+		_mark_pickup(node)
 		add_child(node)
 		weapon_nodes.append(node)
+
+## A thin pale ring on the floor round anything Duff can grab. It hides with the weapon when he picks it up.
+func _mark_pickup(node: Node3D) -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = .40
+	torus.outer_radius = .46
+	var r := Look.mesh(node, torus, Vector3(0, -.02, 0), Color(1, .93, .62), false, false)
+	r.name = "Pickup"
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:

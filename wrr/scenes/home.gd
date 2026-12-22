@@ -45,6 +45,8 @@ var jar_panel: Control
 var tap_target := ""  ## a spot the player tapped in the room: Duff walks there, then USEs it
 var _taps := {}  ## finger index -> press point, for presses outside the stick that may be taps
 var tap_time := 0.0
+var mark: Node3D  ## first morning only: points at the gym bag
+var asked_skip := false
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
 
 func _ready() -> void:
@@ -63,6 +65,8 @@ func _ready() -> void:
 		pos = data.at
 	elif Game.slot != "morning":
 		pos = Vector2(-4.0, -0.1)
+	elif first_morning():
+		pos = Vector2(-3.75, -0.85)  # beside the gym bag, so the big button starts on Sonny
 	cam = Camera3D.new()
 	cam.fov = 48
 	add_child(cam)
@@ -281,6 +285,7 @@ func _process(dt: float) -> void:
 		use_btn.set_label("USE")
 		use_btn.set_enabled(false)
 		ring.visible = false
+	_point_at_gym()
 	hint.text = _hint_text()
 	hint.size = Vector2(ui.size.x, 30)
 	hint.position = Vector2(0, ui.size.y - 46)
@@ -339,7 +344,40 @@ func spot_at(screen: Vector2) -> String:
 				found = id
 	return found
 
+## A brand-new player's first morning, until they've trained or left: Sonny's gym is the tutorial.
+func first_morning() -> bool:
+	return Game.slot == "morning" and Game.day == 1 and not Game.activity_done and int(Game.meta.get("finished", 0)) == 0
+
+func _point_at_gym() -> void:
+	var on := first_morning() and not busy
+	if on and mark == null:
+		mark = load("res://scripts/coach_mark.gd").new()
+		add_child(mark)
+	if mark == null:
+		return
+	mark.visible = on
+	if on:
+		mark.point(Vector3(SPOTS.gym.look.x, .95, SPOTS.gym.look.y), SPOTS.gym.at, "START HERE")
+	use_btn.glow = on and near == "gym"
+	use_btn.color = Color(.66, .62, .60) if on and near == "door" else Ui.YELLOW
+
+## Heading out on the first morning without training: ask once, because it's the only tutorial.
+func _ask_skip() -> void:
+	asked_skip = true
+	busy = true
+	Ui.card(ui, "SONNY'S WAITING", "Five minutes in his ring and you'll know how to throw a punch. You'll want that tonight.", [
+		["TRAIN FIRST", func():
+			busy = false
+			Game.note("Leaves early to train with Sonny.")
+			main.leave_for_work(true), Ui.YELLOW],
+		["SKIP IT", func():
+			busy = false
+			Game.note("Leaves for work.")
+			main.leave_for_work(false), Ui.TEAL]], Ui.RED)
+
 func _hint_text() -> String:
+	if first_morning():
+		return "Start with the black gym bag: tap it to go train with Sonny. Work can wait five minutes."
 	match Game.slot:
 		"morning":
 			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the black gym bag by the door = train with Sonny), then head out the door."
@@ -359,6 +397,9 @@ func use() -> void:
 		"jar":
 			open_jar()
 		"leave":
+			if first_morning() and not asked_skip:
+				_ask_skip()
+				return
 			Game.note("Leaves for work.")
 			main.leave_for_work(false)
 		"train":

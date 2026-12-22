@@ -100,6 +100,14 @@ static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null,
 			t.next_pass = ink(width_px)
 			m.set_surface_override_material(i, t)
 
+## A coloured light round a fighter's edge, for sets dark enough to swallow a dark coat.
+static func back_light(actor: Node3D, col: Color) -> void:
+	for mi in actor.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).get_surface_override_material_count():
+			var m := (mi as MeshInstance3D).get_surface_override_material(i)
+			if m is ShaderMaterial:
+				(m as ShaderMaterial).set_shader_parameter("back_light", col)
+
 ## A CC0 pack model (models/props/<pack>/) placed in a set, in the WRR look: every surface becomes a
 ## toon material in the model's own colour or texture, with the ink outline (skipped in LITE mode,
 ## like the primitive props). `scale` is uniform; sizes in the packs are real metres (Duff is 1.8 m).
