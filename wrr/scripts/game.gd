@@ -573,10 +573,11 @@ func load_game() -> bool:
 var show_try := OS.has_feature("test_build")  ## only app files made for trying things out, never a CI build
 var trying := false  ## playing a made-up later day. It has its own save file, so the real one is never touched
 var real_save := "user://wrr_save.json"  ## where the player's own game is. Tests point it somewhere else, so they can never touch it
+var try_path := "user://wrr_try.json"  ## and where the made-up one is, for the same reason
 
 func start_try(to_day := 30) -> void:
 	trying = true
-	save_path = "user://wrr_try.json"
+	save_path = try_path
 	new_game()
 	strength = 60  # about half of what a full run of fights and training has by then
 	moves = ["counter", "haymaker", "sweep"]
