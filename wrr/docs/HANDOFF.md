@@ -13,13 +13,13 @@ Duff: "Wrr is too easy all around", "All equally", "Dont over do it, no dark sou
   instead of peaking by day 10, a weapon multiplies the swing but not Strength, and one swing hits a crowd for less.
 - **Shifts** (`kitchen_rules.gd`, `ramp`): tickets closer together, less patient, more Main Events.
 - **Money** (`economy.gd`, `Game.bill_lines`): rent climbs, groceries arrive, Octavia costs more, and the building has upkeep.
-- **Falling behind:** `Game.losses` and `bad_shifts` ease the next fight or shift, up to three steps, until the first good one.
-  An F every single day still covers the bills to day 211 (`test_town_gets_harder`).
+- **Falling behind:** `Game.losses` and `bad_shifts` ease the next one, up to three steps, until the first good one: softer hits, less health,
+  two at a time and then one. An F every single day still covers the bills to day 211 (`test_town_gets_harder`).
 - Look: a blue ring and raised fists = blocking. `rig_actor.hold()` freezes a clip for it. Stills: `tools/guard_stills.tscn`.
 - Balance: `tools/difficulty.gd` (days across the calendar, with and without home buffs), `tools/whole_run.sh`.
 
 ### After Duff played it ("Still too easy", on day 1 to 3)
-- **Fights start part way up the climb:** `Tune.fight_ramp(day)` is 0.35 on day 1, `Tune.shift_ramp(day)` 0.3. Money still starts at 0.
+- **Fights start part way up the climb:** `Tune.fight_ramp(day)` is 0.25 on day 1, `Tune.shift_ramp(day)` 0.3. Money still starts at 0.
 - **Crowds take turns:** `gate` in `fight_rules.gd` spaces the swings out (`TURN_GAP`, `RAMP_GAP`), and a hit gives Duff `HURT_SAFE` seconds.
 - **Rings say everything:** growing red = a swing, still blue = blocking, wide yellow = he missed, hit him now (`OPEN_DMG`), shrinking
   white = he pulled it and the real one is coming (from about day 9, `FAKE_FROM`). Stills: `tools/guard_stills.tscn`.

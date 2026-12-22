@@ -1580,7 +1580,18 @@ func test_opening_bites() -> void:
 	for day in [1, 2, 3]:
 		var mash: int = wins.call("masher", day)
 		var good: int = wins.call("good", day)
-		check(mash <= 24 and mash >= 4 and good >= 36, "day %d at the bus stop: someone who only mashes wins %d of 40, someone who reads the rings %d" % [day, mash, good])
+		check(mash <= 20 and good >= 36, "day %d at the bus stop: someone who only mashes wins %d of 40, someone who reads the rings %d" % [day, mash, good])
+	# nobody gets stuck on it: lose twice running and even the masher and the slow one win the third
+	for kind in ["masher", "sloppy"]:
+		var n := 0
+		for sd in 40:
+			var e := Encounters.get_fight("bus_stop")
+			var f := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 1 / Tune.CALENDAR_HARDER, [], {"ramp": Tune.fight_ramp(1), "ease": Tune.ease(2)})
+			var who := Bots.Person.new(kind, sd)
+			while f.result == "" and f.time < 120:
+				_act(f, who.fight(f))
+			n += int(f.result == "win")
+		check(n >= 30, "day 1 again after two losses: the %s player wins %d of 40" % [kind, n])
 	var k := KitchenRules.new(5)
 	k.ramp = Tune.shift_ramp(1)
 	var at := -1.0

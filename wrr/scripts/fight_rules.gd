@@ -17,6 +17,7 @@ var time := 0.0
 var strength := 0
 var buff_dmg := 0.0   ## today's buffs (Buffs)
 var max_hp := Tune.DUFF_HP
+var soft := 0.0       ## after losses in a row (Tune.ease): softer hits, less health, fewer at once, longer breaks
 var ramp := 0.0       ## how far the town has got harder (Tune.ramp): quicker swings, a second one behind it, three at once
 var hearts := 0       ## Madison's: her TAG starts fuller and she hits harder
 var moves: Array = []
@@ -32,7 +33,7 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 	buff_dmg = help.get("dmg", 0.0)
 	hearts = int(help.get("hearts", 0))
 	ramp = help.get("ramp", 0.0) * (1.0 - 2.0 * float(help.get("ease", 0.0)))
-	var soft: float = help.get("ease", 0.0)  # after losses in a row (Tune.ease)
+	soft = help.get("ease", 0.0)
 	perks = perk_list.duplicate()
 	rng.seed = seed_value
 	strength = strength_value
@@ -49,7 +50,7 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 	duff.hp += help.get("hp", 0.0)
 	max_hp = duff.hp
 	for f in foe_list:
-		var hp: float = f.hp * (1.0 + (power - 1.0) * Tune.FOE_HP_GROWS)
+		var hp: float = f.hp * (1.0 + (power - 1.0) * Tune.FOE_HP_GROWS) * (1.0 - soft * Tune.EASE_HP)
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,
 			"state": "approach", "t": 0.0, "cool": rng.randf_range(0.3, 1.5), "strafe": 1.0 if rng.randf() < .5 else -1.0,
 			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * Tune.FOE_HITS * (1.0 - soft), "speed": f.get("speed", Tune.FOE_SPEED),
@@ -581,7 +582,7 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 				_wind_up(i, Tune.ONE_TWO_WINDUP)
 			elif f.t <= 0:
 				f.state = "approach"
-				f.cool = rng.randf_range(Tune.FOE_COOL_MIN, Tune.FOE_COOL_MAX) * lerpf(1.0, Tune.RAMP_COOL, ramp)
+				f.cool = rng.randf_range(Tune.FOE_COOL_MIN, Tune.FOE_COOL_MAX) * lerpf(1.0, Tune.RAMP_COOL, ramp) * (1.0 + soft * 2.0)
 	f.pos.x = clampf(f.pos.x, Tune.ARENA.position.x, Tune.ARENA.end.x)
 	f.pos.y = clampf(f.pos.y, Tune.ARENA.position.y, Tune.ARENA.end.y)
 	return attackers
@@ -596,7 +597,7 @@ func _wind_up(i: int, t: float) -> void:
 
 ## Seconds between one man starting his swing and the next man starting his.
 func gap() -> float:
-	return lerpf(Tune.TURN_GAP, Tune.RAMP_GAP, ramp)
+	return lerpf(Tune.TURN_GAP, Tune.RAMP_GAP, ramp) * (1.0 + soft * 2.0)
 
 ## True if it landed.
 func _hurt_duff(i: int) -> bool:
@@ -640,6 +641,8 @@ func _separate() -> void:
 
 ## Two come at him at once. Later on, three, if enough of them are still up.
 func max_attackers() -> int:
+	if soft > 0:
+		return 1 if soft >= Tune.EASE_ONE_AT_A_TIME else Tune.MAX_ATTACKERS
 	return Tune.MAX_ATTACKERS + int(ramp >= Tune.RAMP_THIRD and alive_foes() >= Tune.THIRD_NEEDS)
 
 func alive_foes() -> int:

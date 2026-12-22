@@ -72,9 +72,9 @@ const FOE_RANGE := 1.25
 const FOE_WINDUP := 0.62
 const FOE_STRIKE_TIME := 0.35
 const FOE_DMG := 11.0
-const FOE_COOL_MIN := 1.1
-const FOE_COOL_MAX := 2.0
-const FOE_HURT := 0.35
+const FOE_COOL_MIN := 0.6
+const FOE_COOL_MAX := 1.3
+const FOE_HURT := 0.28
 const FOE_DOWN := 1.2
 const MAX_ATTACKERS := 2
 const ARENA := Rect2(-7.0, -3.4, 14.0, 6.8)
@@ -178,9 +178,10 @@ const RAMP_SPREAD := 0.4           ## a swing that hits a crowd lands in full on
 const RAMP_STEADY := 3.5           ## seconds after getting up that a foe keeps his feet: no more knocking a crowd down over and over
 const GUARD_TIME := 1.1            ## and when he comes out of it he swings
 const GUARD_LEAK := 0.2            ## what a jab still does to a covered-up foe
-const TOWN_STARTS := 0.35          ## fights begin this far up the climb (Duff, Dec 22, after playing it: "Still too easy")
-const FOE_HITS := 1.35              ## and a punch that lands costs this much more than it did, all game long
-const TURN_GAP := 0.75             ## a crowd takes turns: seconds between one man's swing starting and the next man's
+const TOWN_STARTS := 0.25          ## fights begin this far up the climb (Duff, Dec 22, after playing it: "Still too easy")
+const FOE_HITS := 1.25              ## and a punch that lands costs this much more than it did, all game long
+const FOE_TOUGH := 1.2             ## and he takes this much more putting down: a fight should last long enough to be one
+const TURN_GAP := 0.5             ## a crowd takes turns: seconds between one man's swing starting and the next man's
 const RAMP_GAP := 0.42
 const HURT_SAFE := 0.36            ## and a hit gives Duff this long before the next one can land. Under RAMP_GAP, so it's a breath, not a shield
 const RAMP_CLOSE := 1.6            ## a man whose turn it is comes in this many times quicker
@@ -192,7 +193,7 @@ const FAKE_AT := 0.5               ## he pulls it when the ring has grown this f
 const FAKE_PAUSE := 0.28
 const OPEN_TIME := 0.6             ## seconds a man who swung and missed stands there, off balance
 const RAMP_OPEN := 0.4
-const OPEN_DMG := 1.6
+const OPEN_DMG := 1.35
 const FLOOR_DMG := 0.4             ## hitting a man who's down is worth this much, and doesn't keep him there
 const READ_EARLY := 0.75           ## chance a man on his feet ducks the second big swing running (certain at the top of the climb)
 const READ_WINDOW := 0.9           ## seconds after a big swing in which another one counts as the same trick again
@@ -222,6 +223,8 @@ static func shift_ramp(day: int) -> float:
 
 ## Losing in a row takes the edge off the next one: up to three steps, gone with the first win. Nobody gets stuck.
 const EASE_STEP := 0.15             ## a step: foes hit this much softer, and are this much less sharp twice over
+const EASE_HP := 0.7                ## times the step: how much less health they have
+const EASE_ONE_AT_A_TIME := 0.3    ## from the second loss running, they come one at a time
 const EASE_PATIENCE := 0.06        ## a step, after shifts graded D or F: customers wait this much longer
 
 static func ease(losses: int) -> float:

@@ -169,14 +169,18 @@ static var _built := {}
 
 static func get_fight(id: String) -> Dictionary:
 	if LIST.has(id):
-		return LIST[id]
+		if not _built.has(id):
+			_built[id] = LIST[id].duplicate(true)
+			for f in _built[id].foes:
+				f.hp = roundf(f.hp * Tune.FOE_TOUGH)
+		return _built[id]
 	if M5.has(id):
 		if not _built.has(id):
 			var e: Array = M5[id]
 			var foes := []
 			for i in e[2].size():
 				var f: Array = e[2][i]
-				var d := {"name": f[0], "model": f[1], "pos": SLOTS_XY[i], "hp": float(f[2])}
+				var d := {"name": f[0], "model": f[1], "pos": SLOTS_XY[i], "hp": roundf(float(f[2]) * Tune.FOE_TOUGH)}
 				if f.size() > 3:
 					d["dmg"] = float(f[3])
 				if f.size() > 4:
@@ -187,7 +191,7 @@ static func get_fight(id: String) -> Dictionary:
 				weapons.append({"kind": w[0], "pos": Vector2(w[1], w[2])})
 			_built[id] = {"set": e[1], "title": e[0], "when": "quest", "madison": e[4], "foes": foes, "weapons": weapons}
 		return _built[id]
-	return LIST.bus_stop
+	return get_fight("bus_stop")
 
 static func exists(id: String) -> bool:
 	return LIST.has(id) or M5.has(id)
