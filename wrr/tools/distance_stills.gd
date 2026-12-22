@@ -1,6 +1,6 @@
 extends Node
-## People at the distance a phone shows them, HUD on, the same frozen moment twice: as the game is, and with the ink
-## kept off everybody's creases (`behind`, on for Octavia only today).
+## People at the distance a phone shows them, HUD on, the same frozen moment twice: as the game is, and as it was before
+## Dec 22, with ink in everybody's creases (Look.INK_BEHIND).
 ## xvfb-run -a -s "-screen 0 2600x1300x24" godot --path . --rendering-driver opengl3 --resolution 2340x1080 res://tools/distance_stills.tscn -- --out=<dir>
 func _ready() -> void:
 	var out := "/tmp/dist"
@@ -28,8 +28,8 @@ func _ready() -> void:
 			for i in mi.get_surface_override_material_count() if mi.skin else 0:
 				var m = mi.get_surface_override_material(i)
 				if m and m.next_pass:
-					m.next_pass = Look.ink(m.next_pass.get_shader_parameter("width_px"), .06)
-		await snap("%s/%s_clear.png" % [out, sc[0]])
+					m.next_pass = Look.ink(m.next_pass.get_shader_parameter("width_px"), 0.0)
+		await snap("%s/%s_inked.png" % [out, sc[0]])
 		s.free()
 	get_tree().quit()
 

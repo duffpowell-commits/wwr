@@ -18,7 +18,8 @@ From Vig's look review: "Muddy character details at distance and too many kitche
 - **Sharper skins.** `Look.SKIN_SHARP` reads people's textures sharper. Their scraps are packed edge to edge, so the blurred
   copies used far away bled hair colour onto Duff's shirt as scratches.
   `tools/shimmer.tscn` measures shimmer in motion: 1.5 shimmers less than no sharpening at all. Not checked on a phone.
-- **Waiting on Duff:** `Look.INK_BEHIND` to `.06` clears everybody's faces like Octavia's. Off until he says yes.
+- **Clearer faces for everyone** (Duff, Dec 22: "Yeah clear up the faces"). `Look.INK_BEHIND` is `.06`: ink stays on the
+  silhouette, out of eyes, noses and hair. Props keep their full outline. Check: `test_octavia_ink`.
 - Stills: `tools/distance_stills.tscn`, at 2340x1080. **Judge people at that size: 844x390 stills made them look worse than a
   phone does.** Checks: `test_station_names`, `SEGMENTS=names`.
 

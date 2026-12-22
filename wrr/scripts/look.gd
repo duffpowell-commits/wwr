@@ -7,7 +7,7 @@ const StudioLook = preload("res://scripts/studio_look.gd")
 const INK := preload("res://shaders/ink_outline.gdshader")
 const INK_COLOR := Color(0.05, 0.035, 0.06)
 const FONT := preload("res://fonts/Baloo2-ExtraBold.ttf")
-const INK_BEHIND := 0.0  ## metres. .06 keeps the ink out of everybody's faces, as it already is for Octavia. Duff's call, asked Dec 22
+const INK_BEHIND := .06  ## metres: keeps the ink to the silhouette, out of eyes, noses and hair. Duff, Dec 22: "Yeah clear up the faces"
 const SKIN_SHARP := 1.5  ## see `sharp` in toon.gdshader: keeps hair-coloured scratches off a dark shirt seen from afar
 const HULL := 0.035  ## outline width on props, metres
 

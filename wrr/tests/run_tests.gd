@@ -1197,7 +1197,21 @@ func test_octavia_ink() -> void:
 			for i in mi.get_surface_override_material_count():
 				inks.append(mi.get_surface_override_material(i).next_pass.get_shader_parameter("behind"))
 		check(not inks.is_empty() and inks.all(func(b): return b != null and b >= .05), "%s Octavia's outline stays off her face %s" % [stage, inks])
-	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "nobody else's outline changed")
+	# Duff, Dec 22: "Yeah clear up the faces" = everybody's, not only hers. Props keep their full outline.
+	var inky := []
+	var bodies := 0
+	for id in Art.data().characters.keys().filter(func(c): return c != "octavia"):
+		var a := Art.actor(holder, id)
+		for mi in a.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.get_surface_override_material_count():
+				var m: Material = mi.get_surface_override_material(i)
+				if m and m.next_pass:
+					bodies += 1
+					if m.next_pass.get_shader_parameter("behind") < .05:
+						inky.append(id)
+		a.free()
+	check(bodies >= 40 and inky.is_empty(), "everybody's outline stays off their face (%d bodies, %d not: %s)" % [bodies, inky.size(), inky.slice(0, 3)])
+	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "props keep their full outline")
 	holder.free()
 
 ## Codex on #53: off the happy path the pointer taught the wrong move. Its two cases, then thousands of messy kitchens:
