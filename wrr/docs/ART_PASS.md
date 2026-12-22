@@ -9,7 +9,7 @@ replaced by a `.tscn` per place when the art lands (add a `sets` slot then; it's
 ## 3D characters (Meshy)
 | Slot | Now | Needs |
 |---|---|---|
-| `sonny` | Marketplace Mike's body repainted (`tools/reskin.py sonny`) | Sonny Dutton: older ex-boxer, owner of The Ninth Round |
+| `sonny` | DONE (Dec 21): his own body, built in code (`tools/build_sonny.py`, `models/sonny.glb`), on the cast's rig and clips | finger and face bones, if a scene ever needs them |
 | `octavia` | DONE (Dec 20): four Meshy ages in `models/octavia/` for six stages (`art.json` `octavia.stages`; kid + big kid use the adolescent, college uses the teen), heights per stage, baby lies in the crib, cast cel shading (`Look.octavia_model`) | rigging (she's static), a cut-in LOD for close shots |
 | bosses | crowd bodies scaled up (`Tune.BOSS_SCALE`) | The Champ, the Coupon Queen, Ms. Prim, Vic Vargas, Inspector Grimes, Mr. Silk, Blaze Bellamy, the Landlord, the Sandman |
 | crowd | 6 reused bodies (sendback, coupon, camper, mike, pirate, allergy) | more variety for groups of five |

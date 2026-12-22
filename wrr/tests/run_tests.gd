@@ -39,6 +39,7 @@ func _init() -> void:
 	test_m2_moves_and_plan()
 	test_art_slots()
 	test_octavia_models()
+	test_sonny_model()
 	test_octavia_placement()
 	test_city_kit_sets()
 	test_m3_family()
@@ -910,6 +911,36 @@ func _files(dir: String, exts: Array) -> Array:
 ## Duff, Dec 20: Octavia's four Meshy models replace the placeholder primitives. Six calendar stages
 ## fold onto four models (kid + big kid -> adolescent, college -> teen); each stage has its own height;
 ## the baby lies down; every surface is in the cast's cel shading + ink.
+## Sonny Dutton has his own body (built by code, models/sonny.glb) on the cast's shared 24-bone rig, so the
+## clips he needs in the kitchen and the gym play on him, at the cast's size and triangle budget.
+func test_sonny_model() -> void:
+	var c: Dictionary = Art.character("sonny")
+	check(c.model == "sonny" and not c.has("skin") and not c.has("placeholder"), "Sonny has his own model, not a repainted Mike")
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var sonny: Node3D = Art.actor(holder, "sonny")
+	var duff: Node3D = Art.actor(holder, "duff")
+	var same: bool = sonny.skeleton.get_bone_count() == duff.skeleton.get_bone_count()
+	for i in duff.skeleton.get_bone_count():
+		var b: String = duff.skeleton.get_bone_name(i)
+		var at: int = sonny.skeleton.find_bone(b)
+		if at < 0:
+			same = false
+			continue
+		var up: int = duff.skeleton.get_bone_parent(i)
+		var mine: int = sonny.skeleton.get_bone_parent(at)
+		if (up < 0) != (mine < 0) or (up >= 0 and sonny.skeleton.get_bone_name(mine) != duff.skeleton.get_bone_name(up)):
+			same = false
+	check(same, "Sonny's skeleton has the cast's %d bones, joined the same way" % duff.skeleton.get_bone_count())
+	for clip in ["idle", "walking", "hit", "jab"]:
+		check(sonny.has_clip(clip), "Sonny can play %s" % clip)
+	var mi: MeshInstance3D = sonny.find_children("*", "MeshInstance3D", true, false)[0]
+	var tris := mi.mesh.get_faces().size() / 3
+	check(tris > 8000 and tris <= 15000 and mi.mesh.get_surface_count() == 1, "Sonny is one mesh of %d triangles (cast: 12,000 to 15,000)" % tris)
+	var height: float = mi.mesh.get_aabb().size.y * sonny.get_child(0).scale.y
+	check(height > 2.0 and height < 2.25, "Sonny stands %.2f m on screen (Duff is about 2.02)" % height)
+	holder.free()
+
 func test_octavia_models() -> void:
 	var holder := Node3D.new()
 	get_root().add_child(holder)

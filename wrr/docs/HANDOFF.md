@@ -31,6 +31,18 @@ Home turns her 200 degrees to face the room. Stills: `tools/octavia_stills.tscn`
 Tests: `test_octavia_models` (13 checks); autoplay `Octavia's baby model lies in the crib on day 1`.
 Placement fix (Codex fix list, PR #43): crib and $100 bouncer built by `scripts/nursery.gd`. Crib: baby on the mattress top (.58, was .55). Bouncer: backrest reclined 35 degrees, head end up, face to camera, whole back on the slab, rear post. `test_octavia_placement` (10 checks: crib parent, contact, containment, face up; bouncer support, head raised, facing, no dip into base); autoplay day-1 crib-parent check. Tint is still Duff's call.
 
+## Sonny's own body (Dec 21, 2026, branch `claude/wrr-sonny-3d-e7ht8c`, draft)
+Duff asked for Sonny modelled and rigged without Meshy, and OK'd the look and this PR. `models/sonny.glb`
+(14,260 triangles, one 2048 texture) replaces the repainted Marketplace Mike in `data/art.json`; nothing in
+the scenes changed. `tools/build_sonny.py` + `tools/sonny_paint.py` rebuild it from `models/sendback.glb`'s
+skeleton (Blender's Python module; command in the file's header). `tools/sonny_clips.gd` copies sendback's
+clips: same 24 bones and same rest rotations, so nothing is retargeted. Loose coat rule: the coat's skirt and
+the trousers must share the same hip weights, or a thigh comes through the hem. A GLB needs at least one clip
+or Godot makes no AnimationPlayer and `rig_actor.gd` fails, hence the one-pose `rest` clip. Test:
+`test_sonny_model`. Views: `tools/sonny_view.tscn` (turnaround, bends, bones, clips), `tools/sonny_stills.tscn`
+(kitchen and gym, `--old` for the repaint). `models/sonny_skin.jpg` is now only used by `--old`. Stills:
+`docs/renders/sonny/`. Not checked on a phone.
+
 ## Early round end (Dec 18, 2026, branch `claude/wrr-early-round-end`, draft)
 Duff's Round 9 playtest call: once every customer is served (none walked, none waiting, past the
 last-ticket time) the shift ends at once, the clock stops, and each whole second left pays
