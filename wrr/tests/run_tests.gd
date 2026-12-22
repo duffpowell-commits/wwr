@@ -624,7 +624,15 @@ func test_m4_quests() -> void:
 	check(missing.is_empty(), "every quest fight exists %s" % [missing])
 
 func test_m5() -> void:
-	check(Quests.data().quests.size() == 15, "all 15 quests are in (%d)" % Quests.data().quests.size())
+	## The 14 core quests by id; side quests add to the total (each side quest's own test checks it's in),
+	## so two side-quest PRs landing together don't break a fixed count.
+	var ids := []
+	for q in Quests.data().quests:
+		ids.append(q.id)
+	var core := ["brittanys_big_idea", "the_league", "coupon_wars", "daycare_waitlist", "no_sleep", "the_rival", "grandmas_recipe",
+		"the_inspector", "the_debt", "gentrified", "cutest_baby_pageant", "the_landlord", "garage_sale_gauntlet", "gig_night"]
+	var missing := core.filter(func(i): return not ids.has(i))
+	check(missing.is_empty() and ids.size() >= core.size(), "all 14 core quests are in, %d in all %s" % [ids.size(), missing])
 	var g = _fresh("user://test_save5.json")
 	g.debug_jump(2)
 	g.start_day()
