@@ -20,11 +20,13 @@ const TIGHT := 40.0  ## or for one with room to spare
 const ON_HUD := 400.0  ## or to stay off the HUD
 const STRAY := 30.0  ## a moved bar further out than this keeps looking for a nearer spot
 const LINE := 5.0     ## how wide a line is drawn, ink included
-const BARE := .4     ## seconds a sliding bar may go without the line it needs, while somebody's face is in the line's way
+const BARE := .4     ## seconds a sliding bar may go without its line while a face is in the line's way. Only while no other head is
+                     ## anywhere near it: if somebody else could claim it, it goes at once
+const CHASE := .4    ## seconds a bar may slide about under a thumb button. He may be walking the same way: then it fades over instead
 const TIED := 10.0   ## a bar this far from its usual spot gets a line
 
 static var _spots: Array = []  ## every place to try, nearest first
-var state := {}   ## foe id -> {"off", "alpha", "dwell"}
+var state := {}   ## foe id -> {"off", "alpha", "dwell", "hid" (not drawn last frame) ...}
 var fades := 0    ## how many times a bar has had to fade over to a new spot (for the tests)
 
 ## `foes`: [{"id", "top" (the point just over his head where the bar usually hangs), "face", "size"}]. `others` = everybody
@@ -43,7 +45,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		var s: Dictionary = state.get(f.id, {})
 		var fresh := s.is_empty()
 		if fresh:
-			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0}
+			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0, "hid": false}
 			state[f.id] = s
 		s.dwell = maxf(0, s.dwell - dt)
 		s.wait = maxf(0, s.wait - dt)
@@ -66,6 +68,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 				s.wait = .25  # nothing better: look again in a moment, not every frame
 			elif to == Vector2.INF:
 				s.alpha = 0.0
+				s.hid = true
 				continue
 		elif not looked and s.dwell <= 0 and s.off.length() > STRAY:  # settled, but far off: come back in if there's a nearer spot
 			looked = true
@@ -75,8 +78,13 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 			s.dwell = .25
 		if to != s.off:
 			var part: Vector2 = s.off.move_toward(to, GLIDE * dt)
-			if fresh:
+			if fresh or s.hid:  # nobody can see it move, so it comes up where it's going
 				s.off = to
+			elif s.under > CHASE and not s.boxed:
+				s.off = to
+				s.alpha = 0.0
+				s.under = 0.0
+				fades += 1
 			elif _off_faces(_at(usual, part), faces):  # on the way it may brush another bar, never a face
 				s.off = part
 			elif on_hud or s.bare > BARE * .5 or not _off_faces(_at(usual, s.off), faces):  # no way round, and it can't stay
@@ -89,7 +97,8 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		var needs := tied(r, f, faces)
 		var bare := needs and not _line_clear(r, f, faces)
 		s.bare = s.bare + dt if bare else 0.0
-		if not _off_faces(r, faces) or (bare and (fresh or s.bare > BARE)):
+		s.hid = not _off_faces(r, faces) or (bare and (fresh or s.bare > BARE or _claimed(r, f, faces)))
+		if s.hid:
 			s.alpha = 0.0  # nowhere safe: neither the bar nor its line
 			continue
 		laid.append(r)
@@ -139,9 +148,11 @@ static func line(r: Rect2, face: Rect2) -> Array:
 
 ## A bar needs its line when it has moved off, or when somebody else's head is about as close to it as his own.
 static func tied(r: Rect2, f: Dictionary, faces: Array) -> bool:
+	return Vector2(r.get_center().x, r.end.y).distance_to(f.top) > TIED or _claimed(r, f, faces)
+
+## Is somebody else's head about as close to this bar as his own, or closer?
+static func _claimed(r: Rect2, f: Dictionary, faces: Array) -> bool:
 	var low := Vector2(r.get_center().x, r.end.y)
-	if low.distance_to(f.top) > TIED:
-		return true
 	var own := low.distance_to(low.clamp(f.face.position, f.face.end))
 	return faces.any(func(q): return q != f.face and low.distance_to(low.clamp(q.position, q.end)) < own + GAP)
 

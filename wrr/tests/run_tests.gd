@@ -1647,7 +1647,7 @@ func test_next_with_mixed_tickets() -> void:
 	check(KitchenCoach.next(k).station == "crate_bun", "an unfinished plate doesn't jump the queue: the old burger's bun is next")
 
 func _bar_foe(id: int, face: Rect2, size := FoeBars.SIZE) -> Dictionary:
-	return {"id": id, "top": Vector2(face.get_center().x, face.position.y - FoeBars.GAP), "face": face, "size": size}
+	return {"id": id, "hp": 90 - id * 17, "top": Vector2(face.get_center().x, face.position.y - FoeBars.GAP), "face": face, "size": size}
 
 ## Whose bar would you say this is? Follow its line if it has one, else take the head right under it.
 func _reads_as(b: Dictionary, foes: Array) -> int:
@@ -1739,8 +1739,7 @@ func test_foe_bars_moving() -> void:
 			for i in got:
 				var b: Dictionary = got[i]
 				bad["on a face"] += int(foes.any(func(o): return o.face.intersects(b.rect)))
-				if b.line.is_empty() and not FoeBars.tied(b.rect, foes[i], foes.map(func(o): return o.face)):  # a sliding bar can be without its line for a moment
-					bad["read as somebody else's"] += int(_reads_as(b, foes) != i)
+				bad["read as somebody else's"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp)  # what you'd think that man has left
 				var off: Vector2 = b.rect.position - foes[i].top
 				if was.has(i) and b.alpha > .12:
 					bad["popped"] += int(off.distance_to(was[i]) > FoeBars.GLIDE / 60 + .01)
@@ -1759,17 +1758,15 @@ func test_foe_bars_moving() -> void:
 func test_foe_bars_lines_and_thumbs() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
-	var bad := {"a line across a face": 0, "a bar on a face": 0}
+	var bad := {"a line across a face": 0, "a bar on a face": 0, "read as somebody else's health": 0}
 	var lines := 0
 	var shown := 0
 	var missing := 0
-	var longest := 0
 	var no_line := 0
 	var dodge := Rect2(560, 150, 104, 104)
 	for run in 12:
 		var layout := FoeBars.new()
 		var ways := range(5).map(func(_i): return [rng.randf_range(430, 640), rng.randf_range(15, 70), rng.randf_range(.6, 1.8), rng.randf_range(0, TAU), rng.randf_range(170, 250), rng.randf_range(3, 9)])
-		var under := {}
 		var bare := {}
 		for frame in 480:
 			var t := frame / 60.0
@@ -1778,7 +1775,7 @@ func test_foe_bars_lines_and_thumbs() -> void:
 				var w: Array = ways[i]
 				var at := Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * 14)
 				var nod := Vector2(sin(t * w[5]) * 14, absf(cos(t * w[5] * .8)) * 10)  # swinging, flinching: the head leaves its usual place
-				foes.append({"id": i, "top": at - Vector2(0, 12 + FoeBars.GAP), "face": Rect2(at + nod - Vector2(12, 12), Vector2(24, 24)), "size": FoeBars.SIZE})
+				foes.append({"id": i, "hp": 90 - i * 17, "top": at - Vector2(0, 12 + FoeBars.GAP), "face": Rect2(at + nod - Vector2(12, 12), Vector2(24, 24)), "size": FoeBars.SIZE})
 			var got := layout.step(foes, [], [dodge], 1 / 60.0)
 			missing += 5 - got.size()
 			for i in got:
@@ -1786,6 +1783,7 @@ func test_foe_bars_lines_and_thumbs() -> void:
 				shown += 1
 				var others: Array = foes.filter(func(f): return f.id != i).map(func(f): return f.face)
 				bad["a bar on a face"] += int(foes.any(func(f): return f.face.intersects(b.rect)))
+				bad["read as somebody else's health"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp)
 				bare[i] = int(bare.get(i, 0)) + 1 if b.line.is_empty() and FoeBars.tied(b.rect, foes[i], foes.map(func(f): return f.face)) else 0
 				no_line = maxi(no_line, bare[i])
 				if not b.line.is_empty():
@@ -1795,13 +1793,52 @@ func test_foe_bars_lines_and_thumbs() -> void:
 						var p: Vector2 = b.line[0].lerp(b.line[1], k / 40.0)
 						hit = hit or others.any(func(q): return Rect2(p - Vector2.ONE * 2.5, Vector2.ONE * 5).intersects(q))
 					bad["a line across a face"] += int(hit)
-				under[i] = int(under.get(i, 0)) + 1 if b.rect.intersects(dodge) and not layout.state[i].get("boxed", false) else 0
-				longest = maxi(longest, under[i])
 	for what in bad:
 		check(bad[what] == 0, "%d bars and %d lines among moving heads: %s, %d times" % [shown, lines, what, bad[what]])
 	check(missing < shown * .08, "and they're nearly always there to see (%d of %d weren't)" % [missing, shown + missing])
-	check(no_line <= 25, "a sliding bar goes without its line for under half a second (%d frames at worst)" % no_line)
-	check(longest <= 45, "a bar that drifts under a thumb button is out again in under a second when there's room (%d frames at worst)" % longest)
+	check(no_line <= 10, "a sliding bar goes without its line for a moment at most, with nobody else near it (%d frames at worst)" % no_line)
+	_check_thumbs("a thumb button", Rect2(560, 150, 104, 104), Vector2(600, 215))
+	_check_thumbs("the stick", Rect2(60, 250, 180, 180), Vector2(150, 320))
+	_check_thumbs("the bottom edge", Rect2(-500, 440, 1960, 500), Vector2(480, 462))
+
+## Two men drift about round one control, so their bars keep ending up under it. Whether there was a clear spot to go to is
+## worked out here from scratch, every few pixels, not by asking the layout.
+func _check_thumbs(what: String, control: Rect2, at: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var under := 0
+	var had_room := 0
+	var worst := 0
+	for run in 8:
+		var layout := FoeBars.new()
+		var ways := range(2).map(func(i): return [at.x + (i * 2 - 1) * 45.0, rng.randf_range(30, 110), rng.randf_range(.5, 1.4), rng.randf_range(0, TAU), rng.randf_range(15, 70)])
+		var stuck := {}
+		for frame in 480:
+			var t := frame / 60.0
+			var foes := []
+			for i in 2:
+				var w: Array = ways[i]
+				foes.append(_bar_foe(i, Rect2(Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], at.y + cos(t * w[2] * .8 + w[3]) * w[4]) - Vector2(12, 12), Vector2(24, 24))))
+			var got := layout.step(foes, [], [control], 1 / 60.0)
+			for i in 2:
+				if not got.has(i) or not got[i].rect.intersects(control):
+					stuck[i] = 0
+					continue
+				under += 1
+				var size: Vector2 = got[i].rect.size
+				var other: Dictionary = foes[1 - i]
+				var room := false
+				for x in range(-80, 81, 8):
+					for y in range(-80, 81, 8):
+						if room: continue
+						var r := Rect2(foes[i].top - Vector2(size.x / 2, size.y) + Vector2(x, y), size)
+						var l := FoeBars.line(r, foes[i].face)
+						room = not (r.intersects(control) or r.intersects(foes[0].face) or r.intersects(foes[1].face) or (got.has(1 - i) and r.intersects(got[1 - i].rect))
+							or range(21).any(func(k): return other.face.grow(3).has_point(l[0].lerp(l[1], k / 20.0))))
+				had_room += int(room)
+				stuck[i] = int(stuck.get(i, 0)) + 1 if room else 0
+				worst = maxi(worst, stuck[i])
+	check(under > 60 and had_room > 30 and worst <= 30, "%s: a bar that drifts under it with a clear spot near by is out in half a second (%d frames at worst; under it %d times, %d with room)" % [what, worst, under, had_room])
 
 ## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
 func test_sideways() -> void:
