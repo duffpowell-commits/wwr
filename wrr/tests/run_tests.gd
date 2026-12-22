@@ -56,6 +56,11 @@ func _init() -> void:
 	test_madison_hearts()
 	test_foe_bars_lines_and_thumbs()
 	test_town_gets_harder()
+	test_crowd_takes_turns()
+	test_fights_reward_reading()
+	test_opening_bites()
+	test_no_gain_in_losing()
+	test_try_day_30()
 	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
@@ -1355,8 +1360,10 @@ func test_town_gets_harder() -> void:
 	for i in 30: g.step(1 / 60.0)
 	check(g.foes[0].state == "down" and 5000.0 - g.foes[0].hp - jabbed >= Tune.HEAVY_DMG and g.events.has("guard_broken:0"), "HEAVY breaks it and floors him")
 	g.foes[0].state = "approach"
-	g.foes[0]["steady"] = 2.0
 	while g.busy(): g.step(1 / 60.0)
+	g.foes[0].state = "approach"
+	g.foes[0]["steady"] = 2.0
+	g.duff.same_t = 0.0
 	g.foes[0].pos = g.duff.pos + Vector2(1, 0)
 	g.heavy()
 	for i in 24: g.step(1 / 60.0)
@@ -1438,6 +1445,194 @@ func test_town_gets_harder() -> void:
 		p.delete_save()
 		p.free()
 	check(worst < 60.0, "an F every day for the whole game never owes more than %s, so there's always a way back" % Economy.money(worst))
+
+## Vig on #58: three men could all land in the same instant, for 33. Now each waits for the one before him.
+func test_crowd_takes_turns() -> void:
+	for r in [Tune.TOWN_STARTS, 1.0]:
+		var closest := 99.0
+		var most := 0.0
+		var landed := 0
+		var both := 0
+		for sd in 12:
+			var three := range(3).map(func(i): return {"name": "A", "model": "x", "pos": Vector2(-3.4, i - 1.0), "hp": 9999.0})
+			var f := FightRules.new(three, [], 0, sd, [], false, 1.0, [], {"ramp": r})
+			var hits := []
+			for i in 60 * 30:
+				var before: float = f.duff.hp
+				f.step(1 / 60.0)
+				if f.duff.hp < before:
+					hits.append([f.time, before - f.duff.hp])
+				f.duff.hp = 100.0
+				f.take_events()
+			for i in hits.size():
+				both += int(hits[i][1] > Tune.FOE_DMG * Tune.FOE_HITS + .01)
+				if i > 0: closest = minf(closest, hits[i][0] - hits[i - 1][0])
+				var sum := 0.0
+				for h in hits:
+					if h[0] >= hits[i][0] and h[0] < hits[i][0] + 1.0: sum += h[1]
+				most = maxf(most, sum)
+			landed += hits.size()
+		check(both == 0 and closest >= Tune.HURT_SAFE and most <= Tune.FOE_DMG * Tune.FOE_HITS * 3 + .01 and landed > 60,
+			"three men round a Duff who just stands there (climb %.2f): never two hits at once, %.2f s apart at the closest, %d health in the worst second (%d hits)" % [r, closest, most, landed])
+	# hit once, he can roll out before the next one
+	var out := 0
+	for sd in 20:
+		var three := range(3).map(func(i): return {"name": "A", "model": "x", "pos": Vector2(-3.4, i - 1.0), "hp": 9999.0})
+		var f := FightRules.new(three, [], 0, sd, [], false, 1.0, [], {"ramp": 1.0})
+		while f.duff.hp == f.max_hp: f.step(1 / 60.0)
+		var hp: float = f.duff.hp
+		for i in 9: f.step(1 / 60.0)  # .15 s to react
+		f.dodge(Vector2(-1, 0))
+		for i in int(Tune.DODGE_TIME * 60): f.step(1 / 60.0)
+		out += int(f.duff.hp == hp)
+	check(out == 20, "and after a hit there's always time to roll clear of the next man (%d of 20)" % out)
+
+## The tricks, one at a time: a pulled swing, a miss that leaves him open, no kicking a man who's down for ever, no HEAVY on repeat.
+func test_fights_reward_reading() -> void:
+	var one := func(hp := 5000.0) -> FightRules:
+		var f := FightRules.new([{"name": "A", "model": "x", "pos": Vector2(-3.5, 0), "hp": hp}], [], 0, 4, [], false, 1.0, [], {"ramp": 1.0})
+		f.foes[0].cool = 9.0
+		return f
+	var ev := func(f: FightRules, secs: float) -> Array:
+		var got := []
+		for i in int(secs * 60):
+			f.step(1 / 60.0)
+			got += f.take_events()
+		return got
+	# a pulled swing: nothing lands at the first twitch, the real one comes behind it
+	var f: FightRules = one.call()
+	f._wind_up(0, .56)
+	f.foes[0]["fakes"] = true
+	f.take_events()
+	var first: Array = ev.call(f, .5)
+	var after: Array = ev.call(f, .6)
+	check(first.has("fake:0") and f.duff.hp < 100.0 and not first.any(func(e): return e.begins_with("duff_hurt")) and after.has("windup:0") and after.has("duff_hurt:0"), "a pulled swing: no hit at the first twitch, then a new ring and the real one")
+	var early := FightRules.new([{"name": "A", "model": "x", "pos": Vector2(-3.5, 0), "hp": 50.0}], [], 0, 4, [], false, 1.0, [], {"ramp": Tune.TOWN_STARTS})
+	var fakes := 0
+	for i in 60 * 60:
+		early.duff.hp = 100.0
+		early.step(1 / 60.0)
+		fakes += early.take_events().filter(func(e): return e.begins_with("fake")).size()
+	check(fakes == 0, "nobody fakes in the first days")
+	# he misses: he's open, and it costs him
+	f = one.call()
+	f._wind_up(0, .56)
+	ev.call(f, .4)
+	f.dodge(Vector2(0, 1))
+	var missed: Array = ev.call(f, .45)
+	check(missed.has("open:0") and f.is_open(f.foes[0]), "dodge his swing and he's left open")
+	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	while f.busy(): f.step(1 / 60.0)
+	var was: float = f.foes[0].hp
+	f.foes[0].t = 1.0
+	f.light()
+	var struck: Array = ev.call(f, .2)
+	check(struck.has("open_hit:0") and is_equal_approx(was - f.foes[0].hp, Tune.LIGHT_DMG * Tune.OPEN_DMG), "hitting him then does %.1f times the damage" % Tune.OPEN_DMG)
+	# on the floor
+	f = one.call()
+	f.foes[0].state = "down"
+	f.foes[0].t = .9
+	was = f.foes[0].hp
+	f.heavy()
+	ev.call(f, .5)
+	check(was - f.foes[0].hp < Tune.HEAVY_DMG * .5 and f.foes[0].t < .5, "a man on the floor takes less, and still gets up when he was going to")
+	# the same big swing again
+	f = one.call()
+	f.heavy()
+	ev.call(f, .5)
+	f.foes[0].state = "circle"
+	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	while f.busy(): f.step(1 / 60.0)
+	f.foes[0].state = "circle"
+	f.foes[0].cool = 9.0
+	was = f.foes[0].hp
+	f.heavy()
+	check(ev.call(f, .5).has("ducked:0") and f.foes[0].hp == was, "a second HEAVY running gets ducked")
+	# the jab that makes him cover up still lands like a jab; only the ones after it bounce off
+	var seen := false
+	for sd in 40:
+		var g := FightRules.new([{"name": "A", "model": "x", "pos": Vector2(-3.5, 0), "hp": 5000.0}], [], 0, sd, [], false, 1.0, [], {"ramp": 1.0})
+		g.light()
+		var es: Array = ev.call(g, .15)
+		if es.has("guard:0"):
+			seen = true
+			g.foes[0].t = 9.0
+			while g.busy(): g.step(1 / 60.0)
+			g.take_events()
+			g.light()
+			var bounced: Array = ev.call(g, .15)
+			check(es.any(func(e): return e.begins_with("hit:0") and not e.ends_with("blocked")) and bounced.any(func(e): return e.begins_with("hit:0") and e.ends_with(":blocked")), "the jab that puts his hands up counts as a hit on screen, the next one as blocked")
+			break
+	check(seen, "a jab can put his hands up")
+
+## Duff, on day 1 to 3 of the harder build: "Still too easy". Made-up players, so this only holds the two apart.
+func test_opening_bites() -> void:
+	var wins := func(kind: String, day: int) -> int:
+		var n := 0
+		for sd in 40:
+			var e := Encounters.get_fight("bus_stop")
+			var f := FightRules.new(e.foes, e.weapons, (day - 1) * 3, sd, [], false, 1.0 + day / Tune.CALENDAR_HARDER, [], {"ramp": Tune.fight_ramp(day)})
+			var who := Bots.Person.new(kind, sd)
+			while f.result == "" and f.time < 120:
+				_act(f, who.fight(f))
+			n += int(f.result == "win")
+		return n
+	for day in [1, 2, 3]:
+		var mash: int = wins.call("masher", day)
+		var good: int = wins.call("good", day)
+		check(mash <= 24 and mash >= 4 and good >= 36, "day %d at the bus stop: someone who only mashes wins %d of 40, someone who reads the rings %d" % [day, mash, good])
+	var k := KitchenRules.new(5)
+	k.ramp = Tune.shift_ramp(1)
+	var at := -1.0
+	var most := 0
+	while not k.done():
+		k.step(.1)
+		if k.take_events().has("squeeze"): at = k.time
+		most = maxi(most, k.tickets.size())
+	check(at > 50 and at < 90 and most >= 3 and most <= Tune.RAIL_MAX, "the very first shift has its rush, %d s in, with %d tickets up" % [at, most])
+
+## Vig on #58: does it pay to lose on purpose, for the easier night after? A thrown fight or shift earns nothing.
+func test_no_gain_in_losing() -> void:
+	var lost: Node = _fresh_game()
+	var before := [lost.strength, lost.fights_won, lost.cash, lost.fund]
+	for i in 3: lost.fight_over(false, "bus_stop")
+	check([lost.strength, lost.fights_won, lost.cash, lost.fund] == before, "three thrown fights: no Strength, no money, nothing toward a quest")
+	lost.fight_over(true, "bus_stop")
+	var thrown: int = lost.strength
+	lost.delete_save()
+	lost.free()
+	var fair: Node = _fresh_game()
+	for i in 2: fair.fight_over(true, "bus_stop")
+	check(fair.strength > thrown and Tune.ease(3) <= .45, "so winning even two of those four fights leaves him stronger than throwing three to win one easily")
+	fair.delete_save()
+	fair.free()
+	check(Tune.TIPS.F * 2 + Tune.TIPS.D + Tune.TIPS["A+"] < Tune.TIPS.C * 4, "and three bad shifts thrown for one great one pay less than four plain Cs")
+
+## The test build's TRY DAY 30 has its own save, and the real one comes back untouched.
+func test_try_day_30() -> void:
+	var g: Node = _fresh_game()
+	g.save_path = g.REAL_SAVE
+	var had: String = FileAccess.get_file_as_string(g.REAL_SAVE) if g.has_save() else ""
+	g.day = 2
+	g.cash = 41.0
+	g.save_game()
+	var mine := FileAccess.get_file_as_string(g.REAL_SAVE)
+	var meta := FileAccess.get_file_as_string(g.META_PATH)
+	g.start_try()
+	check(g.day == 30 and g.trying and g.moves.size() == 3 and FileAccess.get_file_as_string(g.REAL_SAVE) == mine, "TRY DAY 30: a day 30 Duff, with the real save left alone")
+	g.fight_over(true, "dine_dash")
+	g.start_shift()
+	g.get_paid("C")
+	g.save_game()
+	g.save_meta()
+	check(FileAccess.get_file_as_string(g.REAL_SAVE) == mine and FileAccess.get_file_as_string(g.META_PATH) == meta, "after a fight and a shift there, still untouched")
+	g.stop_try()
+	check(g.load_game() and g.day == 2 and g.cash == 41.0 and not g.trying and not FileAccess.file_exists("user://wrr_try.json"), "back at the title, CONTINUE is the real game")
+	g.delete_save()
+	if had != "":
+		var w := FileAccess.open(g.REAL_SAVE, FileAccess.WRITE)
+		w.store_string(had)
+	g.free()
 
 func test_octavia_ink() -> void:
 	var holder := Node3D.new()

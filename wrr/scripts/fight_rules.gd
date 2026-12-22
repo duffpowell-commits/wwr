@@ -459,13 +459,13 @@ func _hurt_foe(i: int, kind: String) -> void:
 			return
 	if kind == "knockdown" or kind == "fly":
 		f.state = "down"
-		f.t = Tune.FOE_DOWN * (1.4 if kind == "fly" else 1.0)
+		f.t = Tune.FOE_DOWN * (1.4 if kind == "fly" else 1.0) * lerpf(1.0, Tune.RAMP_UP_AGAIN, ramp)
 	else:
 		f.state = "hurt"
-		f.t = Tune.FOE_HURT
+		f.t = Tune.FOE_HURT * lerpf(1.0, Tune.RAMP_UP_AGAIN, ramp)
 	var away: Vector2 = (f.pos - duff.pos).normalized()
 	f.pos += away * (1.6 if kind == "fly" else (.9 if f.state == "down" else .3))
-	f.cool = maxf(f.cool, .6)
+	f.cool = maxf(f.cool, lerpf(.6, Tune.RAMP_SHAKEN, ramp))
 
 func _tick_ally(dt: float) -> void:
 	if ally.is_empty():
