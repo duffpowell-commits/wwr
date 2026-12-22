@@ -23,6 +23,7 @@ var moves: Array = []
 var foe_power := 1.0      ## New Game+ and harder days scale foe damage and health
 var rng := RandomNumberGenerator.new()
 var result := ""  ## "", "win" or "lose"
+var gate := 0.0   ## nobody starts a swing before this time: a crowd takes turns, one hit after another, never two at once
 var last_finisher := ""
 var perks: Array = []
 
@@ -40,7 +41,7 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 	foe_power = power
 	duff = {"pos": Vector2(-4.5, 0), "face": Vector2(1, 0), "hp": Tune.DUFF_HP, "state": "idle",
 		"t": 0.0, "hit_done": false, "combo": 0, "combo_t": 0.0, "iframe": 0.0, "heat": 0.0,
-		"weapon": {}, "target": -1, "counter_t": 0.0, "swing": "", "tag": 0.0}
+		"weapon": {}, "target": -1, "counter_t": 0.0, "swing": "", "tag": 0.0, "same": 0, "same_t": 0.0}
 	if madison:
 		duff.tag = minf(100.0, Tune.TAG_START + Tune.HEART_TAG * hearts)
 	if perks.has("full_night"):
@@ -51,7 +52,7 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 		var hp: float = f.hp * (1.0 + (power - 1.0) * Tune.FOE_HP_GROWS)
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,
 			"state": "approach", "t": 0.0, "cool": rng.randf_range(0.3, 1.5), "strafe": 1.0 if rng.randf() < .5 else -1.0,
-			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * (1.0 - soft), "speed": f.get("speed", Tune.FOE_SPEED),
+			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * Tune.FOE_HITS * (1.0 - soft), "speed": f.get("speed", Tune.FOE_SPEED),
 			"boss": f.get("boss", false)})
 	for w in weapon_list:
 		var spec: Dictionary = Tune.WEAPONS.get(w.kind, Tune.WEAPONS.lid)
@@ -107,6 +108,8 @@ func heavy() -> bool:
 	if duff.swing != "heavy":
 		events.append("move:" + duff.swing)
 	duff.combo = 0
+	duff.same = int(duff.same) + 1 if duff.same_t > 0 else 1  # how many big swings running
+	duff.same_t = Tune.HEAVY_TIME + Tune.READ_WINDOW
 	_start("heavy", Tune.HEAVY_TIME)
 	_aim()
 	return true
@@ -225,13 +228,14 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 	duff.iframe = maxf(0.0, duff.iframe - dt)
 	duff.combo_t = maxf(0.0, duff.combo_t - dt)
 	duff.counter_t = maxf(0.0, duff.counter_t - dt)
+	duff.same_t = maxf(0.0, duff.same_t - dt)
 	if ally_ready and not ally_used:
 		duff.tag = minf(100.0, duff.tag + Tune.TAG_PER_SEC * dt)
 	_tick_duff(dt, move)
 	_tick_ally(dt)
 	var attackers := 0
 	for f in foes:
-		if f.state in ["windup", "strike"]:
+		if f.state in ["windup", "fake", "strike"] and not is_open(f):
 			attackers += 1
 	for i in foes.size():
 		attackers = _tick_foe(i, dt, attackers)
@@ -358,6 +362,7 @@ func _swing() -> void:
 	if single and targets.size() > 1:
 		targets = [targets[0]]
 	var landed := 0
+	var ducked := 0
 	for t in targets:
 		var it: Dictionary = foes[t[1]]
 		if it.state == "guard" and kind in ["jab", "combo3"] and not armed:
@@ -365,15 +370,30 @@ func _swing() -> void:
 			events.append("blocked:%d" % t[1])
 			duff.combo = 0
 			continue
+		if _reads(it, kind, armed):  # the same big swing again, at a man who's standing there watching: he ducks it
+			it.cool = 0.0
+			it["ducked"] = Tune.DUCK_TIME
+			events.append("ducked:%d" % t[1])
+			ducked += 1
+			continue
+		var stops := hit_kind
+		if it.state in ["windup", "fake"] and kind in ["heavy", "sweep"] and not armed and duff.same >= 2:
+			stops = "hurt"  # the first one floors him mid-swing. After that he sees it coming and swings through it
 		if it.state == "guard":
 			events.append("guard_broken:%d" % t[1])
-		_damage(t[1], dmg * (1.0 if landed == 0 else lerpf(1.0, Tune.RAMP_SPREAD, ramp)), hit_kind)
+		var hit: float = dmg * (1.0 if landed == 0 else lerpf(1.0, Tune.RAMP_SPREAD, ramp))
+		if is_open(it):
+			hit *= Tune.OPEN_DMG
+			events.append("open_hit:%d" % t[1])
+		elif it.state == "down":
+			hit *= Tune.FLOOR_DMG
+		_damage(t[1], hit, stops)
 		landed += 1
 		if kind == "jab" and not armed and it.state == "hurt" and rng.randf() < Tune.RAMP_GUARD * ramp:
 			it.state = "guard"  # he's had enough of jabs: up go the hands
 			it.t = Tune.GUARD_TIME
 			events.append("guard:%d" % t[1])
-	if landed == 0 and events.any(func(e): return e.begins_with("blocked")):
+	if landed == 0 and (ducked > 0 or events.any(func(e): return e.begins_with("blocked"))):
 		return
 	if landed == 0:
 		events.append("whiff")
@@ -387,13 +407,21 @@ func _swing() -> void:
 			events.append("screech")
 			for j in foes.size():
 				var g: Dictionary = foes[j]
-				if g.state in ["approach", "circle", "windup"] and g.pos.distance_to(duff.pos) <= spec.screech:
+				if g.state in ["approach", "circle", "windup", "fake"] and g.pos.distance_to(duff.pos) <= spec.screech:
 					g.state = "hurt"
 					g.t = Tune.SCREECH_STUN
 		duff.weapon.uses -= maxi(1, landed)  # every head it hits wears it out
 		if duff.weapon.uses <= 0:
 			events.append("weapon_break:" + duff.weapon.kind)
 			duff.weapon = {}
+
+## Would he see this one coming? Only a second big bare-handed swing running, and only if he's on his feet and free to move.
+func _reads(it: Dictionary, kind: String, armed: bool) -> bool:
+	return kind in ["heavy", "sweep"] and not armed and duff.same >= 2 and it.state in ["approach", "circle"] and rng.randf() < lerpf(Tune.READ_EARLY, 1.0, ramp)
+
+## Swung, missed and off balance: hit him now, it hurts more.
+func is_open(it: Dictionary) -> bool:
+	return it.state == "strike" and it.get("missed", false)
 
 func _strength_dmg() -> float:
 	return Tune.strength_dmg(strength)
@@ -406,7 +434,7 @@ func _damage(i: int, dmg: float, kind: String) -> void:
 	if f.state == "ko":
 		return
 	f.hp = maxf(0.0, f.hp - dmg)
-	events.append("hit:%d:%d" % [i, int(dmg)])
+	events.append("hit:%d:%d%s" % [i, int(dmg), ":blocked" if kind == "blocked" else ""])
 	if f.hp <= 0:
 		f.state = "ko"
 		f.t = 0.0
@@ -418,14 +446,16 @@ func _hurt_foe(i: int, kind: String) -> void:
 	var f: Dictionary = foes[i]
 	if kind == "blocked":
 		return  # he feels it, but his hands stay up
-	if kind == "hurt" and f.state == "windup":
+	if f.state == "down":
+		return  # it hurts, but he gets up when he gets up: no keeping a man on the floor
+	if kind == "hurt" and f.state in ["windup", "fake"]:
 		return  # a jab won't stop a swing that's already coming: dodge it
 	if f.get("boss", false) and kind == "knockdown":
 		kind = "hurt"  # bosses only go down to launches and finishers
 	if kind == "knockdown" and f.get("steady", 0.0) > 0:
 		kind = "hurt"
 		events.append("steady:%d" % i)
-		if f.state == "windup":
+		if f.state in ["windup", "fake"]:
 			return
 	if kind == "knockdown" or kind == "fly":
 		f.state = "down"
@@ -481,6 +511,7 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 		f.face = to / d
 	f.cool = maxf(0.0, f.cool - dt)
 	f["steady"] = maxf(0.0, f.get("steady", 0.0) - dt)
+	f["ducked"] = maxf(0.0, f.get("ducked", 0.0) - dt)
 	match f.state:
 		"ko", "held":
 			pass
@@ -502,14 +533,12 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 			if may_attack:
 				f.state = "approach"
 				if d > Tune.FOE_RANGE:
-					f.pos += f.face * float(f.speed) * dt
-				else:
-					f.state = "windup"
-					f.t = lerpf(Tune.FOE_WINDUP, Tune.RAMP_WINDUP, ramp)
-					f["wind"] = f.t
+					f.pos += f.face * float(f.speed) * lerpf(1.0, Tune.RAMP_CLOSE, ramp) * dt
+				elif time >= gate:
+					_wind_up(i, lerpf(Tune.FOE_WINDUP, Tune.RAMP_WINDUP, ramp))
 					f["again"] = rng.randf() < Tune.RAMP_ONE_TWO * ramp
+					f["fakes"] = rng.randf() < Tune.RAMP_FAKE * maxf(0.0, ramp - Tune.FAKE_FROM)
 					attackers += 1
-					events.append("windup:%d" % i)
 			else:
 				f.state = "circle"
 				var want := 2.9
@@ -518,25 +547,38 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 				f.pos += (f.face * radial + side) * float(f.speed) * .6 * dt
 				if rng.randf() < dt * .3:
 					f.strafe *= -1
+		"fake":  # pulled it. Whoever rolled at the first twitch is on his feet again just as the real one comes
+			f.t -= dt
+			if f.t <= 0:
+				_wind_up(i, Tune.ONE_TWO_WINDUP)
 		"windup":
 			f.t -= dt
+			if f.get("fakes", false) and f.t <= float(f.wind) * (1.0 - Tune.FAKE_AT):
+				f["fakes"] = false
+				f.state = "fake"
+				f.t = Tune.FAKE_PAUSE
+				gate = maxf(gate, time + f.t + Tune.ONE_TWO_WINDUP + gap())
+				events.append("fake:%d" % i)
+				return attackers
 			if d > .9 and ramp > 0:
 				f.pos += f.face * Tune.RAMP_LUNGE * ramp * dt
 			if f.t <= 0:
 				f.state = "strike"
 				f.t = Tune.FOE_STRIKE_TIME
+				var hit_him := false
 				if d <= Tune.FOE_RANGE * 1.3:
-					_hurt_duff(i)
+					hit_him = _hurt_duff(i)
 				else:
 					events.append("foe_whiff:%d" % i)
+				f["missed"] = not hit_him and not f.get("again", false)
+				if f.missed:
+					f.t += lerpf(Tune.OPEN_TIME, Tune.RAMP_OPEN, ramp)
+					events.append("open:%d" % i)
 		"strike":
 			f.t -= dt
 			if f.t <= 0 and f.get("again", false) and d <= Tune.FOE_RANGE * 1.6:  # the one-two: dodge both, or counter in between
 				f["again"] = false
-				f.state = "windup"
-				f.t = Tune.ONE_TWO_WINDUP
-				f["wind"] = f.t
-				events.append("windup:%d" % i)
+				_wind_up(i, Tune.ONE_TWO_WINDUP)
 			elif f.t <= 0:
 				f.state = "approach"
 				f.cool = rng.randf_range(Tune.FOE_COOL_MIN, Tune.FOE_COOL_MAX) * lerpf(1.0, Tune.RAMP_COOL, ramp)
@@ -544,10 +586,25 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 	f.pos.y = clampf(f.pos.y, Tune.ARENA.position.y, Tune.ARENA.end.y)
 	return attackers
 
-func _hurt_duff(i: int) -> void:
-	if duff.iframe > 0 or duff.state in ["finisher", "down"]:
+## The ring comes up. Whoever's next has to wait until this one has landed, plus a beat.
+func _wind_up(i: int, t: float) -> void:
+	foes[i].state = "windup"
+	foes[i].t = t
+	foes[i]["wind"] = t
+	gate = maxf(gate, time + gap())
+	events.append("windup:%d" % i)
+
+## Seconds between one man starting his swing and the next man starting his.
+func gap() -> float:
+	return lerpf(Tune.TURN_GAP, Tune.RAMP_GAP, ramp)
+
+## True if it landed.
+func _hurt_duff(i: int) -> bool:
+	if duff.state in ["finisher", "down"] or (duff.iframe > 0 and duff.state != "hurt"):
 		events.append("dodged:%d" % i)
-		return
+		return false
+	if duff.iframe > 0:
+		return false  # he's still reeling from the last one: nobody gets hit twice in the same breath
 	duff.hp = maxf(0.0, duff.hp - float(foes[i].dmg))
 	duff.heat = minf(100.0, duff.heat + Tune.HEAT_PER_HURT)
 	if ally_ready and not ally_used:
@@ -557,7 +614,10 @@ func _hurt_duff(i: int) -> void:
 		duff.state = "down"
 	else:
 		_start("hurt", Tune.DUFF_HURT_TIME)
+		duff.iframe = Tune.HURT_SAFE
+		duff.combo = 0
 		duff.pos -= foes[i].face * -.25
+	return true
 
 func _separate() -> void:
 	var bodies: Array = [duff]

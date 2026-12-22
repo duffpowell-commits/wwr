@@ -178,6 +178,27 @@ const RAMP_SPREAD := 0.4           ## a swing that hits a crowd lands in full on
 const RAMP_STEADY := 3.5           ## seconds after getting up that a foe keeps his feet: no more knocking a crowd down over and over
 const GUARD_TIME := 1.1            ## and when he comes out of it he swings
 const GUARD_LEAK := 0.2            ## what a jab still does to a covered-up foe
+const TOWN_STARTS := 0.35          ## fights begin this far up the climb (Duff, Dec 22, after playing it: "Still too easy")
+const FOE_HITS := 1.35              ## and a punch that lands costs this much more than it did, all game long
+const TURN_GAP := 0.75             ## a crowd takes turns: seconds between one man's swing starting and the next man's
+const RAMP_GAP := 0.42
+const HURT_SAFE := 0.36            ## and a hit gives Duff this long before the next one can land. Under RAMP_GAP, so it's a breath, not a shield
+const RAMP_CLOSE := 1.6            ## a man whose turn it is comes in this many times quicker
+const RAMP_FAKE := 0.6             ## chance (times how far past FAKE_FROM) that a swing is pulled and thrown again
+const FAKE_FROM := 0.45            ## not in the first week
+const FAKE_AT := 0.5               ## he pulls it when the ring has grown this far
+const FAKE_PAUSE := 0.28
+const OPEN_TIME := 0.6             ## seconds a man who swung and missed stands there, off balance
+const RAMP_OPEN := 0.4
+const OPEN_DMG := 1.6
+const FLOOR_DMG := 0.4             ## hitting a man who's down is worth this much, and doesn't keep him there
+const READ_EARLY := 0.75           ## chance a man on his feet ducks the second big swing running (certain at the top of the climb)
+const READ_WINDOW := 0.9           ## seconds after a big swing in which another one counts as the same trick again
+const DUCK_TIME := 0.35
+const KITCHEN_STARTS := 0.3        ## shifts begin this far up it
+const SQUEEZE := 2                 ## once a shift, this many tickets land at once
+const SQUEEZE_AT := 0.45           ## this far into it
+const SQUEEZE_REST := 9.0          ## and then at least this long before the next one
 const RAMP_TICKET := 0.86          ## tickets come this share as far apart
 const RAMP_PATIENCE := 0.86        ## and wait this share as long
 const RAMP_MAIN_EVENT := 4         ## and the three-part plate gets ordered this often (2 at the start)
@@ -188,6 +209,14 @@ const RAMP_GROCERIES := 8.0        ## and food for a growing kid turns up on the
 static func ramp(day: int) -> float:
 	var d := clampf(day - RAMP_FROM, 0.0, RAMP_DAYS)
 	return (1.0 - exp(-d / RAMP_SOON)) / (1.0 - exp(-RAMP_DAYS / RAMP_SOON))
+
+## The same climb for fights, which start part of the way up.
+static func fight_ramp(day: int) -> float:
+	return lerpf(TOWN_STARTS, 1.0, ramp(day))
+
+## And for shifts.
+static func shift_ramp(day: int) -> float:
+	return lerpf(KITCHEN_STARTS, 1.0, ramp(day))
 
 ## Losing in a row takes the edge off the next one: up to three steps, gone with the first win. Nobody gets stuck.
 const EASE_STEP := 0.15             ## a step: foes hit this much softer, and are this much less sharp twice over

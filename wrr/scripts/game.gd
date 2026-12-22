@@ -173,6 +173,8 @@ func load_meta() -> void:
 	muted = not bool(meta.music)
 
 func save_meta() -> void:
+	if trying:
+		return
 	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(meta, "\t"))
@@ -558,6 +560,28 @@ func load_game() -> bool:
 	if not catch_up_milestones().is_empty():  # a jar that passed a milestone in an older save
 		save_game()
 	return true
+
+# ---------------------------------------------------------------- the test build's TRY DAY 30
+var trying := false  ## playing a made-up later day. It has its own save file, so the real one is never touched
+const REAL_SAVE := "user://wrr_save.json"
+
+func start_try(to_day := 30) -> void:
+	trying = true
+	save_path = "user://wrr_try.json"
+	new_game()
+	strength = 60  # about half of what a full run of fights and training has by then
+	moves = ["counter", "haymaker", "sweep"]
+	perks = ["hand_wraps", "good_shoes"]
+	bond = 8
+	cash = 300.0
+	fund = 99.0
+	debug_jump(to_day)
+
+func stop_try() -> void:
+	if trying:
+		delete_save()
+		trying = false
+		save_path = REAL_SAVE
 
 ## Autoplay and tests only: jump the calendar to a day's morning (keeps money and progress).
 func debug_jump(to_day: int) -> void:

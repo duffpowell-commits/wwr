@@ -26,8 +26,9 @@ var bar_layout := FoeBars.new()
 var stick
 var btn := {}
 const BLOCK_BLUE := Color(.25, .6, 1.0)
+const RING := {"windup": Ui.RED, "guard": BLOCK_BLUE, "fake": Color(.95, .9, .85), "open": Ui.YELLOW}  ## growing red = a swing's coming, still blue = blocking, shrinking white = he pulled it, wide yellow = he missed, hit him
 const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
-var told_block := false
+var told := {}  ## the first time each trick turns up in a fight, it gets explained
 var started := false
 var over := false
 var shake := 0.0
@@ -44,7 +45,7 @@ func _ready() -> void:
 	with_madison = Buffs.joins(data.get("enc", "bus_stop"), enc.madison, Game.bond)
 	var help := Buffs.total(Game.buffs, Game.day)
 	help["hearts"] = Game.hearts()
-	help["ramp"] = Tune.ramp(Game.day)
+	help["ramp"] = Tune.fight_ramp(Game.day)
 	help["ease"] = Tune.ease(Game.losses)
 	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
 		with_madison, Game.fight_power(), Game.perks, help)
@@ -72,9 +73,9 @@ func _ready() -> void:
 	add_child(cam)
 	_build_ui()
 	_sync(0.0)
-	var how := "LIGHT for combos, HEAVY knocks down, DODGE rolls through a swing (watch the red ring), GRAB picks up what's lying around. Fill HEAT and FINISH lights up."
-	if f.ramp > .1:  # he knows the buttons by now. What's new is what the town has learned
-		how = "They block now: when his hands go up, HEAVY breaks it. Some swing twice, so dodge twice. Knock one down and he'll brace when he gets up."
+	var how := "RED ring: a swing's coming, so DODGE. If he misses his ring turns YELLOW: hit him then, it hurts more. BLUE ring: he's blocking, and HEAVY breaks it. Two HEAVYs running and he ducks. GRAB picks things up, and FINISH lights up when HEAT is full."
+	if f.ramp > Tune.FAKE_FROM + .1:  # he knows the rings by now. What's new is what the town has learned
+		how = "They've got new tricks. Some fake a swing and throw it when you've rolled, so wait for the ring to fill. Some swing twice, so dodge twice. Hit them when the ring turns YELLOW."
 	if with_madison:
 		how += " Fill TAG and Madison jumps in."
 	var on := Buffs.summary(Game.buffs, Game.day, Buffs.FIGHT)
@@ -264,7 +265,7 @@ func _on_event(e: String) -> void:
 		"hit":
 			var i := int(p[1])
 			var a: Node3D = foe_actors[i]
-			if f.foes[i].state == "guard":
+			if p.size() > 3:
 				return  # "blocked" says it
 			var big := int(p[2]) >= 15
 			Game.sfx("hit", randf_range(.9, 1.15))
@@ -295,9 +296,17 @@ func _on_event(e: String) -> void:
 		"blocked":
 			_say(foe_actors[int(p[1])], "BLOCKED", BLOCK_BLUE.lightened(.45))
 			Game.sfx("bonk", 1.3)
-			if not told_block:
-				told_block = true
-				Ui.toast(ui, "HIS HANDS ARE UP: HEAVY BREAKS IT", Ui.TEAL.lightened(.4), 1.8, .06)
+			_tell("block", "HIS HANDS ARE UP: HEAVY BREAKS IT")
+		"ducked":
+			foe_actors[int(p[1])].strike("dodge", Tune.DUCK_TIME)
+			_say(foe_actors[int(p[1])], "DUCKED IT", Color.WHITE)
+			_tell("duck", "HE SAW THAT COMING: MIX IT UP")
+		"open":
+			_tell("open", "HE MISSED: HIT HIM NOW")
+		"open_hit":
+			_say(foe_actors[int(p[1])], "WIDE OPEN!", Ui.YELLOW)
+		"fake":
+			_tell("fake", "HE FAKED IT: WAIT FOR THE RING TO FILL")
 		"guard_broken":
 			_say(foe_actors[int(p[1])], "BROKEN!", Ui.YELLOW)
 			hitstop = .07
@@ -322,6 +331,11 @@ func _on_event(e: String) -> void:
 				Game.sfx("swing", 1.4)
 		"lose":
 			duff.play("ko", true)
+
+func _tell(what: String, words: String) -> void:
+	if not told.has(what):
+		told[what] = true
+		Ui.toast(ui, words, Ui.TEAL.lightened(.4), 1.8, .06)
 
 ## A word over one foe's head: what just happened to your punch.
 func _say(a: Node3D, word: String, col: Color) -> void:
@@ -368,6 +382,9 @@ func _sync(dt: float) -> void:
 			"windup":
 				if a.current != "jab" or fo.t >= float(fo.wind) - dt:  # or the second swing of a one-two
 					a.strike("jab", float(fo.wind) + Tune.FOE_STRIKE_TIME)
+			"fake":
+				if not a.current.begins_with("hold:"):
+					a.hold("jab", GUARD_POSE)
 			"guard":
 				if not a.current.begins_with("hold:"):
 					a.hold("jab", GUARD_POSE)
@@ -380,13 +397,15 @@ func _sync(dt: float) -> void:
 			"ko", "held":
 				pass
 			_:
-				a.move_at(speed if dt > 0 else 0.0)
-		rings[i].visible = fo.state in ["windup", "guard"]
+				if fo.get("ducked", 0.0) <= 0:
+					a.move_at(speed if dt > 0 else 0.0)
+		var sign: String = "open" if f.is_open(fo) else fo.state
+		rings[i].visible = RING.has(sign)
 		if rings[i].visible:
 			rings[i].position = target + Vector3(0, .04, 0)
-			var swinging: bool = fo.state == "windup"  # red and growing = a swing's coming. Blue and still = he's blocking
-			rings[i].scale = Vector3.ONE * (1.0 + (1.0 - fo.t / float(fo.wind)) * .4 if swinging else .85)
-			(rings[i].material_override as ShaderMaterial).set_shader_parameter("albedo", Ui.RED if swinging else BLOCK_BLUE)
+			var size: float = {"guard": .85, "open": 1.25, "fake": 1.1 - .5 * (1.0 - fo.t / Tune.FAKE_PAUSE)}.get(sign, 0.0)
+			rings[i].scale = Vector3.ONE * (size if size > 0 else 1.0 + (1.0 - fo.t / float(fo.wind)) * .4)
+			(rings[i].material_override as ShaderMaterial).set_shader_parameter("albedo", RING[sign])
 	if madison and not f.ally.is_empty():
 		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y)
 		var ms := madison.position.distance_to(mp) / maxf(dt, .001)

@@ -57,7 +57,7 @@ var hint_lbl: Label
 
 func _ready() -> void:
 	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
-	k.ramp = Tune.ramp(Game.day)
+	k.ramp = Tune.shift_ramp(Game.day)
 	var t := Game.today()
 	k.patience_mult = Family.mod(t, "patience", 1.0) * Buffs.total(Game.buffs, Game.day).patience * (1.0 + Tune.EASE_PATIENCE * mini(Game.bad_shifts, 3))
 	k.every_mult = Family.mod(t, "every", 1.0)
@@ -360,6 +360,9 @@ func _on_event(e: String) -> void:
 			Ui.toast(ui, Game.line("sonny/wrong"), Ui.YELLOW, 1.2, .32)
 		"ticket":
 			Game.sfx("tele", 1.4)
+		"squeeze":
+			Ui.toast(ui, "HERE COMES THE RUSH", Ui.RED.lightened(.2), 1.6, .32)
+			Game.sfx("tele", .9)
 		"cooked":
 			Game.sfx("pickup", 1.6)
 		"all_served":
@@ -459,4 +462,7 @@ func _finish() -> void:
 	Ui.card(ui, "GRADE  " + g, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
 
 func _clock_out() -> void:
+	if Game.trying:
+		main.goto("title")
+		return
 	main.after_shift()

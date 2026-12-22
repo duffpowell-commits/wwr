@@ -3,7 +3,7 @@ extends SceneTree
 ## from home. Compare rows and columns with each other, not with real people.
 ## godot --headless --path . --script tools/difficulty.gd [-- --seeds=10 --flat --only=fights|quests|shifts]   (--flat = as it was before the climb)
 const Bots = preload("res://tools/bots.gd")
-const DAYS := [[2, 5], [8, 26], [15, 50], [30, 110], [60, 228], [120, 410], [200, 650]]  ## day, Strength by then (whole_run)
+const DAYS := [[1, 0], [3, 7], [8, 26], [15, 50], [30, 110], [60, 228], [120, 410], [200, 650]]  ## day, Strength by then (whole_run)
 const QUESTS := {15: ["league_3", "coupon_queen", "scheme_brawl"], 30: ["gent_managers", "inspector_boss", "landlord_lobby"], 60: ["landlord_boss", "league_title", "gent_ceo", "gig_boss"]}  ## about when they come up
 const FIGHTS := ["bus_stop", "bus_seat", "dine_dash", "porch_pirate"]
 
@@ -12,13 +12,17 @@ func _init() -> void:
 	var flat := false
 	var only := ""
 	var ease_by := 0.0
+	var bare := false
+	var kinds := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="): seeds = int(a.get_slice("=", 1))
+		if a.begins_with("--kinds="): kinds = a.get_slice("=", 1).split(",")
 		if a == "--flat": flat = true
+		if a == "--bare": bare = true  # no help from home only
 		if a.begins_with("--ease="): ease_by = float(a.get_slice("=", 1))
 		if a.begins_with("--only="): only = a.get_slice("=", 1)
-	for kind in ["average", "sloppy"]:
-		for help in ([[], ["bag"], ["madison"], ["octavia"], ["madison", "octavia"]] if only == "" else [[], ["madison", "octavia"]]):
+	for kind in (kinds if not kinds.is_empty() else ["masher", "kicker", "sloppy", "average", "good"] if only != "shifts" else ["average", "sloppy"]):
+		for help in ([[], ["bag"], ["madison"], ["octavia"], ["madison", "octavia"]] if only == "" else ([[]] if bare else [[], ["madison", "octavia"]])):
 			var fights := []
 			var shifts := []
 			for at in DAYS:
@@ -26,7 +30,7 @@ func _init() -> void:
 				for id in help: on[id] = [1]
 				var h := Buffs.total(on, 1)
 				h["ease"] = ease_by
-				h["ramp"] = 0.0 if flat else Tune.ramp(at[0])
+				h["ramp"] = 0.0 if flat else (Tune.fight_ramp(at[0]) if only != "shifts" else Tune.ramp(at[0]))
 				h["hearts"] = Buffs.hearts(at[0] / 2 if help.has("madison") else 0)
 				var won := 0
 				var left := 0.0
@@ -34,7 +38,7 @@ func _init() -> void:
 				for id in ([] if only == "shifts" else (QUESTS.get(at[0], []) if only == "quests" else FIGHTS)):
 					var e := Encounters.get_fight(id)
 					for sd in seeds:
-						var f := FightRules.new(e.foes, e.weapons, at[1], sd * 31 + at[0], ["counter", "haymaker", "sweep"] if at[0] > 10 else (["counter"] if at[0] > 2 else []),
+						var f := FightRules.new(e.foes, e.weapons, at[1], sd * 31 + at[0], ["counter", "haymaker", "sweep"] if at[0] > 10 else (["counter"] if at[0] > 1 else []),
 							e.madison, 1.0 + at[0] / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes", "champ_belt"] if at[0] >= 30 else [], h)
 						var who := Bots.Person.new(kind, sd)
 						while f.result == "" and f.time < 200:

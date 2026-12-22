@@ -19,6 +19,7 @@ var marks := {}
 var _sized := []  ## [label or button, font size, outline] at scale 1
 
 func _ready() -> void:
+	Game.stop_try()  # back from TRY DAY 30: CONTINUE is the real game again
 	marks = JSON.parse_string(FileAccess.get_file_as_string(Art.data().title_card.marks))
 	var back := Ui.layer(self, 0)
 	art = TextureRect.new()
@@ -46,6 +47,8 @@ func _ready() -> void:
 		_sized.append([Ui.button(row, "CONTINUE", _continue, Ui.TEAL, 32), 32, 0])
 	if Game.can_new_game_plus():
 		_sized.append([Ui.button(row, "NEW GAME+", _new_plus, Ui.PLUM, 32), 32, 0])
+	if OS.has_feature("test_build"):  # only in the app files made for trying things out, never in a CI build
+		_sized.append([Ui.button(row, "TRY DAY 30", _try, Ui.PLUM, 32), 32, 0])
 	settings = Ui.button(root, "SETTINGS", _settings, Ui.YELLOW, 20)
 	settings.custom_minimum_size = Vector2(130, 48)
 	studio = Ui.label(root, "3i'd Fox Studios", 22, Color.WHITE, 8)
@@ -132,6 +135,19 @@ func _new() -> void:
 	Game.new_game()
 	Game.set_slot("morning")
 	main.goto("home")
+
+## Test build only: one later fight or shift, with a made-up Duff to match. The real save isn't touched.
+func _try() -> void:
+	var root: Control = words.get_parent()
+	Ui.card(root, "TRY DAY 30", "One fight or one shift from day 30, with moves and Strength to match. Then you're back here. Your own game stays just as it is.", [
+		["FIGHT", func():
+			Game.start_try()
+			main.run(main.fight_steps(["dine_dash", "bus_stop", "porch_pirate"].pick_random()) + [{"scene": "title"}]), Ui.RED],
+		["SHIFT", func():
+			Game.start_try()
+			Game.start_shift()
+			main.goto("kitchen"), Ui.TEAL],
+		["BACK", func(): main.goto("title"), Ui.PLUM]], Ui.PLUM)
 
 func _new_plus() -> void:
 	Game.new_game_plus()

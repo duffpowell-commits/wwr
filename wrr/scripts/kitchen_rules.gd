@@ -42,6 +42,7 @@ var length: float = Tune.SHIFT_SECONDS
 var patience_mult := 1.0   ## today's twist (M3): critics wait less
 var ramp := 0.0            ## how far the dinner rush has got harder (Tune.ramp): closer, less patient, bigger orders
 var every_mult := 1.0      ## today's twist: a rush brings tickets faster
+var squeezed := false       ## the shift's rush has come
 var ended_early := false    ## everyone served before the clock ran out
 var time_left_at_end := 0.0 ## seconds on the clock when it ended early
 
@@ -115,6 +116,13 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 			missed += 1
 			events.append("missed:" + tk.dish)
 	next_ticket_in -= dt
+	if not squeezed and time >= length * Tune.SQUEEZE_AT and time < length - Tune.LAST_TICKET_BEFORE_END:
+		squeezed = true  # every shift has its squeeze: a table of them walks in at once
+		for i in Tune.SQUEEZE:
+			if tickets.size() < Tune.RAIL_MAX:
+				_new_ticket()
+		next_ticket_in = maxf(next_ticket_in, Tune.SQUEEZE_REST)
+		events.append("squeeze")
 	if next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END:
 		if tickets.size() < Tune.RAIL_MAX:
 			_new_ticket()
