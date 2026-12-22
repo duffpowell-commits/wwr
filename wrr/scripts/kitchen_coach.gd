@@ -31,7 +31,7 @@ const PLATES := ["plate_a", "plate_b"]
 const BURN_WARNING := .45  ## share of the time between cooked and burnt before a pan's name comes up
 
 ## After the first shift, the station names worth showing right now: the one he's at if he can use it, the one the
-## oldest ticket needs next, and any pan that's about to burn (or has).
+## next step needs (a finished plate first, then the oldest ticket), and any pan that's about to burn (or has).
 static func names(k: KitchenRules) -> Array:
 	var out := []
 	if k.hint() != "":
@@ -59,7 +59,8 @@ static func _plate_for(k: KitchenRules, needs: Array) -> String:
 			at = id
 	return at
 
-## The next move, oldest ticket first, whatever the player already knows. It never spoils food that somebody ordered:
+## The next move, whatever the player already knows. With his hands free a finished plate goes first, whoever ordered it
+## (one step from served, and it frees the plate), then the oldest ticket. It never spoils food that somebody ordered:
 ## what's in hand only goes on a plate if the two together still fit an open ticket.
 static func next(k: KitchenRules) -> Dictionary:
 	if k.held.ends_with("_burnt"):

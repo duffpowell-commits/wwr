@@ -47,7 +47,10 @@ func _init() -> void:
 	test_coach_detours()
 	test_square_to_stations()
 	test_station_names()
+	test_pan_warning()
 	test_sideways()
+	test_next_with_mixed_tickets()
+	test_foe_bars()
 	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
@@ -583,14 +586,14 @@ func test_m4_quests() -> void:
 	var crossed: Array = g.deposit_gift(1000.0)
 	check(crossed.has(1000) and g.perks.has("good_shoes"), "a quest payout can cross a milestone too")
 	g.perks.append("daycare")
-	var cash: float = g.cash
+	var cash: float = g.cash  # some runs have a day 61 that pays or costs a little by itself
 	g.debug_jump(61)
 	g.start_day()
 	var without: float = g.bills_total()
 	g.perks.erase("daycare")
 	var diff: float = without - g.bills_total()
 	g.perks.append("daycare")
-	check(g.cash == cash + Tune.DAYCARE_INCOME and diff == Tune.DAYCARE_BILL,
+	check(is_equal_approx(g.cash, cash + Tune.DAYCARE_INCOME + Family.mod(g.today(), "cash", 0.0)) and diff == Tune.DAYCARE_BILL,
 		"daycare: Madison's pay each morning, a little more in the bills")
 	var plain := FightRules.new(_one(), [], 0, 1)
 	var wrapped := FightRules.new(_one(), [], 0, 1, [], false, 1.0, ["hand_wraps"])
@@ -1216,8 +1219,9 @@ func test_coach_detours() -> void:
 
 	var fits := func(food: Array, kk: KitchenRules) -> bool:
 		return kk.tickets.any(func(t): return food.all(func(x): return x in KitchenRules.MENU[t.dish].needs))
-	var bad := {"silent": [], "dead press": [], "spoiled": [], "wasted": []}
+	var bad := {"silent": [], "dead press": [], "spoiled": [], "wasted": [], "not shown": []}
 	var asked := 0
+	var pointed := 0
 	for sd in 60:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = sd
@@ -1234,6 +1238,10 @@ func test_coach_detours() -> void:
 			asked += 1
 			n = KitchenCoach.next(k)
 			var was := "%s holding %s %s plates %s %s" % [k.tickets.map(func(t): return t.dish), k.held, k.held_plate, k.stations.plate_a.plate, k.stations.plate_b.plate]
+			var shown := KitchenCoach.new().point(k)  # what a brand new player sees
+			pointed += int(not shown.is_empty())
+			if shown != n:
+				bad["not shown"].append(was)
 			if n.is_empty():
 				bad.silent.append(was)
 				continue
@@ -1251,6 +1259,7 @@ func test_coach_detours() -> void:
 				bad.spoiled.append("%s -> %s" % [was, n])
 	for what in bad:
 		check(bad[what].is_empty(), "messy kitchens (%d asks): never %s (%d) %s" % [asked, what, bad[what].size(), bad[what].slice(0, 2)])
+	check(asked > 500 and pointed == asked, "messy kitchens: a new player's arrow was up every time (%d of %d)" % [pointed, asked])
 
 ## Duff, Dec 22: "He uses all of them off to the side, which isn't really safe."
 func test_square_to_stations() -> void:
@@ -1328,6 +1337,80 @@ func test_station_names() -> void:
 		check(bad[what] == 0, "%d looks at a busy kitchen: %s, %d times" % [frames, what, bad[what]])
 	check(most <= 4 and float(shown) / frames < 2.2, "names on screen: %.1f on average, never more than %d (it was 11)" % [float(shown) / frames, most])
 	check(seen.size() == 11, "every station gets its name shown sooner or later (%d of 11)" % seen.size())
+
+## Codex on #56: a pan's name comes up for the warning alone. He's in the middle of the floor holding a bun for an open
+## burger, so nothing else would name a pan.
+func test_pan_warning() -> void:
+	for id in ["grill", "fryer"]:
+		var food: String = "patty" if id == "grill" else "fries"
+		var cook: float = Tune.GRILL_COOK if id == "grill" else Tune.FRYER_COOK
+		var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
+		var k := KitchenRules.new(3)
+		k.tickets = [{"id": 1, "dish": "knockout", "age": 5.0, "patience": 60.0}]
+		k.held = "bun"
+		k.chef = Vector2(0, .1)
+		var warn_at := cook + (burn - cook) * KitchenCoach.BURN_WARNING
+		var got := {}
+		for look in [["raw", food + "_raw", cook - .1], ["just cooked", food, cook + .1], ["a moment before", food, warn_at - .05],
+				["a moment after", food, warn_at + .05], ["about to burn", food, burn - .1], ["burnt", food + "_burnt", burn + 5.0], ["taken off", "", 0.0]]:
+			k.stations[id].item = look[1]
+			k.stations[id].t = look[2]
+			got[look[0]] = id in KitchenCoach.names(k)
+		check(k.hint() == "" and KitchenCoach.next(k).station in ["plate_a", "plate_b"], "%s: nothing but the warning could name it here" % id)
+		check(got == {"raw": false, "just cooked": false, "a moment before": false, "a moment after": true, "about to burn": true, "burnt": true, "taken off": false},
+			"%s: its name comes up when it's close to burning, and goes when it's empty %s" % [id, got])
+
+## Codex on #56: what "next" means with several tickets up. A plate that's ready to go comes first, whoever ordered it,
+## because it's one step from served and frees the plate. After that it's the oldest ticket.
+func test_next_with_mixed_tickets() -> void:
+	var k := KitchenRules.new(3)
+	k.tickets = [{"id": 1, "dish": "knockout", "age": 30.0, "patience": 60.0}, {"id": 2, "dish": "ringside", "age": 4.0, "patience": 60.0}]
+	k.chef = Vector2(0, .1)
+	check(KitchenCoach.next(k).station == "crate_patty" and KitchenCoach.names(k) == ["crate_patty"], "an old burger and new fries, nothing made: the burger comes first")
+	k.stations.plate_a.plate = ["fries"]
+	check(KitchenCoach.next(k).station == "plate_a" and KitchenCoach.next(k).step == "pickup" and KitchenCoach.names(k) == ["plate_a"], "the new fries are plated: they go out first")
+	k.held = "plate"
+	k.held_plate = ["fries"]
+	k.stations.plate_a.plate = []
+	check(KitchenCoach.next(k).station == "pass", "and straight to the pass")
+	k.tickets.remove_at(1)
+	k.held = ""
+	k.held_plate = []
+	check(KitchenCoach.next(k).station == "crate_patty", "then back to the old burger")
+	k.tickets.append({"id": 3, "dish": "corner", "age": 1.0, "patience": 60.0})
+	k.stations.plate_b.plate = ["patty"]
+	check(KitchenCoach.next(k).station == "crate_bun", "an unfinished plate doesn't jump the queue: the old burger's bun is next")
+
+## Foes' health bars: small, and clear of every face, each other, Duff's bars and the screen's edge, however people crowd up.
+func test_foe_bars() -> void:
+	check(FoeBars.SIZE.x * FoeBars.SIZE.y < 100 * 12 * .45, "a foe's bar is well under half the size it was (%s, was 100x12)" % FoeBars.SIZE)
+	var one := [Rect2(400, 200, 24, 24)]
+	var r: Rect2 = FoeBars.place(one, [FoeBars.SIZE])[0]
+	check(absf(r.get_center().x - 412) < .01 and r.end.y < 200 and r.end.y > 188, "one foe: his bar sits just over his head %s" % r)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var hud := [Rect2(0, 0, 330, 104), Rect2(-500, -500, 1960, 500)]
+	var bad := {"on a face": 0, "on another bar": 0, "on the HUD": 0, "far from him": 0}
+	var bars := 0
+	for crowd in 3000:
+		var n := rng.randi_range(1, 5)
+		var mid := Vector2(rng.randf_range(80, 880), rng.randf_range(60, 380))
+		var faces := []
+		for i in n + 2:
+			var w := rng.randf_range(18, 34)
+			faces.append(Rect2(mid + Vector2(rng.randf_range(-90, 90), rng.randf_range(-45, 45)), Vector2(w, w)))
+		var sizes := range(n).map(func(i): return FoeBars.BOSS_SIZE if i == 0 and crowd % 3 == 0 else FoeBars.SIZE)
+		var last := range(n).map(func(_i): return Vector2(rng.randi_range(-3, 3) * 12, -rng.randi_range(0, 5) * 6))
+		var got: Array = FoeBars.place(faces, sizes, last, hud)
+		for i in n:
+			bars += 1
+			bad["on a face"] += int(faces.any(func(q): return q.intersects(got[i])))
+			bad["on the HUD"] += int(hud.any(func(q): return q.intersection(got[i]).get_area() > 4))
+			bad["far from him"] += int(got[i].get_center().distance_to(faces[i].get_center()) > 170)
+			for j in i:
+				bad["on another bar"] += int(got[i].intersects(got[j]))
+	for what in bad:
+		check(bad[what] == 0, "%d bars in tight crowds: %s, %d times" % [bars, what, bad[what]])
 
 ## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
 func test_sideways() -> void:

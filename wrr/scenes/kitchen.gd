@@ -25,7 +25,7 @@ const BIN_COLORS := {"crate_bun": Color(.98, .74, .38), "crate_patty": Color(.86
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
-const NAME_FADE := .18  ## seconds for a station name to come or go
+const NAME_FADE := .18  ## seconds for a station name to come up
 
 var main: Node
 var data := {}
@@ -141,6 +141,10 @@ func _build_set() -> void:
 				body.add_child(demo)
 		var name_lbl := Look.label(root, STATION_NAMES[id], Vector3(0, h + .75, 0), 46 if s.kind == "crate" and first else 56, Color.WHITE)  # all four bins named at once: they stand close together
 		name_lbl.name = "Name"
+		name_lbl.visible = first  # later shifts bring names up one by one
+		if not first:
+			name_lbl.modulate.a = 0.0
+			name_lbl.outline_modulate.a = 0.0
 		var bg := Look.box(root, Vector3(.9, .08, .02), Vector3(0, h + 1.1, 0), Color(.1, .1, .1), false)
 		var bar := Look.box(root, Vector3(.86, .06, .03), Vector3(0, h + 1.1, .01), Ui.GREEN, false)
 		bg.visible = false
@@ -373,12 +377,13 @@ func _sync_held() -> void:
 		var f := Vector3(k.facing.x, 0, k.facing.y) * .45
 		held_node.position = duff.position + f + Vector3(0, 1.05, 0)
 
-## First shift: every station wears its name. After that only the ones that matter right now, faded in and out.
+## First shift: every station wears its name. After that only the ones that matter right now. They fade in and leave at
+## once, so what's on screen is never more than what was asked for.
 func _sync_names(dt: float) -> void:
 	var want: Array = k.stations.keys() if coach else (KitchenCoach.names(k) if started and not finished else [])
 	for id in station_nodes:
 		var l: Label3D = station_nodes[id].name
-		var a := move_toward(l.modulate.a, 1.0 if id in want else 0.0, dt / NAME_FADE)
+		var a := move_toward(l.modulate.a, 1.0, dt / NAME_FADE) if id in want else 0.0
 		l.modulate.a = a
 		l.outline_modulate.a = a
 		l.visible = a > 0

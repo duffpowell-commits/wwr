@@ -303,6 +303,13 @@ func seg_ending() -> void:
 			var line := Rect2(c.roll.global_position.x, names.position.y, c.roll.size.x, names.size.y)
 			check(Rect2(Vector2.ZERO, other).encloses(names) and names.grow(1).encloses(line) and not them.any(func(r): return r.intersects(names)) and not names.intersects(keep.get_global_rect())
 				and absf(names.end.x - other.x * .98) < 2 and absf(names.end.y - (other.y - 84)) < 2, "%s: resized to %s mid-credits, the names move with it %s" % [tag, other, names])
+		c.roll.position.y = c.roll.get_parent().size.y - 1500  # deep into the credits
+		v.size = Vector2i(1260, 540)
+		await frames(2)
+		v.size = Vector2i(960, 720)
+		await frames(2)
+		var passed: float = c.roll.get_parent().size.y - c.roll.position.y
+		check(passed >= 1500 and passed < 1560, "%s: resized deep in the credits, the roll keeps its place (%d of 1500 px passed)" % [tag, passed])
 		v.free()
 
 ## Station names: all eleven on the first shift ever, then only the ones that matter.
@@ -333,10 +340,90 @@ func seg_names() -> void:
 	kitchen.k.stations.fryer.item = "fries"
 	kitchen.k.stations.fryer.t = Tune.FRYER_BURN - 2.0
 	await wait(.6)
-	check("fryer" in up.call(kitchen), "fries about to burn bring the fryer's name up %s" % [up.call(kitchen)])
+	check("fryer" in up.call(kitchen), "with empty hands the finished fries are named %s" % [up.call(kitchen)])
+	kitchen.k.held = "bun"
+	kitchen.k.chef = Vector2(0, .1)
+	kitchen.k.tickets = [{"id": 90, "dish": "knockout", "age": 1.0, "patience": 60.0}]
+	kitchen.k.stations.fryer.t = Tune.FRYER_BURN - 2.0
+	await wait(.6)
+	check("fryer" in up.call(kitchen) and kitchen.k.stations.fryer.item == "fries", "a bun in hand, out on the floor: fries about to burn still bring the fryer's name up %s" % [up.call(kitchen)])
 	await shot("names_about_to_burn")
+	# every drawn frame of a whole later shift, from the first one, with nothing let off for fades
+	main.goto("kitchen")
+	kitchen = main.current
+	var most := 0
+	var extra := 0
+	var frames_seen := 0
+	var first_seen := -1
+	for i in 20:  # the card's up, the shift hasn't started
+		await get_tree().process_frame
+		if first_seen < 0:
+			first_seen = up.call(kitchen).size()
+		most = maxi(most, up.call(kitchen).size())
+	check(first_seen == 0 and most == 0, "before a later shift starts no name shows, from the very first frame (%d, then %d)" % [first_seen, most])
+	await press("START SHIFT")
+	kitchen.bot_driven = true
+	kitchen.bot = Bots.kitchen
+	Engine.time_scale = 4.0
+	while not kitchen.finished:
+		await get_tree().process_frame
+		if not kitchen.finished:
+			var seen: Array = up.call(kitchen)
+			var want: Array = KitchenCoach.names(kitchen.k)
+			frames_seen += 1
+			most = maxi(most, seen.size())
+			extra += int(seen.any(func(id): return id not in want))
+	Engine.time_scale = 1.0
+	check(frames_seen > 100 and most <= 4 and extra == 0, "a whole shift, %d drawn frames: never more than %d names up, and none that isn't wanted (%d)" % [frames_seen, most, extra])
+	await frames(3)
+	check(up.call(kitchen).is_empty(), "after the shift no name is left up")
 	main.goto("home")
 	await wait_scene("Home")
+
+## Foes' health bars in real fights, every drawn frame: small, over their own man, and never on anybody's face.
+func seg_bars() -> void:
+	Game.new_game()
+	for enc in ["bus_stop", "dine_dash", "gig_boss", "pageant_finals", "landlord_boss"]:
+		main.goto("street", {"enc": enc})
+		var street: Node = await wait_scene("Street")
+		await press("PUT 'EM UP")
+		street.bot_driven = true
+		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
+		street.f.duff.tag = 100.0
+		var seen := 0
+		var on_face := 0
+		var was_on_face := 0  # where the old 100x12 bar would have been
+		var lost := 0
+		var jumps := 0
+		var last := {}
+		var shot_at := 3.0
+		while not street.over and street.f.time < 14.0:
+			var inp := Bots.fight(street.f)
+			street.bot_move = inp.move
+			if inp.action != "" and street.f.time > 5.0:  # five seconds of them crowding him first
+				street.press(inp.action)
+			await RenderingServer.frame_post_draw
+			var faces: Array = street.foe_actors.map(func(a): return street.face_on_screen(a))
+			faces.append(street.face_on_screen(street.duff))
+			if street.madison and street.madison.visible:
+				faces.append(street.face_on_screen(street.madison))
+			for i in street.foe_bars:
+				if street.f.foes[i].state == "ko":
+					continue
+				seen += 1
+				var r: Rect2 = street.foe_bars[i]
+				on_face += int(faces.any(func(q): return q.intersects(r)))
+				var old: Vector2 = street.cam.unproject_position(street.foe_actors[i].position + Vector3(0, 2.15, 0)) - Vector2(50, 0)
+				was_on_face += int(faces.any(func(q): return q.intersects(Rect2(old, Vector2(100, 12)).grow(4))))
+				lost += int(r.get_center().distance_to(faces[i].get_center()) > 110)
+				var off: Vector2 = r.position - faces[i].position
+				jumps += int(last.has(i) and off.distance_to(last[i]) > 6 + street.BAR_GLIDE * street.get_process_delta_time())
+				last[i] = off
+			if street.f.time > shot_at:
+				shot_at += 5.0
+				await shot("bars_%s_%d" % [enc, int(street.f.time)])
+		Engine.time_scale = 1.0
+		check(seen > 60 and on_face == 0 and lost == 0, "%s: %d bars drawn, %d on a face (the old ones: %d), %d far from their man, %d jumps" % [enc, seen, on_face, was_on_face, lost, jumps])
 
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
 func seg_stations() -> void:
@@ -373,7 +460,7 @@ func seg_stations() -> void:
 
 var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bots.gd Person)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "first_time", "week"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "first_time", "week"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -426,6 +513,13 @@ func seg_first_time() -> void:
 	clock = kitchen.k.time
 	await wait(.6)
 	check(not main.turn_phone.visible and not get_tree().paused and kitchen.k.time > clock, "turned back: the shift carries on")
+	get_tree().paused = true  # already paused before the phone turns
+	get_window().size = Vector2i(390, 844)
+	await get_tree().create_timer(.4, true).timeout
+	get_window().size = was
+	await get_tree().create_timer(.4, true).timeout
+	check(not main.turn_phone.visible and get_tree().paused, "a game that was already paused stays paused after turning up and back")
+	get_tree().paused = false
 	main.turn_phone.on = false
 	get_window().size = Vector2i(390, 844)
 	await get_tree().create_timer(.4, true).timeout
