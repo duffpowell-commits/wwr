@@ -369,7 +369,9 @@ func _swing() -> void:
 		_damage(t[1], dmg, hit_kind)
 		landed += 1
 		if kind == "jab" and not armed and it.state == "hurt" and rng.randf() < Tune.RAMP_GUARD * ramp:
-			it["covers"] = true  # he's had enough of jabs: up go the hands
+			it.state = "guard"  # he's had enough of jabs: up go the hands
+			it.t = Tune.GUARD_TIME
+			events.append("guard:%d" % t[1])
 	if landed == 0 and events.any(func(e): return e.begins_with("blocked")):
 		return
 	if landed == 0:
@@ -486,11 +488,11 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 			if f.t <= 0:
 				if f.state == "down":
 					f["steady"] = Tune.RAMP_STEADY * ramp
-				f.state = "guard" if f.state == "hurt" and f.get("covers", false) else "approach"
-				f.t = Tune.GUARD_TIME
-				f["covers"] = false
+				f.state = "approach"
 		"guard":
 			f.t -= dt
+			if d > 1.0:
+				f.pos += f.face * float(f.speed) * .7 * dt  # hands up, walking you down
 			if f.t <= 0:
 				f.state = "approach"
 				f.cool = 0.0  # straight into a swing

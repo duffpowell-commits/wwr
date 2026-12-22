@@ -55,6 +55,7 @@ func _init() -> void:
 	test_slot_buffs()
 	test_madison_hearts()
 	test_foe_bars_lines_and_thumbs()
+	test_town_gets_harder()
 	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
@@ -654,7 +655,7 @@ func test_m5() -> void:
 		check(g.quests.has(qid), "%s is open by $5,000" % qid)
 	var bills: float = g.bills_total()
 	g.perks.append("no_rent")
-	check(g.bills_total() == bills - roundf(Tune.BILLS[0].amount * g.price_mult()), "owning your building ends rent")
+	check(g.bills_total() == bills - roundf(Economy.bills(g.day)[0].amount * g.price_mult()), "owning your building ends rent")
 	check(Endings.pick(["kept_block", "rival_partner", "league_champ"]).id == "ninth_round_ours", "keep the block + partner with Vic = The Ninth Round is ours")
 	check(Endings.pick(["league_champ"]).id == "champion_dad", "the belt alone = Champion Dad")
 	check(Endings.pick(["sold_out"]).id == "sold_out" and Endings.pick([]).id == "just_dad", "selling out and the default ending")
@@ -714,7 +715,7 @@ func test_m6() -> void:
 	check(mults.size() >= 6, "each run shuffles prices (%d different)" % mults.size())
 	var a := FightRules.new(_one(1000.0), [], 30, 1)
 	var b := FightRules.new(_one(1000.0), [], 300, 1)
-	check(a._strength_dmg() == b._strength_dmg(), "Strength's damage is capped (Strength still counts for moves)")
+	check(b._strength_dmg() > a._strength_dmg() and b._strength_dmg() < Tune.STRENGTH_QUICK * Tune.STRENGTH_DMG + Tune.STRENGTH_MORE, "Strength always adds something, slower and slower (%.1f at 30, %.1f at 300)" % [a._strength_dmg(), b._strength_dmg()])
 	# New Game+ keeps moves and Strength
 	var saved_meta: Dictionary = g.meta.duplicate(true)
 	g.moves = ["counter", "haymaker"]
@@ -732,19 +733,23 @@ func test_m6() -> void:
 	var late_w := 0
 	var late_hp := 0.0
 	var fresh_hp := 0.0
+	var late_t := 0.0
+	var fresh_t := 0.0
 	for sd in range(1, 9):
 		var e := Encounters.get_fight("dine_dash")
-		var f := FightRules.new(e.foes, e.weapons, 25, sd, ["counter", "haymaker", "sweep"], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes"])
+		var f := FightRules.new(e.foes, e.weapons, 25, sd, ["counter", "haymaker", "sweep"], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes"], {"ramp": Tune.ramp(150)})
 		while f.result == "" and f.time < 240:
 			_act(f, Bots.fight(f, .4))
 		late_w += 1 if f.result == "win" else 0
 		late_hp += f.duff.hp / 8.0
-		var f2 := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER)
+		late_t += f.time / 8.0
+		var f2 := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, [], {"ramp": Tune.ramp(150)})
 		while f2.result == "" and f2.time < 240:
 			_act(f2, Bots.fight(f2, .4))
 		fresh_hp += f2.duff.hp / 8.0
-	print("  day-150 dine-and-dash: built-up Duff wins %d/8 with %.0f HP left on average, a fresh Duff %.0f" % [late_w, late_hp, fresh_hp])
-	check(late_w >= 6 and late_hp > fresh_hp + 15, "late fights reward the moves and Strength you built")
+		fresh_t += f2.time / 8.0
+	print("  day-150 dine-and-dash: built-up Duff wins %d/8 with %.0f HP left in %.0f s, a fresh Duff %.0f in %.0f s" % [late_w, late_hp, late_t, fresh_hp, fresh_t])
+	check(late_w >= 6 and late_hp > fresh_hp and late_t < fresh_t * .9, "late fights reward the moves and Strength you built")
 	# money over a whole run: a B-grade cook saving what's spare lands in the 'most of it' range
 	var sim = _fresh("user://test_save6b.json")
 	for d in range(1, Cal.college_day()):
@@ -1285,6 +1290,113 @@ func test_madison_hearts() -> void:
 	var need := Encounters.HEARTS_TO_JOIN
 	check(need.keys().all(func(id): return Encounters.exists(id) and not Encounters.get_fight(id).madison), "the fights her hearts open are real ones she wasn't in")
 	check(not Buffs.joins("coupon_lot", false, 0) and Buffs.joins("coupon_lot", false, Tune.HEARTS[1]) and Buffs.joins("garage_1", true, 0) and not Buffs.joins("bus_stop", false, 999), "she joins when she has the hearts, and where the story has her anyway")
+
+## Duff, Dec 22: "too easy all around", "All equally", "Dont over do it, no dark souls".
+func test_town_gets_harder() -> void:
+	var climb := range(1, 212).map(func(d): return Tune.ramp(d))
+	check(climb[0] == 0.0 and climb[2] == 0.0 and climb[-1] == 1.0 and range(210).all(func(i): return climb[i + 1] >= climb[i]) and range(210).all(func(i): return climb[i + 1] - climb[i] < .07),
+		"the first three days are as they were, then it climbs a little a day, no spikes (day 15 %.2f, 30 %.2f, 60 %.2f)" % [climb[14], climb[29], climb[59]])
+	check(Economy.bills_total(1) == 35.0 and Tune.strength_dmg(5) == 3.0, "day 1's bills and punches haven't changed")
+
+	# fights ask for better play: a blocker, a one-two, a step in, a man who won't be floored twice in a row, a third man
+	var near := func(r: float, foes := 1) -> FightRules:
+		var list := range(foes).map(func(i): return {"name": "A", "model": "x", "pos": Vector2(-3.5 + i * .2, i * .5), "hp": 5000.0})
+		var f := FightRules.new(list, [], 0, 4, ["counter", "haymaker", "sweep"], false, 1.0, [], {"ramp": r})
+		return f
+	var tally := func(r: float) -> Dictionary:
+		var seen := {"guard": 0, "blocked": 0, "windup": 0}
+		var f: FightRules = near.call(r)
+		for i in 60 * 40:
+			f.duff.hp = 100.0
+			if not f.busy(): f.light()
+			f.step(1 / 60.0)
+			for e in f.take_events():
+				var k: String = e.get_slice(":", 0)
+				if seen.has(k): seen[k] += 1
+		return seen
+	var easy: Dictionary = tally.call(0.0)
+	var hard: Dictionary = tally.call(1.0)
+	check(easy.guard == 0 and easy.blocked == 0 and hard.guard > 3 and hard.blocked > 3, "mashing LIGHT: nobody blocks at the start, later they do %s %s" % [easy, hard])
+	var g: FightRules = near.call(1.0)
+	g.foes[0].state = "guard"
+	g.foes[0].t = 9.0
+	g.light()
+	for i in 20: g.step(1 / 60.0)
+	var jabbed: float = 5000.0 - g.foes[0].hp
+	check(jabbed > 0 and jabbed < Tune.LIGHT_DMG * .5 and g.foes[0].state == "guard", "a jab bounces off a block (%.1f damage)" % jabbed)
+	while g.busy(): g.step(1 / 60.0)
+	g.foes[0].pos = g.duff.pos + Vector2(1, 0)
+	g.heavy()
+	for i in 30: g.step(1 / 60.0)
+	check(g.foes[0].state == "down" and 5000.0 - g.foes[0].hp - jabbed >= Tune.HEAVY_DMG and g.events.has("guard_broken:0"), "HEAVY breaks it and floors him")
+	g.foes[0].state = "approach"
+	g.foes[0]["steady"] = 2.0
+	while g.busy(): g.step(1 / 60.0)
+	g.foes[0].pos = g.duff.pos + Vector2(1, 0)
+	g.heavy()
+	for i in 24: g.step(1 / 60.0)
+	check(g.foes[0].state != "down" and g.events.has("steady:0"), "just up again, he braces and keeps his feet")
+
+	var seconds := func(r: float) -> int:  # how many swings land right behind another
+		var f: FightRules = near.call(r)
+		var last := -9.0
+		var n := 0
+		for i in 60 * 60:
+			f.duff.hp = 100.0
+			f.step(1 / 60.0)
+			for e in f.take_events():
+				if e.begins_with("windup"):
+					n += int(f.time - last < 1.1)
+					last = f.time
+		return n
+	check(seconds.call(0.0) == 0 and seconds.call(1.0) > 3, "one-twos: none at the start, some later")
+	var back_off := func(r: float) -> bool:  # stepping straight back from a swing
+		var f: FightRules = near.call(r)
+		f.foes[0].pos = f.duff.pos + Vector2(1.1, 0)
+		f.foes[0].state = "windup"
+		f.foes[0].t = .55
+		f.foes[0]["wind"] = .55
+		for i in 34: f.step(1 / 60.0, Vector2(-.45, 0))
+		return f.duff.hp < 100.0
+	check(not back_off.call(0.0) and back_off.call(1.0), "backing off gets you clear at the start, later he steps in and you have to dodge")
+	check(near.call(1.0, 4).max_attackers() == 3 and near.call(1.0, 2).max_attackers() == 2 and near.call(0.0, 5).max_attackers() == 2, "three at once only later, and only from a crowd")
+
+	# shifts
+	var rush := func(r: float) -> Array:
+		var n := 0
+		var big := 0
+		var wait := 0.0
+		for sd in 20:
+			var k := KitchenRules.new(sd)
+			k.ramp = r
+			while not k.done():
+				k.step(.1)
+				for e in k.take_events():
+					if e.begins_with("ticket:"):
+						n += 1
+						big += int(e == "ticket:main_event")
+						wait = k.tickets[-1].patience
+		return [n / 20.0, big / float(n), wait]
+	var calm: Array = rush.call(0.0)
+	var busy: Array = rush.call(1.0)
+	check(busy[0] > calm[0] and busy[1] > calm[1] and busy[2] < calm[2] and busy[0] < calm[0] * 1.35 and busy[2] > calm[2] * .8, "shifts: %.1f tickets become %.1f, bigger orders %d%% to %d%%, patience %d s to %d s" % [calm[0], busy[0], calm[1] * 100, busy[1] * 100, calm[2], busy[2]])
+	check(Tune.RAMP_PATIENCE * Tune.MADISON_PATIENCE > 1.0, "a day of Madison more than makes up for the impatience")
+
+	# money: someone who fails every shift, never fights for a quest and never plans still gets by, to the last day
+	var worst := 0.0
+	for sd in [1, 2, 3, 4, 5, 6]:
+		var p: Node = _fresh_game()
+		p.run_seed = sd * 1000 + 7
+		while p.day < Cal.college_day():
+			p.start_day()
+			p.start_shift()
+			p.get_paid("F")
+			p.end_day()
+			worst = maxf(worst, p.owed)
+		check(p.owed == 0.0 or p.owed < 60, "run %d, an F every single day: reaches day %d owing %s" % [sd, p.day, Economy.money(p.owed)]) if p.owed >= 60 else null
+		p.delete_save()
+		p.free()
+	check(worst < 60.0, "an F every day for the whole game never owes more than %s, so there's always a way back" % Economy.money(worst))
 
 func test_octavia_ink() -> void:
 	var holder := Node3D.new()

@@ -25,6 +25,9 @@ var foe_bars := {}  ## foe index -> where his bar was drawn this frame (FoeBars.
 var bar_layout := FoeBars.new()
 var stick
 var btn := {}
+const BLOCK_BLUE := Color(.25, .6, 1.0)
+const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
+var told_block := false
 var started := false
 var over := false
 var shake := 0.0
@@ -69,6 +72,8 @@ func _ready() -> void:
 	_build_ui()
 	_sync(0.0)
 	var how := "LIGHT for combos, HEAVY knocks down, DODGE rolls through a swing (watch the red ring), GRAB picks up what's lying around. Fill HEAT and FINISH lights up."
+	if f.ramp > .1:  # he knows the buttons by now. What's new is what the town has learned
+		how = "They block now: when his hands go up, HEAVY breaks it. Some swing twice, so dodge twice. Knock one down and he'll brace when he gets up."
 	if with_madison:
 		how += " Fill TAG and Madison jumps in."
 	var on := Buffs.summary(Game.buffs, Game.day, Buffs.FIGHT)
@@ -258,6 +263,8 @@ func _on_event(e: String) -> void:
 		"hit":
 			var i := int(p[1])
 			var a: Node3D = foe_actors[i]
+			if f.foes[i].state == "guard":
+				return  # "blocked" says it
 			var big := int(p[2]) >= 15
 			Game.sfx("hit", randf_range(.9, 1.15))
 			_pow(a.position + Vector3(0, 1.6, 0), big)
@@ -284,6 +291,17 @@ func _on_event(e: String) -> void:
 			Game.sfx("tele", 1.3)
 		"dodged":
 			Ui.toast(ui, "SLIPPED IT!", Ui.TEAL.lightened(.4), .7, .34)
+		"blocked":
+			_say(foe_actors[int(p[1])], "BLOCKED", BLOCK_BLUE.lightened(.45))
+			Game.sfx("bonk", 1.3)
+			if not told_block:
+				told_block = true
+				Ui.toast(ui, "HIS HANDS ARE UP: HEAVY BREAKS IT", Ui.TEAL.lightened(.4), 1.8, .06)
+		"guard_broken":
+			_say(foe_actors[int(p[1])], "BROKEN!", Ui.YELLOW)
+			hitstop = .07
+		"steady":
+			_say(foe_actors[int(p[1])], "BRACED", Color.WHITE)
 		"weapon_break":
 			Game.sfx("bonk")
 			Ui.toast(ui, "IT BROKE", Color.WHITE, .9, .3)
@@ -303,6 +321,15 @@ func _on_event(e: String) -> void:
 				Game.sfx("swing", 1.4)
 		"lose":
 			duff.play("ko", true)
+
+## A word over one foe's head: what just happened to your punch.
+func _say(a: Node3D, word: String, col: Color) -> void:
+	var l := Look.label(self, word, a.position + Vector3(0, 2.55, .3), 56, col)
+	l.no_depth_test = true
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y + .35, .5)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, .5).set_delay(.25)
+	tw.tween_callback(l.queue_free)
 
 func _pow(at: Vector3, big: bool) -> void:
 	var l := Look.label(self, POW[randi() % POW.size()], at + Vector3(randf_range(-.3, .3), 0, .3), 90 if big else 64,
@@ -340,6 +367,9 @@ func _sync(dt: float) -> void:
 			"windup":
 				if a.current != "jab" or fo.t >= float(fo.wind) - dt:  # or the second swing of a one-two
 					a.strike("jab", float(fo.wind) + Tune.FOE_STRIKE_TIME)
+			"guard":
+				if not a.current.begins_with("hold:"):
+					a.hold("jab", GUARD_POSE)
 			"hurt":
 				if a.current != "hit":
 					a.strike("hit", Tune.FOE_HURT)
@@ -350,10 +380,12 @@ func _sync(dt: float) -> void:
 				pass
 			_:
 				a.move_at(speed if dt > 0 else 0.0)
-		rings[i].visible = fo.state == "windup"
+		rings[i].visible = fo.state in ["windup", "guard"]
 		if rings[i].visible:
 			rings[i].position = target + Vector3(0, .04, 0)
-			rings[i].scale = Vector3.ONE * (1.0 + (1.0 - fo.t / float(fo.wind)) * .4)
+			var swinging: bool = fo.state == "windup"  # red and growing = a swing's coming. Blue and still = he's blocking
+			rings[i].scale = Vector3.ONE * (1.0 + (1.0 - fo.t / float(fo.wind)) * .4 if swinging else .85)
+			(rings[i].material_override as ShaderMaterial).set_shader_parameter("albedo", Ui.RED if swinging else BLOCK_BLUE)
 	if madison and not f.ally.is_empty():
 		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y)
 		var ms := madison.position.distance_to(mp) / maxf(dt, .001)

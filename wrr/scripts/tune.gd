@@ -18,8 +18,8 @@ const STAGE_BILLS := {
 	"toddler": {"name": "Diapers, snacks & a lost shoe", "amount": 10.0},
 	"kid": {"name": "School lunches & shoes", "amount": 13.0},
 	"big_kid": {"name": "School stuff & a growth spurt", "amount": 16.0},
-	"teen": {"name": "Phone, gas & 'just twenty bucks'", "amount": 20.0},
-	"college": {"name": "Care packages", "amount": 18.0},
+	"teen": {"name": "Phone, gas & 'just twenty bucks'", "amount": 18.0},
+	"college": {"name": "Care packages", "amount": 16.0},
 }
 const TIPS := {"A+": 45.0, "A": 38.0, "B": 28.0, "C": 18.0, "D": 8.0, "F": 0.0}
 const MILESTONES := [100, 500, 1000, 2500, 5000]
@@ -181,8 +181,8 @@ const GUARD_LEAK := 0.2            ## what a jab still does to a covered-up foe
 const RAMP_TICKET := 0.86          ## tickets come this share as far apart
 const RAMP_PATIENCE := 0.86        ## and wait this share as long
 const RAMP_MAIN_EVENT := 4         ## and the three-part plate gets ordered this often (2 at the start)
-const RAMP_RENT := 9.0             ## a day's rent goes up by this much
-const RAMP_GROCERIES := 8.0        ## and food for a growing kid turns up on the bills
+const RAMP_RENT := 7.0             ## a day's rent goes up by this much
+const RAMP_GROCERIES := 6.0        ## and food for a growing kid turns up on the bills
 
 static func ramp(day: int) -> float:
 	return pow(clampf((day - RAMP_FROM) / RAMP_DAYS, 0.0, 1.0), RAMP_EARLY)
