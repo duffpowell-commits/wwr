@@ -266,7 +266,39 @@ func seg_title() -> void:
 		check(signs.is_empty(), "%s: no word or button sits on a shop sign %s" % [tag, signs])
 		v.free()
 
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "first_time", "week"]
+## The ending on every sideways screen shape: no card and no credits line ever covers Duff, Octavia or Madison.
+func seg_ending() -> void:
+	Game.new_game()
+	Game.fund = 12000.0
+	Game.flags = ["kept_block", "rival_partner"]
+	for shape in [[844, 390], [2340, 1080], [2520, 1080], [1920, 1080], [1280, 800], [1024, 768]]:
+		var v := SubViewport.new()
+		v.size = Vector2i(Vector2(shape[0], shape[1]) / minf(shape[0] / 960.0, shape[1] / 540.0))
+		v.own_world_3d = true
+		add_child(v)
+		var c: Node = load("res://scenes/credits.gd").new()
+		c.main = main
+		v.add_child(c)
+		await frames(3)
+		var full := Rect2(Vector2.ZERO, v.size)
+		var tag := "ending %dx%d" % shape
+		var them: Array = c.family_on_screen() if c.has_method("family_on_screen") else []
+		check(them.size() == 3 and them.all(func(r): return full.encloses(r)), "%s: all three are in frame %s in %s" % [tag, them, full])
+		for i in 3:
+			await frames(3)
+			var box := Rect2(c.card.global_position, c.card.size)
+			check(full.encloses(box) and not them.any(func(r): return r.intersects(box)), "%s: card %d is on screen and clear of the family %s" % [tag, i + 1, box])
+			var next: Array = c.card.find_children("*", "Button", true, false)
+			next[0].pressed.emit()
+		await frames(2)
+		var names: Rect2 = c.roll.get_parent().get_global_rect()
+		var keep: Button = c.find_children("*", "Button", true, false).filter(func(b): return b.text == "KEEP PLAYING")[0]
+		check(not them.any(func(r): return r.intersects(names)) and not names.intersects(keep.get_global_rect()), "%s: the credits roll beside the family and above the button" % tag)
+		v.free()
+
+var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bots.gd Person)
+var who: Bots.Person
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "first_time", "week"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -393,7 +425,8 @@ func seg_week() -> void:
 func seg_life() -> void:
 	Game.new_game()
 	main.goto("home")
-	var tally := {"shifts": 0, "won": 0, "lost": 0, "drills": 0, "moments": 0, "quests": 0}
+	who = null if player == "machine" else Bots.Person.new(player)
+	var tally := {"shifts": 0, "won": 0, "lost": 0, "moments": 0, "quests": 0, "kitchen_s": 0.0, "fight_s": 0.0}
 	var lost := []
 	var last := ""
 	var stuck := 0
@@ -415,17 +448,21 @@ func seg_life() -> void:
 					Ui.press(main, "START SHIFT")
 				elif not cur.finished:
 					cur.bot_driven = true
-					cur.bot = Bots.kitchen
+					cur.bot = who.kitchen if who else Bots.kitchen
 					Engine.time_scale = 16.0
 					while not cur.finished:
 						await get_tree().process_frame
 					Engine.time_scale = 1.0
 					tally.shifts += 1
+					tally.kitchen_s += cur.k.time
 				elif not Ui.press(main, "CLOCK OUT"):
 					Ui.press(main, "CONTINUE")
 			"Street":
 				var cur_enc: String = cur.data.get("enc", "?")
+				var rules: FightRules = cur.f
 				var r := await play_fight_here("life")
+				tally.fight_s += rules.time
+				print("LIFE fight day %d %s %s %.0fs health %.0f" % [Game.day, cur_enc, "won" if r.won else "lost", rules.time, rules.duff.hp])
 				tally["won" if r.won else "lost"] += 1
 				if not r.won:
 					lost.append("day %d %s" % [Game.day, cur_enc])
@@ -470,7 +507,7 @@ func seg_life() -> void:
 	var where := "%s, buttons %s" % [last, visible_buttons()]
 	check(main.current.name == "Credits", "the whole game plays from day 1 to the credits with no jumps (%s)" % where)
 	check(Game.day == Cal.college_day(), "the credits land on day %d (day %d)" % [Cal.college_day(), Game.day])
-	print("LIFE END ", tally, " jar ", Game.fund, " ending ", Endings.pick(Game.flags).id, " lost ", lost)
+	print("LIFE END ", player, " ", tally, " jar ", Game.fund, " ending ", Endings.pick(Game.flags).id, " lost ", lost)
 	var open := []
 	for id in Game.quests:
 		if not Quests.done(Game, id): open.append(id)
@@ -493,6 +530,8 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--segments="):
 			segments = Array(a.get_slice("=", 1).split(","))
+		if a.begins_with("--player="):
+			player = a.get_slice("=", 1)
 	if segments.has("day"):
 		await seg_day()
 	else:
@@ -619,7 +658,7 @@ func play_fight_here(tag: String) -> Dictionary:
 	Engine.time_scale = 1.5
 	var shot_done := false
 	while not street.over:
-		var inp := Bots.fight(street.f)
+		var inp := who.fight(street.f) if who else Bots.fight(street.f)
 		street.bot_move = inp.move
 		if inp.action != "":
 			street.press(inp.action)

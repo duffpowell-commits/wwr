@@ -5,6 +5,15 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Ending and late game (Dec 22, 2026, branch `duff/project-thread-81vhw4-ending`, draft, on top of #53)
+- **Ending cards.** `credits.gd` keeps Duff, Octavia and Madison in the left of the screen and every word in the right,
+  on any sideways shape. Check: `SEGMENTS=ending` (six shapes).
+- **Octavia's face.** The ink outline filled the creases of small faces (a black moustache at the ending).
+  `ink_outline.gdshader` `behind` sets the ink back behind the skin so only the silhouette is drawn. On for Octavia only;
+  using it for everyone is Duff's call.
+- **Players.** `tools/whole_run.sh <log> machine|average|sloppy` plays the whole game as each. `tools/late_game.gd`
+  measures the same three in the kitchen and the everyday fights. No balance has been changed.
+
 ## First-time player fixes (Dec 22, 2026, branch `duff/project-thread-81vhw4`, draft, on top of #51)
 From Blitzo's playtest of main 38dd32f (sideways PASS, upright FAIL, days 1 and 2 only).
 - **Sideways only.** The app is locked by `window/handheld/orientation=4`. A browser page usually can't lock an iPhone,

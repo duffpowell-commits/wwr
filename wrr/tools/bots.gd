@@ -1,4 +1,5 @@
 extends RefCounted
+const Bots = preload("res://tools/bots.gd")
 ## Play bots used by the rule tests and the autoplay run. They only read the rules' public state
 ## and press the same buttons a player has (stick + USE in the kitchen; stick + LIGHT/HEAVY/DODGE/
 ## GRAB/FINISH in the street).
@@ -137,3 +138,46 @@ static func fight(f: FightRules, skill := 1.0) -> Dictionary:
 ## Sonny's drill: the right button for the call ("" while waiting).
 static func drill(dr: DrillRules) -> String:
 	return dr.current()
+
+## A person instead of a machine: thinks between presses, misses some dodges, sometimes does nothing.
+## Made-up numbers, not measured from players: compare runs with each other, don't read them as forecasts.
+class Person:
+	const KINDS := {
+		"average": {"react": .25, "dodge": .6, "fumble": .10, "think": .6},
+		"sloppy": {"react": .45, "dodge": .25, "fumble": .25, "think": 1.4},
+	}
+	var how: Dictionary
+	var rng := RandomNumberGenerator.new()
+	var _next := 0.0
+	var _seen: Object
+	var _held := {"move": Vector2.ZERO, "action": ""}
+
+	func _init(kind: String, seed_value := 1) -> void:
+		how = KINDS[kind]
+		rng.seed = seed_value
+
+	func _new(rules: Object) -> void:
+		if rules != _seen:
+			_seen = rules
+			_next = 0.0
+
+	## Looks up every `react` seconds; in between, the thumb keeps going the way it was.
+	func fight(f: FightRules) -> Dictionary:
+		_new(f)
+		if f.time < _next:
+			return {"move": _held.move, "action": ""}
+		_next = f.time + how.react * rng.randf_range(.7, 1.4)
+		_held = Bots.fight(f, how.dodge)
+		if _held.action != "" and rng.randf() < how.fumble:
+			_held = {"move": Vector2.ZERO, "action": ""}
+		return _held
+
+	## Walks as well as the machine does, but stops to think after every press.
+	func kitchen(k: KitchenRules) -> Dictionary:
+		_new(k)
+		if k.time < _next:
+			return {"move": Vector2.ZERO, "use": false}
+		var i := Bots.kitchen(k)
+		if i.use:
+			_next = k.time + how.think * rng.randf_range(.4, 1.6)
+		return i

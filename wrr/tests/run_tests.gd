@@ -45,6 +45,7 @@ func _init() -> void:
 	test_cast_bodies()
 	test_kitchen_coach()
 	test_sideways()
+	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -1179,6 +1180,19 @@ func test_kitchen_coach() -> void:
 	b.held = "plate"
 	b.held_plate = ["bun", "patty"]
 	check(KitchenCoach.next(b).station == "pass", "a finished plate points at the pass")
+
+## Her face is small on screen: ink in its creases drew a black moustache on her at the ending (Dec 22).
+func test_octavia_ink() -> void:
+	var holder := Node3D.new()
+	for stage in ["baby", "toddler", "kid", "big_kid", "teen", "college"]:
+		var o := Look.octavia_model(holder, stage, Vector3.ZERO)
+		var inks := []
+		for mi in o.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.get_surface_override_material_count():
+				inks.append(mi.get_surface_override_material(i).next_pass.get_shader_parameter("behind"))
+		check(not inks.is_empty() and inks.all(func(b): return b != null and b >= .05), "%s Octavia's outline stays off her face %s" % [stage, inks])
+	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "nobody else's outline changed")
+	holder.free()
 
 ## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
 func test_sideways() -> void:
