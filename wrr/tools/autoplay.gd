@@ -187,9 +187,8 @@ func play_fight(tag: String) -> Dictionary:
 	await press("FIGHT")
 	var street: Node = await wait_scene("Street")
 	check(street.name == "Street", "%s: the fight starts" % tag)
-	if street.enc.set in ["street_day", "street_night", "alley", "doorstep"]:
-		var kit: Array = street.find_children("*", "Node3D", true, false).filter(func(n): return n.is_in_group(CityKit.GROUP))
-		check(kit.size() >= 8, "%s: the %s set is dressed with Kenney city-kit pieces (%d)" % [tag, street.enc.set, kit.size()])
+	var place: Node = street.get_node_or_null("Place")
+	check(place != null and place.get_child_count() >= 6, "%s: the %s place is built (%d painted surfaces)" % [tag, street.enc.set, place.get_child_count() if place else 0])
 	await press("PUT 'EM UP")
 	street.bot_driven = true
 	Engine.time_scale = 1.5

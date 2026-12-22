@@ -11,13 +11,16 @@ uniform float lit = 1.0;    // 0 = flat colour (signs, screens)
 uniform float use_vcol = 0.0;  // 1 = per-vertex colour (pack models merged to one mesh, Look.model)
 uniform float wash = 0.0;      // 0..1 fades a texture toward white before the tint (raw fries, Look.model "~")
 
+uniform float vcol_gain = 1.0;  // SetKit stores half-strength colours so a tint can go past 1
+uniform float soft = 0.0;      // 1 = places (SetKit): the same three tones with a softer step, so a lamp doesn't draw a hard ring on a wall
+
 void fragment() {
 	vec3 c = albedo.rgb;
 	if (use_tex > 0.5) {
 		c *= mix(texture(tex, UV).rgb, vec3(1.0), wash);
 	}
 	if (use_vcol > 0.5) {
-		c *= COLOR.rgb;
+		c *= COLOR.rgb * vcol_gain;
 	}
 	ALBEDO = c;
 	float r = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
@@ -27,5 +30,8 @@ void fragment() {
 void light() {
 	float l = dot(NORMAL, LIGHT) * ATTENUATION;
 	float band = l > 0.32 ? 1.0 : (l > 0.03 ? 0.62 : 0.34);
+	if (soft > 0.5) {
+		band = 0.34 + 0.28 * smoothstep(0.0, 0.16, l) + 0.38 * smoothstep(0.20, 0.62, l);
+	}
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * band * lit;
 }

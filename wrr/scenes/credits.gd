@@ -11,18 +11,7 @@ var rolling := false
 func _ready() -> void:
 	Look.world(self, Color(.55, .78, .98), Color(.85, .85, .85), .55)
 	Look.sun(self, -40, -30, Color(1, .95, .85), 1.0)
-	Look.box(self, Vector3(30, .2, 20), Vector3(0, -.1, 0), Color(.4, .7, .35), false)
-	Look.box(self, Vector3(3, .05, 20), Vector3(0, .01, 0), Color(.75, .7, .62), false)  # the walk
-	Look.box(self, Vector3(14, 7, 3), Vector3(0, 3.5, -8), Color(.65, .3, .22))  # the college
-	for x in [-5.0, -2.5, 2.5, 5.0]:
-		var w := Look.box(self, Vector3(1.2, 1.6, .1), Vector3(x, 4.2, -6.45), Color(.9, .85, .6))
-		(w.material_override as ShaderMaterial).set_shader_parameter("lit", 0.0)
-	Look.box(self, Vector3(2.4, 3.2, .2), Vector3(0, 1.6, -6.45), Color(.35, .2, .12))
-	var sign_lbl := Look.label(self, "STATE COLLEGE · FALL", Vector3(0, 6.2, -6.3), 110, Ui.YELLOW)
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	for x in [-6.0, 6.0]:
-		Look.cyl(self, .25, 2.4, Vector3(x, 1.2, -3), Color(.45, .3, .2))
-		Look.ball(self, 1.4, Vector3(x, 3.2, -3), Color(.3, .6, .25))
+	Rooms.college(self)
 	var duff := Art.actor(self, "duff")
 	duff.position = Vector3(-1.1, 0, 1.2)
 	duff.face(PI * .9)
@@ -31,8 +20,6 @@ func _ready() -> void:
 	madison.face(-PI * .9)
 	var kid := Look.kid(self, "college", Vector3(0, 0, 0))
 	kid.rotation_degrees.y = 180
-	for i in 3:  # dorm boxes
-		Look.box(self, Vector3(.5, .4, .45), Vector3(-2.2 + (i % 2) * .5, .2 + int(i / 2) * .4, .8), Color(.75, .6, .4))
 	var cam := Camera3D.new()
 	cam.fov = 45
 	cam.position = Vector3(0, 1.7, 6.5)
