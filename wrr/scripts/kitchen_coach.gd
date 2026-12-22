@@ -27,52 +27,82 @@ func point(k: KitchenRules) -> Dictionary:
 static func _to(station: String, step: String, text: String) -> Dictionary:
 	return {"station": station, "step": step, "text": text}
 
-## The next move for the oldest ticket, whatever the player already knows.
+const PLATES := ["plate_a", "plate_b"]
+const GRAB := {"patty": "A PATTY", "bun": "A BUN", "fries": "FRIES", "lettuce": "LETTUCE"}
+
+static func _fits(food: Array, needs: Array) -> bool:
+	return food.all(func(x): return x in needs)
+
+## The plate to build this order on: the fullest one that still fits it, an empty one, or "" when neither has room.
+static func _plate_for(k: KitchenRules, needs: Array) -> String:
+	var at := ""
+	for id in PLATES:
+		if _fits(k.stations[id].plate, needs) and (at == "" or k.stations[id].plate.size() > k.stations[at].plate.size()):
+			at = id
+	return at
+
+## The next move, oldest ticket first, whatever the player already knows. It never spoils food that somebody ordered:
+## what's in hand only goes on a plate if the two together still fit an open ticket.
 static func next(k: KitchenRules) -> Dictionary:
 	if k.held.ends_with("_burnt"):
 		return _to("trash", "trash", "BURNT. TOSS IT")
 	if k.tickets.is_empty():
 		return {}
-	var tk: Dictionary = k.tickets[0]
-	for t in k.tickets:
-		if t.age > tk.age:
-			tk = t
-	var needs: Array = KitchenRules.MENU[tk.dish].needs
-	var at := ""  # the plate this ticket is being built on: the fullest that fits it, else an empty one
-	var best := -1
-	for id in ["plate_a", "plate_b"]:
-		var p: Array = k.stations[id].plate
-		if p.size() > best and p.all(func(x): return x in needs):
-			best = p.size()
-			at = id
-	var on_plate: Array = k.stations[at].plate if at != "" else []
-	if k.held == "plate":
-		var mine := k.held_plate.duplicate()
-		mine.sort()
-		if k.tickets.any(func(t): return KitchenRules.MENU[t.dish].needs == mine):
-			return _to("pass", "pass", "SERVE IT")
-		return _to(at, "plate", "SET IT DOWN") if at != "" and on_plate.is_empty() else _to("trash", "trash", "NOBODY ORDERED IT")
+	var orders := k.tickets.duplicate()
+	orders.sort_custom(func(a, b): return a.age > b.age)
+	orders = orders.map(func(t): return KitchenRules.MENU[t.dish].needs)
 	match k.held:
-		"patty_raw", "fries_raw":
-			var hot := "grill" if k.held == "patty_raw" else "fryer"
-			return _to(hot, hot, "COOK IT") if k.stations[hot].item == "" else {}
-		"lettuce_raw":
-			return _to("board", "board", "CHOP IT") if k.stations.board.item == "" else {}
 		"":
-			pass
-		_:
-			if at != "" and k.held in needs and not on_plate.has(k.held):
-				return _to(at, "plate", "PLATE IT")
-			for t in k.tickets:  # a later ticket wants it
-				if k.held in KitchenRules.MENU[t.dish].needs:
-					for id in ["plate_a", "plate_b"]:
-						if not k.stations[id].plate.has(k.held):
-							return _to(id, "plate", "PLATE IT")
-			return _to("trash", "trash", "NOBODY ORDERED IT")
-	if at != "" and on_plate.size() == needs.size():
-		return _to(at, "pickup", "PICK UP THE PLATE")
+			return _hands_free(k, orders)
+		"plate":
+			return _with_plate(k, orders)
+		"patty_raw", "fries_raw", "lettuce_raw":
+			var where: String = {"patty_raw": "grill", "fries_raw": "fryer", "lettuce_raw": "board"}[k.held]
+			if k.stations[where].item == "":
+				return _to(where, where, "CHOP IT" if where == "board" else "COOK IT")
+			return _to("trash", "trash", "NO ROOM. TOSS IT")
+	for needs in orders:
+		if k.held in needs:
+			for id in _fullest_first(k):
+				var food: Array = k.stations[id].plate
+				if _fits(food, needs) and not food.has(k.held):
+					return _to(id, "plate", "PLATE IT")
+	return _to("trash", "trash", "NO ROOM. TOSS IT" if orders.any(func(n): return k.held in n) else "NOBODY ORDERED IT")
+
+static func _fullest_first(k: KitchenRules) -> Array:
+	var ids := PLATES.duplicate()
+	if k.stations.plate_b.plate.size() > k.stations.plate_a.plate.size():
+		ids.reverse()
+	return ids
+
+static func _with_plate(k: KitchenRules, orders: Array) -> Dictionary:
+	var mine := k.held_plate.duplicate()
+	mine.sort()
+	if mine in orders:
+		return _to("pass", "pass", "SERVE IT")
+	if not orders.any(func(n): return _fits(mine, n)):
+		return _to("trash", "trash", "NOBODY ORDERED IT")
+	for id in PLATES:
+		if k.stations[id].plate.is_empty():
+			return _to(id, "plate", "SET IT DOWN")
+	return _to("trash", "trash", "NO ROOM. TOSS IT")
+
+static func _hands_free(k: KitchenRules, orders: Array) -> Dictionary:
+	for needs in orders:
+		for id in PLATES:
+			if k.stations[id].plate == needs:
+				return _to(id, "pickup", "PICK UP THE PLATE")
+	var needs: Array = []  # the oldest order that has a plate to be built on
+	var at := ""
+	for n in orders:
+		at = _plate_for(k, n)
+		if at != "":
+			needs = n
+			break
+	if at == "":  # both plates hold food nobody is waiting for
+		return _to("plate_a", "pickup", "CLEAR THIS PLATE")
 	var waiting := ""
-	var missing := needs.filter(func(x): return not on_plate.has(x))
+	var missing := needs.filter(func(x): return not k.stations[at].plate.has(x))
 	for id in ["grill", "fryer", "board"]:
 		var item: String = k.stations[id].item
 		if item == "":
@@ -84,6 +114,6 @@ static func next(k: KitchenRules) -> Dictionary:
 		missing.erase(item.trim_suffix("_raw"))
 		waiting = id
 	missing.sort_custom(func(a, b): return a == "patty" and b != "patty")  # the slow thing first
-	if not missing.is_empty() and at != "":
-		return _to("crate_" + missing[0], "grab", "GRAB " + {"patty": "A PATTY", "bun": "A BUN", "fries": "FRIES", "lettuce": "LETTUCE"}[missing[0]])
+	if not missing.is_empty():
+		return _to("crate_" + missing[0], "grab", "GRAB " + GRAB[missing[0]])
 	return _to(waiting, "take", "WAIT FOR IT") if waiting != "" else {}

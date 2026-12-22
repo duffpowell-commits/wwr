@@ -44,6 +44,7 @@ func _init() -> void:
 	test_places()
 	test_cast_bodies()
 	test_kitchen_coach()
+	test_coach_detours()
 	test_sideways()
 	test_octavia_ink()
 	test_m3_family()
@@ -1193,6 +1194,61 @@ func test_octavia_ink() -> void:
 		check(not inks.is_empty() and inks.all(func(b): return b != null and b >= .05), "%s Octavia's outline stays off her face %s" % [stage, inks])
 	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "nobody else's outline changed")
 	holder.free()
+
+## Codex on #53: off the happy path the pointer taught the wrong move. Its two cases, then thousands of messy kitchens:
+## whatever a new player has done so far, the pointer's next step has to work and must never spoil food someone ordered.
+func test_coach_detours() -> void:
+	var k := KitchenRules.new(3)
+	k.tickets = [{"id": 1, "dish": "knockout", "age": 5.0, "patience": 60.0}]
+	k.held = "plate"
+	k.held_plate = ["bun"]
+	k.stations.plate_a.plate = ["patty"]
+	var n := KitchenCoach.next(k)
+	check(n.get("station", "") == "plate_b" and n.text == "SET IT DOWN", "a half-built plate goes down on the empty spot, not in the trash %s" % n)
+	k = KitchenRules.new(3)
+	k.tickets = [{"id": 1, "dish": "ringside", "age": 9.0, "patience": 60.0}, {"id": 2, "dish": "knockout", "age": 2.0, "patience": 60.0}]
+	k.held = "patty"
+	k.stations.plate_a.plate = ["fries"]
+	n = KitchenCoach.next(k)
+	check(n.get("station", "") == "plate_b", "a patty for the later burger doesn't land on the finished fries %s" % n)
+
+	var fits := func(food: Array, kk: KitchenRules) -> bool:
+		return kk.tickets.any(func(t): return food.all(func(x): return x in KitchenRules.MENU[t.dish].needs))
+	var bad := {"silent": [], "dead press": [], "spoiled": [], "wasted": []}
+	var asked := 0
+	for sd in 60:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd
+		k = KitchenRules.new(sd)
+		while not k.done():
+			k.step(rng.randf_range(.1, 1.2))
+			var id: String = k.stations.keys()[rng.randi() % k.stations.size()]
+			if rng.randf() < .6:  # the player's own idea
+				k.chef = k._reach_point(k.stations[id].pos)
+				k.interact()
+				continue
+			if k.tickets.is_empty() or k.done():
+				continue
+			asked += 1
+			n = KitchenCoach.next(k)
+			var was := "%s holding %s %s plates %s %s" % [k.tickets.map(func(t): return t.dish), k.held, k.held_plate, k.stations.plate_a.plate, k.stations.plate_b.plate]
+			if n.is_empty():
+				bad.silent.append(was)
+				continue
+			if n.text == "WAIT FOR IT":
+				continue
+			var food: Array = k.held_plate.duplicate() if k.held == "plate" else [k.held]
+			var room: bool = ["plate_a", "plate_b"].any(func(p): return k.stations[p].plate.is_empty())
+			if n.step == "trash" and room and fits.call(food, k):
+				bad.wasted.append(was)
+			k.chef = k._reach_point(k.stations[n.station].pos)
+			var wrong_before := k.wrong
+			if k.interact() == "" or k.wrong > wrong_before:
+				bad["dead press"].append("%s -> %s" % [was, n])
+			elif n.step == "plate" and not fits.call(k.stations[n.station].plate, k):
+				bad.spoiled.append("%s -> %s" % [was, n])
+	for what in bad:
+		check(bad[what].is_empty(), "messy kitchens (%d asks): never %s (%d) %s" % [asked, what, bad[what].size(), bad[what].slice(0, 2)])
 
 ## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
 func test_sideways() -> void:
