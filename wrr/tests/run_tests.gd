@@ -41,7 +41,8 @@ func _init() -> void:
 	test_octavia_models()
 	test_sonny_model()
 	test_octavia_placement()
-	test_city_kit_sets()
+	test_places()
+	test_cast_bodies()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -52,6 +53,7 @@ func _init() -> void:
 	test_kaykit_wrr_atlas()
 	test_fryer_model()
 	test_madison_lines_cleared()
+	test_kitchen_set_models()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -873,13 +875,13 @@ func test_art_slots() -> void:
 	for id in Art.data().characters:
 		var c: Dictionary = Art.data().characters[id]
 		if c.has("model"):
-			for f in ["res://models/%s.glb" % c.model, "res://models/%s_clips.res" % c.model]:
+			for f in ["res://models/%s.glb" % c.model, "res://models/%s_clips.res" % c.get("clips", c.model)]:
 				if not ResourceLoader.exists(f):
 					missing.append(f)
 		if c.has("skin") and not ResourceLoader.exists(c.skin):
 			missing.append(c.skin)
 	check(missing.is_empty(), "every art slot points at a file that exists %s" % [missing])
-	check(Art.placeholders().size() >= 5, "placeholder art is listed for the art pass (%d slots)" % Art.placeholders().size())
+	check(Art.placeholders().size() >= 4, "placeholder art still to come is listed (%d slots: the portraits)" % Art.placeholders().size())
 
 ## Duff's rule: never the real restaurant's name or the real chef's name in this game.
 ## (This test file is skipped: it has to spell the patterns.)
@@ -978,28 +980,84 @@ func test_octavia_models() -> void:
 ## Crib: a child of the crib, inside the mattress footprint, back on the mattress top (no clipping), face up.
 ## $100 bouncer: lying on the reclined backrest along its whole length, head end raised above her feet,
 ## face up toward the camera, nothing below the base.
-## The street, alley and doorstep fights are dressed with Kenney city-kit pieces (CityKit), recoloured to
-## the WRR palette, and none of them stands in the fight area (set dressing only; FightRules never sees them).
-func test_city_kit_sets() -> void:
-	const WANT := {"street_night": 8, "street_day": 8, "alley": 4, "doorstep": 6}
-	for kind in WANT:
+## Every fight place is hand-built (scripts/places.gd). Nothing that stands up may stand where people fight,
+## and every surface is one of the painted ones.
+func test_places() -> void:
+	var kinds := {}
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		kinds[Encounters.get_fight(id).set] = true
+	check(kinds.size() >= 12, "the fights use %d places" % kinds.size())
+	SetKit.audit = []
+	for kind in kinds:
 		var st := Node3D.new()
 		get_root().add_child(st)
-		StreetSets.dress(st, kind)
-		var kit := st.find_children("*", "Node3D", true, false).filter(func(n): return n.is_in_group(CityKit.GROUP))
-		check(kit.size() >= WANT[kind], "%s: at least %d city-kit pieces in the set (%d)" % [kind, WANT[kind], kit.size()])
+		SetKit.audit.clear()
+		var place := Places.dress(st, kind)
 		var inside := []
-		var recoloured := true
-		for k in kit:
-			if CityKit.footprint(k, st).intersects(Tune.ARENA):
-				inside.append("%s %s" % [k.name, CityKit.footprint(k, st)])
-			for mi in (k as Node).find_children("*", "MeshInstance3D", true, false):
-				var m := (mi as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
-				var tex = m.get_shader_parameter("tex") if m else null
-				recoloured = recoloured and tex is Texture2D and (tex as Texture2D).resource_path.ends_with("colormap_wrr.png")
-		check(inside.is_empty(), "%s: no city-kit piece stands in the fight area %s %s" % [kind, Tune.ARENA, inside])
-		check(recoloured and not kit.is_empty(), "%s: every city-kit piece wears the WRR-recoloured atlas" % kind)
+		for box: AABB in SetKit.audit:
+			# flat things (mats, tiles, a tape line) may lie in the arena; anything taller than a hand may not
+			if box.end.y > .2 and box.position.y < 2.4 and Tune.ARENA.grow(-.02).intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
+				inside.append(box)
+		check(inside.is_empty(), "%s: nothing stands in the fight area %s" % [kind, inside.slice(0, 3)])
+		var ok: bool = place != null and place.get_child_count() >= 6
+		for mi in (place.get_children() if place else []):
+			var m := (mi as MeshInstance3D).material_override as ShaderMaterial
+			ok = ok and m != null and m.get_shader_parameter("tex") is Texture2D
+		check(ok, "%s: built from painted surfaces (%d of them)" % [kind, place.get_child_count() if place else 0])
 		st.free()
+	SetKit.audit = null
+
+## Every named foe has a body of their own: hand-built, on the cast's 24 bones, inside the phone budget.
+func test_cast_bodies() -> void:
+	var hall := Node3D.new()
+	get_root().add_child(hall)
+	var duff: Node3D = Art.actor(hall, "duff")
+	var bones := range(duff.skeleton.get_bone_count()).map(func(i): return duff.skeleton.get_bone_name(i))
+	bones.sort()
+	var seen := {}
+	var shared := []
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		var here := {}
+		for foe in Encounters.get_fight(id).foes:
+			seen[foe.model] = foe.name
+			if here.has(foe.model) and foe.model != "the_twin":
+				shared.append("%s: %s" % [id, foe.model])
+			here[foe.model] = true
+	check(shared.is_empty(), "no two foes in a fight share a body, twins aside %s" % [shared])
+	check(seen.size() >= 70, "the crowd has %d different bodies" % seen.size())
+	var slot := []; var rig := []; var fat := []; var loose := []; var still := []
+	for id in seen:
+		var c := Art.character(id)
+		if not Art.data().characters.has(id) or not ResourceLoader.exists("res://models/%s.glb" % c.model):
+			slot.append(id)
+			continue
+		var a: Node3D = Art.actor(hall, id)
+		var mine := range(a.skeleton.get_bone_count()).map(func(i): return a.skeleton.get_bone_name(i))
+		mine.sort()
+		if mine != bones:
+			rig.append(id)
+		for clip in ["idle", "walking", "running", "jab", "hit", "ko", "taunt", "flyup", "flail"]:
+			if not a.has_clip(clip):
+				still.append("%s/%s" % [id, clip])
+		var tris := 0
+		for mi in a.find_children("*", "MeshInstance3D", true, false):
+			var arr := (mi as MeshInstance3D).mesh.surface_get_arrays(0)
+			tris += arr[Mesh.ARRAY_INDEX].size() / 3
+			var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			for v in range(0, w.size(), 4):
+				if absf(w[v] + w[v + 1] + w[v + 2] + w[v + 3] - 1.0) > .02 or b[v] >= 24:
+					loose.append(id)
+					break
+		if tris > 15500:
+			fat.append("%s %d" % [id, tris])
+		a.free()
+	hall.free()
+	check(slot.is_empty(), "every foe's body is in data/art.json and on disk %s" % [slot])
+	check(rig.is_empty(), "every foe stands on the cast's 24 bones %s" % [rig])
+	check(still.is_empty(), "every foe has the fight clips %s" % [still])
+	check(fat.is_empty(), "no foe is over 15,500 triangles (Duff is 14,555) %s" % [fat])
+	check(loose.is_empty(), "every vertex is fully weighted to real bones %s" % [loose])
 
 func test_octavia_placement() -> void:
 	var Nursery: GDScript = load("res://scripts/nursery.gd")
@@ -1126,6 +1184,24 @@ func test_kaykit_wrr_atlas() -> void:
 		"kaykit: a station's colour goes on its own counter's body swatch only")
 	check(KayKitLook.atlas({b: Color(.95, .75, .2)}) == KayKitLook.atlas({b: Color(.95, .75, .2)}),
 		"kaykit: each recolour is built once and shared")
+
+## The stove and counter made to match the fryer (tools/build_kitchen_set.py): station size at scale 1,
+## one surface each (two draws with ink), the working surface at 0.9 m, and one shared metal.
+func test_kitchen_set_models() -> void:
+	var steel := {}
+	for n in ["fryer", "stove", "counter"]:
+		var f: Node3D = (load("res://models/props/wrr/%s.glb" % n) as PackedScene).instantiate()
+		var body := f.find_child(n, true, false) as MeshInstance3D
+		var box := body.get_aabb()
+		check(absf(box.position.y) < .01 and box.size.x <= 1.02 and box.size.z <= 1.07 and box.end.y >= .9 and box.end.y <= 1.25,
+			"kitchen set: %s stands on the floor inside its station (%.2f x %.2f x %.2f)" % [n, box.size.x, box.size.y, box.size.z])
+		check(body.mesh.get_surface_count() == 1, "kitchen set: %s body is one surface" % n)
+		var img := (body.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		steel[n] = [img.get_pixel(4, 4), img.get_pixel(12, 4), img.get_pixel(28, 4)]
+		f.free()
+	check(steel.stove == steel.fryer and steel.counter == steel.fryer, "kitchen set: all three use the same steel, door and band colours")
 
 ## The studio-made fryer (tools/build_fryer.py): fits the FRYER station at scale 1, baskets are separate
 ## nodes inside their own tank, and its fry_spot marker (kitchen.gd puts the fries there) is in the lowered one.
