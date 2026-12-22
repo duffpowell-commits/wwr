@@ -412,7 +412,7 @@ func _draw_bars() -> void:
 		var b: Dictionary = foe_bars[i]
 		if b.line.is_empty():
 			continue
-		bars.draw_line(b.line[0], b.line[1], Color(Ui.INK, b.alpha), 5.0)
+		bars.draw_line(b.line[0], b.line[1], Color(Ui.INK, b.alpha), FoeBars.LINE)
 		bars.draw_line(b.line[0], b.line[1], Color(1, .9, .82, b.alpha), 2.0)
 	for i in foe_bars:
 		var b: Dictionary = foe_bars[i]
@@ -447,7 +447,7 @@ func _crown(a: Node3D) -> float:
 ## Duff's own bars in the corner, the thumb controls, and everything past the edges of the screen.
 func _keep_off() -> Array:
 	var s := bars.size
-	var out := [Rect2(0, 0, 330, 104), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000)]
+	var out := [Rect2(0, 0, 330, 104), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000), Rect2(-500, s.y, s.x + 1000, 500)]
 	out.append(stick.get_rect().grow(-30))
 	for id in btn:
 		out.append(btn[id].get_rect())
