@@ -57,7 +57,7 @@ func _ready() -> void:
 	_run(m, key)
 
 func _run(m: int, key: String) -> void:
-	var open_line := Game.line("milestone_open").replace("MONEY", "$%d" % m).replace(" [Madison line: needs Duff's OK]", "")
+	var open_line := Game.line("milestone_open").replace("MONEY", "$%d" % m)
 	Ui.toast(ui, open_line if m > 0 else data.get("caption", ""), Color.WHITE, 2.4, .08)
 	await get_tree().create_timer(2.6).timeout
 	Ui.toast(ui, Game.line("milestone_cheese"), Ui.YELLOW, .75, .08)

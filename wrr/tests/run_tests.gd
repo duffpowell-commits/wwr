@@ -51,6 +51,7 @@ func _init() -> void:
 	test_food_states_read()
 	test_kaykit_wrr_atlas()
 	test_fryer_model()
+	test_madison_lines_cleared()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -1150,3 +1151,14 @@ func test_fryer_model() -> void:
 	check(spot != null and dip != null and (Transform3D(Basis(), dip.position) * dip.get_aabb()).has_point(spot.position),
 		"fryer: the spot where fries cook is inside the lowered basket")
 	f.free()
+## Duff OK'd Madison's lines (Dec 21, 2026), so no "needs Duff's OK" marker is left in the game, where
+## one used to reach the screen (the Porch Pirates fight card). Locked tag-in bark: "Down but never out."
+func test_madison_lines_cleared() -> void:
+	var bad := []
+	for path in _files("res://data", ["json"]) + _files("res://scenes", ["gd"]) + _files("res://scripts", ["gd"]):
+		if FileAccess.get_file_as_string(path).contains("needs Duff's OK"):
+			bad.append(path)
+	check(bad.is_empty(), "no Madison OK marker left in game text %s" % [bad])
+	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	check(str(lines.fights.porch_pirate.intro).contains("HERS"), "Porch Pirates card has Madison's line")
+	check(lines.get("tag_in", []) == ["MADISON: Down but never out."], "Madison's tag-in bark is Duff's lock")

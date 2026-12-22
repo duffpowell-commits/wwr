@@ -101,13 +101,13 @@ func _family_event(e: Dictionary) -> void:
 		buttons.append([label, func():
 			var c := Game.choose_family(e, i)
 			Ui.refresh_top(top)
-			Ui.card(ui, e.title, c.line.replace(" [needs Duff's OK]", ""), [["NICE", func():
+			Ui.card(ui, e.title, c.line, [["NICE", func():
 				busy = false
 				if e.has("photo"):
 					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})
 				elif Game.moment_to_show() > 0:
 					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL), Ui.GREEN])
-	Ui.card(ui, e.title, e.body.replace(" [needs Duff's OK]", ""), buttons, Ui.PLUM)
+	Ui.card(ui, e.title, e.body, buttons, Ui.PLUM)
 
 # ---------------------------------------------------------------- set
 func _build_room() -> void:
