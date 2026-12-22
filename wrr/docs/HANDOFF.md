@@ -5,6 +5,15 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Stations face the cook (Dec 22, 2026, branch `duff/project-thread-81vhw4-stations`, draft, on top of #54)
+Duff, after playing build 65 on his phone: "twist the kitchen props to face Duff when he's using them".
+- `KitchenRules.front(id)` is the way a station looks: at the spot he works from. `kitchen.gd` turns each station's
+  `Body` (model, toppings, food) by it. The name and the cook bar hang on the unturned parent, so they still face us.
+- Off the stick he turns to the station he could use. After USE he steps the last bit over, square in front of it. Any
+  push on the stick wins. Reach and use spots are unchanged.
+- Drawers now face the room, so `Rooms.counter_panels` colours the counters' backs and sides.
+- Checks: `test_square_to_stations`, `SEGMENTS=stations`. Stills: `tools/station_stills.tscn`.
+
 ## Ending and late game (Dec 22, 2026, branch `duff/project-thread-81vhw4-ending`, draft, on top of #53)
 - **Ending cards.** `credits.gd` keeps Duff, Octavia and Madison in the left of the screen and every word in the right,
   on any sideways shape. Check: `SEGMENTS=ending` (six shapes).

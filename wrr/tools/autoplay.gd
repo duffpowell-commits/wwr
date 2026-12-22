@@ -296,9 +296,42 @@ func seg_ending() -> void:
 		check(not them.any(func(r): return r.intersects(names)) and not names.intersects(keep.get_global_rect()), "%s: the credits roll beside the family and above the button" % tag)
 		v.free()
 
+## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
+func seg_stations() -> void:
+	Game.new_game()
+	Game.debug_jump(3)
+	Game.set_slot("shift")
+	main.goto("kitchen")
+	var kitchen: Node = await wait_scene("Kitchen")
+	await press("START SHIFT")
+	kitchen.bot_driven = true
+	var item := {"grill": "patty_raw", "fryer": "fries_raw", "board": "lettuce_raw", "trash": "bun", "plate": "bun", "pass": "plate", "crate": ""}
+	for id in kitchen.k.stations:
+		var kind: String = kitchen.k.stations[id].kind
+		kitchen.k.held = item[kind]
+		kitchen.k.held_plate = ["bun", "patty"] if kind == "pass" else []
+		var spot: Vector2 = kitchen.k._reach_point(kitchen.k.stations[id].pos)
+		kitchen.k.chef = (spot + kitchen.k.front(id) * .5 + kitchen.k.front(id).orthogonal() * .3)
+		kitchen.bot_move = kitchen.k.front(id).orthogonal() * .2  # sideways on
+		await frames(2)
+		kitchen.bot_move = Vector2.ZERO
+		check(kitchen.k.nearest_station() == id, "%s is the one in reach" % id)
+		kitchen.press_use()
+		await wait(.9)
+		var body: Node3D = kitchen.station_nodes[id].body
+		var to_him: Vector3 = (kitchen.duff.global_position - body.global_position).normalized()
+		var his_front: Vector3 = -kitchen.duff.global_transform.basis.z
+		check(body.global_transform.basis.z.dot(to_him) > .99 and his_front.dot(-to_him) > .99,
+			"%s: its front faces him (%.2f) and he faces it (%.2f)" % [id, body.global_transform.basis.z.dot(to_him), his_front.dot(-to_him)])
+		var words: Label3D = kitchen.station_nodes[id].root.get_node("Name")
+		check(words.global_transform.basis.is_equal_approx(Basis.IDENTITY), "%s: its name still faces us" % id)
+	kitchen.bot_driven = false
+	main.goto("home")
+	await wait_scene("Home")
+
 var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bots.gd Person)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "first_time", "week"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "first_time", "week"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:

@@ -25,6 +25,7 @@ var stations := {}
 var chef := Vector2(0, 0.6)
 var facing := Vector2(0, -1)
 var held := ""
+var working := ""  ## the station he last used, until the stick moves him on: he squares up to it
 var held_plate: Array = []
 var tickets: Array = []
 var time := 0.0
@@ -84,10 +85,13 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 	time += dt
 	if move.length() > 0.05:
 		var m := move.limit_length(1.0)
+		working = ""
 		facing = m.normalized()
 		chef += m * Tune.CHEF_SPEED * dt
 		chef.x = clampf(chef.x, FLOOR.position.x, FLOOR.end.x)
 		chef.y = clampf(chef.y, FLOOR.position.y, FLOOR.end.y)
+	else:
+		_square_up(dt)
 	for id in ["grill", "fryer"]:
 		var s: Dictionary = stations[id]
 		if s.item == "":
@@ -146,6 +150,28 @@ func nearest_station() -> String:
 ## Stations stand just outside the floor; reach is measured to the floor edge in front of them.
 func _reach_point(p: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, FLOOR.position.x, FLOOR.end.x), clampf(p.y, FLOOR.position.y, FLOOR.end.y))
+
+## Which way a station's front looks: straight at the spot where Duff stands to use it.
+func front(id: String) -> Vector2:
+	return (_reach_point(stations[id].pos) - stations[id].pos).normalized()
+
+## Off the stick, Duff turns to the station he could use. Once he's used it, he also steps the last bit over so he's
+## square in front of it. A nudge of the stick always wins.
+func _square_up(dt: float) -> void:
+	if working != "" and nearest_station() != working:
+		working = ""  # something moved him away
+	var id := working
+	if id == "" and hint() != "":
+		id = nearest_station()
+	if id == "":
+		return
+	if working != "":
+		chef = chef.move_toward(_reach_point(stations[id].pos), Tune.CHEF_SPEED * dt)
+	facing = (stations[id].pos - chef).normalized()
+
+## True while he's stepping over to the station he just used.
+func stepping_over() -> bool:
+	return working != "" and chef.distance_to(_reach_point(stations[working].pos)) > .02
 
 ## What USE would do now, for the button label.
 func hint() -> String:
@@ -249,6 +275,7 @@ func interact() -> String:
 				held = ""
 				held_plate = []
 	if r != "":
+		working = id
 		events.append(r)
 	return r
 

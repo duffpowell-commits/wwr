@@ -45,6 +45,7 @@ func _init() -> void:
 	test_cast_bodies()
 	test_kitchen_coach()
 	test_coach_detours()
+	test_square_to_stations()
 	test_sideways()
 	test_octavia_ink()
 	test_m3_family()
@@ -1249,6 +1250,46 @@ func test_coach_detours() -> void:
 				bad.spoiled.append("%s -> %s" % [was, n])
 	for what in bad:
 		check(bad[what].is_empty(), "messy kitchens (%d asks): never %s (%d) %s" % [asked, what, bad[what].size(), bad[what].slice(0, 2)])
+
+## Duff, Dec 22: "He uses all of them off to the side, which isn't really safe."
+func test_square_to_stations() -> void:
+	var item := {"grill": "patty_raw", "fryer": "fries_raw", "board": "lettuce_raw", "trash": "bun", "plate": "bun", "pass": "plate", "crate": ""}
+	var k := KitchenRules.new(3)
+	for id in k.stations:
+		var s: Dictionary = k.stations[id]
+		var spot: Vector2 = k._reach_point(s.pos)
+		check(k.front(id).dot((spot - s.pos).normalized()) > .999 and (k.front(id).abs().is_equal_approx(Vector2.RIGHT) or k.front(id).abs().is_equal_approx(Vector2.DOWN)),
+			"%s: its front looks straight at the spot he works from %s" % [id, k.front(id)])
+		var used := 0
+		var square := 0
+		var stayed := 0
+		for i in 16:  # walked up to from every side, facing the wrong way
+			k = KitchenRules.new(3)
+			k.step(.01)
+			k.held = item[s.kind]
+			k.held_plate = ["bun", "patty"] if s.kind == "pass" else []
+			var at: Vector2 = (spot + Vector2.from_angle(TAU * i / 16.0) * .6).clamp(KitchenRules.FLOOR.position, KitchenRules.FLOOR.end)
+			k.chef = at
+			k.facing = Vector2(0, -1).rotated(i)
+			if k.nearest_station() != id or k.interact() == "":
+				continue
+			used += 1
+			var other := KitchenRules.new(3)  # same moment, but the thumb keeps going
+			other.chef = at
+			other.working = id
+			other.step(.05, Vector2(0, 1))
+			stayed += int(other.working == "" and other.facing == Vector2(0, 1))
+			for f in 24:
+				k.step(1.0 / 60)
+			square += int(k.chef.distance_to(spot) < .02 and k.facing.dot(-k.front(id)) > .999)
+		check(used >= 8 and square == used, "%s: used from %d angles, he ends up square in front of it every time (%d)" % [id, used, square])
+		check(stayed == used, "%s: a push on the stick moves him on at once" % id)
+	k = KitchenRules.new(3)
+	k.step(.01)
+	k.chef = Vector2(0, .6)
+	k.facing = Vector2(1, 0)
+	k.step(.1)
+	check(k.facing == Vector2(1, 0) and k.chef == Vector2(0, .6), "in the middle of the floor nothing turns or pulls him")
 
 ## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
 func test_sideways() -> void:

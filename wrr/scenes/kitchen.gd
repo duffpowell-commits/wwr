@@ -40,7 +40,7 @@ var started := false
 var finished := false
 var held_node: Node3D
 var held_key := ""
-var station_nodes := {}   ## id -> {"root", "item_key", "item", "bar_bg", "bar"}
+var station_nodes := {}   ## id -> {"root", "body" (turned to face him), "item_key", "item", "bar_bg", "bar"}
 var ring: MeshInstance3D
 var fry_spot := Vector3.ZERO  ## where fries cook: the fryer model's own marker, in its lowered basket
 var bot_move := Vector2.ZERO
@@ -103,39 +103,45 @@ func _build_set() -> void:
 		var root := Node3D.new()
 		root.position = Vector3(s.pos.x, 0, s.pos.y)
 		add_child(root)
+		var front := k.front(id)
+		var body := Node3D.new()  # everything solid turns to face the spot he works from; the name and bar stay facing us
+		body.name = "Body"
+		body.rotation.y = atan2(front.x, front.y)
+		root.add_child(body)
 		var h := .9
 		match s.kind:
 			"grill":  # W1 stove
-				Look.model(root, STOVE, Vector3.ZERO, 0, 1.0, {}, SET_INK)
+				Look.model(body, STOVE, Vector3.ZERO, 0, 1.0, {}, SET_INK)
 			"fryer":  # W2 fryer: made for this station, so no squash; baskets are its own nodes
-				var fryer := Look.model(root, FRYER, Vector3.ZERO, 0, 1.0, {}, SET_INK)  # thinner ink: 2 px swallows the basket wire at 390 px
+				var fryer := Look.model(body, FRYER, Vector3.ZERO, 0, 1.0, {}, SET_INK)  # thinner ink: 2 px swallows the basket wire at 390 px
 				fry_spot = (fryer.find_child("fry_spot", true, false) as Node3D).position
 			"crate":
-				Rooms.bin(root, BIN_COLORS.get(id, Ui.TEAL))
+				Rooms.bin(body, BIN_COLORS.get(id, Ui.TEAL))
 			"trash":
-				Rooms.trash(root)
+				Rooms.trash(body)
 			_:  # W2 counter: same 0.9 m counter as before, its body in the station's old colour
-				Look.model(root, COUNTER_WRR, Vector3.ZERO, 0, 1.0, {"@body": StudioLook.STATION[s.kind]}, SET_INK)
+				Look.model(body, COUNTER_WRR, Vector3.ZERO, 0, 1.0, {"@body": StudioLook.STATION[s.kind]}, SET_INK)
+				Rooms.counter_panels(body, StudioLook.STATION[s.kind] * 1.7)
 		match s.kind:
 			"board":
-				Look.model(root, KK + "cuttingboard.gltf", Vector3(0, h, 0), 0, .5, WRR_ATLAS, 1.6, true)
+				Look.model(body, KK + "cuttingboard.gltf", Vector3(0, h, 0), 0, .5, WRR_ATLAS, 1.6, true)
 				# W9 KayKit knife lying on the board; the knife block stays Kenney's (KayKit has none)
-				var knife := Look.model(root, KK + "knife.gltf", Vector3(.05, h + .1, .05), 80, .3, WRR_ATLAS, 1.6, true)
+				var knife := Look.model(body, KK + "knife.gltf", Vector3(.05, h + .1, .05), 80, .3, WRR_ATLAS, 1.6, true)
 				knife.rotation_degrees.x = -90
-				Look.model(root, FOOD + "knife-block.glb", Vector3(-.3, h, -.32), 20, .4, {}, 1.6, true)
+				Look.model(body, FOOD + "knife-block.glb", Vector3(-.3, h, -.32), 20, .4, {}, 1.6, true)
 			"pass":
-				Rooms.pass_top(root, h)
+				Rooms.pass_top(body, h)
 			"crate":
 				var demo := _item(s.gives)
 				demo.position = Vector3(0, h + .05, 0)
-				root.add_child(demo)
+				body.add_child(demo)
 		var name_lbl := Look.label(root, STATION_NAMES[id], Vector3(0, h + .75, 0), 56, Color.WHITE)
 		name_lbl.name = "Name"
 		var bg := Look.box(root, Vector3(.9, .08, .02), Vector3(0, h + 1.1, 0), Color(.1, .1, .1), false)
 		var bar := Look.box(root, Vector3(.86, .06, .03), Vector3(0, h + 1.1, .01), Ui.GREEN, false)
 		bg.visible = false
 		bar.visible = false
-		station_nodes[id] = {"root": root, "item_key": "", "item": null, "bar_bg": bg, "bar": bar}
+		station_nodes[id] = {"root": root, "body": body, "item_key": "", "item": null, "bar_bg": bg, "bar": bar}
 	var torus := TorusMesh.new()
 	torus.inner_radius = .55
 	torus.outer_radius = .68
@@ -297,7 +303,8 @@ func _process(dt: float) -> void:
 	duff.position = Vector3(k.chef.x, 0, k.chef.y)
 	duff.turn_to(atan2(-k.facing.x, -k.facing.y))
 	var moving := started and not finished and move.length() > .05
-	duff.move_at(move.limit_length(1.0).length() * Tune.CHEF_SPEED if moving else 0.0)
+	var over := started and not finished and k.stepping_over()
+	duff.move_at(move.limit_length(1.0).length() * Tune.CHEF_SPEED if moving else Tune.CHEF_SPEED if over else 0.0)
 	_sync_held()
 	_sync_stations()
 	_refresh_rail()
@@ -381,7 +388,7 @@ func _sync_stations() -> void:
 			if show != "" or s.kind == "plate":
 				sn.item = _item(show if show != "" else "plate", s.plate)
 				sn.item.position = Vector3(0, .95, 0) if s.kind != "fryer" else fry_spot
-				sn.root.add_child(sn.item)
+				sn.body.add_child(sn.item)
 		var frac := -1.0
 		var col := Ui.GREEN
 		if s.kind == "grill" or s.kind == "fryer":
