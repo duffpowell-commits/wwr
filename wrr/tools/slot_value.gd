@@ -1,11 +1,11 @@
 extends SceneTree
-## What each time slot's day of help is worth, played out by the average and sloppy test players: fights at three points in
+## What each time slot's day of help is worth on that day alone (not hearts, not Strength building up, not the gym's moves), played out by the average and sloppy test players: fights at three points in
 ## the calendar, and shifts. Made-up players: compare the rows with each other, don't read them as forecasts.
-## godot --headless --path . --script tools/slot_value.gd [-- --seeds=30]
+## godot --headless --path . --script tools/slot_value.gd [-- --seeds=40]
 const Bots = preload("res://tools/bots.gd")
 
 func _init() -> void:
-	var seeds := 24
+	var seeds := 40
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="): seeds = int(a.get_slice("=", 1))
 	for kind in ["average", "sloppy"]:

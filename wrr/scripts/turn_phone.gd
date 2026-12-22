@@ -44,6 +44,7 @@ func check() -> void:
 	var show_it := on and Tune.upright(full)
 	if show_it:
 		_lay_out(full)
+		_lay_out.call_deferred(full)  # on a cold start the labels don't know how to wrap yet the first time
 	if show_it == visible:
 		return
 	visible = show_it
@@ -63,8 +64,10 @@ func _lay_out(full: Vector2) -> void:
 	art.position = (Vector2(full.x / 2, full.y * .98) - Vector2((marks[0] + marks[2]) / 2.0, marks[3]) * art.size).clamp(full - art.size, Vector2.ZERO)
 	var w := full.x * .9
 	icon.position = Vector2(full.x / 2, full.y * .11)
+	words.custom_minimum_size = Vector2(w, 0)
 	words.size = Vector2(w, 0)
 	words.position = Vector2(full.x * .05, full.y * .185)
+	small.custom_minimum_size = Vector2(w, 0)
 	small.size = Vector2(w, 0)
 	small.position = Vector2(full.x * .05, full.y * .325)
 
