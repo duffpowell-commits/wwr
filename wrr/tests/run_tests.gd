@@ -1926,7 +1926,9 @@ func test_foe_bars_moving() -> void:
 	var seconds := 0.0
 	var spent := 0
 	var slowest := 0
+	var longest := 0
 	for run in 12:
+		var over := {}
 		var layout := FoeBars.new()
 		var ways := range(4).map(func(_i): return [rng.randf_range(420, 540), rng.randf_range(20, 90), rng.randf_range(.8, 2.2), rng.randf_range(0, TAU), rng.randf_range(180, 240), rng.randf_range(4, 25)])
 		var was := {}
@@ -1946,6 +1948,10 @@ func test_foe_bars_moving() -> void:
 				var b: Dictionary = got[i]
 				bad["on a face"] += int(foes.any(func(o): return o.face.intersects(b.rect)))
 				bad["read as somebody else's"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp)  # what you'd think that man has left
+				for j in got:  # two bars lying over each other look like one man's
+					if j < i and got[j].rect.intersection(b.rect).get_area() > b.rect.get_area() * FoeBars.COVER:
+						over[i] = [frame, over[i][1] + 1 if over.has(i) and over[i][0] >= frame - 1 else 1]
+						longest = maxi(longest, over[i][1])
 				var off: Vector2 = b.rect.position - foes[i].top
 				if was.has(i) and b.alpha > .12:
 					bad["popped"] += int(off.distance_to(was[i]) > FoeBars.GLIDE / 60 + .01)
@@ -1956,6 +1962,7 @@ func test_foe_bars_moving() -> void:
 		fades += layout.fades
 	for what in bad:
 		check(bad[what] == 0, "four men crossing for %d s at 60 steps a second: %s, %d times" % [seconds, what, bad[what]])
+	check(longest <= 15, "no two bars lie over each other for more than a quarter of a second (%d frames at worst)" % longest)
 	check(fades < seconds, "and a bar has to fade over less than once a second between them (%d in %d s)" % [fades, seconds])
 	print("LOG: bar layout costs %d us a frame on average, %d us at worst" % [spent / 7200, slowest])
 

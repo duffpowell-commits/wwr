@@ -23,6 +23,8 @@ const LINE := 5.0     ## how wide a line is drawn, ink included
 const BARE := .4     ## seconds a sliding bar may go without its line while a face is in the line's way. Only while no other head is
                      ## anywhere near it: if somebody else could claim it, it goes at once
 const CHASE := .4    ## seconds a bar may slide about under a thumb button. He may be walking the same way: then it fades over instead
+const SHARED := .2   ## seconds two bars may lie over each other while one slides out: after that it fades over to its new spot
+const COVER := .3    ## how much of a bar may lie over another man's while one slides past
 const TIED := 10.0   ## a bar this far from its usual spot gets a line
 
 static var _spots: Array = []  ## every place to try, nearest first
@@ -45,14 +47,15 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		var s: Dictionary = state.get(f.id, {})
 		var fresh := s.is_empty()
 		if fresh:
-			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0, "hid": false}
+			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0, "over": 0.0, "hid": false}
 			state[f.id] = s
 		s.dwell = maxf(0, s.dwell - dt)
 		s.wait = maxf(0, s.wait - dt)
 		s.alpha = minf(1, s.alpha + dt / FADE)
 		var hard: Array = faces + laid
 		var to: Vector2 = s.off
-		var safe := _safe(_at(usual, s.off), f, faces)
+		var clear := _off_faces(_at(usual, s.off), faces) and not _covers(_at(usual, s.off), laid)
+		var safe := _safe(_at(usual, s.off), f, faces) and clear
 		var on_hud := hud.any(func(q): return _at(usual, s.off).intersects(q))
 		if not on_hud:
 			s.boxed = false
@@ -80,10 +83,11 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 			var part: Vector2 = s.off.move_toward(to, GLIDE * dt)
 			if fresh or s.hid:  # nobody can see it move, so it comes up where it's going
 				s.off = to
-			elif s.under > CHASE and not s.boxed:
+			elif (s.under > CHASE and not s.boxed) or s.over > SHARED:
 				s.off = to
 				s.alpha = 0.0
 				s.under = 0.0
+				s.over = 0.0
 				fades += 1
 			elif _off_faces(_at(usual, part), faces):  # on the way it may brush another bar, never a face
 				s.off = part
@@ -97,13 +101,21 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		var needs := tied(r, f, faces)
 		var bare := needs and not _line_clear(r, f, faces)
 		s.bare = s.bare + dt if bare else 0.0
-		s.hid = not _off_faces(r, faces) or (bare and (fresh or s.bare > BARE or _claimed(r, f, faces)))
+		s.over = s.over + dt if _covers(r, laid) else 0.0
+		s.hid = not _off_faces(r, faces) or s.over > SHARED + dt * 2 or (bare and (fresh or s.bare > BARE or _claimed(r, f, faces)))
 		if s.hid:
 			s.alpha = 0.0  # nowhere safe: neither the bar nor its line
 			continue
 		laid.append(r)
 		out[f.id] = {"rect": r, "alpha": s.alpha, "line": line(r, f.face) if needs and not bare else []}
 	return out
+
+## Is this bar lying over another man's, enough to be taken for it?
+static func _covers(r: Rect2, laid: Array) -> bool:
+	for q in laid:
+		if r.intersection(q).get_area() > r.get_area() * COVER:
+			return true
+	return false
 
 static func _off_faces(r: Rect2, faces: Array) -> bool:
 	for q in faces:
