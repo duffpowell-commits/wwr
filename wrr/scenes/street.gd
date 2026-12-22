@@ -41,6 +41,7 @@ func _ready() -> void:
 	with_madison = Buffs.joins(data.get("enc", "bus_stop"), enc.madison, Game.bond)
 	var help := Buffs.total(Game.buffs, Game.day)
 	help["hearts"] = Game.hearts()
+	help["ramp"] = Tune.ramp(Game.day)
 	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
 		with_madison, Game.fight_power(), Game.perks, help)
 	_build_set(enc.set)
@@ -337,8 +338,8 @@ func _sync(dt: float) -> void:
 			a.turn_to(atan2(-fo.face.x, -fo.face.y))
 		match fo.state:
 			"windup":
-				if a.current != "jab":
-					a.strike("jab", Tune.FOE_WINDUP + Tune.FOE_STRIKE_TIME)
+				if a.current != "jab" or fo.t >= float(fo.wind) - dt:  # or the second swing of a one-two
+					a.strike("jab", float(fo.wind) + Tune.FOE_STRIKE_TIME)
 			"hurt":
 				if a.current != "hit":
 					a.strike("hit", Tune.FOE_HURT)
@@ -352,7 +353,7 @@ func _sync(dt: float) -> void:
 		rings[i].visible = fo.state == "windup"
 		if rings[i].visible:
 			rings[i].position = target + Vector3(0, .04, 0)
-			rings[i].scale = Vector3.ONE * (1.0 + (1.0 - fo.t / Tune.FOE_WINDUP) * .4)
+			rings[i].scale = Vector3.ONE * (1.0 + (1.0 - fo.t / float(fo.wind)) * .4)
 	if madison and not f.ally.is_empty():
 		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y)
 		var ms := madison.position.distance_to(mp) / maxf(dt, .001)

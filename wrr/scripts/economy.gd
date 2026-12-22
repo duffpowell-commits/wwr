@@ -69,7 +69,10 @@ static func time_bonus(seconds: int) -> float:
 
 ## Tonight's bills: rent and phone, the Octavia line for her age, and today's twist.
 static func bills(day := 1, day_type := {}) -> Array:
-	var out := [Tune.BILLS[0], Tune.STAGE_BILLS[Cal.stage(day)], Tune.BILLS[2]]
+	var up := Tune.ramp(day)
+	var out := [{"name": Tune.BILLS[0].name, "amount": Tune.BILLS[0].amount + roundf(Tune.RAMP_RENT * up)}, Tune.STAGE_BILLS[Cal.stage(day)], Tune.BILLS[2]]
+	if roundf(Tune.RAMP_GROCERIES * up) > 0:
+		out.append({"name": "Groceries", "amount": roundf(Tune.RAMP_GROCERIES * up)})
 	var extra := float(day_type.get("mods", {}).get("bills", 0.0))
 	if extra != 0:
 		out.append({"name": day_type.get("title", "Today").capitalize(), "amount": extra})

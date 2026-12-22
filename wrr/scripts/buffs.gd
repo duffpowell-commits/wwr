@@ -23,10 +23,10 @@ static func day(id: String) -> Dictionary:
 	return {}
 
 ## Two short lines for every pick, one thing each, so they can be compared at a glance.
-static func lines(id: String, strength := 0) -> Array:
+static func lines(id: String) -> Array:
 	var out := Array(short(day(id)).split(", ", false))
 	match id:
-		"bag", "gym": out.push_front("+1 Strength to keep" if strength < Tune.STRENGTH_CAP else "Your punches can't get stronger")
+		"bag", "gym": out.push_front("+1 Strength to keep")
 		"out": out.push_front("What the quest pays")
 	if id == "gym":
 		out.append("A new move when you're ready")

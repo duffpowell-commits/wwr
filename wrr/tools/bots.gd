@@ -131,6 +131,8 @@ static func fight(f: FightRules, skill := 1.0) -> Dictionary:
 		return {"move": gap.normalized(), "action": ""}
 	if near.state == "down":
 		return {"move": Vector2.ZERO, "action": ""}
+	if near.state == "guard":  # jabs bounce off: break it
+		return {"move": Vector2.ZERO, "action": "heavy"}
 	if f.heavy_name() != "HEAVY":
 		return {"move": Vector2.ZERO, "action": "heavy"}
 	return {"move": Vector2.ZERO, "action": "heavy" if d.combo == 3 else "light"}

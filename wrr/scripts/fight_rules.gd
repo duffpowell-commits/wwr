@@ -17,6 +17,7 @@ var time := 0.0
 var strength := 0
 var buff_dmg := 0.0   ## today's buffs (Buffs)
 var max_hp := Tune.DUFF_HP
+var ramp := 0.0       ## how far the town has got harder (Tune.ramp): quicker swings, a second one behind it, three at once
 var hearts := 0       ## Madison's: her TAG starts fuller and she hits harder
 var moves: Array = []
 var foe_power := 1.0      ## New Game+ and harder days scale foe damage and health
@@ -29,6 +30,7 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 		madison := false, power := 1.0, perk_list: Array = [], help := {}) -> void:
 	buff_dmg = help.get("dmg", 0.0)
 	hearts = int(help.get("hearts", 0))
+	ramp = help.get("ramp", 0.0)
 	perks = perk_list.duplicate()
 	rng.seed = seed_value
 	strength = strength_value
@@ -45,10 +47,10 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 	duff.hp += help.get("hp", 0.0)
 	max_hp = duff.hp
 	for f in foe_list:
-		var hp: float = f.hp * power
+		var hp: float = f.hp * (1.0 + (power - 1.0) * Tune.FOE_HP_GROWS)
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,
 			"state": "approach", "t": 0.0, "cool": rng.randf_range(0.3, 1.5), "strafe": 1.0 if rng.randf() < .5 else -1.0,
-			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * power, "speed": f.get("speed", Tune.FOE_SPEED),
+			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * (1.0 + (power - 1.0) * Tune.FOE_DMG_GROWS), "speed": f.get("speed", Tune.FOE_SPEED),
 			"boss": f.get("boss", false)})
 	for w in weapon_list:
 		var spec: Dictionary = Tune.WEAPONS.get(w.kind, Tune.WEAPONS.lid)
@@ -333,14 +335,14 @@ func _swing() -> void:
 			dmg = Tune.SWEEP_DMG
 			hit_kind = "knockdown"
 			all_round = true
-	dmg += _strength_dmg() + _perk_dmg()
 	var armed: bool = not duff.weapon.is_empty()
 	var spec: Dictionary = Tune.WEAPONS.get(duff.weapon.get("kind", ""), {})
 	if armed:
-		dmg *= spec.mult
+		dmg *= spec.mult  # the swing, not the arm behind it: Strength and perks are added once, below
 		reach += spec.reach
 		if spec.get("knockdown", false):
 			hit_kind = "knockdown"
+	dmg += _strength_dmg() + _perk_dmg()
 	# punches hit one target (the nearest in front); HEAVY, SWEEP and weapons hit everyone in reach
 	var single: bool = kind in ["jab", "combo3", "counter", "haymaker"] and not armed
 	var targets := []
@@ -356,8 +358,20 @@ func _swing() -> void:
 		targets = [targets[0]]
 	var landed := 0
 	for t in targets:
+		var it: Dictionary = foes[t[1]]
+		if it.state == "guard" and kind in ["jab", "combo3"] and not armed:
+			_damage(t[1], dmg * Tune.GUARD_LEAK, "blocked")
+			events.append("blocked:%d" % t[1])
+			duff.combo = 0
+			continue
+		if it.state == "guard":
+			events.append("guard_broken:%d" % t[1])
 		_damage(t[1], dmg, hit_kind)
 		landed += 1
+		if kind == "jab" and not armed and it.state == "hurt" and rng.randf() < Tune.RAMP_GUARD * ramp:
+			it["covers"] = true  # he's had enough of jabs: up go the hands
+	if landed == 0 and events.any(func(e): return e.begins_with("blocked")):
+		return
 	if landed == 0:
 		events.append("whiff")
 		return
@@ -379,7 +393,7 @@ func _swing() -> void:
 			duff.weapon = {}
 
 func _strength_dmg() -> float:
-	return mini(strength, Tune.STRENGTH_CAP) * Tune.STRENGTH_DMG
+	return Tune.strength_dmg(strength)
 
 func _perk_dmg() -> float:
 	return (Tune.HAND_WRAPS_DMG if perks.has("hand_wraps") else 0.0) + (Tune.CHAMP_BELT_DMG if perks.has("champ_belt") else 0.0) + buff_dmg
@@ -399,10 +413,17 @@ func _damage(i: int, dmg: float, kind: String) -> void:
 
 func _hurt_foe(i: int, kind: String) -> void:
 	var f: Dictionary = foes[i]
+	if kind == "blocked":
+		return  # he feels it, but his hands stay up
 	if kind == "hurt" and f.state == "windup":
 		return  # a jab won't stop a swing that's already coming: dodge it
 	if f.get("boss", false) and kind == "knockdown":
 		kind = "hurt"  # bosses only go down to launches and finishers
+	if kind == "knockdown" and f.get("steady", 0.0) > 0:
+		kind = "hurt"
+		events.append("steady:%d" % i)
+		if f.state == "windup":
+			return
 	if kind == "knockdown" or kind == "fly":
 		f.state = "down"
 		f.t = Tune.FOE_DOWN * (1.4 if kind == "fly" else 1.0)
@@ -456,22 +477,34 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 	if d > .01 and f.state != "ko":
 		f.face = to / d
 	f.cool = maxf(0.0, f.cool - dt)
+	f["steady"] = maxf(0.0, f.get("steady", 0.0) - dt)
 	match f.state:
 		"ko", "held":
 			pass
 		"hurt", "down":
 			f.t -= dt
 			if f.t <= 0:
+				if f.state == "down":
+					f["steady"] = Tune.RAMP_STEADY * ramp
+				f.state = "guard" if f.state == "hurt" and f.get("covers", false) else "approach"
+				f.t = Tune.GUARD_TIME
+				f["covers"] = false
+		"guard":
+			f.t -= dt
+			if f.t <= 0:
 				f.state = "approach"
+				f.cool = 0.0  # straight into a swing
 		"approach", "circle":
-			var may_attack: bool = attackers < Tune.MAX_ATTACKERS and f.cool <= 0 and duff.state != "down"
+			var may_attack: bool = attackers < max_attackers() and f.cool <= 0 and duff.state != "down"
 			if may_attack:
 				f.state = "approach"
 				if d > Tune.FOE_RANGE:
 					f.pos += f.face * float(f.speed) * dt
 				else:
 					f.state = "windup"
-					f.t = Tune.FOE_WINDUP
+					f.t = lerpf(Tune.FOE_WINDUP, Tune.RAMP_WINDUP, ramp)
+					f["wind"] = f.t
+					f["again"] = rng.randf() < Tune.RAMP_ONE_TWO * ramp
 					attackers += 1
 					events.append("windup:%d" % i)
 			else:
@@ -484,6 +517,8 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 					f.strafe *= -1
 		"windup":
 			f.t -= dt
+			if d > .9 and ramp > 0:
+				f.pos += f.face * Tune.RAMP_LUNGE * ramp * dt
 			if f.t <= 0:
 				f.state = "strike"
 				f.t = Tune.FOE_STRIKE_TIME
@@ -493,9 +528,15 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 					events.append("foe_whiff:%d" % i)
 		"strike":
 			f.t -= dt
-			if f.t <= 0:
+			if f.t <= 0 and f.get("again", false) and d <= Tune.FOE_RANGE * 1.6:  # the one-two: dodge both, or counter in between
+				f["again"] = false
+				f.state = "windup"
+				f.t = Tune.ONE_TWO_WINDUP
+				f["wind"] = f.t
+				events.append("windup:%d" % i)
+			elif f.t <= 0:
 				f.state = "approach"
-				f.cool = rng.randf_range(Tune.FOE_COOL_MIN, Tune.FOE_COOL_MAX)
+				f.cool = rng.randf_range(Tune.FOE_COOL_MIN, Tune.FOE_COOL_MAX) * lerpf(1.0, Tune.RAMP_COOL, ramp)
 	f.pos.x = clampf(f.pos.x, Tune.ARENA.position.x, Tune.ARENA.end.x)
 	f.pos.y = clampf(f.pos.y, Tune.ARENA.position.y, Tune.ARENA.end.y)
 	return attackers
@@ -533,6 +574,10 @@ func _separate() -> void:
 				else:
 					push *= 2.0
 				bodies[b].pos += push
+
+## Two come at him at once. Later on, three, if enough of them are still up.
+func max_attackers() -> int:
+	return Tune.MAX_ATTACKERS + int(ramp >= Tune.RAMP_THIRD and alive_foes() >= Tune.THIRD_NEEDS)
 
 func alive_foes() -> int:
 	return foes.filter(func(f): return f.state != "ko").size()

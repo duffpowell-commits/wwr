@@ -16,10 +16,10 @@ const BILLS := [
 const STAGE_BILLS := {
 	"baby": {"name": "Diapers & formula", "amount": 9.0},
 	"toddler": {"name": "Diapers, snacks & a lost shoe", "amount": 10.0},
-	"kid": {"name": "School lunches & shoes", "amount": 11.0},
-	"big_kid": {"name": "School stuff & a growth spurt", "amount": 12.0},
-	"teen": {"name": "Phone, gas & 'just twenty bucks'", "amount": 15.0},
-	"college": {"name": "Care packages", "amount": 12.0},
+	"kid": {"name": "School lunches & shoes", "amount": 13.0},
+	"big_kid": {"name": "School stuff & a growth spurt", "amount": 16.0},
+	"teen": {"name": "Phone, gas & 'just twenty bucks'", "amount": 20.0},
+	"college": {"name": "Care packages", "amount": 18.0},
 }
 const TIPS := {"A+": 45.0, "A": 38.0, "B": 28.0, "C": 18.0, "D": 8.0, "F": 0.0}
 const MILESTONES := [100, 500, 1000, 2500, 5000]
@@ -152,12 +152,44 @@ const BOSS_SCALE := 1.18
 const COOKOFF_SECONDS := 100.0
 
 # --- M6: replay and balance ---
-const STRENGTH_CAP := 30           ## Strength past this still counts for unlocks, not damage
-const STRENGTH_DMG := 0.6          ## damage per point of Strength (1.0 through M5; M6 balance)
+const STRENGTH_DMG := 0.6          ## damage a point, for the first STRENGTH_QUICK points: the first days feel as they did
+const STRENGTH_QUICK := 9
+const STRENGTH_MORE := 5.0         ## after that it keeps climbing toward this much more, slower and slower. It used to
+const STRENGTH_SLOW := 80.0        ## reach +18 by day 10 and stop, and nothing in town could stand up to it
 const CALENDAR_HARDER := 220.0     ## foes get +100% tougher over this many played days
 const NG_PLUS_POWER := 0.35        ## each New Game+ adds this much to foe toughness
 const PRICE_SWING := 0.12          ## each run's prices move up to this much either way
 const LITE_FPS := 40.0             ## below this in the first seconds, LITE mode turns itself on
+
+# --- The town gets harder (Duff, Dec 22: "too easy all around", "all equally", "dont over do it, no dark souls") ---
+const RAMP_FROM := 3               ## the first days stay as they are
+const RAMP_DAYS := 110.0            ## then it climbs for this long, and stays there
+const RAMP_EARLY := 0.6            ## under 1 = more of the climb comes in the first weeks, while he's learning moves
+const RAMP_WINDUP := 0.56          ## seconds of red ring before a swing lands (0.62 at the start)
+const RAMP_COOL := 0.50            ## foes rest this share as long between swings
+const RAMP_THIRD := 0.3            ## from this far up the climb, three can come at once in a crowd of four or more
+const FOE_HP_GROWS := 0.8          ## and foes gain health a little slower than they did
+const FOE_DMG_GROWS := 0.1        ## a foe's hits grow this share as fast as his health does: more of them come, each hurts less
+const THIRD_NEEDS := 3
+const RAMP_ONE_TWO := 0.40         ## chance of a second swing right behind the first
+const ONE_TWO_WINDUP := 0.46
+const RAMP_GUARD := 0.55           ## chance a foe covers up when jabbed. Jabs bounce off; HEAVY, a counter, a weapon or FINISH breaks it
+const RAMP_LUNGE := 3.0            ## metres a second a foe steps in while he winds up: backing off isn't enough, dodge it
+const RAMP_STEADY := 3.5           ## seconds after getting up that a foe keeps his feet: no more knocking a crowd down over and over
+const GUARD_TIME := 1.1            ## and when he comes out of it he swings
+const GUARD_LEAK := 0.2            ## what a jab still does to a covered-up foe
+const RAMP_TICKET := 0.86          ## tickets come this share as far apart
+const RAMP_PATIENCE := 0.86        ## and wait this share as long
+const RAMP_MAIN_EVENT := 4         ## and the three-part plate gets ordered this often (2 at the start)
+const RAMP_RENT := 9.0             ## a day's rent goes up by this much
+const RAMP_GROCERIES := 8.0        ## and food for a growing kid turns up on the bills
+
+static func ramp(day: int) -> float:
+	return pow(clampf((day - RAMP_FROM) / RAMP_DAYS, 0.0, 1.0), RAMP_EARLY)
+
+static func strength_dmg(strength: int) -> float:
+	var past := maxf(0.0, strength - STRENGTH_QUICK)
+	return mini(strength, STRENGTH_QUICK) * STRENGTH_DMG + STRENGTH_MORE * past / (past + STRENGTH_SLOW)
 
 ## The game is played sideways; a browser page taller than it is wide gets asked to turn (scripts/turn_phone.gd).
 static func upright(size: Vector2) -> bool:

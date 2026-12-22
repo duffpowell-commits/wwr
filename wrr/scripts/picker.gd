@@ -71,7 +71,7 @@ func _chip(spot: String, buff: String) -> Button:
 			_heart(mark, Vector2.ZERO, 11, Ui.INK)
 			_heart(mark, Vector2.ZERO, 8.5, PINK))
 		b.add_child(mark)
-	var lines := Buffs.lines(buff, Game.strength)
+	var lines := Buffs.lines(buff)
 	if already(buff):
 		var kept := lines.filter(func(l): return l not in Buffs.short(Buffs.day(buff)).split(", "))
 		lines = kept + ["Already on for %s" % ("today" if Game.buff_day() == Game.day else "tomorrow")]

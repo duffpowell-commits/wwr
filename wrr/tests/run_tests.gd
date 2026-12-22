@@ -1204,7 +1204,7 @@ func test_slot_buffs() -> void:
 	var empty := []
 	for slot in Buffs.PICKS:
 		for s in Buffs.PICKS[slot]:
-			var lines := Buffs.lines(s[1], 0)
+			var lines := Buffs.lines(s[1])
 			if lines.is_empty() or lines.size() > 2 or lines.any(func(l): return l == ""):
 				empty.append([slot, s[1], lines])
 	check(empty.is_empty(), "every pick in every slot buys something, in one or two short lines %s" % [empty])

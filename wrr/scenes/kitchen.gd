@@ -57,6 +57,7 @@ var hint_lbl: Label
 
 func _ready() -> void:
 	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
+	k.ramp = Tune.ramp(Game.day)
 	var t := Game.today()
 	k.patience_mult = Family.mod(t, "patience", 1.0) * Buffs.total(Game.buffs, Game.day).patience
 	k.every_mult = Family.mod(t, "every", 1.0)
