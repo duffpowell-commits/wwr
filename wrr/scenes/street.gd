@@ -20,9 +20,8 @@ var weapon_nodes: Array = []
 var cam: Camera3D
 var ui: Control
 var bars: Control
-const BAR_GLIDE := 220.0  ## how fast a health bar may slide to a clearer spot, canvas px a second
-var foe_bars := {}  ## foe index -> where his bar was drawn this frame
-var _bar_off := {}  ## foe index -> how far his bar sat from its usual spot last frame
+var foe_bars := {}  ## foe index -> where his bar was drawn this frame (FoeBars.step)
+var bar_layout := FoeBars.new()
 var stick
 var btn := {}
 var started := false
@@ -408,30 +407,51 @@ func _draw_bars() -> void:
 	if f.ally_ready:
 		var tag_frac: float = 0.0 if f.ally_used and f.ally.is_empty() else (f.ally.t / Tune.ALLY_TIME if not f.ally.is_empty() else d.tag / 100.0)
 		_bar(Vector2(16, 74), w * .8, 16, tag_frac, Color(.95, .45, .7), "TAG" if f.ally.is_empty() else "MADISON")
-	foe_bars = lay_out_foe_bars()
+	foe_bars = lay_out_foe_bars(get_process_delta_time())
 	for i in foe_bars:
-		var r: Rect2 = foe_bars[i].grow(-FoeBars.EDGE)
-		_bar(r.position, r.size.x, r.size.y, f.foes[i].hp / f.foes[i].max, Ui.RED, "", FoeBars.EDGE)
+		var b: Dictionary = foe_bars[i]
+		if b.line.is_empty():
+			continue
+		bars.draw_line(b.line[0], b.line[1], Color(Ui.INK, b.alpha), 5.0)
+		bars.draw_line(b.line[0], b.line[1], Color(1, .9, .82, b.alpha), 2.0)
+	for i in foe_bars:
+		var b: Dictionary = foe_bars[i]
+		var r: Rect2 = b.rect.grow(-FoeBars.EDGE)
+		_bar(r.position, r.size.x, r.size.y, f.foes[i].hp / f.foes[i].max, Ui.RED, "", FoeBars.EDGE, b.alpha)
 
-## Foe index -> where his bar goes this frame, clear of everybody's face.
-func lay_out_foe_bars() -> Dictionary:
-	var ids := range(f.foes.size()).filter(func(i): return f.foes[i].state != "ko" and not cam.is_position_behind(foe_actors[i].position))
-	var faces := ids.map(func(i): return face_on_screen(foe_actors[i]))
-	for other in [duff, madison] + foe_actors.filter(func(a): return a not in ids.map(func(i): return foe_actors[i])):
-		if is_instance_valid(other) and other.visible:  # the ones on the floor have faces too
-			faces.append(face_on_screen(other))
-	var rects: Array = FoeBars.place(faces, ids.map(func(i): return FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE), ids.map(func(i): return _bar_off.get(i, Vector2.ZERO)), _keep_off(), BAR_GLIDE * get_process_delta_time())
-	var offs := FoeBars.offsets(faces, rects)
-	var out := {}
-	for n in ids.size():
-		out[ids[n]] = rects[n]
-		_bar_off[ids[n]] = offs[n]
-	return out
+## Foe index -> his bar this frame, clear of everybody's face and plainly his.
+func lay_out_foe_bars(dt: float) -> Dictionary:
+	var foes := []
+	var others := []
+	for i in f.foes.size():
+		var a: Node3D = foe_actors[i]
+		if f.foes[i].state == "ko" or cam.is_position_behind(a.position):
+			others.append(face_on_screen(a))  # the ones on the floor have faces too
+			continue
+		# hangs from where his head is when he stands, so it doesn't bob with every step
+		var top := cam.unproject_position(a.position + Vector3(0, _crown(a), 0)) - Vector2(0, FoeBars.GAP)
+		foes.append({"id": i, "top": top, "face": face_on_screen(a), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
+	for other in [duff, madison]:
+		if is_instance_valid(other) and other.visible:
+			others.append(face_on_screen(other))
+	return bar_layout.step(foes, others, _keep_off(), dt)
 
-## Duff's own bars in the corner, and everything past the edges of the screen.
+var _crowns := {}
+func _crown(a: Node3D) -> float:
+	if not _crowns.has(a):
+		var sk: Skeleton3D = a.skeleton
+		var neck: Vector3 = a.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_rest(sk.find_bone("Head")).origin)
+		_crowns[a] = (neck.y + .28) * a.scale.y
+	return _crowns[a]
+
+## Duff's own bars in the corner, the thumb controls, and everything past the edges of the screen.
 func _keep_off() -> Array:
 	var s := bars.size
-	return [Rect2(0, 0, 330, 104), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000)]
+	var out := [Rect2(0, 0, 330, 104), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000)]
+	out.append(stick.get_rect().grow(-30))
+	for id in btn:
+		out.append(btn[id].get_rect())
+	return out
 
 ## The square on screen that someone's head fills, chin to crown, standing or lying down.
 func face_on_screen(a: Node3D) -> Rect2:
@@ -441,10 +461,10 @@ func face_on_screen(a: Node3D) -> Rect2:
 	var half: float = mid.distance_to(cam.unproject_position(at + cam.global_transform.basis.x * .17 * a.scale.y))
 	return Rect2(mid - Vector2.ONE * half, Vector2.ONE * half * 2)
 
-func _bar(at: Vector2, w: float, h: float, frac: float, col: Color, text: String, edge := 4.0) -> void:
-	bars.draw_rect(Rect2(at, Vector2(w, h)).grow(edge), Ui.INK)
-	bars.draw_rect(Rect2(at, Vector2(w, h)), Color(.25, .2, .25))
-	bars.draw_rect(Rect2(at, Vector2(w * clampf(frac, 0, 1), h)), col)
+func _bar(at: Vector2, w: float, h: float, frac: float, col: Color, text: String, edge := 4.0, alpha := 1.0) -> void:
+	bars.draw_rect(Rect2(at, Vector2(w, h)).grow(edge), Color(Ui.INK, alpha))
+	bars.draw_rect(Rect2(at, Vector2(w, h)), Color(.25, .2, .25, alpha))
+	bars.draw_rect(Rect2(at, Vector2(w * clampf(frac, 0, 1), h)), Color(col, alpha))
 	if text != "":
 		bars.draw_string_outline(Ui.FONT, at + Vector2(8, h - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * .9), 5, Ui.INK)
 		bars.draw_string(Ui.FONT, at + Vector2(8, h - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * .9), Color.WHITE)

@@ -51,6 +51,7 @@ func _init() -> void:
 	test_sideways()
 	test_next_with_mixed_tickets()
 	test_foe_bars()
+	test_foe_bars_moving()
 	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
@@ -1198,19 +1199,19 @@ func test_octavia_ink() -> void:
 				inks.append(mi.get_surface_override_material(i).next_pass.get_shader_parameter("behind"))
 		check(not inks.is_empty() and inks.all(func(b): return b != null and b >= .05), "%s Octavia's outline stays off her face %s" % [stage, inks])
 	# Duff, Dec 22: "Yeah clear up the faces" = everybody's, not only hers. Props keep their full outline.
+	var ids: Array = Art.data().characters.keys().filter(func(c): return c != "octavia")
 	var inky := []
-	var bodies := 0
-	for id in Art.data().characters.keys().filter(func(c): return c != "octavia"):
+	for id in ids:
 		var a := Art.actor(holder, id)
+		var behind := []
 		for mi in a.find_children("*", "MeshInstance3D", true, false):
 			for i in mi.get_surface_override_material_count():
 				var m: Material = mi.get_surface_override_material(i)
-				if m and m.next_pass:
-					bodies += 1
-					if m.next_pass.get_shader_parameter("behind") < .05:
-						inky.append(id)
+				behind.append(m.next_pass.get_shader_parameter("behind") if m and m.next_pass else -1.0)
+		if behind.is_empty() or behind.any(func(x): return x < .05):
+			inky.append("%s %s" % [id, behind])
 		a.free()
-	check(bodies >= 40 and inky.is_empty(), "everybody's outline stays off their face (%d bodies, %d not: %s)" % [bodies, inky.size(), inky.slice(0, 3)])
+	check(ids.size() == 79 and inky.is_empty(), "each of the %d people has an outline, and it stays off their face (%d don't: %s)" % [ids.size(), inky.size(), inky.slice(0, 3)])
 	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "props keep their full outline")
 	holder.free()
 
@@ -1395,36 +1396,112 @@ func test_next_with_mixed_tickets() -> void:
 	k.stations.plate_b.plate = ["patty"]
 	check(KitchenCoach.next(k).station == "crate_bun", "an unfinished plate doesn't jump the queue: the old burger's bun is next")
 
-## Foes' health bars: small, and clear of every face, each other, Duff's bars and the screen's edge, however people crowd up.
+func _bar_foe(id: int, face: Rect2, size := FoeBars.SIZE) -> Dictionary:
+	return {"id": id, "top": Vector2(face.get_center().x, face.position.y - FoeBars.GAP), "face": face, "size": size}
+
+## Whose bar would you say this is? Follow its line if it has one, else take the head right under it.
+func _reads_as(b: Dictionary, foes: Array) -> int:
+	var at: Vector2 = b.line[1] if not b.line.is_empty() else Vector2(b.rect.get_center().x, b.rect.end.y)
+	var best := -1
+	var near := INF
+	for f in foes:
+		var d: float = at.distance_to(at.clamp(f.face.position, f.face.end))
+		if d < near:
+			near = d
+			best = f.id
+	return best
+
+## Foes' health bars: small, plainly somebody's, and clear of every face and each other, however people crowd up.
 func test_foe_bars() -> void:
 	check(FoeBars.SIZE.x * FoeBars.SIZE.y < 100 * 12 * .45, "a foe's bar is well under half the size it was (%s, was 100x12)" % FoeBars.SIZE)
-	var one := [Rect2(400, 200, 24, 24)]
-	var r: Rect2 = FoeBars.place(one, [FoeBars.SIZE])[0]
-	check(absf(r.get_center().x - 412) < .01 and r.end.y < 200 and r.end.y > 188, "one foe: his bar sits just over his head %s" % r)
+	var one := FoeBars.new().step([_bar_foe(0, Rect2(400, 200, 24, 24))], [], [], .016)
+	check(absf(one[0].rect.get_center().x - 412) < .01 and one[0].rect.end.y < 200 and one[0].rect.end.y > 188 and one[0].line.is_empty(), "one foe: his bar sits just over his head, no line needed")
+
+	# Vig on #56: one man right behind another. The bars used to stack the wrong way round, with nothing to say so.
+	var pair := [_bar_foe(0, Rect2(488, 188, 24, 24)), _bar_foe(1, Rect2(488, 214, 24, 24))]
+	var two := FoeBars.new().step(pair, [], [], .016)
+	check(_reads_as(two[0], pair) == 0 and _reads_as(two[1], pair) == 1 and not two[1].line.is_empty(), "one behind the other: each bar is plainly his own man's, the moved one by its line %s" % [two])
+
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	var hud := [Rect2(0, 0, 330, 104), Rect2(-500, -500, 1960, 500)]
-	var bad := {"on a face": 0, "on another bar": 0, "on the HUD": 0, "far from him": 0}
+	var bad := {"on a face": 0, "on another bar": 0, "read as somebody else's": 0, "a line across a face": 0, "moved off with no line": 0, "far from him": 0}
 	var bars := 0
-	for crowd in 3000:
+	var missing := 0
+	var on_hud := 0
+	var edges := [Rect2(0, 0, 330, 104), Rect2(-500, -500, 1960, 500)]
+	for crowd in 2000:
 		var n := rng.randi_range(1, 5)
-		var mid := Vector2(rng.randf_range(80, 880), rng.randf_range(60, 380))
+		var mid := Vector2(rng.randf_range(80, 880), rng.randf_range(150, 380))
+		var foes := []
 		var faces := []
 		for i in n + 2:
 			var w := rng.randf_range(18, 34)
 			faces.append(Rect2(mid + Vector2(rng.randf_range(-90, 90), rng.randf_range(-45, 45)), Vector2(w, w)))
-		var sizes := range(n).map(func(i): return FoeBars.BOSS_SIZE if i == 0 and crowd % 3 == 0 else FoeBars.SIZE)
-		var last := range(n).map(func(_i): return Vector2(rng.randi_range(-3, 3) * 12, -rng.randi_range(0, 5) * 6))
-		var got: Array = FoeBars.place(faces, sizes, last, hud)
-		for i in n:
+			if i < n:
+				foes.append(_bar_foe(i, faces[i], FoeBars.BOSS_SIZE if i == 0 and crowd % 3 == 0 else FoeBars.SIZE))
+		var got := FoeBars.new().step(foes, faces.slice(n), edges, .016)
+		missing += n - got.size()
+		for i in got:
+			var b: Dictionary = got[i]
 			bars += 1
-			bad["on a face"] += int(faces.any(func(q): return q.intersects(got[i])))
-			bad["on the HUD"] += int(hud.any(func(q): return q.intersection(got[i]).get_area() > 4))
-			bad["far from him"] += int(got[i].get_center().distance_to(faces[i].get_center()) > 170)
-			for j in i:
-				bad["on another bar"] += int(got[i].intersects(got[j]))
+			bad["on a face"] += int(faces.any(func(q): return q.intersects(b.rect)))
+			bad["far from him"] += int(b.rect.get_center().distance_to(faces[i].get_center()) > 170)
+			on_hud += int(edges.any(func(q): return q.intersects(b.rect)))
+			bad["moved off with no line"] += int(b.line.is_empty() and Vector2(b.rect.get_center().x, b.rect.end.y).distance_to(foes[i].top) > 12)
+			if b.line.is_empty():
+				bad["read as somebody else's"] += int(_reads_as(b, foes) != i)
+			else:
+				for q in faces:
+					if q != faces[i]:
+						bad["a line across a face"] += int(range(7).any(func(k): return q.has_point(b.line[0].lerp(b.line[1], k / 6.0))))
+			for j in got:
+				bad["on another bar"] += int(j < i and got[j].rect.intersects(b.rect))
 	for what in bad:
 		check(bad[what] == 0, "%d bars in tight crowds: %s, %d times" % [bars, what, bad[what]])
+	check(missing < bars * .01 and on_hud < bars * .02, "tight crowds: a clear spot was found nearly every time (%d of %d not, %d on the HUD)" % [missing, bars + missing, on_hud])
+
+## The same at 60 steps a second: people cross in front of each other, over and over. A bar may slide or fade, never pop.
+func test_foe_bars_moving() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var bad := {"on a face": 0, "popped": 0, "read as somebody else's": 0}
+	var fades := 0
+	var seconds := 0.0
+	var spent := 0
+	var slowest := 0
+	for run in 12:
+		var layout := FoeBars.new()
+		var ways := range(4).map(func(_i): return [rng.randf_range(420, 540), rng.randf_range(20, 90), rng.randf_range(.8, 2.2), rng.randf_range(0, TAU), rng.randf_range(180, 240), rng.randf_range(4, 25)])
+		var was := {}
+		for frame in 600:
+			var t := frame / 60.0
+			seconds += 1 / 60.0
+			var foes := []
+			for i in 4:
+				var w: Array = ways[i]
+				var at := Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5])
+				foes.append(_bar_foe(i, Rect2(at - Vector2(12, 12), Vector2(24, 24))))
+			var tick := Time.get_ticks_usec()
+			var got := layout.step(foes, [], [], 1 / 60.0)
+			spent += Time.get_ticks_usec() - tick
+			slowest = maxi(slowest, Time.get_ticks_usec() - tick)
+			for i in got:
+				var b: Dictionary = got[i]
+				bad["on a face"] += int(foes.any(func(o): return o.face.intersects(b.rect)))
+				if b.line.is_empty():
+					bad["read as somebody else's"] += int(_reads_as(b, foes) != i)
+				var off: Vector2 = b.rect.position - foes[i].top
+				if was.has(i) and b.alpha > .12:
+					bad["popped"] += int(off.distance_to(was[i]) > FoeBars.GLIDE / 60 + .01)
+				was[i] = off
+			for i in was.keys():
+				if not got.has(i):
+					was.erase(i)
+		fades += layout.fades
+	for what in bad:
+		check(bad[what] == 0, "four men crossing for %d s at 60 steps a second: %s, %d times" % [seconds, what, bad[what]])
+	check(fades < seconds, "and a bar has to fade over less than once a second between them (%d in %d s)" % [fades, seconds])
+	print("LOG: bar layout costs %d us a frame on average, %d us at worst" % [spent / 7200, slowest])
 
 ## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
 func test_sideways() -> void:

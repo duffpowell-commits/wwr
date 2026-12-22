@@ -10,14 +10,15 @@ From Vig's look review: "Muddy character details at distance and too many kitche
 - **Station names.** The first shift ever shows all eleven. After that `KitchenCoach.names(k)` picks the ones to show: the
   one he can use, the next step's, and a pan about to burn. About one at a time, four at most. Names fade in and leave at
   once, and none shows before a later shift starts. "Next step" = a finished plate first, whoever ordered it, then the oldest ticket.
-- **Foes' health bars.** `foe_bars.gd` lays them out: about a third of the old area, over each head, never on a face (foes, Duff,
-  Madison, whoever's down), another bar or Duff's own bars. They slide to a clear spot (`BAR_GLIDE`) and jump only when a
-  face is in the way. Checks: `test_foe_bars`, `SEGMENTS=bars`.
+- **Foes' health bars.** `FoeBars.step()` lays them out every frame. A bar hangs over its man at standing height. When a face,
+  another bar or the HUD is in the way it moves to the nearest clear spot, with a line to his head so nobody has to guess whose
+  it is. It slides there, or fades over if a face is in between, and stays put for a second. No clear spot = no bar that frame.
+  Checks: `test_foe_bars`, `test_foe_bars_moving` (60 steps a second), and `HEADLESS=1 FPS=60 SEGMENTS=bars tools/autoplay.sh`.
 - **Ink by screen share.** `ink_outline.gdshader` widths are pixels of a 1080-high screen and scale with it. In plain
   pixels a small screen had ink nearly three times as heavy, which filled in faces. On a 1080-high phone nothing changed.
 - **Sharper skins.** `Look.SKIN_SHARP` reads people's textures sharper. Their scraps are packed edge to edge, so the blurred
   copies used far away bled hair colour onto Duff's shirt as scratches.
-  `tools/shimmer.tscn` measures shimmer in motion: 1.5 shimmers less than no sharpening at all. Not checked on a phone.
+  `tools/shimmer.tscn` (`-- --ink` for outlines on) measures shimmer in motion: 1.5 shimmers less than none. Not checked on a phone.
 - **Clearer faces for everyone** (Duff, Dec 22: "Yeah clear up the faces"). `Look.INK_BEHIND` is `.06`: ink stays on the
   silhouette, out of eyes, noses and hair. Props keep their full outline. Check: `test_octavia_ink`.
 - Stills: `tools/distance_stills.tscn`, at 2340x1080. **Judge people at that size: 844x390 stills made them look worse than a

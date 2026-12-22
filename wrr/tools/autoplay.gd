@@ -380,7 +380,8 @@ func seg_names() -> void:
 	main.goto("home")
 	await wait_scene("Home")
 
-## Foes' health bars in real fights, every drawn frame: small, over their own man, and never on anybody's face.
+## Foes' health bars in real fights, every drawn frame: small, over their own man, never on anybody's face, never popping.
+## Run it with FPS=60 for a true 60 steps a second, however slow the machine draws.
 func seg_bars() -> void:
 	Game.new_game()
 	for enc in ["bus_stop", "dine_dash", "gig_boss", "pageant_finals", "landlord_boss"]:
@@ -390,40 +391,53 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var seen := 0
-		var on_face := 0
-		var was_on_face := 0  # where the old 100x12 bar would have been
-		var lost := 0
-		var jumps := 0
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "with a line": 0, "reach": 0.0}
 		var last := {}
 		var shot_at := 3.0
-		while not street.over and street.f.time < 14.0:
+		var began: float = street.f.time
+		var dt := 0.0
+		while not street.over and street.f.time < 12.0:
 			var inp := Bots.fight(street.f)
 			street.bot_move = inp.move
 			if inp.action != "" and street.f.time > 5.0:  # five seconds of them crowding him first
 				street.press(inp.action)
-			await RenderingServer.frame_post_draw
+			if DisplayServer.get_name() == "headless":
+				await get_tree().process_frame  # just after the last frame was laid out and "drawn"
+			else:
+				await RenderingServer.frame_post_draw
 			var faces: Array = street.foe_actors.map(func(a): return street.face_on_screen(a))
 			faces.append(street.face_on_screen(street.duff))
 			if street.madison and street.madison.visible:
 				faces.append(street.face_on_screen(street.madison))
-			for i in street.foe_bars:
+			var was_dt := dt  # slow motion can start between the two
+			dt = get_process_delta_time()
+			var thumbs: Array = street.btn.values().map(func(b): return b.get_rect())
+			for i in street.f.foes.size():
 				if street.f.foes[i].state == "ko":
 					continue
-				seen += 1
-				var r: Rect2 = street.foe_bars[i]
-				on_face += int(faces.any(func(q): return q.intersects(r)))
+				n.bars += 1
 				var old: Vector2 = street.cam.unproject_position(street.foe_actors[i].position + Vector3(0, 2.15, 0)) - Vector2(50, 0)
-				was_on_face += int(faces.any(func(q): return q.intersects(Rect2(old, Vector2(100, 12)).grow(4))))
-				lost += int(r.get_center().distance_to(faces[i].get_center()) > 110)
-				var off: Vector2 = r.position - faces[i].position
-				jumps += int(last.has(i) and off.distance_to(last[i]) > 6 + street.BAR_GLIDE * street.get_process_delta_time())
+				n.old += int(faces.any(func(q): return q.intersects(Rect2(old, Vector2(100, 12)).grow(4))))
+				if not street.foe_bars.has(i):
+					n.missing += 1
+					last.erase(i)
+					continue
+				var b: Dictionary = street.foe_bars[i]
+				n["with a line"] += int(not b.line.is_empty())
+				n["on a face"] += int(faces.any(func(q): return q.intersects(b.rect)))
+				n["under a button"] += int(thumbs.any(func(q): return q.intersects(b.rect)))
+				var off: Vector2 = street.bar_layout.state[i].off
+				n.popped += int(b.alpha > .2 and last.has(i) and off.distance_to(last[i]) > FoeBars.GLIDE * maxf(dt, was_dt) + .1)
 				last[i] = off
+				n.reach += off.length()
 			if street.f.time > shot_at:
-				shot_at += 5.0
+				shot_at += 4.0
 				await shot("bars_%s_%d" % [enc, int(street.f.time)])
+				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
-		check(seen > 60 and on_face == 0 and lost == 0, "%s: %d bars drawn, %d on a face (the old ones: %d), %d far from their man, %d jumps" % [enc, seen, on_face, was_on_face, lost, jumps])
+		var secs: float = street.f.time - began
+		check(n.bars > 60 and n["on a face"] == 0 and n.popped == 0 and n.missing < n.bars * .03 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d popped, %d faded over, %d had no room, %d under a button, %d with a line, %d px off on average" % [
+			enc, n.bars, secs, n["on a face"], n.old, n.popped, street.bar_layout.fades, n.missing, n["under a button"], n["with a line"], n.reach / n.bars])
 
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
 func seg_stations() -> void:

@@ -4,19 +4,23 @@ extends Node
 ##   blur    = how far a still frame is from the truth (lower = more detail kept)
 ##   shimmer = how much that error changes from one step to the next (what the eye sees as crawling)
 ##   change  = how much the picture changes from step to step, against the truth's own change (over 100% = busier than real)
-## Ink is off, so only the skins are measured. Numbers are out of 255, over the people's own pixels.
+## Twice: skins alone, then with the ink outline on as the game draws it. Numbers are out of 255, over the people's own pixels.
 ## Dec 22: sharp 0 shimmers 2.7 (kitchen) and 5.2 (street), 1.5 shimmers 2.4 and 3.9 and changes as much as the truth does.
 ## 1.0 measures a touch lower still, but it leaves orange scratches on Duff's shirt and jeans, so 1.5 stays.
+## With ink on: 3.5 then 3.2 in the kitchen, 6.1 then 4.9 in the street.
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 640x360 res://tools/shimmer.tscn -- --out=<dir>
 const SHARP := [0.0, .5, 1.0, 1.5, 2.0, 2.5]
 const STEPS := 36
 const PX := Vector2i(520, 200)  ## the strip people walk through, cut from a 1080-high screen
+
+var inked := false
 
 func _ready() -> void:
 	var out := "/tmp/shimmer"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.get_slice("=", 1)
 	DirAccess.make_dir_recursive_absolute(out)
+	inked = OS.get_cmdline_user_args().has("--ink")
 	await film("kitchen", ["duff", "sonny", "brittany"], Vector3(0, 8.6, 8.0), Vector3(0, 0, -.2), 44.0, out)
 	await film("street", ["duff", "tab_dodger", "birthday_guy", "mr_comped", "the_critic"], Vector3(0, 4.6, 8.2), Vector3(0, .9, 0), 50.0, out)
 	get_tree().quit()
@@ -42,7 +46,8 @@ func film(tag: String, who: Array, from: Vector3, at: Vector3, fov: float, out: 
 			for s in mi.get_surface_override_material_count():
 				var m: Material = mi.get_surface_override_material(s)
 				if m is ShaderMaterial and m.shader == Look.TOON:
-					m.next_pass = null
+					m.next_pass = m.next_pass.duplicate() if inked else null
+					if inked: m.set_meta("ink", m.next_pass.get_shader_parameter("width_px"))
 					skins.append(m)
 	var views := []
 	for scale in [1, 4]:
@@ -98,7 +103,7 @@ func film(tag: String, who: Array, from: Vector3, at: Vector3, fov: float, out: 
 		if step == STEPS - 1:
 			truth.save_png("%s/%s_truth.png" % [out, tag])
 	for x in SHARP:
-		print("SHIMMER %s sharp %.1f: blur %.3f, shimmer %.3f, change %.1f%%" % [tag, x, sums[x][0] / n, sums[x][1] / (n - 1), sums[x][2] / sums.truth[2] * 100])
+		print("SHIMMER %s%s sharp %.1f: blur %.3f, shimmer %.3f, change %.1f%%" % [tag, " inked" if inked else "", x, sums[x][0] / n, sums[x][1] / (n - 1), sums[x][2] / sums.truth[2] * 100])
 	for v in views: v.free()
 	world.free()
 
@@ -109,7 +114,10 @@ func _change(a: PackedByteArray, b: PackedByteArray) -> float:
 	return s / a.size()
 
 func shoot(v: SubViewport, skins: Array, x: float) -> Image:
-	for m in skins: m.set_shader_parameter("sharp", x)
+	for m in skins:
+		m.set_shader_parameter("sharp", x)
+		if inked:  # this strip is not 1080 high, so ask for the width that comes out the same
+			m.next_pass.set_shader_parameter("width_px", m.get_meta("ink") * (v.size.y / float(PX.y)) / clampf(v.size.y / 1080.0, .4, 2.0))
 	v.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	var img := v.get_texture().get_image()
