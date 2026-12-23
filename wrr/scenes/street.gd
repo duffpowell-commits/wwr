@@ -377,9 +377,13 @@ func _draw_said(dt: float) -> void:
 		bars.draw_string_outline(FightWords.FONT, at, s.word, HORIZONTAL_ALIGNMENT_LEFT, -1, FightWords.SAID, int(FightWords.SAID_INK * 2), Color(Ui.INK, alpha))
 		bars.draw_string(FightWords.FONT, at, s.word, HORIZONTAL_ALIGNMENT_LEFT, -1, FightWords.SAID, Color(s.col, alpha))
 
+var _splash: Label3D  ## the POW! that's up now
 func _pow(at: Vector3, big: bool) -> void:
+	if is_instance_valid(_splash):
+		_splash.queue_free()  # one at a time, or a flurry piles them up on each other and on everybody's face
 	var l := Look.label(self, POW[randi() % POW.size()], at + Vector3(randf_range(-.3, .3), 0, .3), 90 if big else 64,
 		Ui.YELLOW if big else Color.WHITE)
+	_splash = l
 	l.rotation_degrees.z = randf_range(-14, 14)
 	l.no_depth_test = true
 	var tw := l.create_tween()

@@ -458,6 +458,7 @@ func seg_bars() -> void:
 	var watched := 0.0
 	var his_words := 0
 	var hair := 0.0
+	var in_front_of := 0.0  # counted apart: a line that has to cross their hair, because his own face is over it
 	var list := ["bus_stop", "dine_dash", "gig_boss", "pageant_finals", "landlord_boss"]
 	var sets := 3 if fps > 0 and DisplayServer.get_name() == "headless" else 1  # five fights is too few to say how often
 	for at in list.size() * sets:
@@ -471,12 +472,13 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "slow motion": 0, "slow fades": 0, "slow missed": 0, "secs on Madison": 0.0, "secs with Madison": 0.0, "wrong length": 0, "frames": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0, "words seen": 0, "his words": 0, "mismarked": 0, "tight": 0, "secs hair": 0.0, "secs tangled": 0.0, "secs touching": 0.0, "longest tangled": 0.0, "secs seen": 0.0, "words on a bar": 0, "words on Duff's bars": 0, "jumps": 0, "secs followed": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "slow motion": 0, "slow fades": 0, "slow missed": 0, "secs on Madison": 0.0, "secs with Madison": 0.0, "wrong length": 0, "frames": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0, "words seen": 0, "his words": 0, "splashes": 0, "mismarked": 0, "tight": 0, "secs hair": 0.0, "longest hair": 0.0, "secs in front": 0.0, "secs tangled": 0.0, "secs touching": 0.0, "longest tangled": 0.0, "secs seen": 0.0, "words on a bar": 0, "words on Duff's bars": 0, "jumps": 0, "secs followed": 0.0}
 		var under := {}
 		var tangled_for := 0.0
 		var hidden_for := {}  # all three in real seconds, slow motion taken out: what an eye would have to wait
 		var over_for := {}
 		var boxed_for := {}
+		var hair_for := {}
 		var last := {}
 		var shot_at := 3.0
 		var taken := []
@@ -529,6 +531,7 @@ func seg_bars() -> void:
 					n["words seen"] += 1
 					n["words on a bar"] += int(street.foe_bars.values().any(func(b): return b.alpha > .3 and b.rect.intersects(words)))
 					n["words on Duff's bars"] += int(words.intersects(Rect2(0, 0, 316, 94 if street.with_madison else 68)))
+			n["splashes"] = maxi(n["splashes"], street.find_children("*", "Label3D", false, false).filter(func(l): return l.text in street.POW and not l.is_queued_for_deletion()).size())
 			for s in street.said:  # and the words by one man's head: BRACED, BLOCKED...
 				n["his words"] += 1
 				n["words on a bar"] += int(street.foe_bars.values().any(func(b): return b.alpha > .3 and b.rect.intersects(s.rect)))
@@ -576,13 +579,21 @@ func seg_bars() -> void:
 					n.mismarked += int(b.behind and not hider) + int(b.behind == gets_there)  # dashed = somebody nearer hides his head and cuts the line short; solid = it reaches his face
 				n.tight += int(b.tight)
 				var hairy := false  # over Duff's or Madison's hair, bar or line
+				var front := false  # he's in front of one of them, and his own line runs over what shows of their hair
 				for j in range(street.f.foes.size(), faces.size()):
 					var q: Rect2 = faces[j]
 					var who: Node3D = street.duff if j == street.f.foes.size() else street.madison
 					var box := FoeBars._hair(q, street.body_on_screen(who, q))
 					var in_front: bool = deep[j] > deep[i] and FoeBars.lap(q, faces[i]) > FoeBars.HIDDEN  # his own face is over theirs, so his line has to end there
-					hairy = hairy or b.rect.intersects(box) or (not in_front and FoeBars.inks(b, box))
-				n["secs hair"] += real if hairy and b.alpha > .3 else 0.0
+					var shows := [box] if deep[j] <= deep[i] else _without(box, faces[i])  # when he's the one in front, his own face isn't their hair
+					var inked := shows.any(func(part): return FoeBars.inks(b, part))
+					hairy = hairy or b.rect.intersects(box) or (inked and not in_front)
+					front = front or (inked and in_front)
+				hairy = hairy and b.alpha > .3
+				n["secs hair"] += real if hairy else 0.0
+				hair_for[i] = float(hair_for.get(i, 0.0)) + real if hairy else 0.0
+				n["longest hair"] = maxf(n["longest hair"], hair_for[i])
+				n["secs in front"] += real if front and b.alpha > .3 else 0.0
 				var low: Vector2 = b.line[1] if not b.line.is_empty() else Vector2(b.rect.get_center().x, b.rect.end.y)
 				var own: float = low.distance_to(low.clamp(faces[i].position, faces[i].end))
 				var ours := range(faces.size()).filter(func(j): return j != i and (j >= street.f.foes.size() or street.f.foes[j].state == "ko" or (street.f.foes[j].boss and not street.f.foes[i].boss)) and deep[j] < deep[i] and FoeBars.lap(faces[j], faces[i]) > FoeBars.HIDDEN).map(func(j): return faces[j])  # he's right behind somebody whose bar this can't be
@@ -614,10 +625,17 @@ func seg_bars() -> void:
 		watched += n["secs seen"]
 		jumps += n.jumps
 		followed += n["secs followed"]
-		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n.mismarked == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["secs on Madison"] <= n["secs with Madison"] * .15 and (n["secs with Madison"] > 0 or not street.with_madison) and n["wrong length"] == 0 and n["slow overlaps"] == 0 and n["slow fades"] == 0 and n["slow missed"] == 0 and n["words on a bar"] == 0 and n["words on Duff's bars"] == 0 and n["words seen"] > 0 and n.tight <= n.bars * .06 and (n["secs touching"] < maxf(n["secs seen"] * .02, dt * 2.5) or dt <= FoeBars.SLOW) and (n["slow motion"] > 0 or enc not in ["dine_dash", "pageant_finals"]) and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d lines on one, %d marked wrong, %d words by a man's head, %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, Madison's %.1f%% (she was there for %.1f s of bars), %d overlaps and %d half-faded bars in slow frames (%d of them not taken as slow), %d frames of slow motion, %d of %d frames timed wrong, %d px off on average, words over a bar %d times and over Duff's %d (%d looked at), two bars touching %.1f%% of the time, %d squeezed in, over Duff's or Madison's hair %.1f%% of the time" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["line on a face"], n.mismarked, n["his words"], n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["secs on Madison"] / maxf(n["secs with Madison"], .01) * 100, n["secs with Madison"], n["slow overlaps"], n["slow fades"], n["slow missed"], n["slow motion"], n["wrong length"], n.frames, n.reach / n.bars, n["words on a bar"], n["words on Duff's bars"], n["words seen"], n["secs touching"] / n["secs seen"] * 100, n.tight, n["secs hair"] / n.secs * 100])
+		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n.mismarked == 0 and n.splashes <= 1 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["secs on Madison"] <= n["secs with Madison"] * .15 and (n["secs with Madison"] > 0 or not street.with_madison) and n["wrong length"] == 0 and n["slow overlaps"] == 0 and n["slow fades"] == 0 and n["slow missed"] == 0 and n["words on a bar"] == 0 and n["words on Duff's bars"] == 0 and n["words seen"] > 0 and n.tight <= n.bars * .06 and (n["secs touching"] < maxf(n["secs seen"] * .02, dt * 2.5) or dt <= FoeBars.SLOW) and (n["slow motion"] > 0 or enc not in ["dine_dash", "pageant_finals"]) and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d lines on one, %d marked wrong, %d words by a man's head, %d POW! at once, %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, Madison's %.1f%% (she was there for %.1f s of bars), %d overlaps and %d half-faded bars in slow frames (%d of them not taken as slow), %d frames of slow motion, %d of %d frames timed wrong, %d px off on average, words over a bar %d times and over Duff's %d (%d looked at), two bars touching %.1f%% of the time, %d squeezed in, over Duff's or Madison's hair %.1f%% of the time" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["line on a face"], n.mismarked, n["his words"], n.splashes, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["secs on Madison"] / maxf(n["secs with Madison"], .01) * 100, n["secs with Madison"], n["slow overlaps"], n["slow fades"], n["slow missed"], n["slow motion"], n["wrong length"], n.frames, n.reach / n.bars, n["words on a bar"], n["words on Duff's bars"], n["words seen"], n["secs touching"] / n["secs seen"] * 100, n.tight, n["secs hair"] / n.secs * 100])
 		for fo in street.f.foes:
-			fo.state = "ko"
+			fo.hp = minf(fo.hp, 1.0)  # all but beaten: the bot still has to land the last punch on each of them
+		var until: float = street.f.time + 60.0
+		while not street.over and street.f.time < until:
+			var inp := Bots.fight(street.f)
+			street.bot_move = inp.move
+			if inp.action != "": street.press(inp.action)
+			await get_tree().process_frame
+		check(street.f.result == "win", "%s: the bot knocks the last of them down with its own punches" % enc)
 		var many: int = Encounters.get_fight(enc).foes.size()
 		var card := ""
 		for k in 400:  # the card takes a moment, and longer where frames are slow
@@ -627,11 +645,21 @@ func seg_bars() -> void:
 		check("%s down. Somebody claps" % FightWords.COUNT[many] in card, "%s: the win card counts the %d he put down" % [enc, many])
 		his_words += n["his words"]
 		hair += n["secs hair"]
+		in_front_of += n["secs in front"]
+		check(n["longest hair"] <= maxf(.5, dt * 1.5) and (n["secs hair"] < n.secs * .02 or fps == 0), "%s: over Duff's or Madison's hair %.2f%% of the time, %.2f s at the longest (and %.2f%% on the way to a man in front of them)" % [enc, n["secs hair"] / n.secs * 100, n["longest hair"], n["secs in front"] / n.secs * 100])
 	check(his_words > 5, "looked at BRACED, BLOCKED and the rest by a man's head %d times" % his_words)
-	check(hair < followed * .01, "in all the fights, a bar, its line or its ring is over Duff's or Madison's hair %.2f%% of the time" % (hair / followed * 100))
+	check(hair < followed * .01, "in all the fights, a bar, its line or its ring is over Duff's or Madison's hair %.2f%% of the time (and %.2f%% on the way to a man in front of them)" % [hair / followed * 100, in_front_of / followed * 100])
 	if fps > 0:
 		check(jumps < followed * .4, "at %d frames a second a bar jumps %.2f times a second (%d in %d s of bars)" % [fps, jumps / followed, jumps, followed])
 		check(knotted < watched * (.05 if 1.0 / fps > FoeBars.SLOW else .1), "at %d frames a second bars touch or lines cross %.1f%% of the time" % [fps, knotted / watched * 100])
+
+## What's left of `box` with `cut` taken out of it.
+func _without(box: Rect2, cut: Rect2) -> Array:
+	if not box.intersects(cut):
+		return [box]
+	var c := box.intersection(cut)
+	return [Rect2(box.position, Vector2(box.size.x, c.position.y - box.position.y)), Rect2(box.position.x, c.end.y, box.size.x, box.end.y - c.end.y),
+		Rect2(box.position.x, c.position.y, c.position.x - box.position.x, c.size.y), Rect2(c.end.x, c.position.y, box.end.x - c.end.x, c.size.y)].filter(func(r): return r.size.x > 0 and r.size.y > 0)
 
 ## Slow motion can start and stop anywhere in a frame. Wherever it does, the bars must take each frame for as long as it
 ## really is. The length comes from the command line (FPS=12), so a wrong clock can't agree with itself.
