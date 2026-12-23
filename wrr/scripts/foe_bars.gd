@@ -50,7 +50,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		var s: Dictionary = state.get(f.id, {})
 		var fresh := s.is_empty()
 		if fresh:
-			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0, "over": 0.0, "hid": false, "gone": 0.0, "at": Vector2.ZERO}
+			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0, "over": 0.0, "across": 0.0, "hid": false, "gone": 0.0, "at": Vector2.ZERO}
 			state[f.id] = s
 		s.dwell = maxf(0, s.dwell - dt)
 		s.wait = maxf(0, s.wait - dt)
@@ -65,11 +65,12 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		if not on_hud:
 			s.boxed = false
 		s.under = s.under + dt if on_hud else 0.0
+		s.across = s.across + dt if on_body else 0.0
 		if s.off != Vector2.ZERO and s.dwell <= 0 and _fits(usual, f, hard + hud, SETTLE) and _off_faces(usual, bodies):
 			to = Vector2.ZERO
 		elif not safe or ((fresh or not looked or s.under > .1) and s.wait <= 0 and (on_hud or on_body or not _fits(_at(usual, s.off), f, hard, AVOID))):
 			looked = true
-			to = _find(usual, s.off, f, hard, hud, faces, bodies, 2.0, 60.0 if on_hud else DETOUR)  # under a button it can't be read anyway: take the short way
+			to = _find(usual, s.off, f, hard, hud, faces, bodies, 2.0, 60.0 if on_hud or on_body else DETOUR)  # under a button it can't be read anyway: take the short way
 			s.boxed = to == Vector2.INF or hud.any(func(q): return _at(usual, to).intersects(q))  # no room off the HUD
 			if safe and (to == Vector2.INF or (s.boxed and on_hud) or (on_body and not on_hud and not _off_faces(_at(usual, to), bodies) and _fits(_at(usual, s.off), f, hard))):
 				to = s.off
@@ -96,7 +97,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 				fades += 1
 			elif _off_faces(_at(usual, part), faces):  # on the way it may brush another bar, never a face
 				s.off = part
-			elif on_hud or s.bare > BARE * .5 or not _off_faces(_at(usual, s.off), faces):  # no way round, and it can't stay
+			elif on_hud or s.across > CHASE or s.bare > BARE * .5 or not _off_faces(_at(usual, s.off), faces):  # no way round, and it can't stay
 				s.off = to
 				s.alpha = 0.0
 				fades += 1
