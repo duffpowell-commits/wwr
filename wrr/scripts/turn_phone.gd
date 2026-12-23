@@ -31,7 +31,7 @@ func _ready() -> void:
 	icon.draw.connect(_draw_icon)
 	root.add_child(icon)
 	words = Ui.label(root, "TURN YOUR PHONE\nSIDEWAYS", 96, Ui.YELLOW, 26)
-	small = Ui.label(root, "Nothing happening? Turn off your phone's rotation lock.", 40, Color.WHITE, 14)
+	small = Ui.label(root, "Nothing happening? Turn off your phone's rotation lock.", 33, Color.WHITE, 14)
 	for l in [words, small]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -64,6 +64,10 @@ func _lay_out(full: Vector2) -> void:
 	art.position = (Vector2(full.x / 2, full.y * .98) - Vector2((marks[0] + marks[2]) / 2.0, marks[3]) * art.size).clamp(full - art.size, Vector2.ZERO)
 	var w := full.x * .9
 	icon.position = Vector2(full.x / 2, full.y * .11)
+	var k := clampf(full.y / 1700.0, .7, 1.0)  # a tablet's page is wider for its height: smaller words, so they stay over his head
+	icon.scale = Vector2.ONE * k
+	words.add_theme_font_size_override("font_size", int(96 * k))
+	small.add_theme_font_size_override("font_size", int(33 * maxf(k, .85)))
 	words.custom_minimum_size = Vector2(w, 0)
 	words.size = Vector2(w, 0)
 	words.position = Vector2(full.x * .05, full.y * .185)
