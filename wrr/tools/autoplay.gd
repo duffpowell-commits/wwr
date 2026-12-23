@@ -777,6 +777,31 @@ var segments := ["day", "family", "quests", "endgame", "replay", "title", "endin
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
+	var size_was := get_window().size
+	for shape in [Vector2i(480, 270), Vector2i(1024, 768), Vector2i(844, 390)]:  # the very first thing a new player sees
+		get_window().size = shape
+		Game.meta.finished = 0
+		Game.new_game()
+		main.goto("title")
+		await wait_scene("Title")
+		main.goto("home")
+		var h: Node = await wait_scene("Home")
+		await wait(.4)
+		var line: Label = h.ui.get_children().filter(func(n): return n is Label and n.text == Game.line("morning_open"))[0]
+		var clear := 0
+		var looks := 0
+		var line_at := Rect2()
+		for i in 20:  # it bounces
+			await wait(.05)
+			if not is_instance_valid(line): break  # a slow machine: the line has had its time
+			looks += 1
+			line_at = line.get_global_rect()
+			var at: Vector2 = h.cam.unproject_position(h.mark.words.global_position)
+			clear += int(not line_at.intersects(Rect2(at - Vector2(75, 20), Vector2(150, 40))) and not line_at.intersects(h.top.get_parent().get_global_rect()))
+		check(h.mark.visible and looks > 3 and clear == looks, "%s: the first morning's line stays clear of START HERE and the top bar (%d of %d looks) %s" % [shape, clear, looks, line_at])
+		await shot("first_morning")
+	get_window().size = size_was
+	await wait(.2)
 	Game.meta.finished = 0
 	Game.new_game()
 	Game.set_slot("morning")

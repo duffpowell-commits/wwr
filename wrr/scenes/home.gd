@@ -78,7 +78,7 @@ func _ready() -> void:
 	_relight()
 	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
 	if not data.get("quiet", false):
-		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .25)  # under PHONE and Madison's hearts
+		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .13 if first_morning() else .25)  # under PHONE and Madison's hearts; before those exist, over START HERE
 		if Game.slot == "evening" and not Game.quests.has("brittanys_big_idea") and not Game.texts.has("brittany_idea"):
 			get_tree().create_timer(3.2).timeout.connect(func():
 				if is_instance_valid(ui):
