@@ -1737,7 +1737,7 @@ func check_city() -> void:
 			var want: Array = Quests.board(Game).map(func(e): return e.quest.name)
 			got.sort()
 			want.sort()
-			check(want.size() == (14 if late else 2) and got == want and hard.is_empty(), "%s: all %d open quests are under their districts' signs, big, whole and in reach %s" % [tag, want.size(), hard if got == want else [got, want]])
+			check(want.size() == (Quests.data().quests.size() if late else 2) and got == want and hard.is_empty(), "%s: all %d open quests are under their districts' signs, big, whole and in reach %s" % [tag, want.size(), hard if got == want else [got, want]])
 			v.free()
 	Game.day = kept[0]
 	Game.cash = kept[1]
@@ -1772,7 +1772,7 @@ func seg_screens() -> void:
 			await frames(2)
 			seen += 1
 			if not showing(Backdrops.for_step(q.id, i, q.steps[i])): bad.append("%s %d" % [q.id, i])
-	check(seen == 43 and bad.is_empty(), "all %d quest steps play in front of their own picture %s" % [seen, bad])
+	check(seen == Quests.data().quests.reduce(func(n, q): return n + q.steps.size(), 0) and bad.is_empty(), "all %d quest steps play in front of their own picture %s" % [seen, bad])
 	Game.quest_state = {}
 	bad = []
 	for enc in ["bus_stop", "bus_seat", "dine_dash", "porch_pirate"]:
