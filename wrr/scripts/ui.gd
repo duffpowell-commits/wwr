@@ -132,6 +132,22 @@ static func toast(root: Control, text: String, color := YELLOW, seconds := 2.2, 
 	l.size = Vector2(root.size.x * .8, 0)
 	l.set_deferred("size", Vector2(root.size.x * .8, 0))  # a new label is still as wide as its text on one line: it wraps from the next moment on
 	l.position = Vector2(root.size.x * .1, root.size.y * y)
+	return _come_and_go(l, seconds)
+
+## The same, on one line inside `room`: in the middle of the screen if it can be, and smaller if it has to be.
+static func toast_in(root: Control, text: String, color: Color, seconds: float, room: Rect2) -> Label:
+	var l := label(root, text, FightWords.line_size(text, room.size.x), color, 10)
+	var back := box_style(Color(INK, .5), 0, 8, 0)  # a stage or a shop sign can be right behind it
+	back.set_content_margin_all(0)
+	back.content_margin_left = FightWords.MARGIN
+	back.content_margin_right = FightWords.MARGIN
+	l.add_theme_stylebox_override("normal", back)
+	l.size = l.get_combined_minimum_size()
+	l.position.x = clampf((root.size.x - l.size.x) / 2, room.position.x, maxf(room.position.x, room.end.x - l.size.x))
+	l.position.y = room.position.y + (room.size.y - l.size.y) / 2
+	return _come_and_go(l, seconds)
+
+static func _come_and_go(l: Label, seconds: float) -> Label:
 	var tw := l.create_tween()
 	l.scale = Vector2(.8, .8)
 	l.pivot_offset = l.size / 2

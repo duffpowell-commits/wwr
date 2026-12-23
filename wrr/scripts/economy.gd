@@ -111,6 +111,13 @@ static func milestones_crossed(before: float, after: float) -> Array:
 			out.append(m)
 	return out
 
+## What the jar says about the next goal. Once the last one is met there is no next one to name.
+static func goal_line(fund: float) -> String:
+	for m in Tune.MILESTONES:
+		if fund < m:
+			return "Next goal: %s (%s to go)" % [money(m), money(m - fund)]
+	return "Every goal met!"
+
 static func reward(milestone: int) -> Dictionary:
 	return MILESTONE_REWARDS.get(milestone, {
 		"perk": "", "perk_name": "", "perk_text": "", "quest": "", "quest_name": "", "quest_text": "",

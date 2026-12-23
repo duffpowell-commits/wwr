@@ -30,7 +30,7 @@ var btn := {}
 const BLOCK_BLUE := Color(.25, .6, 1.0)
 const RING := {"windup": Ui.RED, "guard": BLOCK_BLUE, "fake": Color(.95, .9, .85), "open": Ui.YELLOW}  ## growing red = a swing's coming, still blue = blocking, shrinking white = he pulled it, wide yellow = he missed, hit him
 const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
-var tip: Label
+var shouts: Array = [null, null]  ## the words up now, top row and under it
 var told := {}  ## the first time each trick turns up in a fight, it gets explained
 var started := false
 var over := false
@@ -231,16 +231,16 @@ func _animate_duff(action: String, kind: String) -> void:
 			Game.sfx("roll")
 		"grab":
 			Game.sfx("pickup")
-			Ui.toast(ui, "GOT THE %s!" % f.duff.weapon.name, Ui.GREEN.lightened(.3), .8, .3)
+			_shout("GOT THE %s!" % f.duff.weapon.name, Ui.GREEN.lightened(.3), .8)
 		"finisher":
 			duff.strike("kick", Tune.FINISH_TIME)
 			Game.sfx("achievement")
-			Ui.toast(ui, f.last_finisher + "!", Ui.PLUM.lightened(.4), 1.0, .2)
+			_shout(f.last_finisher + "!", Ui.PLUM.lightened(.4), 1.0)
 			Engine.time_scale = .45
 			get_tree().create_timer(.35, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 		"tag":
 			Game.sfx("achievement", 1.2)
-			Ui.toast(ui, Game.line("tag_in"), Color(1, .7, .85), 1.4, .2)
+			_shout(Game.line("tag_in"), Color(1, .7, .85), 1.4)
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
@@ -280,7 +280,7 @@ func _on_event(e: String) -> void:
 			var i := int(p[1])
 			foe_actors[i].strike("ko")
 			Game.sfx("sting_ko")
-			Ui.toast(ui, "%s IS DOWN!" % enc.foes[i].name, Ui.YELLOW, 1.0, .3)
+			_shout("%s IS DOWN!" % enc.foes[i].name, Ui.YELLOW, 1.0)
 		"finisher_hit":
 			var i := int(p[1])
 			foe_actors[i].strike("flyup")
@@ -288,7 +288,7 @@ func _on_event(e: String) -> void:
 			hitstop = .12
 			_pow(foe_actors[i].position + Vector3(0, 1.8, 0), true)
 		"move":
-			Ui.toast(ui, MOVE_NAMES.get(p[1], ""), Ui.YELLOW, .7, .36)
+			_shout(MOVE_NAMES.get(p[1], ""), Ui.YELLOW, .7)
 		"duff_hurt":
 			duff.strike("hit", Tune.DUFF_HURT_TIME)
 			Game.sfx("hurt")
@@ -296,7 +296,7 @@ func _on_event(e: String) -> void:
 		"windup":
 			Game.sfx("tele", 1.3)
 		"dodged":
-			Ui.toast(ui, "SLIPPED IT!", Ui.TEAL.lightened(.4), .7, .34)
+			_shout("SLIPPED IT!", Ui.TEAL.lightened(.4), .7)
 		"blocked":
 			_say(foe_actors[int(p[1])], "BLOCKED", BLOCK_BLUE.lightened(.45))
 			Game.sfx("bonk", 1.3)
@@ -318,17 +318,17 @@ func _on_event(e: String) -> void:
 			_say(foe_actors[int(p[1])], "BRACED", Color.WHITE)
 		"weapon_break":
 			Game.sfx("bonk")
-			Ui.toast(ui, "IT BROKE", Color.WHITE, .9, .3)
+			_shout("IT BROKE", Color.WHITE, .9)
 		"screech":
 			Game.sfx("tele", 2.0)
-			Ui.toast(ui, "SCREEEECH!", Color(.6, .9, 1), .6, .4)
+			_shout("SCREEEECH!", Color(.6, .9, 1), .6)
 		"tag_in":
 			madison.visible = true
 			madison.position = Vector3(f.ally.pos.x, 0, f.ally.pos.y)
 			madison.strike("taunt", 1.0)
 		"tag_out":
 			madison.visible = false
-			Ui.toast(ui, "MADISON TAGS OUT", Color(1, .7, .85), .9, .3)
+			_shout("MADISON TAGS OUT", Color(1, .7, .85), .9)
 		"ally_swing":
 			if madison:
 				madison.strike("throw" if p[1] == "bag" else "jab", .6)
@@ -339,9 +339,14 @@ func _on_event(e: String) -> void:
 func _tell(what: String, words: String) -> void:
 	if not told.has(what):
 		told[what] = true
-		if is_instance_valid(tip):
-			tip.queue_free()  # one at a time, or they print over each other
-		tip = Ui.toast(ui, words, Ui.TEAL.lightened(.4), 1.8, .06)
+		_shout(words, Ui.TEAL.lightened(.4), 1.8, 1)
+
+## What just happened goes in the top row, a new trick explained in the one under it. One at a time in each, or they
+## print over each other.
+func _shout(words: String, col: Color, seconds: float, row := 0) -> void:
+	if is_instance_valid(shouts[row]):
+		shouts[row].queue_free()
+	shouts[row] = Ui.toast_in(ui, words, col, seconds, FightWords.row(ui.size.x, row))
 
 ## A word over one foe's head: what just happened to your punch.
 func _say(a: Node3D, word: String, col: Color) -> void:
@@ -519,10 +524,10 @@ func _crown(a: Node3D) -> float:
 		_crowns[a] = (neck.y + .28) * a.scale.y
 	return _crowns[a]
 
-## Duff's own bars in the corner, the thumb controls, and everything past the edges of the screen.
+## Duff's own bars in the corner, the words beside them, the thumb controls, and everything past the edges of the screen.
 func _keep_off() -> Array:
 	var s := bars.size
-	var out := [Rect2(0, 0, 330, 104), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000), Rect2(-500, s.y, s.x + 1000, 500)]
+	var out := [FightWords.DUFFS_BARS, FightWords.room(s.x), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000), Rect2(-500, s.y, s.x + 1000, 500)]
 	out.append(stick.get_rect().grow(-30))
 	for id in btn:
 		out.append(btn[id].get_rect())

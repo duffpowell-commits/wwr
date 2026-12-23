@@ -446,9 +446,13 @@ func seg_names() -> void:
 ## Foes' health bars in real fights, every drawn frame: small, over their own man, never on anybody's face, never popping.
 ## Run it with FPS=60 for a true 60 steps a second, however slow the machine draws.  FPS=12 HEADLESS=1 is the slow machine.
 func seg_bars() -> void:
+	if DisplayServer.get_name() == "headless":
+		get_window().size = Vector2i(844, 390)  # it starts out square, which is nobody's phone
 	Game.new_game()
 	if fps > 0:
 		await _slow_motion_edges()
+	var jumps := 0  # over all five fights: one is too short to say
+	var followed := 0.0
 	for enc in ["bus_stop", "dine_dash", "gig_boss", "pageant_finals", "landlord_boss"]:
 		main.goto("street", {"enc": enc})
 		var street: Node = await wait_scene("Street")
@@ -456,7 +460,7 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "slow motion": 0, "slow fades": 0, "slow missed": 0, "secs on Madison": 0.0, "secs with Madison": 0.0, "wrong length": 0, "frames": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "slow motion": 0, "slow fades": 0, "slow missed": 0, "secs on Madison": 0.0, "secs with Madison": 0.0, "wrong length": 0, "frames": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0, "words seen": 0, "words on a bar": 0, "words on Duff's bars": 0, "jumps": 0, "secs followed": 0.0}
 		var under := {}
 		var hidden_for := {}  # all three in real seconds, slow motion taken out: what an eye would have to wait
 		var over_for := {}
@@ -492,6 +496,13 @@ func seg_bars() -> void:
 			if fps > 0 and n.frames > 2:  # what a frame must last, from the command line: nothing the game worked out itself
 				n["wrong length"] += int(absf(dt * fps - 1.0) > .1)
 			n["slow missed"] += int(dt > FoeBars.SLOW and not street.bar_layout.slow)  # slid, or faded, in a frame too long to follow
+			for l in street.ui.get_children():  # words on screen: the part with letters in it
+				if l is Label and l.modulate.a > .1 and not l.is_queued_for_deletion():
+					var wide := minf(l.size.x, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+					var words := Rect2(l.position + Vector2((l.size.x - wide) / 2, 6), Vector2(wide, l.size.y - 12))
+					n["words seen"] += 1
+					n["words on a bar"] += int(street.foe_bars.values().any(func(b): return b.alpha > .3 and b.rect.intersects(words)))
+					n["words on Duff's bars"] += int(words.intersects(Rect2(0, 0, 316, 94 if street.with_madison else 68)))
 			for i in street.f.foes.size():
 				for j in i:
 					var pair := "%d-%d" % [j, i]
@@ -539,6 +550,9 @@ func seg_bars() -> void:
 					n["secs on Madison"] += real if b.alpha > .3 and street.body_on_screen(street.madison, faces[-1]).intersects(b.rect) else 0.0
 				var off: Vector2 = street.bar_layout.state[i].off
 				n.popped += int(dt <= FoeBars.SLOW and b.alpha > .2 and last.has(i) and off.distance_to(last[i]) > FoeBars.GLIDE * maxf(dt, was_dt) + .1)
+				if last.has(i):
+					n["secs followed"] += real
+					n.jumps += int(off.distance_to(last[i]) > 40)
 				last[i] = off
 				n.reach += off.length()
 			if street.f.time > shot_at:
@@ -547,8 +561,12 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
-		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["secs on Madison"] <= n["secs with Madison"] * .15 and (n["secs with Madison"] > 0 or not street.with_madison) and n["wrong length"] == 0 and n["slow overlaps"] == 0 and n["slow fades"] == 0 and n["slow missed"] == 0 and (n["slow motion"] > 0 or enc not in ["dine_dash", "pageant_finals"]) and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, Madison's %.1f%% (she was there for %.1f s of bars), %d overlaps and %d half-faded bars in slow frames (%d of them not taken as slow), %d frames of slow motion, %d of %d frames timed wrong, %d px off on average" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["secs on Madison"] / maxf(n["secs with Madison"], .01) * 100, n["secs with Madison"], n["slow overlaps"], n["slow fades"], n["slow missed"], n["slow motion"], n["wrong length"], n.frames, n.reach / n.bars])
+		jumps += n.jumps
+		followed += n["secs followed"]
+		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["secs on Madison"] <= n["secs with Madison"] * .15 and (n["secs with Madison"] > 0 or not street.with_madison) and n["wrong length"] == 0 and n["slow overlaps"] == 0 and n["slow fades"] == 0 and n["slow missed"] == 0 and n["words on a bar"] == 0 and n["words on Duff's bars"] == 0 and n["words seen"] > 0 and (n["slow motion"] > 0 or enc not in ["dine_dash", "pageant_finals"]) and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, Madison's %.1f%% (she was there for %.1f s of bars), %d overlaps and %d half-faded bars in slow frames (%d of them not taken as slow), %d frames of slow motion, %d of %d frames timed wrong, %d px off on average, words over a bar %d times and over Duff's %d (%d looked at)" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["secs on Madison"] / maxf(n["secs with Madison"], .01) * 100, n["secs with Madison"], n["slow overlaps"], n["slow fades"], n["slow missed"], n["slow motion"], n["wrong length"], n.frames, n.reach / n.bars, n["words on a bar"], n["words on Duff's bars"], n["words seen"]])
+	if fps > 0:
+		check(jumps < followed * .35, "at %d frames a second a bar jumps %.2f times a second (%d in %d s of bars)" % [fps, jumps / followed, jumps, followed])
 
 ## Slow motion can start and stop anywhere in a frame. Wherever it does, the bars must take each frame for as long as it
 ## really is. The length comes from the command line (FPS=12), so a wrong clock can't agree with itself.
