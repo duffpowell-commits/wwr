@@ -59,10 +59,20 @@ def heat(V, f, J):
     return W
 
 
-def neighbours(n, f):
-    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0)
+def neighbours(V, f):
+    """Each point's neighbours, both ways. Every model was once cut in two by a level plane (the baby's chest, the
+    others' necks) and the halves only touch, so points along the cut also count the near ones across it. Also says
+    how close each point is to that cut, 1 on it and 0 from .06 away."""
+    e, c = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0, return_counts=True)
+    rim = np.unique(e[c == 1])
+    y = np.median(V[rim, 1])
+    rim = rim[np.abs(V[rim, 1] - y) < .008]
+    d = np.linalg.norm(V[rim, None] - V[None, rim], axis=2)
+    i, k = np.nonzero(np.triu(d < .012, 1))
+    e = np.concatenate([e, np.stack([rim[i], rim[k]], 1)])
     e = np.concatenate([e, e[:, ::-1]])
-    return e, np.maximum(np.bincount(e[:, 0], minlength=n), 1)
+    cut = np.array([np.linalg.norm(V[rim] - v, axis=1).min() for v in V])
+    return e, np.maximum(np.bincount(e[:, 0], minlength=len(V)), 1), 1 - ss(.0, .06, cut)
 
 
 def spread(X, edges, deg, times, mask=1.0, rate=.6):
@@ -99,7 +109,7 @@ def hair(age, V, f, F, ok, UV, img):
         np.add.at(x, f[:, k], (is_hair | top).astype(float))
         np.add.at(n, f[:, k], 1)
     x = (x / np.maximum(n, 1))[:, None]
-    e, deg = neighbours(len(V), f)
+    e, deg, _ = neighbours(V, f)
     x = spread(x, e, deg, 4)
     return ss(.35, .65, x[:, 0])
 
@@ -111,7 +121,7 @@ def solve(age, P, F, UV, img):
     J = body.joints(age, P)
     V, f, inv, ok = weld(P, F)
     W = heat(V, f, J)
-    e, deg = neighbours(len(V), f)
+    e, deg, cut = neighbours(V, f)
     lost = W.sum(1) < .5                       # buttons and pins heat can't see: what the nearest cloth does
     for i in np.flatnonzero(lost):
         d = np.linalg.norm(V[~lost] - V[i], axis=1)
@@ -170,6 +180,7 @@ def solve(age, P, F, UV, img):
     W = W * (1 - h[:, None]) + H * h[:, None]
     rigid = W[:, at["Head"]] > .995
     W = spread(W, e, deg, 4, ~rigid)
+    W = spread(W, e, deg, 14, ~rigid * cut)      # the two halves have to agree all along the cut, or it opens
     # half the forearm's twist sits in its own bone, so a turned hand winds the whole forearm, not the wrist
     for s in body.SIDES:
         a, b = J[s + "ForeArm"], J[s + "Hand"]

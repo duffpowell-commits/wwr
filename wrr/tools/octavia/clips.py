@@ -206,7 +206,7 @@ def photo(age):
 HUG_STEP = .30      # how far (model units) the hug itself carries her forward before she eases back
 
 
-def hug():
+def hug(first=None):
     """Steps in, arms up and round, cheek down, a squeeze that rocks, then lets go and steps back to where she was."""
     a = REST_ARM["teen"]
     open_ = arm((.95, -.42, .80), (.40, .05, 1), (.30, .10, 1), 0, 0)
@@ -226,7 +226,7 @@ def hug():
             "LeftArm": [(0, a), (.10, a), (.58, open_), (1.05, hold), (1.7, tight), (2.6, hold), (3.1, tight), (3.35, hold), (3.70, open_), (4.35, a), (E, a)],
             "RightArm": [(0, a), (.14, a), (.62, open_), (1.12, hold), (1.7, tight), (2.6, hold), (3.1, tight), (3.35, hold), (3.74, open_), (4.40, a), (E, a)],
             "LeftFoot": step_l, "RightFoot": step_r}
-    base = over(start("teen"), keys, E)
+    base = over(first or start("teen"), keys, E)
     hush = curve([(0, 0), (1.1, 0), (1.6, 1), (3.0, 1), (3.4, 0), (E, 0)])
 
     def pose(t):
@@ -265,25 +265,25 @@ def walk():
     return L, pose
 
 
-def mirrored(clip):
-    """The same thing, the other way round."""
-    L, fn = clip
+def mirrored(p):
+    """The same pose, the other way round."""
     other = {"Left": "Right", "Right": "Left"}
+    q = {}
+    for k, v in p.items():
+        side = next((s for s in other if k.startswith(s)), None)
+        if side:
+            q[other[side] + k[len(side):]] = v       # her sides are written alike, so they just swap
+        elif k == "breath":
+            q[k] = v
+        else:
+            q[k] = np.asarray(v) * ([-1, 1, 1] if k == "hips" else [1, -1, -1])
+    return q
 
-    def pose(t):
-        q = {}
-        for k, v in fn(t).items():
-            side = next((s for s in other if k.startswith(s)), None)
-            if side:
-                q[other[side] + k[len(side):]] = v       # her sides are written alike, so they just swap
-            elif k == "hips":
-                q[k] = np.asarray(v) * [-1, 1, 1]
-            elif k == "breath":
-                q[k] = v
-            else:
-                q[k] = np.asarray(v) * [1, -1, -1]
-        return q
-    return L, pose
+
+def hug_right():
+    """The hug with her cheek on the other side, from the same first pose."""
+    E, fn = hug(mirrored(start("teen")))
+    return E, lambda t: mirrored(fn(t))
 
 
 def clips(age):
@@ -293,5 +293,5 @@ def clips(age):
         return {"idle": idle(age), "wave": hello(age), "bounce": bounce()}
     out = {"idle": idle(age), "wave": hello(age), "pose": photo(age)}
     if age == "teen":
-        out.update({"hug": hug(), "hug_right": mirrored(hug()), "walk": walk()})
+        out.update({"hug": hug(), "hug_right": hug_right(), "walk": walk()})
     return out

@@ -104,9 +104,9 @@ func _process(dt: float) -> void:
 	_next -= dt
 	if _next <= 0:
 		_hello()
-		_next = _rng.randf_range(RESTLESS.x, RESTLESS.y)
 
 func _hello() -> bool:
+	_next = _rng.randf_range(RESTLESS.x, RESTLESS.y)
 	return act("bounce" if can("bounce") and _rng.randf() < .5 else "wave")
 
 # ---------------------------------------------------------------- the first day of college

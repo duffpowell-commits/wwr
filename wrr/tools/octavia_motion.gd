@@ -2,6 +2,7 @@ extends Node3D
 ## Octavia moving, close up: frames of every clip at every age, then the real home, photo and college scenes.
 ## Run: xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 844x390 \
 ##   res://tools/octavia_motion.tscn -- --out=<dir> [--only=teen/hug,home,...] [--frames=8] [--yaw=25]
+## --check (headless, --fixed-fps 30): no pictures, PASS / FAIL lines on what she does in the real scenes (test_octavia_scenes).
 ## <age>_<clip>_<n>.png (square, for a contact sheet: tools/octavia/sheet.py), then home_*, photo_*, college_*.
 
 var out := "user://octavia_motion"
@@ -16,6 +17,11 @@ func _ready() -> void:
 		if a.begins_with("--frames="): frames = int(a.get_slice("=", 1))
 		if a.begins_with("--yaw="): yaw = float(a.get_slice("=", 1))
 	DirAccess.make_dir_recursive_absolute(out)
+	if "--check" in OS.get_cmdline_user_args():
+		await _check()
+		print("OCTAVIA MOTION DONE")
+		get_tree().quit()
+		return
 	await _clips()
 	Game.save_path = "user://octavia_motion_save.json"
 	Game.new_game()
@@ -159,6 +165,81 @@ func _college() -> void:
 		await _pass(.6)
 	remove_child(cr)
 	cr.queue_free()
+
+func _says(ok: bool, what: String) -> void:
+	print("PASS " if ok else "FAIL ", what)
+
+## The clip that is really playing on her right now, and whether her bones are off their rest.
+func _playing(oc: Node) -> String:
+	var ap := oc.find_child("AnimationPlayer", true, false) as AnimationPlayer if oc else null
+	return ap.current_animation if ap and ap.is_playing() else ""
+
+func _hand(oc: Node) -> Vector3:
+	var sk := oc.find_child("Skeleton3D", true, false) as Skeleton3D
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("LeftHand")).origin if sk else Vector3.ZERO
+
+func _check() -> void:
+	Game.save_path = "user://octavia_motion_save.json"
+	Game.photo_path = "user://octavia_motion_photo_"
+	Game.new_game()
+	for s in [["baby", 2], ["toddler", 19], ["kid", 55], ["big_kid", 95], ["teen", 170]]:
+		Game.debug_jump(s[1])
+		var home := _scene("res://scenes/home.gd", {"at": Vector2(3.0, -1.0)})
+		await _pass(.5)
+		var oc: Node3D = home.find_child("Octavia", true, false)
+		var was := _hand(oc)
+		var clip := _playing(oc)
+		await _pass(1.3)
+		_says(clip == "idle" and _hand(oc).distance_to(was) > .002, "%s at home: she's in her idle, and it moves her (%s, hand %.3f m)" % [s[0], clip, _hand(oc).distance_to(was)])
+		if s[0] != "baby":
+			home.pos = Vector2(oc.global_position.x + 1.1, oc.global_position.z + 1.1)
+			await _pass(.4)
+			_says(_playing(oc) in ["wave", "bounce"], "%s at home: she says hello when he walks up (%s)" % [s[0], _playing(oc)])
+			await _pass(4.0)
+			_says(_playing(oc) == "idle", "%s at home: and goes back to her idle (%s)" % [s[0], _playing(oc)])
+			var by_herself := false
+			for i in 40:
+				await _pass(.4)
+				by_herself = by_herself or _playing(oc) in ["wave", "bounce"]
+			_says(by_herself, "%s at home: and does it now and then with nobody asking" % s[0])
+		remove_child(home)
+		home.queue_free()
+		await get_tree().process_frame
+		var ms := _scene("res://scenes/milestone.gd", {"event": "octavia_motion", "title": "PHOTO", "caption": "x"})
+		await _pass(4.0)   # when _run takes the picture
+		oc = ms.find_child("Octavia", true, false)
+		var want: String = {"baby": "idle", "toddler": "wave"}.get(s[0], "pose")
+		var ap := oc.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		_says(_playing(oc) == want and (want != "pose" or ap.current_animation_position > 1.2), "%s in the photo: %s as the shutter goes (%s at %.1f s)" % [s[0], want, _playing(oc), ap.current_animation_position if ap and ap.is_playing() else -1.0])
+		remove_child(ms)
+		ms.queue_free()
+		await get_tree().process_frame
+	Game.debug_jump(Cal.college_day())
+	var cr := _scene("res://scenes/credits.gd")
+	await get_tree().process_frame
+	var kid: Node3D = cr.family[1]
+	var hugs := []
+	var t := 0.0
+	var held := -1.0
+	while t < 30.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var p := _playing(kid)
+		if p.begins_with("hug"):
+			var who := "Duff" if kid.position.distance_to(cr.family[0].position) < kid.position.distance_to(cr.family[2].position) else "Madison"
+			var ap := kid.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if held < 0 or ap.current_animation_position < held:
+				hugs.append([who, 0.0, 9.0])
+			held = ap.current_animation_position
+			hugs[-1][1] += get_process_delta_time()
+			var them: Node3D = cr.family[0 if who == "Duff" else 2]
+			hugs[-1][2] = minf(hugs[-1][2], _hand(kid).distance_to(them.global_position + Vector3(0, _hand(kid).y - them.global_position.y, 0)))
+		else:
+			held = -1.0
+	_says(hugs.map(func(h): return h[0]) == ["Madison", "Duff", "Duff"], "college: she hugs Madison first, then Duff, then Duff again (%s)" % [hugs])
+	_says(hugs.size() == 3 and hugs[2][1] > hugs[1][1] + 1.0, "college: the last one is longer")
+	_says(hugs.size() == 3 and hugs.all(func(h): return h[2] < .32), "college: her hand comes round their back each time")
+	_says(_playing(kid) in ["idle", "wave"], "college: and she ends up back between them (%s)" % _playing(kid))
 
 ## Scenes call these on their router; this never leaves the room.
 func advance() -> void:

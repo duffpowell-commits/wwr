@@ -108,7 +108,19 @@ class Glb:
             f.write(struct.pack("<I4s", len(t), b"JSON") + t + struct.pack("<I4s", len(self.blob), b"BIN\0") + self.blob)
 
 
-def report(age, name, L, fn, sk, P, F, jn, w):
+def cut_line(P, F):
+    """The points along the level cut each model came with, and the pairs that touch across it."""
+    V, f, inv, _ = weights.weld(P, F)
+    _, first = np.unique(inv, return_index=True)
+    c, n = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0, return_counts=True)
+    rim = np.unique(c[n == 1])
+    rim = rim[np.abs(V[rim, 1] - np.median(V[rim, 1])) < .008]
+    d0 = np.linalg.norm(V[rim, None] - V[None, rim], axis=2)
+    a, b = np.nonzero(np.triu(d0 < .008, 1))
+    return first, rim, a, b, d0
+
+
+def report(name, L, fn, sk, P, F, jn, w, seam):
     """Stretch, floor and travel over the whole clip, in her own units (about 1.9 tall)."""
     e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
     e = np.unique(np.sort(e, 1), axis=0)
@@ -126,7 +138,12 @@ def report(age, name, L, fn, sk, P, F, jn, w):
         low = min(low, Q[:, 1].min() - P[:, 1].min())
         high = max(high, Q[feet][:, 1].min() - P[:, 1].min())
         most = max(most, np.linalg.norm(Q - P, axis=1).max())
-    print("  %-6s %.2fs edge grows %.3f at %s | lowest %+.3f, soles up to %+.3f | farthest move %.2f | leg reach %.4f" % (name, L, worst, where, low, high, most, sk.reach))
+    first, rim, a, b, d0 = seam
+    gap = 0
+    for t in np.arange(0, L, .2):
+        Q = sk.skin(P, jn, w, fn(t))[first][rim]
+        gap = max(gap, np.percentile(np.linalg.norm(Q[a] - Q[b], axis=1) - d0[a, b], 99.5))
+    print("  %-6s %.2fs the cut opens %.4f | edge grows %.3f at %s | lowest %+.3f, soles up to %+.3f | farthest move %.2f | leg reach %.4f" % (name, L, gap, worst, where, low, high, most, sk.reach))
 
 
 def rig(age, write=True):
@@ -140,6 +157,7 @@ def rig(age, write=True):
     img = np.asarray(Image.open(io.BytesIO(blob[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGB")).astype(float)
     jn, w, J, _ = weights.solve(age, P, F, UV, img)
     sk = pose.Skeleton(J, P)
+    seam = cut_line(P, F)
     print(age)
     out = Glb(j, blob)
     names = list(body.BONES)
@@ -159,7 +177,7 @@ def rig(age, write=True):
     nodes[0]["skin"] = 0
     out.j["animations"] = []
     for name, (L, fn) in clips.clips(age).items():
-        report(age, name, L, fn, sk, P, F, jn, w)
+        report(name, L, fn, sk, P, F, jn, w, seam)
         T = np.linspace(0, L, int(round(L * FPS)) + 1)
         R, X = {k: [] for k in names}, {k: [] for k in names}
         for t in T:
