@@ -1169,7 +1169,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -1435,6 +1435,68 @@ func seg_life() -> void:
 
 func visible_buttons() -> Array:
 	return main.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled).map(func(b): return b.text)
+
+## Whoever talks has their portrait beside the words, on every card and shout they have, on every sideways screen shape.
+func seg_faces() -> void:
+	var was: int = Game.day
+	var cards := []  # [words, who should be there]
+	for q in Quests.data().quests:
+		for step in q.steps:
+			for pages in [step.get("pages", []), step.get("win", {}).get("pages", []), step.get("lose", {}).get("pages", [])]:
+				for p in pages: cards.append([p.body, "", ""])
+	for e in Family.events():
+		cards.append([e.body, e.get("who", ""), e.get("who", "madison" if e.id == "anniversary" else "")])
+	for id in Game.lines.fights: cards.append([Game.lines.fights[id].intro, "", ""])
+	for g in Game.lines.grade: cards.append([Game.lines.grade[g] + "\n\nServed 12 · Walked out 0 · Burnt 0\nEveryone served with 0:42 on the clock.\n\nPaid $120.\nTime bonus goes straight into Octavia's jar.", "", "sonny"])
+	cards.append([Game.lines.sonny_intro + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS.\n\nOCTAVIA: +25% tips\nMADISON: customers wait 20% longer\nOUT IN TOWN: +10% tips", "", "sonny"])
+	cards.append(["Tue Apr, Year 15. Octavia is 14 years old.\nShe's a teen now.\n\nHELPING YOU TODAY\nOCTAVIA: +20 health, +25% tips\nMADISON: +4 damage, customers wait 20% longer\nPUNCHING BAG: +1.5 damage", "octavia", "octavia"])
+	for shape in [Vector2i(844, 390), Vector2i(1024, 768), Vector2i(1280, 720)]:
+		var v := SubViewport.new()
+		v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+		add_child(v)
+		var root := Control.new()
+		root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		root.theme = Ui.theme()
+		v.add_child(root)
+		var bad := []
+		var seen := {}
+		for c in cards:
+			var want: String = c[2]
+			for n in ["SONNY", "MADISON", "BRITTANY"]:
+				if want == "" and (n + ": " in c[0] or n + " DUTTON: " in c[0]): want = n.to_lower()
+			if want == "" and "Madison" in c[0] and "\"" in c[0]: want = "madison"
+			var card := Ui.card(root, "THE NINTH ROUND", c[0], [["NEXT", func(): pass]], Ui.RED, c[1])
+			await frames(2)
+			var face := card.find_child("Face", true, false) as TextureRect
+			var words: Label = card.find_children("*", "Label", true, false).filter(func(l): return l.text == c[0])[0]
+			var who: String = face.get_meta("who") if face else ""
+			seen[who] = seen.get(who, 0) + 1
+			if who != want: bad.append(["wants " + want, who, c[0]])
+			if not Rect2(Vector2.ZERO, v.size).encloses(card.get_global_rect()): bad.append(["off the screen", card.get_global_rect(), c[0]])
+			if words.size.x < 580: bad.append(["words squeezed", words.size, c[0]])
+			if face and (face.size != Vector2(Ui.FACE, Ui.FACE) or face.get_global_rect().intersects(words.get_global_rect())): bad.append(["face on the words", face.get_global_rect(), c[0]])
+			card.get_parent().free()
+		check(bad.is_empty() and seen.size() == 5, "%s: %d cards, each with the right face or none, all of it on the screen %s %s" % [shape, cards.size(), seen, bad])
+		var off := []
+		var shouts := 0
+		for t in Game.lines.sonny.values().reduce(func(a, x): return a + x, []) + ["TOMORROW: the grocery sale"]:
+			var l := Ui.toast(root, t)
+			await frames(2)
+			var face := l.get_node_or_null("Face") as TextureRect
+			if (face != null) != t.begins_with("SONNY"): off.append(["face", t])
+			if face:
+				shouts += 1
+				if not Rect2(Vector2.ZERO, v.size).encloses(Rect2(l.position + face.position, face.size)) or face.position.x + face.size.x > 0: off.append([l.position, face.position, t])
+			l.free()
+		check(shouts >= 9 and off.is_empty(), "%s: Sonny's face is beside each of his %d shouts, on the screen %s" % [shape, shouts, off])
+		v.free()
+	# the day card shows her at the age she is
+	var ages := {}
+	for day in [2, 19, 55, 95, 170]:
+		Game.day = day
+		ages[Cal.stage(day)] = Ui.face_of("octavia", 100).texture.resource_path.get_file()
+	Game.day = was
+	check(ages == {"baby": "octavia_baby.png", "toddler": "octavia_toddler.png", "kid": "octavia_adolescent.png", "big_kid": "octavia_adolescent.png", "teen": "octavia_teen.png"}, "Octavia's portrait grows up with her %s" % ages)
 
 ## Presses the first of `first` that's up, else whatever a card is offering.
 func press_any(first: Array) -> void:

@@ -41,6 +41,7 @@ func _init() -> void:
 	test_m2_drill()
 	test_m2_moves_and_plan()
 	test_art_slots()
+	test_portraits()
 	test_octavia_models()
 	test_sonny_model()
 	test_octavia_placement()
@@ -931,7 +932,54 @@ func test_art_slots() -> void:
 		if c.has("skin") and not ResourceLoader.exists(c.skin):
 			missing.append(c.skin)
 	check(missing.is_empty(), "every art slot points at a file that exists %s" % [missing])
-	check(Art.placeholders().size() >= 4, "placeholder art still to come is listed (%d slots: the portraits)" % Art.placeholders().size())
+	check(Art.placeholders().is_empty(), "no art slot is a placeholder any more %s" % [Art.placeholders()])
+
+## The four who talk have a portrait, Octavia's is the age she is, and every line shows the right person or nobody.
+## (On the cards themselves: autoplay, SEGMENTS=faces.)
+func test_portraits() -> void:
+	var small := []
+	for id in ["sonny", "madison", "brittany"]:
+		var t := Art.portrait(id)
+		if t == null or t.get_width() < 300 or t.get_width() != t.get_height():
+			small.append(id)
+	var ages := {}
+	for stage in Cal.STAGE_NAMES:
+		var t := Art.portrait("octavia", stage)
+		if t == null or t.get_width() < 300:
+			small.append(stage)
+		else:
+			ages[stage] = t.resource_path.get_file().get_basename()
+			var model: String = Art.character("octavia").ages[Art.character("octavia").stages[stage]]
+			if ages[stage] != model.get_file().get_basename():
+				small.append("%s is %s, her model is %s" % [stage, ages[stage], model])
+	check(small.is_empty() and ages.size() == 6 and ages.values().filter(func(a): return a == "octavia_teen").size() == 2,
+		"Sonny, Madison and Brittany have a portrait, and Octavia one for each of her %d stages, the same age as her model %s" % [ages.size(), small])
+	check(Art.portrait("vic") == null, "nobody else gets one by accident")
+	# who's talking, in every line the game has
+	var wrong := []
+	var said := {"sonny": 0, "madison": 0, "brittany": 0}
+	for text in _strings(JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))) + _strings(Quests.data()) + _strings(JSON.parse_string(FileAccess.get_file_as_string("res://data/family.json"))):
+		var who := Art.speaker(text)
+		if who != "":
+			said[who] += 1
+		for name_ in said:
+			if (name_.to_upper() + ":" in text or name_.to_upper() + " DUTTON:" in text or name_.to_upper() + " (text):" in text) and who != name_:
+				wrong.append([who, text])
+		if who == "madison" and not "MADISON:" in text and not "Madison" in text:
+			wrong.append([who, text])
+	check(wrong.is_empty() and said.sonny >= 20 and said.brittany >= 14 and said.madison >= 6, "every line of theirs shows the right one %s %s" % [said, wrong])
+	for quiet in ["VIC VARGAS: Same tickets, same clock.", "Coffee with Madison on the couch. Five minutes, no phones.", "2 of them. One of you.\nMADISON: +3 damage",
+			"MADISON: customers wait 20% longer", "SONNY'S GYM: +1", "Next up: BRITTANY'S BIG IDEA", "Sonny is watching."]:
+		check(Art.speaker(quiet) == "", "nobody's talking in \"%s\"" % quiet.replace("\n", " "))
+	check(Art.speaker("SONNY DUTTON: Get 'em out clean.\n\nMADISON: customers wait 20% longer") == "sonny", "Sonny's shift card stays his with Madison's buff on it")
+
+## Every string in a JSON value, notes left out.
+func _strings(v) -> Array:
+	match typeof(v):
+		TYPE_STRING: return [v]
+		TYPE_ARRAY: return v.reduce(func(a, x): return a + _strings(x), [])
+		TYPE_DICTIONARY: return v.keys().filter(func(k): return k != "_note").reduce(func(a, k): return a + _strings(v[k]), [])
+	return []
 
 ## Duff's rule: never the real restaurant's name or the real chef's name in this game.
 ## (This test file is skipped: it has to spell the patterns.)

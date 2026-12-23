@@ -118,8 +118,8 @@ func _family_event(e: Dictionary) -> void:
 				if e.has("photo"):
 					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})
 				elif Game.moment_to_show() > 0:
-					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL), Ui.GREEN])
-	Ui.card(ui, e.title, e.body, buttons, Ui.PLUM)
+					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL, Art.speaker(c.line, e.get("who", ""))), Ui.GREEN])
+	Ui.card(ui, e.title, e.body, buttons, Ui.PLUM, e.get("who", ""))
 
 # ---------------------------------------------------------------- set
 func _build_room() -> void:
@@ -384,7 +384,11 @@ func _show_text() -> void:
 	ui.add_child(phone)
 	var v := VBoxContainer.new()
 	phone.add_child(v)
-	Ui.label(v, Game.line("brittany_text"), 21, Ui.TEAL.lightened(.45), 6)
+	var said := HBoxContainer.new()
+	said.add_theme_constant_override("separation", 12)
+	v.add_child(said)
+	said.add_child(Ui.face_of("brittany", Ui.SMALL_FACE))
+	Ui.label(said, Game.line("brittany_text"), 21, Ui.TEAL.lightened(.45), 6)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
@@ -561,7 +565,7 @@ func _activity(stat: String) -> void:
 ## A new heart: say plainly what it brought.
 func _heart_card() -> void:
 	var read := [false]
-	Ui.card(ui, "MADISON: HEART %d" % Game.hearts(), Buffs.heart_text(Game.hearts()), [["NICE", func(): read[0] = true]], Ui.PLUM)
+	Ui.card(ui, "MADISON: HEART %d" % Game.hearts(), Buffs.heart_text(Game.hearts()), [["NICE", func(): read[0] = true]], Ui.PLUM, "madison")
 	while not read[0] and is_inside_tree():
 		await get_tree().process_frame
 
@@ -581,7 +585,7 @@ func _sleep() -> void:
 	main.goto("story", {"pages": [
 		{"title": "BILLS", "body": body, "color": Ui.PLUM},
 		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
-			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL},
+			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia"},
 	], "next": "home", "bg": Color(.08, .08, .16)})
 
 ## Last night's picks, on the morning card.

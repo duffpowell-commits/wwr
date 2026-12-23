@@ -114,7 +114,11 @@ func show_messages() -> void:
 	read = read or Texts.waiting(Game)
 	_button("BACK", show_home, Ui.PLUM, Rect2(52, 38, 110, 52))
 	var talk := Texts.thread(Game)
-	_label("BRITTANY" if not talk.is_empty() else "MESSAGES", Vector2(184, 38), 34, Color.WHITE, 8)
+	if not talk.is_empty():
+		var face := Ui.face_of("brittany", 60)
+		face.position = Vector2(180, 34)
+		page.add_child(face)
+	_label("BRITTANY" if not talk.is_empty() else "MESSAGES", Vector2(184 if talk.is_empty() else 254, 38), 34, Color.WHITE, 8)
 	if talk.is_empty():
 		_label("Nobody's texted yet.", Vector2(184, 210), 24, Color(1, .9, .8), 6)
 		return
