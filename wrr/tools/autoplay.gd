@@ -12,6 +12,7 @@ var out_dir := "user://autoplay"
 var main: Node
 var fails := 0
 var shot_n := 0
+var fps := 0  ## the fixed frame rate this run was started with (FPS=), 0 = as fast as it draws
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -446,6 +447,8 @@ func seg_names() -> void:
 ## Run it with FPS=60 for a true 60 steps a second, however slow the machine draws.  FPS=12 HEADLESS=1 is the slow machine.
 func seg_bars() -> void:
 	Game.new_game()
+	if fps > 0:
+		await _slow_motion_edges()
 	for enc in ["bus_stop", "dine_dash", "gig_boss", "pageant_finals", "landlord_boss"]:
 		main.goto("street", {"enc": enc})
 		var street: Node = await wait_scene("Street")
@@ -453,7 +456,7 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "slow motion": 0, "slow fades": 0, "slow missed": 0, "secs on Madison": 0.0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "slow motion": 0, "slow fades": 0, "slow missed": 0, "secs on Madison": 0.0, "secs with Madison": 0.0, "wrong length": 0, "frames": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
 		var under := {}
 		var hidden_for := {}  # all three in real seconds, slow motion taken out: what an eye would have to wait
 		var over_for := {}
@@ -463,6 +466,8 @@ func seg_bars() -> void:
 		var began: float = street.f.time
 		var dt := 0.0
 		while not street.over and street.f.time < 12.0:
+			if street.with_madison and street.f.time > 2.0:  # she has to be there to be measured
+				if street.f.can_tag(): street.press("tag")
 			if enc in ["dine_dash", "pageant_finals"] and street.f.time > 4.0:  # finishers, one after another: slow motion on top of slow frames
 				street.f.duff.heat = 100.0
 				for foe in street.f.foes:
@@ -483,6 +488,9 @@ func seg_bars() -> void:
 			dt = street.bar_dt  # real seconds, like the layout's own
 			var real := dt
 			n["slow motion"] += int(Engine.time_scale < 1.0)
+			n.frames += 1
+			if fps > 0 and n.frames > 2:  # what a frame must last, from the command line: nothing the game worked out itself
+				n["wrong length"] += int(absf(dt * fps - 1.0) > .1)
 			n["slow missed"] += int(dt > FoeBars.SLOW and not street.bar_layout.slow)  # slid, or faded, in a frame too long to follow
 			for i in street.f.foes.size():
 				for j in i:
@@ -527,6 +535,7 @@ func seg_bars() -> void:
 				n["secs on Duff"] += real if b.alpha > .3 and street.body_on_screen(street.duff, faces[street.f.foes.size()]).intersects(b.rect) else 0.0
 				n["slow fades"] += int(dt > FoeBars.SLOW and b.alpha < 1.0)
 				if street.madison and street.madison.visible:
+					n["secs with Madison"] += real
 					n["secs on Madison"] += real if b.alpha > .3 and street.body_on_screen(street.madison, faces[-1]).intersects(b.rect) else 0.0
 				var off: Vector2 = street.bar_layout.state[i].off
 				n.popped += int(dt <= FoeBars.SLOW and b.alpha > .2 and last.has(i) and off.distance_to(last[i]) > FoeBars.GLIDE * maxf(dt, was_dt) + .1)
@@ -538,8 +547,35 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
-		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["secs on Madison"] < n.secs * .15 and n["slow overlaps"] == 0 and n["slow fades"] == 0 and n["slow missed"] == 0 and (n["slow motion"] > 0 or enc not in ["dine_dash", "pageant_finals"]) and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, Madison's %.1f%%, %d overlaps and %d half-faded bars in slow frames (%d of them not taken as slow), %d frames of slow motion, %d px off on average" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["secs on Madison"] / n.secs * 100, n["slow overlaps"], n["slow fades"], n["slow missed"], n["slow motion"], n.reach / n.bars])
+		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["secs on Madison"] <= n["secs with Madison"] * .15 and (n["secs with Madison"] > 0 or not street.with_madison) and n["wrong length"] == 0 and n["slow overlaps"] == 0 and n["slow fades"] == 0 and n["slow missed"] == 0 and (n["slow motion"] > 0 or enc not in ["dine_dash", "pageant_finals"]) and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, Madison's %.1f%% (she was there for %.1f s of bars), %d overlaps and %d half-faded bars in slow frames (%d of them not taken as slow), %d frames of slow motion, %d of %d frames timed wrong, %d px off on average" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["secs on Madison"] / maxf(n["secs with Madison"], .01) * 100, n["secs with Madison"], n["slow overlaps"], n["slow fades"], n["slow missed"], n["slow motion"], n["wrong length"], n.frames, n.reach / n.bars])
+
+## Slow motion can start and stop anywhere in a frame. Wherever it does, the bars must take each frame for as long as it
+## really is. The length comes from the command line (FPS=12), so a wrong clock can't agree with itself.
+func _slow_motion_edges() -> void:
+	main.goto("street", {"enc": "dine_dash"})
+	var street: Node = await wait_scene("Street")
+	await press("PUT 'EM UP")
+	street.f.duff.hp = 9999.0
+	await frames(3)
+	var seen := [0, 0, 0]
+	var wrong := []
+	var ways := {"before the frame": get_tree().process_frame, "after everybody's turn": null, "after drawing": RenderingServer.frame_post_draw}
+	if DisplayServer.get_name() == "headless":
+		ways.erase("after drawing")
+	for way in ways:
+		for phase in 6:  # in and out, three times over
+			if ways[way] == null: await get_tree().create_timer(.01, true, false, true).timeout
+			else: await ways[way]
+			Engine.time_scale = .45 if phase % 2 == 0 else 1.0
+			for i in 4:  # the frame it changed in, and three more
+				if DisplayServer.get_name() == "headless": await get_tree().process_frame
+				else: await RenderingServer.frame_post_draw
+				seen[0 if i < 2 and phase % 2 == 0 else 2 if i < 2 else 1] += 1
+				if absf(street.bar_dt * fps - 1.0) > .1 or street.bar_layout.slow != (1.0 / fps > FoeBars.SLOW):
+					wrong.append([way, "in" if phase % 2 == 0 else "out", i, snappedf(street.bar_dt, .0001), street.bar_layout.slow])
+	Engine.time_scale = 1.0
+	check(wrong.is_empty(), "slow motion going in (%d frames), on (%d) and out (%d), at %d a second: each frame timed right, slow or not %s" % [seen[0], seen[1], seen[2], fps, wrong.slice(0, 6)])
 
 ## The picker: what every slot buys is on screen before you spend it, tapping a chip does it, and it helps the day it says.
 func seg_picks() -> void:
@@ -1052,6 +1088,8 @@ func press_any(first: Array) -> void:
 
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fps="):
+			fps = int(a.get_slice("=", 1))
 		if a.begins_with("--segments="):
 			segments = Array(a.get_slice("=", 1).split(","))
 		if a.begins_with("--player="):

@@ -602,6 +602,16 @@ func delete_save() -> void:
 	if has_save():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
+## Seconds since the first call, by the engine's own frame clock: slow motion and pauses don't touch it.
+## (Dividing a delta by Engine.time_scale can't do this: when slow motion starts or stops between frames, that delta may or
+## may not have been scaled already.)
+var _clock: SceneTreeTimer
+const CLOCK := 1e7
+func real_time() -> float:
+	if _clock == null:
+		_clock = get_tree().create_timer(CLOCK, true, false, true)
+	return CLOCK - _clock.time_left
+
 # ---------------------------------------------------------------- sound, lines, input
 var lines := {}
 var _music: AudioStreamPlayer
