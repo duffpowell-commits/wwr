@@ -22,7 +22,7 @@ func _ready() -> void:
 	Look.sun(self, -40, -20, Color(1, .82, .62), .75)
 	Look.lamp(self, Vector3(-1.5, 2.4, 1.2), Color(1, .85, .65), .5, 5)
 	Rooms.photo_wall(self)
-	banner = Look.label(self, "$%d!" % m if m > 0 else data.get("title", ""), Vector3(0, 2.6, -1.6), 140 if m > 0 else 90, Ui.YELLOW)
+	banner = Look.label(self, "$%d!" % m if m > 0 else data.get("title", ""), Vector3(0, 2.52, -1.6), 140 if m > 0 else 90, Ui.YELLOW)
 	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	duff = Art.actor(self, "duff")
 	duff.position = Vector3(-.55, 0, 0)

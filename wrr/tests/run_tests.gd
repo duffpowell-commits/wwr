@@ -1667,7 +1667,9 @@ func test_try_day_30() -> void:
 	g.save_meta()
 	check(mine != "" and meta != "" and FileAccess.get_file_as_string(g.real_save) == mine and FileAccess.get_file_as_string(g.meta_path) == meta, "after a fight and a shift there, still untouched")
 	g.stop_try()
-	check(g.load_game() and g.day == 2 and g.cash == 41.0 and not g.trying and not FileAccess.file_exists(g.try_path), "back at the title, CONTINUE is the real game")
+	check(g.load_game() and g.day == 2 and g.cash == 41.0 and not g.trying, "back at the title, CONTINUE is the real game")
+	check(FileAccess.file_exists(g.try_path), "the made-up game's file is left where it is: a browser still storing it would log an error if it went")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.try_path))
 	g.delete_save()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.meta_path))
 	g.free()
@@ -1912,6 +1914,7 @@ func test_foe_bars() -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
+	var tight := 0
 	var bad := {"on a face": 0, "read as somebody else's": 0, "a line across a face": 0, "moved off with no line": 0, "far from him": 0}
 	var bars := 0
 	var missing := 0
@@ -1937,17 +1940,19 @@ func test_foe_bars() -> void:
 			bad["far from him"] += int(b.rect.get_center().distance_to(faces[i].get_center()) > 170)
 			on_hud += int(edges.any(func(q): return q.intersects(b.rect)))
 			bad["moved off with no line"] += int(b.line.is_empty() and Vector2(b.rect.get_center().x, b.rect.end.y).distance_to(foes[i].top) > 12)
+			tight += int(b.tight)  # hemmed in: his line may brush somebody's hair, or stop at the head right in front of his
 			if b.line.is_empty():
-				bad["read as somebody else's"] += int(_reads_as(b, foes) != i)
+				bad["read as somebody else's"] += int(_reads_as(b, foes) != i and not b.tight)
 			else:
 				for q in faces:
 					if q != faces[i]:
-						bad["a line across a face"] += int(range(7).any(func(k): return q.has_point(b.line[0].lerp(b.line[1], k / 6.0))))
+						bad["a line across a face"] += int(range(7).any(func(k): return q.grow(-FoeBars.BRUSH if b.tight else 0.0).has_point(b.line[0].lerp(b.line[1], k / 6.0))))
 			for j in got:
-				touching += int(j < i and got[j].rect.intersects(b.rect))
+				touching += int(j < i and got[j].rect.grow(3).intersects(b.rect))  # three px of air, or two black edges read as one bar
 	for what in bad:
 		check(bad[what] == 0, "%d bars in tight crowds: %s, %d times" % [bars, what, bad[what]])
-	check(missing < bars * .03 and on_hud < bars * .02 and touching < bars * .002, "tight crowds: a clear spot was found nearly every time (%d of %d not, %d on the HUD, %d touching another bar)" % [missing, bars + missing, on_hud, touching])
+	check(missing < bars * .003 and on_hud < bars * .02 and touching < bars * .002, "tight crowds: a clear spot was found nearly every time (%d of %d not, %d on the HUD, %d touching another bar or as good as)" % [missing, bars + missing, on_hud, touching])
+	check(tight < bars * .03, "tight crowds: hardly any had to squeeze in (%d)" % tight)
 
 ## Vig, playing d9875e8: whose bar is whose, when men bunch up? A bar lying across another man's chest reads as his.
 func test_foe_bars_off_bodies() -> void:
@@ -1994,6 +1999,7 @@ func test_foe_bars_off_bodies() -> void:
 func test_foe_bars_moving() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
+	var tight := 0
 	var bad := {"on a face": 0, "popped": 0, "read as somebody else's": 0}
 	var fades := 0
 	var seconds := 0.0
@@ -2020,7 +2026,8 @@ func test_foe_bars_moving() -> void:
 			for i in got:
 				var b: Dictionary = got[i]
 				bad["on a face"] += int(foes.any(func(o): return o.face.intersects(b.rect)))
-				bad["read as somebody else's"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp)  # what you'd think that man has left
+				tight += int(b.tight)
+				bad["read as somebody else's"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp and not b.tight)  # what you'd think that man has left
 				for j in got:  # two bars lying over each other look like one man's
 					if j >= i:
 						continue
@@ -2042,6 +2049,7 @@ func test_foe_bars_moving() -> void:
 		check(bad[what] == 0, "four men crossing for %d s at 60 steps a second: %s, %d times" % [seconds, what, bad[what]])
 	check(longest <= 15, "no two bars lie over each other for more than a quarter of a second (%d frames at worst)" % longest)
 	check(fades < seconds, "and a bar has to fade over less than once a second between them (%d in %d s)" % [fades, seconds])
+	check(tight < seconds * 60 * 4 * .03, "hardly any had to squeeze in (%d)" % tight)
 	print("LOG: bar layout costs %d us a frame on average, %d us at worst" % [spent / 7200, slowest])
 
 ## Vig on #59: on a slow machine the bars jumped about. They still have to be whole and safe in every frame, so a bar may
@@ -2128,6 +2136,7 @@ func test_jar_goal_line() -> void:
 func test_foe_bars_lines_and_thumbs() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
+	var tight := 0
 	var bad := {"a line across a face": 0, "a bar on a face": 0, "read as somebody else's health": 0}
 	var lines := 0
 	var shown := 0
@@ -2153,7 +2162,8 @@ func test_foe_bars_lines_and_thumbs() -> void:
 				shown += 1
 				var others: Array = foes.filter(func(f): return f.id != i).map(func(f): return f.face)
 				bad["a bar on a face"] += int(foes.any(func(f): return f.face.intersects(b.rect)))
-				bad["read as somebody else's health"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp)
+				tight += int(b.tight)
+				bad["read as somebody else's health"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp and not b.tight)
 				bare[i] = int(bare.get(i, 0)) + 1 if b.line.is_empty() and FoeBars.tied(b.rect, foes[i], foes.map(func(f): return f.face)) else 0
 				no_line = maxi(no_line, bare[i])
 				if not b.line.is_empty():
@@ -2161,11 +2171,12 @@ func test_foe_bars_lines_and_thumbs() -> void:
 					var hit := false
 					for k in 41:  # every point along it, as wide as it's drawn
 						var p: Vector2 = b.line[0].lerp(b.line[1], k / 40.0)
-						hit = hit or others.any(func(q): return Rect2(p - Vector2.ONE * 2.5, Vector2.ONE * 5).intersects(q))
+						hit = hit or others.any(func(q): return Rect2(p - Vector2.ONE * 2.5, Vector2.ONE * 5).intersects(q.grow(-FoeBars.BRUSH * 2) if b.tight else q))
 					bad["a line across a face"] += int(hit)
 	for what in bad:
 		check(bad[what] == 0, "%d bars and %d lines among moving heads: %s, %d times" % [shown, lines, what, bad[what]])
 	check(missing < shown * .08, "and they're nearly always there to see (%d of %d weren't)" % [missing, shown + missing])
+	check(tight < shown * .03, "hardly any had to squeeze in (%d)" % tight)
 	check(no_line <= 10, "a sliding bar goes without its line for a moment at most, with nobody else near it (%d frames at worst)" % no_line)
 	_check_thumbs("a thumb button", Rect2(560, 150, 104, 104), Vector2(600, 215))
 	_check_thumbs("the stick", Rect2(60, 250, 180, 180), Vector2(150, 320))

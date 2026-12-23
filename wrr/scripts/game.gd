@@ -585,8 +585,7 @@ func start_try(to_day := 30) -> void:
 
 func stop_try() -> void:
 	if trying:
-		delete_save()
-		trying = false
+		trying = false  # its file stays, and the next one writes over it: a browser may still be storing it, and logs an error if it's gone
 		save_path = real_save
 
 ## Autoplay and tests only: jump the calendar to a day's morning (keeps money and progress).

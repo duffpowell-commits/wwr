@@ -139,9 +139,9 @@ static func toast(root: Control, text: String, color := YELLOW, seconds := 2.2, 
 	l.position = Vector2((root.size.x - box.x) / 2, root.size.y * y if y >= 0 else root.size.y * (1 + y) - tall)
 	return _come_and_go(l, seconds)
 
-## Dark behind the letters, so a sign or a room's own label can't show through them.
+## Solid dark behind the letters, so a sign or a room's own label can't show through them.
 static func _back(l: Label) -> void:
-	var back := box_style(Color(INK, .75), 0, 8, 0)
+	var back := box_style(INK, 0, 8, 0)
 	back.set_content_margin_all(0)
 	back.content_margin_left = FightWords.MARGIN
 	back.content_margin_right = FightWords.MARGIN
