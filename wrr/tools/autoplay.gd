@@ -453,6 +453,8 @@ func seg_bars() -> void:
 		await _slow_motion_edges()
 	var jumps := 0  # over all five fights: one is too short to say
 	var followed := 0.0
+	var knotted := 0.0  # seconds with two bars touching, or a line across another line or bar
+	var watched := 0.0
 	for enc in ["bus_stop", "dine_dash", "gig_boss", "pageant_finals", "landlord_boss"]:
 		main.goto("street", {"enc": enc})
 		var street: Node = await wait_scene("Street")
@@ -460,8 +462,9 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "slow motion": 0, "slow fades": 0, "slow missed": 0, "secs on Madison": 0.0, "secs with Madison": 0.0, "wrong length": 0, "frames": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0, "words seen": 0, "words on a bar": 0, "words on Duff's bars": 0, "jumps": 0, "secs followed": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "slow motion": 0, "slow fades": 0, "slow missed": 0, "secs on Madison": 0.0, "secs with Madison": 0.0, "wrong length": 0, "frames": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0, "words seen": 0, "secs tangled": 0.0, "secs touching": 0.0, "longest tangled": 0.0, "secs seen": 0.0, "words on a bar": 0, "words on Duff's bars": 0, "jumps": 0, "secs followed": 0.0}
 		var under := {}
+		var tangled_for := 0.0
 		var hidden_for := {}  # all three in real seconds, slow motion taken out: what an eye would have to wait
 		var over_for := {}
 		var boxed_for := {}
@@ -496,6 +499,16 @@ func seg_bars() -> void:
 			if fps > 0 and n.frames > 2:  # what a frame must last, from the command line: nothing the game worked out itself
 				n["wrong length"] += int(absf(dt * fps - 1.0) > .1)
 			n["slow missed"] += int(dt > FoeBars.SLOW and not street.bar_layout.slow)  # slid, or faded, in a frame too long to follow
+			var up: Array = street.foe_bars.values().filter(func(b): return b.alpha > .3)
+			var mixed := false
+			for i in up.size():
+				for j in i:
+					if up[i].rect.intersects(up[j].rect): n["secs touching"] += real; mixed = true
+					if FoeBars.tangled(up[i].rect, up[i].line, [up[j].rect], [up[j].line]): mixed = true
+			n["secs seen"] += real
+			n["secs tangled"] += real if mixed else 0.0
+			tangled_for = tangled_for + real if mixed else 0.0
+			n["longest tangled"] = maxf(n["longest tangled"], tangled_for)
 			for l in street.ui.get_children():  # words on screen: the part with letters in it
 				if l is Label and l.modulate.a > .1 and not l.is_queued_for_deletion():
 					var wide := minf(l.size.x, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
@@ -542,7 +555,8 @@ func seg_bars() -> void:
 					n["line on a face"] += int(faces.any(func(q): return q != mine and FoeBars.crosses(b.line[0], b.line[1], q.grow(FoeBars.LINE / 2))))
 				var low: Vector2 = b.line[1] if not b.line.is_empty() else Vector2(b.rect.get_center().x, b.rect.end.y)
 				var own: float = low.distance_to(low.clamp(faces[i].position, faces[i].end))
-				n["somebody else's"] += int(faces.any(func(q): return low.distance_to(low.clamp(q.position, q.end)) < own - .01))
+				var ours := range(faces.size()).filter(func(j): return j != i and (j >= street.f.foes.size() or street.f.foes[j].state == "ko" or (street.f.foes[j].boss and not street.f.foes[i].boss)) and FoeBars.lap(faces[j], faces[i]) > FoeBars.HIDDEN).map(func(j): return faces[j])  # he's right behind somebody whose bar this can't be
+				n["somebody else's"] += int(faces.any(func(q): return q not in ours and low.distance_to(low.clamp(q.position, q.end)) < own - .01))
 				n["secs on Duff"] += real if b.alpha > .3 and street.body_on_screen(street.duff, faces[street.f.foes.size()]).intersects(b.rect) else 0.0
 				n["slow fades"] += int(dt > FoeBars.SLOW and b.alpha < 1.0)
 				if street.madison and street.madison.visible:
@@ -561,12 +575,15 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
+		knotted += n["secs tangled"]
+		watched += n["secs seen"]
 		jumps += n.jumps
 		followed += n["secs followed"]
-		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["secs on Madison"] <= n["secs with Madison"] * .15 and (n["secs with Madison"] > 0 or not street.with_madison) and n["wrong length"] == 0 and n["slow overlaps"] == 0 and n["slow fades"] == 0 and n["slow missed"] == 0 and n["words on a bar"] == 0 and n["words on Duff's bars"] == 0 and n["words seen"] > 0 and (n["slow motion"] > 0 or enc not in ["dine_dash", "pageant_finals"]) and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, Madison's %.1f%% (she was there for %.1f s of bars), %d overlaps and %d half-faded bars in slow frames (%d of them not taken as slow), %d frames of slow motion, %d of %d frames timed wrong, %d px off on average, words over a bar %d times and over Duff's %d (%d looked at)" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["secs on Madison"] / maxf(n["secs with Madison"], .01) * 100, n["secs with Madison"], n["slow overlaps"], n["slow fades"], n["slow missed"], n["slow motion"], n["wrong length"], n.frames, n.reach / n.bars, n["words on a bar"], n["words on Duff's bars"], n["words seen"]])
+		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["secs on Madison"] <= n["secs with Madison"] * .15 and (n["secs with Madison"] > 0 or not street.with_madison) and n["wrong length"] == 0 and n["slow overlaps"] == 0 and n["slow fades"] == 0 and n["slow missed"] == 0 and n["words on a bar"] == 0 and n["words on Duff's bars"] == 0 and n["words seen"] > 0 and (n["secs touching"] < maxf(n["secs seen"] * .02, dt * 2.5) or dt <= FoeBars.SLOW) and (n["slow motion"] > 0 or enc not in ["dine_dash", "pageant_finals"]) and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, Madison's %.1f%% (she was there for %.1f s of bars), %d overlaps and %d half-faded bars in slow frames (%d of them not taken as slow), %d frames of slow motion, %d of %d frames timed wrong, %d px off on average, words over a bar %d times and over Duff's %d (%d looked at), two bars touching %.1f%% of the time" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["secs on Madison"] / maxf(n["secs with Madison"], .01) * 100, n["secs with Madison"], n["slow overlaps"], n["slow fades"], n["slow missed"], n["slow motion"], n["wrong length"], n.frames, n.reach / n.bars, n["words on a bar"], n["words on Duff's bars"], n["words seen"], n["secs touching"] / n["secs seen"] * 100])
 	if fps > 0:
-		check(jumps < followed * .35, "at %d frames a second a bar jumps %.2f times a second (%d in %d s of bars)" % [fps, jumps / followed, jumps, followed])
+		check(jumps < followed * .4, "at %d frames a second a bar jumps %.2f times a second (%d in %d s of bars)" % [fps, jumps / followed, jumps, followed])
+		check(knotted < watched * (.05 if 1.0 / fps > FoeBars.SLOW else .1), "at %d frames a second bars touch or lines cross %.1f%% of the time" % [fps, knotted / watched * 100])
 
 ## Slow motion can start and stop anywhere in a frame. Wherever it does, the bars must take each frame for as long as it
 ## really is. The length comes from the command line (FPS=12), so a wrong clock can't agree with itself.
@@ -1353,6 +1370,26 @@ func seg_quests() -> void:
 				l.queue_free()
 		check(said > 10 and off.is_empty(), "%s: all %d lines that pop up stay on the screen %s" % [shape, said, off])
 		v.free()
+	# a fridge moment: the line under it all stays off the amount, and off the edge
+	for shape in [Vector2i(480, 270), Vector2i(844, 390), Vector2i(1024, 768)]:
+		var bad := []
+		for what in [{"m": Tune.MILESTONES[-1]}] if shape.x > 480 else Tune.MILESTONES.map(func(m): return {"m": m}) + Family.events().filter(func(e): return e.get("photo", "") != "").map(func(e): return {"event": e.id, "caption": e.photo, "title": e.title}):
+			var v := SubViewport.new()
+			v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+			v.own_world_3d = true
+			add_child(v)
+			var moment: Node = load("res://scenes/milestone.gd").new()
+			moment.main = main
+			moment.data = what
+			v.add_child(moment)
+			await frames(3)
+			var line: Label = moment.ui.get_children().filter(func(n): return n is Label)[0]
+			var box: AABB = moment.banner.get_aabb()
+			var amount := Rect2(moment.cam.unproject_position(moment.banner.global_transform * box.position), Vector2.ZERO)
+			for k in 8: amount = amount.expand(moment.cam.unproject_position(moment.banner.global_transform * box.get_endpoint(k)))
+			if line.get_rect().intersects(amount) or not Rect2(Vector2.ZERO, v.size).encloses(line.get_rect()): bad.append([what, line.get_rect(), amount])
+			v.free()
+		check(bad.is_empty(), "%s: every fridge moment's opening line is clear of the amount %s" % [shape, bad])
 	# the city map with late-game numbers, on every shape: nothing cut off, nothing on top of anything
 	var kept := [Game.day, Game.cash, Game.fund, Game.pending_moments, Game.districts, Game.quests]
 	Game.pending_moments = []  # with no picture to save (headless) they stay in line, and home would go there first

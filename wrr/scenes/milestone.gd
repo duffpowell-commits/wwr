@@ -11,6 +11,7 @@ var ui: Control
 var cam: Camera3D
 var flash: ColorRect
 var photo_path := ""
+var banner: Label3D
 var duff: Node3D
 var madison: Node3D
 
@@ -21,7 +22,7 @@ func _ready() -> void:
 	Look.sun(self, -40, -20, Color(1, .82, .62), .75)
 	Look.lamp(self, Vector3(-1.5, 2.4, 1.2), Color(1, .85, .65), .5, 5)
 	Rooms.photo_wall(self)
-	var banner := Look.label(self, "$%d!" % m if m > 0 else data.get("title", ""), Vector3(0, 2.6, -1.6), 140 if m > 0 else 90, Ui.YELLOW)
+	banner = Look.label(self, "$%d!" % m if m > 0 else data.get("title", ""), Vector3(0, 2.6, -1.6), 140 if m > 0 else 90, Ui.YELLOW)
 	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	duff = Art.actor(self, "duff")
 	duff.position = Vector3(-.55, 0, 0)
@@ -54,9 +55,9 @@ func _ready() -> void:
 
 func _run(m: int, key: String) -> void:
 	var open_line := Game.line("milestone_open").replace("MONEY", "$%d" % m)
-	Ui.toast(ui, open_line if m > 0 else data.get("caption", ""), Color.WHITE, 2.4, .08)
+	Ui.toast(ui, open_line if m > 0 else data.get("caption", ""), Color.WHITE, 2.4, -.04)  # along the bottom: the top is the amount's
 	await get_tree().create_timer(2.6).timeout
-	Ui.toast(ui, Game.line("milestone_cheese"), Ui.YELLOW, .75, .08)
+	Ui.toast(ui, Game.line("milestone_cheese"), Ui.YELLOW, .75, -.04)
 	await get_tree().create_timer(1.4).timeout
 	await RenderingServer.frame_post_draw
 	photo_path = _snap(key)
