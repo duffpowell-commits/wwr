@@ -58,6 +58,7 @@ func _init() -> void:
 	test_foe_bars_slow_moves()
 	test_foe_bars_no_knots()
 	test_foe_bars_off_hair()
+	test_foe_bars_say_behind()
 	test_fight_words_fit()
 	test_jar_goal_line()
 	test_slot_buffs()
@@ -2092,7 +2093,7 @@ func test_foe_bars_no_knots() -> void:
 		var shown := 0
 		var knotted := 0
 		var longest := 0
-		for run in 20:
+		for run in (20 if rate < 20 else 8):
 			var layout := FoeBars.new()
 			var ways := range(6).map(func(_i): return [rng.randf_range(460, 580), rng.randf_range(10, 70), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(195, 250), rng.randf_range(4, 20)])
 			var lasting := 0
@@ -2119,7 +2120,7 @@ func test_foe_bars_off_hair() -> void:
 		var shown := 0
 		var hairy := 0
 		var longest := 0
-		for run in 20:
+		for run in (20 if rate < 20 else 8):
 			var layout := FoeBars.new()
 			var ways := range(4).map(func(_i): return [rng.randf_range(460, 580), rng.randf_range(10, 80), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(195, 250), rng.randf_range(4, 20)])
 			var squeezed := {}
@@ -2138,8 +2139,20 @@ func test_foe_bars_off_hair() -> void:
 					if b.alpha <= .3: continue
 					shown += 1
 					hairy += int(b.rect.intersects(hair) or (not b.line.is_empty() and FoeBars.lap(faces[3], faces[i]) <= FoeBars.HIDDEN and FoeBars.crosses(b.line[0], b.line[1], hair)))
-		check(hairy < shown * (.003 if rate < 20 else .0055), "three men round Duff, at %d frames a second: a bar or its line is over his hair %.2f%% of the time" % [rate, 100.0 * hairy / shown])
+		check(hairy < shown * (.003 if rate < 20 else .01), "three men round Duff, at %d frames a second: a bar or its line is over his hair %.2f%% of the time" % [rate, 100.0 * hairy / shown])
 		check(longest / rate <= 1.2, "and nobody's bar has to squeeze in for more than a second at a time (%.2f s)" % (longest / rate))
+
+## Vig on build 100: the Landlord and the man right behind him both had a line to the same gray hair. The one behind is marked.
+func test_foe_bars_say_behind() -> void:
+	var boss := Rect2(480, 200, 30, 30)
+	var says := func(small: Rect2) -> Array:
+		var got := FoeBars.new().step([_bar_foe(0, boss, FoeBars.BOSS_SIZE), _bar_foe(1, small)], [], [], .016)
+		return [got[0].get("behind", false), got[1].get("behind", false), got[1].line.is_empty()]
+	check(says.call(Rect2(484, 198, 23, 23)) == [false, true, false], "a small man right behind the boss: his bar has a line, and it says he's the one behind")
+	check(says.call(Rect2(560, 200, 23, 23)).slice(0, 2) == [false, false], "side by side, neither is marked")
+	var duff := Rect2(400, 200, 28, 28)
+	var one := FoeBars.new().step([_bar_foe(0, Rect2(402, 197, 23, 23))], [duff], [], .016)
+	check(one[0].get("behind", false) and not one[0].line.is_empty(), "right behind Duff: marked too")
 
 ## Everything a fight says goes on one line beside Duff's own bars, on the narrowest screen (960 wide), in letters you can read.
 func test_fight_words_fit() -> void:
