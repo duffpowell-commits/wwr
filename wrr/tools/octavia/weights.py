@@ -11,9 +11,15 @@ FACE = {"baby": {"chin": .325, "hair_low": .30}, "toddler": {"chin": .375, "hair
 
 
 def weld(P, F):
-    """The GLB splits points at texture seams; the split copies have to move as one."""
-    _, first, inv = np.unique(np.round(P / 2e-4).astype(int), axis=0, return_index=True, return_inverse=True)
-    inv = inv.ravel()
+    """The GLB splits points at texture seams, and each model was cut in two once; copies that sit together (within
+    .0004) have to move as one, or a crack opens."""
+    inv = np.arange(len(P))
+    for i in range(0, len(P), 1000):
+        d = ((P[i:i + 1000, None, :] - P[None, :, :]) ** 2).sum(2)
+        inv[i:i + 1000] = np.minimum(inv[i:i + 1000], np.argmax(d < .0004 ** 2, 1))
+    while (inv[inv] != inv).any():
+        inv = inv[inv]
+    first, inv = np.unique(inv, return_inverse=True)
     f = inv[F]
     ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])
     return P[first].astype(float), f[ok], inv, ok
@@ -111,6 +117,28 @@ def solve(age, P, F, UV, img):
         d = np.linalg.norm(V[~lost] - V[i], axis=1)
         W[i] = W[~lost][np.argmin(d)]
     W /= W.sum(1, keepdims=True)
+    # her sides face her arms across the gap, and heat jumps it: skin that looks toward the arm is body, not arm,
+    # or a raised arm pulls her ribs out like a wing
+    n = np.zeros_like(V)
+    c = np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]])
+    for k in range(3):
+        np.add.at(n, f[:, k], c)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    for s, m in body.SIDES.items():
+        away, near = np.zeros(len(V)), np.full(len(V), 9.)
+        for a, b in ((s + "Arm", s + "ForeArm"), (s + "ForeArm", s + "Hand"), (s + "Hand", s + "Tip")):
+            t = np.clip((V - J[a]) @ (J[b] - J[a]) / np.dot(J[b] - J[a], J[b] - J[a]), 0, 1)
+            d = V - J[a] - t[:, None] * (J[b] - J[a])
+            r = np.linalg.norm(d, axis=1)
+            away = np.where(r < near, (d * n).sum(1) / np.maximum(r, 1e-9), away)
+            near = np.minimum(near, r)
+        low = ss(.02, -.05, V[:, 1] - J[s + "Arm"][1])       # above the armpit the shoulder may do as it likes,
+        low *= ss(J[s + "Hand"][1], J[s + "ForeArm"][1], V[:, 1])      # and fingers face each other
+        keep = 1 - low * (1 - ss(-.25, .45, away))
+        for k in ("Shoulder", "Arm", "ForeArm"):
+            lose = W[:, at[s + k]] * (1 - keep)
+            W[:, at[s + k]] -= lose
+            W[:, at["Chest"]] += lose
     W = spread(W, e, deg, 3)
     h = hair(age, V, f, F, ok, UV, img)
     y, z = V[:, 1], V[:, 2]
