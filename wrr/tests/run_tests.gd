@@ -60,6 +60,7 @@ func _init() -> void:
 	test_foe_bars_off_hair()
 	test_foe_bars_say_behind()
 	test_fight_words_fit()
+	test_words_by_his_head()
 	test_jar_goal_line()
 	test_slot_buffs()
 	test_madison_hearts()
@@ -1987,7 +1988,15 @@ func test_next_with_mixed_tickets() -> void:
 	check(KitchenCoach.next(k).station == "crate_bun", "an unfinished plate doesn't jump the queue: the old burger's bun is next")
 
 func _bar_foe(id: int, face: Rect2, size := FoeBars.SIZE) -> Dictionary:
-	return {"id": id, "hp": 90 - id * 17, "top": Vector2(face.get_center().x, face.position.y - FoeBars.GAP), "face": face, "size": size}
+	return {"id": id, "hp": 90 - id * 17, "top": Vector2(face.get_center().x, face.position.y - FoeBars.GAP), "face": face, "size": size, "deep": _deep(face)}
+
+## The camera looks down at the street: whoever is lower on the screen is nearer.
+func _deep(face: Rect2) -> float:
+	return 1000.0 - face.end.y
+
+## Is his own face in front of most of this one? Then a line that ends on his face can't help touching what's left of it.
+func _over(face: Rect2, other: Rect2) -> bool:
+	return _deep(face) < _deep(other) and FoeBars.lap(face, other) > FoeBars.HIDDEN
 
 ## Whose bar would you say this is? Follow its line if it has one, else take the head right under it.
 func _reads_as(b: Dictionary, foes: Array) -> int:
@@ -2050,7 +2059,7 @@ func test_foe_bars() -> void:
 				bad["read as somebody else's"] += int(_reads_as(b, foes) != i and not b.tight)
 			else:
 				for q in faces:
-					if q != faces[i]:
+					if q != faces[i] and not _over(faces[i], q):
 						bad["a line across a face"] += int(range(7).any(func(k): return q.grow(-FoeBars.BRUSH if b.tight else 0.0).has_point(b.line[0].lerp(b.line[1], k / 6.0))))
 			for j in got:
 				touching += int(j < i and got[j].rect.grow(3).intersects(b.rect))  # three px of air, or two black edges read as one bar
@@ -2196,7 +2205,7 @@ func test_foe_bars_no_knots() -> void:
 		var shown := 0
 		var knotted := 0
 		var longest := 0
-		for run in (20 if rate < 20 else 8):
+		for run in 20:
 			var layout := FoeBars.new()
 			var ways := range(6).map(func(_i): return [rng.randf_range(460, 580), rng.randf_range(10, 70), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(195, 250), rng.randf_range(4, 20)])
 			var lasting := 0
@@ -2204,7 +2213,7 @@ func test_foe_bars_no_knots() -> void:
 				var t: float = frame / rate
 				var faces := ways.map(func(w): return Rect2(Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5]) - Vector2(12, 12), Vector2(24, 24)))
 				var foes := range(5).map(func(i): return _bar_foe(i, faces[i]))
-				var got: Array = layout.step(foes, [faces[5]], [], 1 / rate).values().filter(func(b): return b.alpha > .3)
+				var got: Array = layout.step(foes, [faces[5]], [], 1 / rate, [], [_deep(faces[5])]).values().filter(func(b): return b.alpha > .3)
 				var knot := false
 				for i in got.size():
 					for j in i:
@@ -2222,8 +2231,11 @@ func test_foe_bars_off_hair() -> void:
 		rng.seed = 98
 		var shown := 0
 		var hairy := 0
+		var inked := 0
+		var rings := 0
+		var ringed := 0
 		var longest := 0
-		for run in (20 if rate < 20 else 8):
+		for run in 20:
 			var layout := FoeBars.new()
 			var ways := range(4).map(func(_i): return [rng.randf_range(460, 580), rng.randf_range(10, 80), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(195, 250), rng.randf_range(4, 20)])
 			var squeezed := {}
@@ -2232,7 +2244,7 @@ func test_foe_bars_off_hair() -> void:
 				var faces := ways.map(func(w): return Rect2(Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5]) - Vector2(12, 12), Vector2(24, 24)))
 				var bodies := faces.map(func(q): return Rect2(q.get_center().x - 19, q.position.y - 9, 38, 110))
 				var foes := range(3).map(func(i): return _bar_foe(i, faces[i]).merged({"body": bodies[i]}))
-				var got := layout.step(foes, [faces[3]], [], 1 / rate, [bodies[3]])
+				var got := layout.step(foes, [faces[3]], [], 1 / rate, [bodies[3]], [_deep(faces[3])])
 				var hair := FoeBars._hair(faces[3], bodies[3])
 				for i in 3:
 					squeezed[i] = int(squeezed.get(i, 0)) + 1 if got.has(i) and got[i].tight else 0
@@ -2242,7 +2254,12 @@ func test_foe_bars_off_hair() -> void:
 					if b.alpha <= .3: continue
 					shown += 1
 					hairy += int(b.rect.intersects(hair) or (not b.line.is_empty() and FoeBars.lap(faces[3], faces[i]) <= FoeBars.HIDDEN and FoeBars.crosses(b.line[0], b.line[1], hair)))
-		check(hairy < shown * (.003 if rate < 20 else .01), "three men round Duff, at %d frames a second: a bar or its line is over his hair %.2f%% of the time" % [rate, 100.0 * hairy / shown])
+					inked += int(FoeBars.inks(b, hair) and not (not b.behind and FoeBars.lap(faces[3], faces[i]) > FoeBars.HIDDEN))  # a man in front of Duff has his own face there
+					rings += int(b.behind)
+					ringed += int(b.behind and FoeBars.inks(b, hair))
+		check(hairy < shown * (.003 if rate < 20 else .0055), "three men round Duff, at %d frames a second: a bar or its line is over his hair %.2f%% of the time" % [rate, 100.0 * hairy / shown])
+		check(inked < shown * (.005 if rate < 20 else .01), "and with every line at its full width, and its ring or pin, %.2f%%" % (100.0 * inked / shown))
+		check(rings > 0 and ringed == 0, "a man behind Duff never has his ring or his dashes in Duff's hair (%d of %d)" % [ringed, rings])
 		check(longest / rate <= 1.2, "and nobody's bar has to squeeze in for more than a second at a time (%.2f s)" % (longest / rate))
 
 ## Vig on build 100: the Landlord and the man right behind him both had a line to the same gray hair. The one behind is marked.
@@ -2256,6 +2273,16 @@ func test_foe_bars_say_behind() -> void:
 	var duff := Rect2(400, 200, 28, 28)
 	var one := FoeBars.new().step([_bar_foe(0, Rect2(402, 197, 23, 23))], [duff], [], .016)
 	check(one[0].get("behind", false) and not one[0].line.is_empty(), "right behind Duff: marked too")
+	# Vig on build 102: two heads in one place on screen isn't enough. He has to be the one further away, and his line cut short.
+	var near := Rect2(484, 209, 23, 23)
+	var got := FoeBars.new().step([_bar_foe(0, boss, FoeBars.BOSS_SIZE), _bar_foe(1, near)], [], [], .016)
+	check(FoeBars.lap(boss, near) > FoeBars.HIDDEN and got.has(1) and not got[1].behind and got[1].line[1].distance_to(got[1].line[1].clamp(near.position, near.end)) < .01, "a small man in front of the boss, his head over the boss's: not marked, and his line goes to his own face %s" % [got])
+	near = Rect2(402, 207, 23, 23)
+	got = FoeBars.new().step([_bar_foe(0, near)], [duff], [], .016, [], [_deep(duff)])
+	check(got.has(0) and not got[0].behind and got[0].line[1].distance_to(got[0].line[1].clamp(near.position, near.end)) < .01, "and in front of Duff the same %s" % [got])
+	var half := Rect2(498, 204, 23, 23)
+	got = FoeBars.new().step([_bar_foe(0, boss, FoeBars.BOSS_SIZE), _bar_foe(1, half)], [], [Rect2(0, 0, 528, 540)], .016)
+	check(FoeBars.lap(boss, half) > FoeBars.HIDDEN and _deep(half) > _deep(boss) and got.has(1) and not got[1].behind and not got[1].line.is_empty(), "half behind the boss, with his bar on the side that shows: his line gets to his own face, so it isn't marked %s" % [got])
 
 ## Everything a fight says goes on one line beside Duff's own bars, on the narrowest screen (960 wide), in letters you can read.
 func test_fight_words_fit() -> void:
@@ -2270,6 +2297,33 @@ func test_fight_words_fit() -> void:
 	var room := FightWords.room(960).size.x
 	var small: Array = words.filter(func(w): return FightWords.line_size(w, room) < 24 or FightWords.wide(w, FightWords.line_size(w, room)) + FightWords.MARGIN * 2 > room)
 	check(words.size() > 40 and small.is_empty(), "%d lines a fight can say each fit on one line beside Duff's bars %s" % [words.size(), small])
+
+## Vig on build 102: bars covered the word BRACED, and the card said "Three down" after five men.
+func test_words_by_his_head() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 102
+	var hud := [FightWords.DUFFS_BARS, FightWords.room(960), Rect2(700, 300, 260, 240), Rect2(0, 300, 260, 240), Rect2(-500, -500, 500, 1540), Rect2(960, -500, 500, 1540), Rect2(-500, 540, 1960, 500), Rect2(-500, -500, 1960, 500)]
+	var bad := {"on a bar": 0, "on the HUD": 0, "far off": 0, "on a face": 0, "wandered": 0}
+	for crowd in 300:
+		var foes := range(5).map(func(i): return _bar_foe(i, Rect2(rng.randf_range(400, 600), rng.randf_range(190, 260), 24, 24)))
+		var got := FoeBars.new().step(foes, [], hud, .016)
+		var laid: Array = got.values().map(func(b): return b.rect)
+		var who := crowd % 5
+		var others: Array = foes.filter(func(f): return f.id != who).map(func(f): return f.face)
+		var size := FightWords.said_size(["BRACED", "BLOCKED", "WIDE OPEN!", "DUCKED IT", "BROKEN!"][crowd % 5])
+		var off := FightWords.said_spot(size, foes[who].face, Vector2.INF, hud + laid, others)
+		var r := FightWords.said_rect(size, foes[who].face, off)
+		bad["on a bar"] += int(laid.any(func(q): return q.intersects(r)))
+		bad["on the HUD"] += int(hud.any(func(q): return q.intersects(r)))
+		bad["far off"] += int(off.length() > 160)
+		bad["on a face"] += int(foes.any(func(q): return q.face.intersects(r)))
+		bad["wandered"] += int(FightWords.said_spot(size, foes[who].face, off, hud + laid, others) != off)
+	check(bad.values().all(func(n): return n == 0), "BRACED and the rest, 300 times in a crowd of five: never on a health bar, a button or somebody else's face, and it stays put %s" % [bad])
+	var line: String = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json")).fight_win
+	for many in [1, 2, 3, 5]:
+		check(FightWords.down(line, many).begins_with(["", "One", "Two", "Three", "", "Five"][many] + " down. "), "%d down: the card says so (%s)" % [many, FightWords.down(line, many).left(12)])
+	var most: int = (Encounters.LIST.keys() + Encounters.M5.keys()).map(func(id): return Encounters.get_fight(id).foes.size()).max()
+	check(most < FightWords.COUNT.size(), "and it has a word for the biggest fight (%d)" % most)
 
 func test_jar_goal_line() -> void:
 	check(Economy.goal_line(0) == "Next goal: $100 ($100 to go)" and Economy.goal_line(100) == "Next goal: $500 ($400 to go)", "the jar names the next goal and what's left to it (%s)" % Economy.goal_line(100))
@@ -2301,13 +2355,13 @@ func test_foe_bars_lines_and_thumbs() -> void:
 				var w: Array = ways[i]
 				var at := Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * 14)
 				var nod := Vector2(sin(t * w[5]) * 14, absf(cos(t * w[5] * .8)) * 10)  # swinging, flinching: the head leaves its usual place
-				foes.append({"id": i, "hp": 90 - i * 17, "top": at - Vector2(0, 12 + FoeBars.GAP), "face": Rect2(at + nod - Vector2(12, 12), Vector2(24, 24)), "size": FoeBars.SIZE})
+				foes.append({"id": i, "hp": 90 - i * 17, "top": at - Vector2(0, 12 + FoeBars.GAP), "face": Rect2(at + nod - Vector2(12, 12), Vector2(24, 24)), "size": FoeBars.SIZE, "deep": _deep(Rect2(at + nod - Vector2(12, 12), Vector2(24, 24)))})
 			var got := layout.step(foes, [], [dodge], 1 / 60.0)
 			missing += 5 - got.size()
 			for i in got:
 				var b: Dictionary = got[i]
 				shown += 1
-				var others: Array = foes.filter(func(f): return f.id != i).map(func(f): return f.face)
+				var others: Array = foes.filter(func(f): return f.id != i and not _over(foes[i].face, f.face)).map(func(f): return f.face)
 				bad["a bar on a face"] += int(foes.any(func(f): return f.face.intersects(b.rect)))
 				tight += int(b.tight)
 				bad["read as somebody else's health"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp and not b.tight)
