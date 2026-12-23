@@ -453,7 +453,7 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
 		var under := {}
 		var hidden_for := {}  # all three in real seconds, slow motion taken out: what an eye would have to wait
 		var over_for := {}
@@ -503,6 +503,7 @@ func seg_bars() -> void:
 					continue
 				var b: Dictionary = street.foe_bars[i]
 				n["with a line"] += int(not b.line.is_empty())
+				n["secs on a body"] += real if b.alpha > .3 and range(faces.size()).any(func(j): return j != i and j < street.f.foes.size() and street.f.foes[j].state != "ko" and street.body_on_screen(street.foe_actors[j], faces[j]).intersects(b.rect)) else 0.0
 				n["on a face"] += int(faces.any(func(q): return q.intersects(b.rect)))
 				var hidden: bool = thumbs.any(func(q): return q.intersects(b.rect))
 				n["under a button"] += int(hidden)
@@ -526,8 +527,8 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
-		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, %d px off on average" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n.reach / n.bars])
+		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time, %d px off on average" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n.reach / n.bars])
 
 ## The picker: what every slot buys is on screen before you spend it, tapping a chip does it, and it helps the day it says.
 func seg_picks() -> void:
@@ -1235,6 +1236,44 @@ func seg_quests() -> void:
 			card.get_parent().free()
 		check(out.is_empty(), "%s: every milestone's NEW QUEST card fits on the screen %s" % [shape, out])
 		v.free()
+	# the city map with late-game numbers, on every shape: nothing cut off, nothing on top of anything
+	var kept := [Game.day, Game.cash, Game.fund, Game.pending_moments]
+	Game.pending_moments = []  # with no picture to save (headless) they stay in line, and home would go there first
+	Game.day = 197
+	Game.cash = 1234.0
+	Game.fund = 31287.0
+	for shape in [Vector2i(480, 270), Vector2i(1280, 720), Vector2i(844, 390), Vector2i(1024, 768)]:
+		var v := SubViewport.new()
+		v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+		add_child(v)
+		var c: Control = load("res://scenes/city.gd").new()
+		c.main = main
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.add_child(c)
+		await frames(4)
+		var full := Rect2(Vector2.ZERO, v.size)
+		var bar: Rect2 = c.root.get_node("TopBar").get_global_rect()
+		var words: Rect2 = c.root.get_children().filter(func(n): return n is Label)[0].get_global_rect()
+		var list: Rect2 = c.root.get_children().filter(func(n): return n is ScrollContainer)[0].get_global_rect()
+		var stay: Rect2 = c.root.get_children().filter(func(n): return n is Button)[0].get_global_rect()
+		check(full.encloses(bar) and full.encloses(list) and not bar.intersects(words) and not list.intersects(bar) and not list.intersects(words) and not list.intersects(stay), "%s: the city map shows the whole jar total, late in the game too %s" % [shape, [bar, words, list, stay]])
+		v.free()
+		var h: Node = load("res://scenes/home.gd").new()
+		var u := SubViewport.new()
+		u.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+		u.own_world_3d = true
+		add_child(u)
+		h.main = main
+		h.data = {"quiet": true}
+		u.add_child(h)
+		await frames(3)
+		var quit: Rect2 = h.ui.get_children().filter(func(n): return n is Button and n.text == "SAVE & QUIT")[0].get_global_rect()
+		check(not h.top.get_parent().get_global_rect().intersects(quit), "%s: at home the same bar stays clear of SAVE & QUIT %s %s" % [shape, h.top.get_parent().get_global_rect(), quit])
+		u.free()
+	Game.day = kept[0]
+	Game.cash = kept[1]
+	Game.fund = kept[2]
+	Game.pending_moments = kept[3]
 	for m in [1000, 2500]:
 		var seen := Ui.card(main.current.ui, "NEW QUEST", Economy.quest_card(Economy.reward(m)), [["NEXT", func(): pass]], Ui.PLUM)
 		await frames(3)
