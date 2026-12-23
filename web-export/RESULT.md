@@ -1,4 +1,6 @@
-# WRR web build for itch, Dec 23, 2026
+# WRR web builds for itch, Dec 23, 2026
+
+**Two files, one goes up.** `wrr-b5821ab-web.zip` has the four portraits and is the pick if its review is in by 1:00 PM CT. `wrr-7c39110-web.zip` is reviewed already and is the pick otherwise. Everything below describes `7c39110`; what `b5821ab` adds is at the end.
 
 For Torque's upload to 3-eyedfox.itch.io/duff-quest. **It goes up only on Duff's own yes to this exact build.** Nothing here has been uploaded or published. `web-export/` must never reach `main`: this branch only carries the file.
 
@@ -40,3 +42,15 @@ In a frame like itch's, by touch, in headless Chrome: title, new game, first mor
 - Not tried: itch's own page, a real phone, Safari, sound, or anything past day 1 in a browser.
 - NEW GAME wipes a save with one tap. A burnt patty, a missed pad, a blocked punch and a breaking weapon are silent. Both fixes are ready for the next version.
 - Sonny, Madison, Brittany and Octavia have no portraits, and most lines are first drafts.
+
+## The second file: `b5821abf7a6541daa715ef4119d3ffe845c11618`
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `wrr-b5821ab-web.zip` | 97,999,302 | `4c86065bd942070f2161b6f47cfc44864d009f9a668173f22474ffedb043d041` |
+| `index.pck` (inside) | 89,660,580 | `450c7ad02193aa001165e8b0a8a8f5454ff0e9c560703314abc207dd6bf4dcae` |
+| `index.wasm` (inside) | 32,012,415 | `ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0` |
+
+Same recipe. It adds, on top of `7c39110`:
+- Portraits of Sonny, Madison, Brittany and Octavia (four ages) beside what they say.
+- NEW GAME and NEW GAME+ ask before they wipe a save.
+- The missing sound for a burnt patty, a missed pad, a blocked punch and a breaking weapon.

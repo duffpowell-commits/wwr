@@ -1,0 +1,24 @@
+name: itch file copy
+# Only on this carrier branch, never on main. Puts the itch zips from web-export/, byte for byte, where a reviewer can
+# download them as a run artifact. Builds nothing and publishes nothing.
+on:
+  push:
+    branches: [duff/project-thread-yckrrh]
+    paths: ["web-export/**", ".github/workflows/web_export_copy.yml"]
+permissions:
+  contents: read
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        zip: [wrr-7c39110-web, wrr-b5821ab-web]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd web-export && sha256sum -c SHA256SUMS && unzip -tq ${{ matrix.zip }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.zip }}
+          path: web-export/${{ matrix.zip }}.zip
+          compression-level: 0
+          retention-days: 7
