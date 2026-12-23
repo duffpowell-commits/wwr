@@ -53,6 +53,7 @@ func _init() -> void:
 	test_sideways()
 	test_next_with_mixed_tickets()
 	test_foe_bars()
+	test_foe_bars_off_bodies()
 	test_foe_bars_moving()
 	test_slot_buffs()
 	test_madison_hearts()
@@ -2046,6 +2047,25 @@ func test_foe_bars() -> void:
 	for what in bad:
 		check(bad[what] == 0, "%d bars in tight crowds: %s, %d times" % [bars, what, bad[what]])
 	check(missing < bars * .03 and on_hud < bars * .02 and touching < bars * .002, "tight crowds: a clear spot was found nearly every time (%d of %d not, %d on the HUD, %d touching another bar)" % [missing, bars + missing, on_hud, touching])
+
+## Vig, playing d9875e8: whose bar is whose, when men bunch up? A bar lying across another man's chest reads as his.
+func test_foe_bars_off_bodies() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var bars := 0
+	var on_body := 0
+	for run in 400:
+		var foes := []
+		for i in 4:
+			var head := Rect2(Vector2(480 + rng.randf_range(-90, 90), 200 + rng.randf_range(-30, 30)), Vector2(24, 24))
+			var f := _bar_foe(i, head)
+			f.body = Rect2(head.get_center().x - 19, head.end.y, 38, 100)
+			foes.append(f)
+		var got := FoeBars.new().step(foes, [], [], .016)
+		for i in got:
+			bars += 1
+			on_body += int(foes.any(func(o): return o.id != i and o.body.intersects(got[i].rect)))
+	check(bars > 1500 and on_body < bars * .02, "four men bunched up, 400 times: hardly a bar lies across another man's body (%d of %d)" % [on_body, bars])
 
 ## The same at 60 steps a second: people cross in front of each other, over and over. A bar may slide or fade, never pop.
 func test_foe_bars_moving() -> void:

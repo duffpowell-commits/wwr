@@ -477,7 +477,9 @@ func _draw_bars() -> void:
 		if b.line.is_empty():
 			continue
 		bars.draw_line(b.line[0], b.line[1], Color(Ui.INK, b.alpha), FoeBars.LINE)
-		bars.draw_line(b.line[0], b.line[1], Color(1, .9, .82, b.alpha), 2.0)
+		bars.draw_circle(b.line[1], FoeBars.LINE * .75, Color(Ui.INK, b.alpha))  # and a pin where it meets his head
+		bars.draw_line(b.line[0], b.line[1], Color(1, .9, .82, b.alpha), 3.0)
+		bars.draw_circle(b.line[1], FoeBars.LINE * .45, Color(1, .9, .82, b.alpha))
 	for i in foe_bars:
 		var b: Dictionary = foe_bars[i]
 		var r: Rect2 = b.rect.grow(-FoeBars.EDGE)
@@ -494,7 +496,8 @@ func lay_out_foe_bars(dt: float) -> Dictionary:
 			continue
 		# hangs from where his head is when he stands, so it doesn't bob with every step
 		var top := cam.unproject_position(a.position + Vector3(0, _crown(a), 0)) - Vector2(0, FoeBars.GAP)
-		foes.append({"id": i, "top": top, "face": face_on_screen(a), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
+		var head := face_on_screen(a)
+		foes.append({"id": i, "top": top, "face": head, "body": body_on_screen(a, head), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
 	for other in [duff, madison]:
 		if is_instance_valid(other) and other.visible:
 			others.append(face_on_screen(other))
@@ -516,6 +519,11 @@ func _keep_off() -> Array:
 	for id in btn:
 		out.append(btn[id].get_rect())
 	return out
+
+## Roughly what the rest of him covers: from his chin to the floor he stands on, a bit wider than his head.
+func body_on_screen(a: Node3D, head: Rect2) -> Rect2:
+	var floor_y := cam.unproject_position(a.position).y
+	return Rect2(head.get_center().x - head.size.x * .8, head.end.y, head.size.x * 1.6, maxf(0, floor_y - head.end.y))
 
 ## The square on screen that someone's head fills, chin to crown, standing or lying down.
 func face_on_screen(a: Node3D) -> Rect2:

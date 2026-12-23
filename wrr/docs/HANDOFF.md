@@ -28,6 +28,9 @@ Duff: "Wrr is too easy all around", "All equally", "Dont over do it, no dark sou
 - **Falling behind:** `Game.losses` and `bad_shifts` ease the next one, up to three steps, until the first good one: softer hits, less health,
   two at a time and then one. An F every single day still covers the bills to day 211 (`test_town_gets_harder`).
 - Look: a blue ring and raised fists = blocking. `rig_actor.hold()` freezes a clip for it. Stills: `tools/guard_stills.tscn`.
+- **Whose bar is whose** (`foe_bars.gd`): a bar keeps off faces, and off other men's bodies when there's room (`ON_BODY`). A moved one has a line with a pin on his head.
+- **City map**: the top bar gets its own row when it's too long for the title's (late in the game on 16:9).
+- **Tests never touch the player's files**: `tools/own_files.gd` lists them before and after. `Game.try_path` is TRY DAY 30's save.
 - Balance: `tools/difficulty.gd` (days across the calendar, with and without home buffs), `tools/whole_run.sh`.
 
 ### After Duff played it ("Still too easy", on day 1 to 3)

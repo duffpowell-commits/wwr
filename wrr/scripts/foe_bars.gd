@@ -19,6 +19,7 @@ const DETOUR := 140.0 ## how much further it will go for a spot it can slide to 
 const TIGHT := 40.0  ## or for one with room to spare
 const ON_HUD := 400.0  ## or to stay off the HUD
 const STRAY := 30.0  ## a moved bar further out than this keeps looking for a nearer spot
+const ON_BODY := 250.0  ## or to stay off another man: a bar across somebody's chest reads as his, line or no line
 const LINE := 5.0     ## how wide a line is drawn, ink included
 const BARE := .4     ## seconds a sliding bar may go without its line while a face is in the line's way. Only while no other head is
                      ## anywhere near it: if somebody else could claim it, it goes at once
@@ -32,7 +33,7 @@ static var _spots: Array = []  ## every place to try, nearest first
 var state := {}   ## foe id -> {"off", "alpha", "dwell", "hid" (not drawn last frame) ...}
 var fades := 0    ## how many times a bar has had to fade over to a new spot (for the tests)
 
-## `foes`: [{"id", "top" (the point just over his head where the bar usually hangs), "face", "size"}]. `others` = everybody
+## `foes`: [{"id", "top" (the point just over his head where the bar usually hangs), "face", "size", "body" (neck to feet, if known)}]. `others` = everybody
 ## else's face. `hud` = Duff's own bars, the thumb controls and the screen's edges: kept off whenever there's room.
 ## Returns id -> {"rect" (ink included), "alpha", "line" ([from, to] or [])}. What comes back is safe to draw as it is: no
 ## bar on a face and no line across somebody else's. With nowhere safe, that bar and its line are left out this frame.
@@ -43,6 +44,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 	var laid := []
 	var looked := false  # looking for a new spot is the slow part: one bar a frame, unless it isn't safe where it is
 	for f in foes:
+		var bodies: Array = foes.filter(func(o): return o.id != f.id and o.has("body")).map(func(o): return o.body)
 		var full: Vector2 = f.size + Vector2.ONE * EDGE * 2
 		var usual := Rect2(f.top - Vector2(full.x / 2, full.y), full)
 		var s: Dictionary = state.get(f.id, {})
@@ -59,16 +61,17 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		var clear := _off_faces(_at(usual, s.off), faces) and not _covers(_at(usual, s.off), laid)
 		var safe := _safe(_at(usual, s.off), f, faces) and clear
 		var on_hud := hud.any(func(q): return _at(usual, s.off).intersects(q))
+		var on_body := not _off_faces(_at(usual, s.off), bodies)
 		if not on_hud:
 			s.boxed = false
 		s.under = s.under + dt if on_hud else 0.0
-		if s.off != Vector2.ZERO and s.dwell <= 0 and _fits(usual, f, hard + hud, SETTLE):
+		if s.off != Vector2.ZERO and s.dwell <= 0 and _fits(usual, f, hard + hud, SETTLE) and _off_faces(usual, bodies):
 			to = Vector2.ZERO
-		elif not safe or ((fresh or not looked or s.under > .1) and s.wait <= 0 and (on_hud or not _fits(_at(usual, s.off), f, hard, AVOID))):
+		elif not safe or ((fresh or not looked or s.under > .1) and s.wait <= 0 and (on_hud or on_body or not _fits(_at(usual, s.off), f, hard, AVOID))):
 			looked = true
-			to = _find(usual, s.off, f, hard, hud, faces, 2.0, 60.0 if on_hud else DETOUR)  # under a button it can't be read anyway: take the short way
+			to = _find(usual, s.off, f, hard, hud, faces, bodies, 2.0, 60.0 if on_hud else DETOUR)  # under a button it can't be read anyway: take the short way
 			s.boxed = to == Vector2.INF or hud.any(func(q): return _at(usual, to).intersects(q))  # no room off the HUD
-			if safe and (to == Vector2.INF or (s.boxed and on_hud)):
+			if safe and (to == Vector2.INF or (s.boxed and on_hud) or (on_body and not on_hud and not _off_faces(_at(usual, to), bodies) and _fits(_at(usual, s.off), f, hard))):
 				to = s.off
 				s.wait = .25  # nothing better: look again in a moment, not every frame
 			elif to == Vector2.INF:
@@ -77,7 +80,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 				continue
 		elif not looked and s.dwell <= 0 and s.off.length() > STRAY:  # settled, but far off: come back in if there's a nearer spot
 			looked = true
-			var near := _find(usual, s.off, f, hard, hud, faces, .3)
+			var near := _find(usual, s.off, f, hard, hud, faces, bodies, .3)
 			if near != Vector2.INF and near.length() < s.off.length() - STRAY * .5:
 				to = near
 			s.dwell = .25
@@ -190,7 +193,7 @@ static func _fits(r: Rect2, f: Dictionary, in_way: Array, air := 0.0) -> bool:
 ## The nearest clear spot to his head, leaning toward where the bar is now, with room to spare if it can be (so it lasts),
 ## off the HUD if it can be, and reached without crossing a face if it can be. Vector2.INF when nowhere is clear of faces.
 ## One pass over the spots, nearest first, and plain loops: this is the only slow thing here.
-static func _find(usual: Rect2, now: Vector2, f: Dictionary, hard: Array, hud: Array, faces: Array, lean := 2.0, detour := DETOUR) -> Vector2:
+static func _find(usual: Rect2, now: Vector2, f: Dictionary, hard: Array, hud: Array, faces: Array, bodies := [], lean := 2.0, detour := DETOUR) -> Vector2:
 	var best := Vector2.INF
 	var cost := INF
 	for off in _spots:
@@ -208,6 +211,10 @@ static func _find(usual: Rect2, now: Vector2, f: Dictionary, hard: Array, hud: A
 		for q in hud:
 			if r.intersects(q):
 				c += ON_HUD
+				break
+		for q in bodies:
+			if r.intersects(q):
+				c += ON_BODY
 				break
 		if c < cost:
 			for k in [.25, .5, .75]:
