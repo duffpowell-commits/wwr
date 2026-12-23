@@ -6,6 +6,7 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
+const Picker = preload("res://scripts/picker.gd")
 const Nursery = preload("res://scripts/nursery.gd")
 const ROOM := Rect2(-4.6, -2.3, 9.2, 5.3)
 const PROPS := "res://models/props/"
@@ -45,6 +46,15 @@ var jar_panel: Control
 var tap_target := ""  ## a spot the player tapped in the room: Duff walks there, then USEs it
 var _taps := {}  ## finger index -> press point, for presses outside the stick that may be taps
 var tap_time := 0.0
+var mark: Node3D  ## first morning only: points at the gym bag
+var asked_skip := false
+const Duffphone = preload("res://scripts/duffphone.gd")
+var duffphone: Control  ## Duffphone, while it's open
+var phone_btn: Button
+var _put_away := -9999
+var _buzzed := false  ## Brittany's text came while Duffphone was open
+var phone: Control  ## Brittany's text, up until he answers it or puts it away
+var picker: Control  ## what each pick buys, Madison's hearts, and the buffs already on
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
 
 func _ready() -> void:
@@ -63,6 +73,8 @@ func _ready() -> void:
 		pos = data.at
 	elif Game.slot != "morning":
 		pos = Vector2(-4.0, -0.1)
+	elif first_morning():
+		pos = Vector2(-3.75, -0.85)  # beside the gym bag, so the big button starts on Sonny
 	cam = Camera3D.new()
 	cam.fov = 48
 	add_child(cam)
@@ -70,11 +82,11 @@ func _ready() -> void:
 	_relight()
 	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
 	if not data.get("quiet", false):
-		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .18)
-		if Game.slot == "evening" and not Game.quests.has("brittanys_big_idea"):
+		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .13 if first_morning() else .25)  # under PHONE and Madison's hearts; before those exist, over START HERE
+		if Texts.due(Game):
 			get_tree().create_timer(3.2).timeout.connect(func():
 				if is_instance_valid(ui):
-					Ui.toast(ui, Game.line("brittany_text"), Ui.TEAL.lightened(.3), 2.6, .3))
+					_phone_buzz())
 	Game.music("mus_edm_home")
 	Game.save_game()
 	if Game.slot == "morning" and not data.get("quiet", false):
@@ -82,7 +94,7 @@ func _ready() -> void:
 		if Game.day > 2:
 			get_tree().create_timer(.4).timeout.connect(func():
 				if is_instance_valid(ui):
-					Ui.toast(ui, "TODAY: %s\n%s" % [t.title, t.text], Ui.YELLOW, 3.0, .32))
+					Ui.toast(ui, "TODAY: %s\n%s" % [t.title, t.text], Ui.YELLOW, 3.0, .36))
 	if Game.slot == "evening":
 		var e := Game.family_event()
 		if not e.is_empty():
@@ -106,8 +118,8 @@ func _family_event(e: Dictionary) -> void:
 				if e.has("photo"):
 					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})
 				elif Game.moment_to_show() > 0:
-					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL), Ui.GREEN])
-	Ui.card(ui, e.title, e.body, buttons, Ui.PLUM)
+					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL, Art.speaker(c.line, e.get("who", ""))), Ui.GREEN])
+	Ui.card(ui, e.title, e.body, buttons, Ui.PLUM, e.get("who", ""))
 
 # ---------------------------------------------------------------- set
 func _build_room() -> void:
@@ -133,7 +145,7 @@ func _build_room() -> void:
 	Look.model(self, PROPS + "kenney/food/frying-pan.glb", Vector3(2.3, 1.0, -3.0), 120, .45, {}, 1.6, true)
 	Look.model(self, PROPS + "kenney/food/frying-pan-lid.glb", Vector3(2.3, 1.05, -3.05), 0, .45, {}, 1.6, true)
 	_fridge_photos()
-	Look.label(self, "WORK", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE)
+	Look.label(self, "WORK", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE).name = "WorkSign"
 	# ring that marks what USE would use
 	var torus := TorusMesh.new()
 	torus.inner_radius = .42
@@ -187,21 +199,36 @@ func _build_ui() -> void:
 	top = Ui.top_bar(ui)
 	stick = Stick.new()
 	ui.add_child(stick)
-	stick.hold_at = func(p: Vector2) -> bool: return cam != null and spot_at(p) != ""  # the gym bag etc. sit in the stick zone
+	stick.hold_at = func(p: Vector2) -> bool: return cam != null and target_at(p) != ""  # the gym bag and some chips sit in the stick zone
 	stick.on_tap = tap
+	stick.blocked = func() -> bool: return busy or jar_panel != null  # a phone, a card or the jar is up
 	stick.steer_started.connect(func(): _taps.clear())  # steering voids taps waiting outside the stick too
 	use_btn = Pad.new()
 	use_btn.setup("USE", Ui.YELLOW, 78)
 	use_btn.dock = Vector2(120, 120)
 	ui.add_child(use_btn)
 	use_btn.pressed.connect(use)
+	use_btn.blocked = stick.blocked
 	hint = Ui.label(ui, "", 22, Color.WHITE, 7)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	picker = Picker.new()
+	ui.add_child(picker)
+	_refresh_picker()
 	var quit := Ui.button(ui, "SAVE & QUIT", func():
 		Game.save_game()
 		main.goto("title"), Ui.PLUM, 18)
 	quit.custom_minimum_size = Vector2(120, 44)
 	quit.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	phone_btn = Ui.button(ui, "PHONE", open_phone, Ui.TEAL, 18)
+	phone_btn.custom_minimum_size = Vector2(112, 48)
+	phone_btn.size = phone_btn.custom_minimum_size
+	phone_btn.position = Vector2(12, 72)  # under the top bar, which reaches right across a 16:9 phone late in the game
+	phone_btn.visible = not first_morning()  # one thing at a time on a brand-new player's first morning
+	_phone_dot()
+
+## The chips stay away on a brand-new player's first morning (one thing to learn at a time) and once the slot is spent.
+func _refresh_picker() -> void:
+	picker.refresh(not Game.activity_done and not first_morning(), func(id): return action(id)[0] != "")
 
 ## What USE does at a spot in this slot: [button label, kind, stat]. Empty label = nothing.
 func action(id: String) -> Array:
@@ -270,6 +297,10 @@ func _process(dt: float) -> void:
 		if d < best and action(id)[0] != "":
 			best = d
 			near = id
+	picker.light(near)
+	picker.visible = not busy and jar_panel == null
+	if is_instance_valid(phone):
+		phone.visible = picker.visible
 	if near != "" and not busy:
 		var a := action(near)
 		use_btn.set_label(a[0])
@@ -281,6 +312,7 @@ func _process(dt: float) -> void:
 		use_btn.set_label("USE")
 		use_btn.set_enabled(false)
 		ring.visible = false
+	_point_at_gym()
 	hint.text = _hint_text()
 	hint.size = Vector2(ui.size.x, 30)
 	hint.position = Vector2(0, ui.size.y - 46)
@@ -300,7 +332,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			if stick._touch >= 0 or stick._pending.has(event.index) or cam == null:
 				return  # the stick owns this finger, or another finger is steering
-			if spot_at(event.position) != "":
+			if target_at(event.position) != "":
 				_taps[event.index] = event.position
 				get_viewport().set_input_as_handled()
 		elif _taps.has(event.index):
@@ -316,10 +348,94 @@ func _unhandled_input(event: InputEvent) -> void:
 func tap(at: Vector2) -> void:
 	if busy or jar_panel != null or cam == null:
 		return
-	var id := spot_at(at)
+	var id := target_at(at)
 	if id != "":
 		tap_target = id
 		tap_time = 0.0
+
+## What a finger here means: the chip it's on, else the thing in the room it's on.
+func target_at(p: Vector2) -> String:
+	if (is_instance_valid(phone) and phone.visible and phone.get_global_rect().has_point(p)) or Time.get_ticks_msec() < _put_away + 500:
+		return ""  # that finger is on Brittany's text (or was, a double tap), not on the door behind it
+	var chip: String = picker.pick_at(p) if picker else ""
+	return chip if chip != "" else spot_at(p)
+
+## Brittany texts. It stays up until it's answered or closed, and closed means she tries again tomorrow evening.
+func _phone_buzz() -> void:
+	if not Texts.due(Game):
+		return
+	var fresh := not Texts.waiting(Game)  # she tries again each evening: that one is in Messages already
+	Texts.arrive(Game)
+	_phone_dot()
+	Game.sfx("pickup", 1.4)
+	if is_instance_valid(duffphone):  # it's in his hand: it lands there, and waits outside if he puts the phone away without looking
+		if fresh:
+			duffphone.new_text()
+		_buzzed = true
+	else:
+		_show_text()
+
+func _show_text() -> void:
+	phone = PanelContainer.new()
+	phone.name = "BrittanyText"
+	phone.mouse_filter = Control.MOUSE_FILTER_STOP
+	phone.add_theme_stylebox_override("panel", Ui.box_style(Color(.1, .08, .12, .92), 4, 12, 0))
+	phone.position = Vector2(136, 66)  # beside the PHONE button it came in on
+	ui.add_child(phone)
+	var v := VBoxContainer.new()
+	phone.add_child(v)
+	var said := HBoxContainer.new()
+	said.add_theme_constant_override("separation", 12)
+	v.add_child(said)
+	said.add_child(Ui.face_of("brittany", Ui.SMALL_FACE))
+	Ui.label(said, Game.line("brittany_text"), 21, Ui.TEAL.lightened(.45), 6)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	for b in [["TEXT BACK", _text_back, Ui.TEAL], ["NOT NOW", _put_phone_away, Ui.PLUM]]:
+		Ui.button(row, b[0], b[1], b[2], 20).custom_minimum_size = Vector2(130, 48)
+
+func _put_phone_away() -> void:
+	_put_away = Time.get_ticks_msec()
+	phone.queue_free()
+
+func _text_back() -> void:
+	if busy or jar_panel != null:
+		return
+	phone.queue_free()
+	open_phone(true)
+
+## Duffphone in his hand. The room waits: no walking, no slot spent.
+func open_phone(messages := false) -> void:
+	if busy or jar_panel != null or is_instance_valid(duffphone):
+		return
+	busy = true
+	tap_target = ""
+	_taps.clear()  # a finger already down in the room means nothing any more
+	if is_instance_valid(phone):
+		phone.queue_free()
+	duffphone = Duffphone.new()
+	ui.add_child(duffphone)
+	duffphone.put_away.connect(func():
+		_put_away = Time.get_ticks_msec()
+		busy = false
+		_phone_dot()
+		if _buzzed and not duffphone.read and Texts.waiting(Game):
+			_show_text()
+		_buzzed = false)
+	Game.sfx("pickup", 1.2)
+	if messages:
+		duffphone.show_messages()
+	else:
+		duffphone.show_home()
+
+func _phone_dot() -> void:
+	var dot := phone_btn.get_node_or_null("Badge")
+	if dot:
+		dot.name = "Old"
+		dot.queue_free()
+	if Texts.waiting(Game):
+		Duffphone.badge(phone_btn, Vector2(104, 4))
 
 ## The usable spot whose object is under a screen point, or "".
 func spot_at(screen: Vector2) -> String:
@@ -339,14 +455,48 @@ func spot_at(screen: Vector2) -> String:
 				found = id
 	return found
 
+## A brand-new player's first morning, until they've trained or left: Sonny's gym is the tutorial.
+func first_morning() -> bool:
+	return Game.slot == "morning" and Game.day == 1 and not Game.activity_done and int(Game.meta.get("finished", 0)) == 0
+
+func _point_at_gym() -> void:
+	var on := first_morning() and not busy
+	if on and mark == null:
+		mark = load("res://scripts/coach_mark.gd").new()
+		add_child(mark)
+	if mark == null:
+		return
+	mark.visible = on
+	get_node("WorkSign").visible = not on
+	if on:
+		mark.point(Vector3(SPOTS.gym.look.x, .95, SPOTS.gym.look.y), SPOTS.gym.at, "START HERE")
+	use_btn.glow = on and near == "gym"
+	use_btn.color = Color(.66, .62, .60) if on and near == "door" else Ui.YELLOW
+
+## Heading out on the first morning without training: ask once, because it's the only tutorial.
+func _ask_skip() -> void:
+	asked_skip = true
+	busy = true
+	Ui.card(ui, "SONNY'S WAITING", "Five minutes in his ring and you'll know how to throw a punch. You'll want that tonight.", [
+		["TRAIN FIRST", func():
+			busy = false
+			Game.note("Leaves early to train with Sonny.")
+			main.leave_for_work(true), Ui.YELLOW],
+		["SKIP IT", func():
+			busy = false
+			Game.note("Leaves for work.")
+			main.leave_for_work(false), Ui.TEAL]], Ui.RED)
+
 func _hint_text() -> String:
+	if first_morning():
+		return "Start with the black gym bag: tap it to go train with Sonny. Work can wait five minutes."
 	match Game.slot:
 		"morning":
-			return "Head out the door for your shift." if Game.activity_done else "Pick ONE thing this morning (the black gym bag by the door = train with Sonny), then head out the door."
+			return "Head out the door for your shift." if Game.activity_done else "Pick ONE for today, then head out the door."
 		"evening":
-			return "Pick ONE thing tonight%s. The jar on the fridge is always open." % (" (the door = quests around town)" if not Game.quests.is_empty() else "")
+			return "Pick ONE tonight. It helps you tomorrow. The jar on the fridge is always open."
 		"night":
-			return "One last thing, or straight to bed."
+			return "One last thing for tomorrow, or straight to bed."
 	return ""
 
 func use() -> void:
@@ -359,6 +509,9 @@ func use() -> void:
 		"jar":
 			open_jar()
 		"leave":
+			if first_morning() and not asked_skip:
+				_ask_skip()
+				return
 			Game.note("Leaves for work.")
 			main.leave_for_work(false)
 		"train":
@@ -388,10 +541,17 @@ func _activity(stat: String) -> void:
 		key = "family_time/%s/%s" % [stage, Game.slot]
 	Ui.toast(ui, Game.line(key), Color.WHITE, 2.4)
 	var was := Game.slot
+	var hearts := Game.hearts()
 	Game.do_activity(stat, "night" if was == "evening" else "")  # the slot moves on in the same save
 	await get_tree().create_timer(2.7).timeout
 	if not is_inside_tree():
 		return
+	_refresh_picker()
+	if Game.hearts() > hearts:
+		Game.sfx("achievement")
+		await _heart_card()
+		if not is_inside_tree():
+			return
 	busy = false
 	match was:
 		"evening":
@@ -401,6 +561,13 @@ func _activity(stat: String) -> void:
 			_sleep()
 		_:
 			Ui.refresh_top(top)
+
+## A new heart: say plainly what it brought.
+func _heart_card() -> void:
+	var read := [false]
+	Ui.card(ui, "MADISON: HEART %d" % Game.hearts(), Buffs.heart_text(Game.hearts()), [["NICE", func(): read[0] = true]], Ui.PLUM, "madison")
+	while not read[0] and is_inside_tree():
+		await get_tree().process_frame
 
 func _sleep() -> void:
 	busy = true
@@ -418,8 +585,13 @@ func _sleep() -> void:
 	main.goto("story", {"pages": [
 		{"title": "BILLS", "body": body, "color": Ui.PLUM},
 		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
-			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""], "button": "WAKE UP", "color": Ui.TEAL},
+			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia"},
 	], "next": "home", "bg": Color(.08, .08, .16)})
+
+## Last night's picks, on the morning card.
+func _today_line() -> String:
+	var on := Buffs.summary(Game.buffs, Game.day)
+	return "" if on == "" else "\n\nHELPING YOU TODAY\n" + on
 
 # ---------------------------------------------------------------- the jar
 func open_jar() -> void:
@@ -450,14 +622,9 @@ func open_jar() -> void:
 	jar_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 
 func _jar_info() -> void:
-	var nxt := 0
-	for m in Tune.MILESTONES:
-		if Game.fund < m:
-			nxt = m
-			break
 	var info: Label = jar_panel.find_child("Info", true, false)
-	info.text = "Cash %s   ·   In the jar %s\nNext goal: %s (%s to go)\nBills tonight %s · SPARE keeps that and bus fare" % [
-		Economy.money(Game.cash), Economy.money(Game.fund), Economy.money(nxt), Economy.money(maxf(0, nxt - Game.fund)),
+	info.text = "Cash %s   ·   In the jar %s\n%s\nBills tonight %s · SPARE keeps that and bus fare" % [
+		Economy.money(Game.cash), Economy.money(Game.fund), Economy.goal_line(Game.fund),
 		Economy.money(Game.bills_total() + Game.owed)]
 
 ## What can go in the jar and still cover tonight's bills and tomorrow's bus.

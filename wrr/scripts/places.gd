@@ -27,7 +27,13 @@ static func dress(parent: Node3D, kind: String) -> Node3D:
 	return k.done(parent)
 
 ## A painted sign: board, trim and lettering that sits flat on it.
+static var leave_out := []  ## shop names the title picture hangs no sign for, because the logo sits there
+
 static func sign_(k: SetKit, parent: Node, text: String, p: Vector3, size: Vector2, board: Color, ink: Color, trim := P.CREAM, font := 0, glow := false, yaw := 0.0) -> Label3D:
+	if text in leave_out:
+		var none := Look.label(parent, "", p, 20, ink)
+		none.visible = false
+		return none
 	k.box(Vector3(size.x + .14, size.y + .14, .08), p, "paint", trim, Vector3(0, yaw, 0))
 	k.box(Vector3(size.x, size.y, .10), p + Vector3(0, 0, .012).rotated(Vector3.UP, deg_to_rad(yaw)), "planks" if font < 0 else "paint", board, Vector3(0, yaw, 0))
 	var px := absi(font) if absi(font) > 1 else int(clampf(size.x / maxf(1, text.length()) / .0036, 20, size.y / .0050))
@@ -124,7 +130,7 @@ static func street(k: SetKit, parent: Node, night: bool) -> void:
 	shop(k, parent, 12.8, 6.4, "WE BUY REGRETS", "brick", Color(.88, .92, 1.0), Color(.56, .50, .40), Color(.24, .27, .36), P.MUSTARD, night, [true, false], true, .82, 2)
 	var fn := sign_(k, parent, "FIGHT NIGHT EVERY NIGHT", Vector3(-2.8, 3.92, BACK + .52), Vector2(3.9, .52), Color(.62, .16, .14), P.MUSTARD * 1.1, Color(.30, .25, .25), 0, night)
 	fn.name = "FightNight"
-	for i in 14:  # chaser bulbs round it
+	for i in (14 if fn.visible else 0):  # chaser bulbs round it
 		k.ball(.045, Vector3(-4.75 + i * .30, 4.24, BACK + .58), "paint", Color(1.8, 1.4, .7) if night else Color(1.1, 1.0, .8), Vector3.ONE, "glow" if night else "", 6)
 	P.fire_escape(k, Vector3(3.6, 4.25, BACK + .82), 2.6)
 	P.ac_unit(k, Vector3(-9.4, 3.75, BACK + .52))

@@ -53,6 +53,18 @@ const MILESTONE_REWARDS := {
 	},
 }
 
+## The NEW QUEST card's text for a milestone reward.
+static func quest_card(r: Dictionary) -> String:
+	var at := {}  # district name -> the quests there: a milestone can open one part of town and also start something back home
+	for id in r.quest.split(","):
+		var q := Quests.get_quest(id)
+		var where: String = Quests.district(q.district).name
+		at[where] = at.get(where, []) + [q.name]
+	var find: String = "Find it in %s: take the GO OUT door any evening." % at.keys()[0]
+	if at.size() > 1:
+		find = "Take the GO OUT door any evening:\n" + "\n".join(at.keys().map(func(w): return "%s: %s" % [w, ", ".join(at[w])]))
+	return "%s\n\n%s\n\n%s" % [r.quest_name, r.quest_text, find]
+
 static func pay(grade: String, tips_mult := 1.0, wage_bonus := 0.0, time_bonus := 0.0) -> Dictionary:
 	var wage: float = (Tune.WAGE + wage_bonus) * Tune.SHIFT_HOURS
 	var tips: float = roundf(Tune.TIPS.get(grade, 0.0) * tips_mult)
@@ -69,7 +81,10 @@ static func time_bonus(seconds: int) -> float:
 
 ## Tonight's bills: rent and phone, the Octavia line for her age, and today's twist.
 static func bills(day := 1, day_type := {}) -> Array:
-	var out := [Tune.BILLS[0], Tune.STAGE_BILLS[Cal.stage(day)], Tune.BILLS[2]]
+	var up := Tune.ramp(day)
+	var out := [{"name": Tune.BILLS[0].name, "amount": Tune.BILLS[0].amount + roundf(Tune.RAMP_RENT * up)}, Tune.STAGE_BILLS[Cal.stage(day)], Tune.BILLS[2]]
+	if roundf(Tune.RAMP_GROCERIES * up) > 0:
+		out.append({"name": "Groceries", "amount": roundf(Tune.RAMP_GROCERIES * up)})
 	var extra := float(day_type.get("mods", {}).get("bills", 0.0))
 	if extra != 0:
 		out.append({"name": day_type.get("title", "Today").capitalize(), "amount": extra})
@@ -95,6 +110,13 @@ static func milestones_crossed(before: float, after: float) -> Array:
 		if before < m and after >= m:
 			out.append(m)
 	return out
+
+## What the jar says about the next goal. Once the last one is met there is no next one to name.
+static func goal_line(fund: float) -> String:
+	for m in Tune.MILESTONES:
+		if fund < m:
+			return "Next goal: %s (%s to go)" % [money(m), money(m - fund)]
+	return "Every goal met!"
 
 static func reward(milestone: int) -> Dictionary:
 	return MILESTONE_REWARDS.get(milestone, {

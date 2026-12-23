@@ -169,6 +169,13 @@ func strike(clip: String, seconds := 0.0) -> void:
 	locked = seconds if seconds > 0 else length
 	play(clip, true)
 
+## Freeze on one moment of a clip (a guard: the jab's fists-up start) until the next play or move.
+func hold(clip: String, at: float) -> void:
+	player.play("rig/" + clip, 0.0)  # no blend: at speed 0 it would never finish
+	player.seek(at, true)
+	player.speed_scale = 0.0
+	current = "hold:" + clip
+
 func play(clip: String, restart := false) -> void:
 	if clip == current and not restart:
 		return

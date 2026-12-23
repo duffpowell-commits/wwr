@@ -52,7 +52,7 @@
     "the_notary": {"model": "cast/the_notary", "clips": "cast", "height": 1.683},
     "the_ref": {"model": "cast/the_ref", "clips": "cast", "height": 1.785},
     "the_shadow": {"model": "cast/the_shadow", "clips": "cast", "height": 1.819},
-    "closet_shadow": {"model": "cast/closet_shadow", "clips": "cast", "height": 1.635},
+    "closet_shadow": {"model": "cast/closet_shadow", "clips": "cast", "height": 1.635, "gain": 2.1},
     "the_super": {"model": "cast/the_super", "clips": "cast", "height": 1.77},
     "the_twin": {"model": "cast/the_twin", "clips": "cast", "height": 1.76},
     "undercard": {"model": "cast/undercard", "clips": "cast", "height": 1.789},
@@ -89,13 +89,15 @@
     "_note": "lid, pan, chair, monitor: hand-built in scripts/prop_shapes.gd (PropShapes.weapon). Give one a 'scene' here to replace it."
   },
   "portraits": {
-    "sonny": {"placeholder": "no portrait yet: name plate only"},
-    "madison": {"placeholder": "no portrait yet: name plate only"},
-    "brittany": {"placeholder": "no portrait yet: name plate only"},
-    "octavia": {"placeholder": "no portrait yet"}
+    "_note": "Rendered from the game's own models (tools/portraits.tscn, then tools/portrait_tiles.py). Octavia's 'ages' go by characters.octavia.stages.",
+    "sonny": {"texture": "res://models/portraits/sonny.png"},
+    "madison": {"texture": "res://models/portraits/madison.png"},
+    "brittany": {"texture": "res://models/portraits/brittany.png"},
+    "octavia": {"ages": {"baby": "res://models/portraits/octavia_baby.png", "toddler": "res://models/portraits/octavia_toddler.png", "adolescent": "res://models/portraits/octavia_adolescent.png", "teen": "res://models/portraits/octavia_teen.png"}}
   },
   "photos": {
     "_note": "Fridge photos are real captures of the scene at each milestone (user://photo_<amount>.png). A 'frame' texture here would dress them."
   },
-  "title_card": {"texture": "res://models/title/title.jpg"}
+  "phone": {"glitch": "res://models/phone/glitch.png"},
+  "title_card": {"wide": "res://models/title/title_wide.jpg", "tall": "res://models/title/title_tall.jpg", "marks": "res://data/title_marks.json"}
 }
