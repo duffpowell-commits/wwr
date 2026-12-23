@@ -5,6 +5,25 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Match pass: fights where the story says, screens in the game's look, Octavia moves (Dec 23, 2026, draft)
+Duff asked for "the wrong places" fixed and "everything matched". Set dressing and pictures only: no fight, kitchen, money or quest rule changed.
+- **Places:** `places_tower.gd` (lobby, lawyers), `places_lots.gd` (store lot, daycare lot, a reusable `car()` and `cart()`), `places_strip.gd`,
+  `places_attic.gd`, `places_kitchen.gd` (the inspector), `places_events.gd` (the 7:05 bus, Vic's street, the cook-off, the garage sale with and
+  without the crib). `Places.dress` builds them and `Places.light` lights them. `Encounters` says which fight goes where. `Places.W` is 22 now and
+  floors run to z 9, so the camera never sees past an edge.
+- **Rule that guards it:** `test_story_places` (the `STORY` table): each fight is in its place, and the thing its story talks about is really built
+  (`SetKit.mark`) and in the opening shot. `tools/place_cost.gd` prints surfaces, triangles and build time per place. Heaviest: the daycare lot (49,700
+  triangles, 335,000 drawn a frame with the cast) and the store lot (39,000). Quick test look: `run_tests.gd -- --only=test_places,test_story_places`.
+- **Pictures behind cards:** `scripts/backdrops.gd` + `models/backdrops/` (48 stills and the city map). CHANGED A PLACE OR A MODEL? Run
+  `tools/backdrop_art.sh` (all, about a minute) or `tools/backdrop_art.sh id,id`. `Ui.card` dims less over them (`root` meta `dim`).
+- **City map:** `scenes/city.gd` over a still of `tools/town_model.gd`. Tap a district's sign, its quests open in the drawer. The bots use `pick_quest(id)`.
+- **Icon and opening screen:** `models/icon/`, made by the backdrop tool from Duff's own model; the studio's fox badge, unaltered, is the boot image.
+- **Octavia:** 21 bones per age (`tools/octavia/rig.py`), clips idle, wave, bounce, pose, hug, walk; `scripts/octavia_moves.gd` plays them at home, in photos
+  and in the college scene, where she hugs both parents. Shape and paint are byte-for-byte the approved models (a test holds their hashes).
+- `tools/whole_run.sh` stalled on day 3 since Duffphone: the bot pressed the PHONE button under Madison's heart card. The bot skips it now.
+- **Known gaps:** no phone run yet (frame rate in the two lots first). Baby Octavia's onesie is close to skin colour and reads badly small: Duff's call,
+  her paint was not touched. The inspector's SAY NO page shows the kitchen, not the dumpster. Her face and fingers don't move.
+
 ## Portraits and small breaks (Dec 23, 2026, on #59 after its review)
 - **Portraits** (Duff: "Yes, use them"): Sonny, Madison, Brittany, and Octavia at four ages, beside the words on every card where they talk
   (`Ui.card`'s `who`, or worked out by `Art.speaker`). Rebuild: `tools/portraits.tscn`, then `tools/portrait_tiles.py`. Checks: `test_portraits`, `SEGMENTS=faces`.

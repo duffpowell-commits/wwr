@@ -1504,7 +1504,7 @@ func press_any(first: Array) -> void:
 		if Ui.press(main, t):
 			return
 	for t in visible_buttons():
-		if t not in ["SAVE & QUIT", "SETTINGS", "+$10", "+$25", "ALL", "SPARE", "DONE"]:
+		if t not in ["SAVE & QUIT", "SETTINGS", "PHONE", "+$10", "+$25", "ALL", "SPARE", "DONE"]:
 			Ui.press(main, t)
 			return
 
