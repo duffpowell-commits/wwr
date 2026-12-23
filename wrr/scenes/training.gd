@@ -139,6 +139,7 @@ func _draw_prompt() -> void:
 
 func _finish() -> void:
 	finished = true
+	Game.done_today.append("trained")
 	Game.do_activity("strength", "", "gym")
 	var title := "DRILL DONE"
 	var body := ""

@@ -121,7 +121,7 @@ static func goal_line(fund: float) -> String:
 static func reward(milestone: int) -> Dictionary:
 	return MILESTONE_REWARDS.get(milestone, {
 		"perk": "", "perk_name": "", "perk_text": "", "quest": "", "quest_name": "", "quest_text": "",
-		"caption": "$%d in the fund." % milestone,
+		"caption": "%s in the fund." % money(milestone),
 	})
 
 const GRADES := ["F", "D", "C", "B", "A", "A+"]
@@ -133,7 +133,11 @@ static func grade_at_least(g: String, need: String) -> bool:
 static func bump_grade(g: String, bump: bool) -> String:
 	return GRADES[mini(GRADES.find(g) + (1 if bump else 0), GRADES.size() - 1)]
 
+## "$22.50", "$100", "$10,000".
 static func money(v: float) -> String:
-	if is_equal_approx(v, roundf(v)):
-		return "$%d" % int(roundf(v))
-	return "$%.2f" % v
+	var whole := is_equal_approx(v, roundf(v))
+	var text := "%d" % int(roundf(v)) if whole else "%.2f" % v
+	var from := text.length() if whole else text.length() - 3
+	for i in range(from - 3, 1 if text.begins_with("-") else 0, -3):
+		text = text.insert(i, ",")
+	return "$" + text
