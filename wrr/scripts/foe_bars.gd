@@ -24,6 +24,9 @@ const ON_KNOT := 200.0 ## or to keep its line from crossing another man's: then 
 const KNOTTED := .1   ## seconds of that, or of two bars touching, before a bar looks for another spot out of turn
 const BETWEEN := 6.0  ## air between two bars, or their black edges run together and read as one
 const BRUSH := 2.5    ## with nowhere clear at all, a line may run this far over the edge of somebody's hair: better than no bar
+const LOOKS := 2      ## bars that may look for a nicer spot in one frame. One that isn't safe where it is may always look
+const GIVE_UP := .1   ## seconds before it looks everywhere again, when there was nothing anywhere: that's the slowest look there is
+const FIRST := 1.0    ## seconds a bar that found no good spot gets to pick before the others
 const LINE := 5.0     ## how wide a line is drawn, ink included
 const BARE := .4     ## seconds a sliding bar may go without its line while a face is in the line's way. Only while no other head is
                      ## anywhere near it: if somebody else could claim it, it goes at once
@@ -60,8 +63,9 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 	var out := {}
 	var laid := []
 	var lines := []  # of the bars laid so far
+	var looks := 0
 	var looked := false  # looking for a new spot is the slow part: one bar a frame, unless it isn't safe where it is
-	for foe in foes:
+	for foe in _in_turn(foes, dt):
 		var f: Dictionary = foe.duplicate()
 		f.behind = in_front(f, foes, others)
 		f.tight = false
@@ -72,11 +76,15 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 		var s: Dictionary = state.get(f.id, {})
 		var fresh := s.is_empty()
 		if fresh:
-			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0, "over": 0.0, "across": 0.0, "knot": 0.0, "hid": false, "gone": 0.0, "at": Vector2.ZERO}
+			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0, "over": 0.0, "across": 0.0, "knot": 0.0, "none": 0.0, "none_tight": 0.0, "first": 0.0, "hid": false, "gone": 0.0, "at": Vector2.ZERO}
 			state[f.id] = s
 		if slow:
 			looked = false
 			s.wait = 0.0
+			s.none = 0.0
+			s.none_tight = 0.0
+		s.none = maxf(0, s.none - dt)
+		s.none_tight = maxf(0, s.none_tight - dt)
 		s.dwell = maxf(0, s.dwell - dt)
 		s.wait = maxf(0, s.wait - dt)
 		s.alpha = minf(1, s.alpha + dt / FADE)
@@ -97,9 +105,12 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 		s.across = s.across + dt if on_body else 0.0
 		if s.off != Vector2.ZERO and s.dwell <= 0 and _fits(usual, f, hard + hud, SETTLE) and _off_faces(usual, bodies) and not _knots(usual, f, faces, laid, lines):
 			to = Vector2.ZERO
-		elif not safe or ((fresh or not looked or s.under > .1 or s.knot > KNOTTED) and s.wait <= 0 and (on_hud or on_body or on_knot or not _fits(_at(usual, s.off), f, hard, AVOID))):
+		elif not safe or ((fresh or not looked or ((s.under > .1 or s.knot > KNOTTED) and (looks < LOOKS or slow))) and s.wait <= 0 and (on_hud or on_body or on_knot or not _fits(_at(usual, s.off), f, hard, AVOID))):
 			looked = true
-			to = _find(usual, s.off, f, hard, hud, faces, bodies, laid, lines, 2.0, 60.0 if on_hud or on_body or on_knot else DETOUR)  # under a button it can't be read anyway: take the short way
+			looks += 1
+			to = Vector2.INF if s.none > 0 and not safe else _find(usual, s.off, f, hard, hud, faces, bodies, laid, lines, 2.0, 60.0 if on_hud or on_body or on_knot else DETOUR)  # under a button it can't be read anyway: take the short way
+			if to == Vector2.INF and s.none <= 0:
+				s.none = GIVE_UP
 			s.boxed = to == Vector2.INF or hud.any(func(q): return _at(usual, to).intersects(q))  # no room off the HUD
 			if safe and (to == Vector2.INF or (s.boxed and on_hud) or (on_body and not on_hud and not _off_faces(_at(usual, to), bodies) and _fits(_at(usual, s.off), f, hard)) or (on_knot and not on_hud and not on_body and not _touches(_at(usual, s.off), laid) and _knots(_at(usual, to), f, faces, laid, lines))):
 				to = s.off
@@ -110,8 +121,9 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 				var here := _at(usual, s.off)
 				if not fresh and not s.hid and not on_hud and not on_knot and _safe(here, f, faces) and not _covers(here, laid):
 					to = s.off
-				else:
+				elif s.none_tight <= 0:
 					to = _find(usual, s.off, f, hard, hud, faces, bodies, laid, lines, 2.0, 60.0)
+					s.none_tight = GIVE_UP / 2 if to == Vector2.INF else 0.0
 				if to == Vector2.INF:
 					s.alpha = 0.0
 					s.hid = true
@@ -165,21 +177,28 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 			s.alpha = maxf(s.alpha, .6)  # gone for a frame or two and back where it was: no need to come up from nothing
 		s.gone = 0.0
 		s.at = s.off
+		if _knots(r, f, faces, laid, lines) and s.first <= 0:
+			s.first = FIRST  # everybody before him took the good spots: next time he picks first
 		laid.append(r)
-		out[f.id] = {"rect": r, "alpha": s.alpha, "line": _stop_at(line(r, f.face), f.behind) if needs and not bare else [], "tight": f.tight}
+		out[f.id] = {"rect": r, "alpha": s.alpha, "line": _stop_at(line(r, f.face), f.behind) if needs and not bare else [], "tight": f.tight,
+			"behind": needs and not bare and not f.behind.is_empty()}  # his line stops at somebody else's head
 		lines.append(out[f.id].line)
 	return out
 
 ## Too close to another bar to tell the two apart?
 static func _touches(r: Rect2, laid: Array) -> bool:
-	return laid.any(func(q): return r.grow(BETWEEN - .1).intersects(q))
+	var wide := r.grow(BETWEEN - .1)
+	for q in laid:
+		if wide.intersects(q):
+			return true
+	return false
 
 ## Would his bar make a knot from here, or his line run through somebody's hair?
 static func _knots(r: Rect2, f: Dictionary, faces: Array, laid: Array, lines: Array) -> bool:
 	var own := line(r, f.face) if tied(r, f, faces) else []
 	if not own.is_empty():
 		for q in f.get("hair", []):
-			if crosses(own[0], own[1], q):
+			if crosses(own[0], own[1], q.grow(LINE / 2)):
 				return true
 	return tangled(r, own, laid, lines)
 
@@ -210,6 +229,19 @@ static func in_front(f: Dictionary, foes: Array, others: Array, anyone := false)
 			out.append(o.face)
 	return out
 
+## The order they pick their spots in: whoever was left without a good one goes first for a while.
+func _in_turn(foes: Array, dt: float) -> Array:
+	var first := []
+	var rest := []
+	for f in foes:
+		var s: Dictionary = state.get(f.id, {})
+		if not s.is_empty() and s.first > 0:
+			s.first = maxf(0, s.first - dt)
+			first.append(f)
+		else:
+			rest.append(f)
+	return first + rest
+
 ## Is this bar lying over another man's, enough to be taken for it?
 static func _covers(r: Rect2, laid: Array) -> bool:
 	for q in laid:
@@ -232,23 +264,28 @@ static func _safe(r: Rect2, f: Dictionary, faces: Array) -> bool:
 	return _off_faces(r, faces) and (not tied(r, f, faces) or _line_clear(r, f, faces))
 
 static func _line_clear(r: Rect2, f: Dictionary, in_way: Array, air := 0.0) -> bool:
-	var l := line(r, f.face)
+	var from := f.face.get_center().clamp(r.position, r.end) as Vector2
+	var to := from.clamp(f.face.position, f.face.end)
+	var behind: Array = f.get("behind", [])
+	var wide: float = LINE / 2 + .5 + air if not f.get("tight", false) else -BRUSH
 	for q in in_way:
-		if q != f.face and q not in f.get("behind", []) and crosses(l[0], l[1], q.grow(LINE / 2 + .5 + air if not f.get("tight", false) else -BRUSH)):
+		if crosses(from, to, q.grow(wide)) and q != f.face and q not in behind:
 			return false
-	if not f.get("behind", []).is_empty():  # it stops at the head in front of his. From there, his still has to be the nearest of the others
-		for q in f.behind:
-			if q.grow(LINE / 2 + .5).has_point(l[0]):
+	if not behind.is_empty():  # it stops at the head in front of his. From there, his still has to be the nearest of the others
+		for q in behind:
+			if q.grow(LINE / 2 + .5).has_point(from):
 				return false
-		var end: Vector2 = _stop_at(l, f.behind)[1]
+		var end: Vector2 = _stop_at([from, to], behind)[1]
 		var own := end.distance_to(end.clamp(f.face.position, f.face.end))
 		for q in in_way:
-			if q != f.face and q not in f.behind and end.distance_to(end.clamp(q.position, q.end)) <= own:
+			if end.distance_to(end.clamp(q.position, q.end)) <= own and q != f.face and q not in behind:
 				return false
 	return true
 
 ## Does the segment a-b touch the rectangle?
 static func crosses(a: Vector2, b: Vector2, q: Rect2) -> bool:
+	if (a.x < q.position.x and b.x < q.position.x) or (a.x > q.end.x and b.x > q.end.x) or (a.y < q.position.y and b.y < q.position.y) or (a.y > q.end.y and b.y > q.end.y):
+		return false  # nearly always: all of it off to one side
 	var enter := 0.0
 	var leave := 1.0
 	for axis in 2:
@@ -295,7 +332,11 @@ static func tied(r: Rect2, f: Dictionary, faces: Array) -> bool:
 static func _claimed(r: Rect2, f: Dictionary, faces: Array) -> bool:
 	var low := Vector2(r.get_center().x, r.end.y)
 	var own := low.distance_to(low.clamp(f.face.position, f.face.end))
-	return faces.any(func(q): return q != f.face and q not in f.get("behind", []) and low.distance_to(low.clamp(q.position, q.end)) < own + GAP)
+	var behind: Array = f.get("behind", [])
+	for q in faces:
+		if low.distance_to(low.clamp(q.position, q.end)) < own + GAP and q != f.face and q not in behind:
+			return true
+	return false
 
 ## Clear of everything in the way, and so is the line to his own head. `air` = extra room wanted round it, which his own
 ## face doesn't count against.
@@ -312,6 +353,11 @@ static func _fits(r: Rect2, f: Dictionary, in_way: Array, air := 0.0) -> bool:
 static func _find(usual: Rect2, now: Vector2, f: Dictionary, hard: Array, hud: Array, faces: Array, bodies := [], laid := [], lines := [], lean := 2.0, detour := DETOUR) -> Vector2:
 	var best := Vector2.INF
 	var cost := INF
+	var reach := Vector2(REACH) * STEP  # only what a bar in here, or its line, could ever touch
+	var area := Rect2(usual.position - reach, usual.size + reach * 2).merge(f.face).grow(SETTLE + BETWEEN)
+	hard = _within(area, hard)
+	hud = _within(area, hud)
+	bodies = _within(area, bodies)
 	for off in _spots:
 		var far: float = off.length()
 		if far >= cost:
@@ -319,19 +365,22 @@ static func _find(usual: Rect2, now: Vector2, f: Dictionary, hard: Array, hud: A
 		var c: float = far + off.distance_to(now) * lean
 		if c >= cost:
 			continue
+		# the cheap questions first: every one only adds, so a spot that can't win any more is dropped on the way
 		var r := Rect2(usual.position + off, usual.size)
-		if not _fits(r, f, hard):
-			continue
-		if not _fits(r, f, hard, SETTLE):
-			c += TIGHT
 		for q in hud:
 			if r.intersects(q):
 				c += ON_HUD
 				break
+		if c >= cost:
+			continue
 		for q in bodies:
 			if r.intersects(q):
 				c += ON_BODY
 				break
+		if c >= cost or not _fits(r, f, hard):
+			continue
+		if not _fits(r, f, hard, SETTLE):
+			c += TIGHT
 		if c < cost and _knots(r, f, faces, laid, lines):
 			c += ON_KNOT
 		if c < cost:
@@ -343,6 +392,13 @@ static func _find(usual: Rect2, now: Vector2, f: Dictionary, hard: Array, hud: A
 			cost = c
 			best = off
 	return best
+
+static func _within(area: Rect2, rects: Array) -> Array:
+	var out := []
+	for q in rects:
+		if area.intersects(q):
+			out.append(q)
+	return out
 
 static func _make_spots() -> void:
 	if _spots.is_empty():

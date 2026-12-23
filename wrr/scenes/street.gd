@@ -29,7 +29,8 @@ var stick
 var btn := {}
 const BLOCK_BLUE := Color(.25, .6, 1.0)
 const RING := {"windup": Ui.RED, "guard": BLOCK_BLUE, "fake": Color(.95, .9, .85), "open": Ui.YELLOW}  ## growing red = a swing's coming, still blue = blocking, shrinking white = he pulled it, wide yellow = he missed, hit him
-const HAIR := .36  ## how far hair or a hat goes up past the face, in heads. Measured on every model: .1 to .36 (only the birthday crown goes further)
+const DASH := 6.0
+const HAIR := .45  ## how far hair or a hat goes up past the face, in heads. Measured on every model: .1 to .36 (only the birthday crown goes further), and the ink round it
 const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
 var shouts: Array = [null, null]  ## the words up now, top row and under it
 var told := {}  ## the first time each trick turns up in a fight, it gets explained
@@ -487,14 +488,28 @@ func _draw_bars() -> void:
 		var b: Dictionary = foe_bars[i]
 		if b.line.is_empty():
 			continue
-		bars.draw_line(b.line[0], b.line[1], Color(Ui.INK, b.alpha), FoeBars.LINE)
-		bars.draw_circle(b.line[1], FoeBars.LINE * .75, Color(Ui.INK, b.alpha))  # and a pin where it meets his head
-		bars.draw_line(b.line[0], b.line[1], Color(1, .9, .82, b.alpha), 3.0)
-		bars.draw_circle(b.line[1], FoeBars.LINE * .45, Color(1, .9, .82, b.alpha))
+		for part in ([b.line] if not b.behind else _dashes(b.line)):
+			bars.draw_line(part[0], part[1], Color(Ui.INK, b.alpha), FoeBars.LINE)
+			bars.draw_line(part[0], part[1], Color(1, .9, .82, b.alpha), 3.0)
+		if b.behind:  # the man behind this head, not the head itself: dashes and a hollow ring, where his own would be a line and a pin
+			bars.draw_arc(b.line[1], FoeBars.LINE, 0, TAU, 20, Color(Ui.INK, b.alpha), FoeBars.LINE)
+			bars.draw_arc(b.line[1], FoeBars.LINE, 0, TAU, 20, Color(1, .9, .82, b.alpha), 2.0)
+		else:
+			bars.draw_circle(b.line[1], FoeBars.LINE * .75, Color(Ui.INK, b.alpha))  # and a pin where it meets his head
+			bars.draw_circle(b.line[1], FoeBars.LINE * .45, Color(1, .9, .82, b.alpha))
 	for i in foe_bars:
 		var b: Dictionary = foe_bars[i]
 		var r: Rect2 = b.rect.grow(-FoeBars.EDGE)
 		_bar(r.position, r.size.x, r.size.y, f.foes[i].hp / f.foes[i].max, Ui.RED, "", FoeBars.EDGE, b.alpha)
+
+static func _dashes(l: Array) -> Array:
+	var out := []
+	var long: float = l[0].distance_to(l[1])
+	var at := 0.0
+	while at < long:
+		out.append([l[0].lerp(l[1], at / long), l[0].lerp(l[1], minf(long, at + DASH) / long)])
+		at += DASH * 2
+	return out
 
 ## Foe index -> his bar this frame, clear of everybody's face and plainly his.
 func lay_out_foe_bars(dt: float) -> Dictionary:
