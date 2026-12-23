@@ -4,8 +4,8 @@ extends Control
 ## open quest shows its next step; every district but Downtown is a bus ride away. Picking one spends the evening's activity.
 
 const MARGIN := 12.0
-const ROW := 76.0            ## a quest's button, at least
-const GAP := 10
+const ROW := 70.0            ## a quest's button, at least
+const GAP := 8
 const SHUT := Color(.07, .04, .13, .66)
 
 var main: Node
@@ -190,8 +190,8 @@ func open_district(did: String) -> void:
 		var label: String = "%s\n%s" % [entry.quest.name, entry.step.title]
 		if entry.blocked != "":
 			label += "\n(" + entry.blocked + ")"
-		var b := Ui.button(rows, label, _go.bind(entry.quest.id), Ui.YELLOW if entry.blocked == "" else Color(.7, .68, .64), 20 if entry.blocked == "" else 17)
-		b.add_theme_constant_override("line_spacing", -4)
+		var b := Ui.button(rows, label, _go.bind(entry.quest.id), Ui.YELLOW if entry.blocked == "" else Color(.7, .68, .64), 20 if entry.blocked == "" else 16)
+		b.add_theme_constant_override("line_spacing", -4 if entry.blocked == "" else -7)
 		b.add_theme_color_override("font_disabled_color", Color(.16, .13, .17))
 		b.disabled = entry.blocked != ""
 		b.mouse_filter = Control.MOUSE_FILTER_PASS  # a finger that starts on a button still scrolls the list

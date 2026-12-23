@@ -1750,6 +1750,19 @@ func check_city() -> void:
 func seg_screens() -> void:
 	Game.new_game()
 	await check_city()
+	Game.districts = ["downtown", "eastside", "strip"]
+	Game.quests = ["no_sleep", "gig_night"]
+	Game.set_slot("evening")
+	main.goto("city")
+	var city: Node = await wait_scene("City")
+	await frames(4)
+	await tap_at(city.signs.strip.get_global_rect().get_center())
+	check(city.open == "strip", "a finger on THE STRIP's sign opens its quests")
+	await frames(3)
+	await tap_at(city.rows.get_child(0).get_global_rect().get_center())
+	await wait(.3)
+	check(main.current.name == "Quest" and main.current.q.id == "gig_night" and Game.slot == "night", "and a finger on GIG NIGHT goes there, for the evening")
+	Game.new_game()
 	var bad := []
 	var seen := 0
 	for q in Quests.data().quests:

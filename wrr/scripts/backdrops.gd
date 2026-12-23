@@ -4,7 +4,7 @@ class_name Backdrops
 ## ask here for theirs.
 
 const DIR := "res://models/backdrops/"
-const LIFT := 1.22    ## a card dims the whole screen behind it (Ui.card), so the picture starts brighter
+const LIFT := 1.16    ## a card dims the whole screen behind it (Ui.card), so the picture starts brighter
 const DRIFT := .035   ## how far the picture creeps in, so it isn't dead
 const DRIFT_TIME := 12.0
 
