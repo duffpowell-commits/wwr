@@ -16,7 +16,8 @@ func _ready() -> void:
 	var c: Array = Quests.district(q.district).color
 	bg.color = Color(c[0], c[1], c[2]).darkened(.55)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	back.add_child(bg)
+	back.add_child(bg)  # shows only if the picture is missing
+	Backdrops.show(back, Backdrops.for_step(data.id, int(Game.quest_state.get(data.id, {"step": 0}).step), step))
 	root = Ui.layer(self)
 	Game.music("mus_edm_neighborhood")
 	await get_tree().process_frame

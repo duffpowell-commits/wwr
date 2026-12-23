@@ -585,9 +585,9 @@ func _sleep() -> void:
 		body += " Still owed: %s." % Economy.money(s.owed)
 	body += "\nOctavia's fund: %s." % Economy.money(Game.fund)
 	main.goto("story", {"pages": [
-		{"title": "BILLS", "body": body, "color": Ui.PLUM},
+		{"title": "BILLS", "body": body, "color": Ui.PLUM, "backdrop": "home_bills"},
 		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
-			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia"},
+			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia", "backdrop": "home_morning"},
 	], "next": "home", "bg": Color(.08, .08, .16)})
 
 ## Last night's picks, on the morning card.

@@ -98,6 +98,8 @@ func _init() -> void:
 	test_madison_lines_cleared()
 	test_kitchen_set_models()
 	test_milestone_quest_cards()
+	test_backdrops()
+	test_icon_and_boot()
 	check(OwnFiles.list() == own, "no test made, changed or deleted the player's own save, settings, try-out save or photos (%d files)" % own.size())
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
@@ -2962,3 +2964,94 @@ func test_sounds_exist() -> void:
 			if not ResourceLoader.exists(file) and not missing.has("%s in %s" % [file, path]):
 				missing.append("%s in %s" % [file, path])
 	check(seen.size() > 8 and missing.is_empty(), "all %d sounds and songs the scenes play are there %s" % [seen.size(), missing])
+
+## Every card has a picture of the game's own places behind it: each quest step, each everyday fight, the bus and the
+## bills. A step with a fight shows that fight's place with somebody from it, so a page can't promise the wrong one.
+const BackdropArt = preload("res://tools/backdrop_art.gd")
+const BACKDROP_KB := 110.0      ## one picture
+const BACKDROPS_MB := 3.0       ## all of them, the city map too
+func test_backdrops() -> void:
+	var none := []
+	var wrong := []
+	var steps := 0
+	var wanted := {"bus_ride": true, "home_bills": true, "home_morning": true}
+	for q in Quests.data().quests:
+		for i in q.steps.size():
+			var step: Dictionary = q.steps[i]
+			var id := Backdrops.for_step(q.id, i, step)
+			steps += 1
+			wanted[id] = true
+			var what := "%s, %s: %s" % [q.name, step.title, id]
+			if not Backdrops.has(id) or not BackdropArt.SHOTS.has(id):
+				none.append(what)
+				continue
+			var shot: Dictionary = BackdropArt.SHOTS[id]
+			if step.has("fight") and (shot.set != Encounters.get_fight(step.fight).set or not _in_it(shot, step.fight)):
+				wrong.append("%s is %s" % [what, shot.set])
+	check(steps == 43 and none.is_empty(), "backdrops: every one of the %d quest steps has its picture %s" % [steps, none])
+	check(wrong.is_empty() and none.is_empty(), "backdrops: a step with a fight shows that fight's own place, with one of its foes in it %s" % [wrong])
+	var everyday := []
+	for enc in Encounters.LIST.keys() + Encounters.M5.keys():
+		var id := Backdrops.for_fight(enc)
+		wanted[id] = true
+		if not Backdrops.has(id) or BackdropArt.SHOTS.get(id, {}).get("set", "") != Encounters.get_fight(enc).set or not _in_it(BackdropArt.SHOTS[id], enc):
+			everyday.append(enc)
+	check(everyday.is_empty(), "backdrops: every fight in the game has a picture of its own place and foes %s" % [everyday])
+	var bad := []
+	var total := 0.0
+	for id in wanted.keys() + ["city_map"]:
+		var bytes := _carried(Backdrops.path(id))
+		total += bytes / 1048576.0
+		var tex := load(Backdrops.path(id)) as Texture2D if ResourceLoader.exists(Backdrops.path(id)) else null
+		if tex == null or tex.get_width() < 1000 or tex.get_height() < 460 or bytes > BACKDROP_KB * 1024 * (2.6 if id == "city_map" else 1.0):
+			bad.append("%s %.0f KB" % [id, bytes / 1024.0])
+	check(bad.is_empty() and total < BACKDROPS_MB, "backdrops: %d pictures load, big enough for a phone and light enough to carry, %.2f MB together %s" % [wanted.size() + 1, total, bad])
+	var spare := []
+	for f in _files("res://models/backdrops", ["webp"]):
+		var id: String = f.get_file().get_basename()
+		if not wanted.has(id) and id != "city_map":
+			spare.append(id)
+	check(spare.is_empty(), "backdrops: no picture is carried that no card shows %s" % [spare])
+
+## How big a picture is as the phone gets it: Godot's own packed copy, not the file in the repo.
+func _carried(path: String) -> int:
+	var how := ConfigFile.new()
+	if how.load(path + ".import") != OK:
+		return 0
+	return FileAccess.get_file_as_bytes(how.get_value("remap", "path", "")).size()
+
+func _in_it(shot: Dictionary, enc: String) -> bool:
+	return Encounters.get_fight(enc).foes.any(func(f): return shot.who.any(func(w): return w[0] == f.model))
+
+## The icon is a picture of the game (it was a yellow square with letters on it), in every size a phone asks for, and
+## the first thing on the screen is the studio's own badge, whole, instead of the engine's.
+func test_icon_and_boot() -> void:
+	var path: String = ProjectSettings.get_setting("application/config/icon")
+	var tex := load(path) as Texture2D if ResourceLoader.exists(path) else null
+	check(path != "res://icon.svg" and tex != null and tex.get_size() == Vector2(512, 512), "icon: a 512 px picture, not the old letters (%s)" % path)
+	if tex:
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(48, 48, Image.INTERPOLATE_LANCZOS)
+		var tones := {}
+		for y in 48:
+			for x in 48:
+				var c := img.get_pixel(x, y)
+				tones[Vector3i(int(c.r * 7.99), int(c.g * 7.99), int(c.b * 7.99))] = true
+		check(tones.size() > 60, "icon: at 48 px it is still a picture (%d tones; the old one had a handful)" % tones.size())
+	var ex := ConfigFile.new()
+	ex.load("res://export_presets.cfg")
+	var sizes := []
+	for key in [["main_192x192", 192], ["adaptive_foreground_432x432", 432], ["adaptive_background_432x432", 432]]:
+		var f: String = ex.get_value("preset.1.options", "launcher_icons/" + key[0], "")
+		var t := load(f) as Texture2D if f != "" and ResourceLoader.exists(f) else null
+		if t == null or t.get_size() != Vector2.ONE * key[1]:
+			sizes.append(key[0])
+	check(sizes.is_empty(), "icon: Android gets its launcher icon and both adaptive layers at their sizes %s" % [sizes])
+	var boot: String = ProjectSettings.get_setting("application/boot_splash/image", "")
+	var shown := Image.load_from_file(ProjectSettings.globalize_path(boot)) if boot != "" and FileAccess.file_exists(boot) else null
+	check(boot.ends_with(".png") and shown != null and shown.get_width() >= 700 and shown.get_width() > shown.get_height() * 1.6,
+		"opening screen: the studio badge is there, wide enough to stand clear of a phone's edges (%s)" % boot)
+	check(int(ProjectSettings.get_setting("application/boot_splash/minimum_display_time", 0)) >= 1000 and bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)),
+		"opening screen: it stays up long enough to read")

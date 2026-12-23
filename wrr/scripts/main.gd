@@ -85,7 +85,7 @@ func fight_steps(id: String) -> Array:
 	var night: bool = e.set in ["street_night", "alley", "doorstep"]
 	return [
 		{"scene": "story", "data": {"pages": [{"title": e.title, "body": Game.line("fights/%s/intro" % id), "button": "FIGHT", "color": Ui.RED}],
-			"advance": true, "music": "mus_edm_night" if night else "mus_edm_neighborhood",
+			"backdrop": Backdrops.for_fight(id), "advance": true, "music": "mus_edm_night" if night else "mus_edm_neighborhood",
 			"bg": Color(.06, .06, .14) if night else Color(.12, .2, .3)}},
 		{"scene": "street", "data": {"enc": id}},
 	]
@@ -96,7 +96,7 @@ func leave_for_work(train := false) -> void:
 	var fare_text := "Bus pass: free ride." if fare == 0 else ("No money for the bus. You walk. Same town, more fights." if fare < 0 else "Bus fare: %s." % Economy.money(fare))
 	var steps := [{"scene": "story", "data": {"pages": [{"title": "THE BUS",
 		"body": Game.line("activity/morning:training" if train else "bus_to_work") + "\n\n" + fare_text}],
-		"advance": true, "music": "mus_edm_neighborhood"}}]
+		"backdrop": "bus_ride", "advance": true, "music": "mus_edm_neighborhood"}}]
 	var plan := Game.day_plan()
 	if plan.has("morning") and not Game.done_today.has("fight:" + plan.morning):
 		steps += fight_steps(plan.morning)
