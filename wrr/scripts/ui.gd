@@ -91,7 +91,7 @@ static func button(parent: Node, text: String, on_press: Callable, color := YELL
 ## Whoever's talking in it has their portrait beside the words: `who`, or worked out from the words (Art.speaker).
 static func card(root: Control, title: String, body: String, buttons: Array, accent := RED, who := "") -> PanelContainer:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, .45)
+	dim.color = Color(0, 0, 0, root.get_meta("dim", .45))  # lighter over a picture that is already shaded (Backdrops)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 	var p := PanelContainer.new()

@@ -17,6 +17,13 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL ", what)
 
 func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):  # a quick look while building: -- --only=test_places,test_story_places. Never the whole answer
+			for t in a.get_slice("=", 1).split(","):
+				call(t)
+			print("ONLY %d passed, %d failed" % [passed, failed])
+			quit(1 if failed else 0)
+			return
 	var own := OwnFiles.list()
 	test_sounds_exist()
 	test_calendar()
@@ -46,6 +53,8 @@ func _init() -> void:
 	test_sonny_model()
 	test_octavia_placement()
 	test_places()
+	test_story_places()
+	test_truck_name_and_carts()
 	test_cast_bodies()
 	test_kitchen_coach()
 	test_coach_detours()
@@ -75,12 +84,16 @@ func _init() -> void:
 	test_try_day_30()
 	test_duffphone()
 	test_octavia_ink()
+	test_octavia_rig()
+	test_octavia_clips()
+	test_octavia_scenes()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
 	test_m6()
 	test_save_boundaries()
 	test_names_guard()
+	test_quest_falcors_fleas()
 	test_quest_bus_pass_math()
 
 	test_food_states_read()
@@ -89,6 +102,8 @@ func _init() -> void:
 	test_madison_lines_cleared()
 	test_kitchen_set_models()
 	test_milestone_quest_cards()
+	test_backdrops()
+	test_icon_and_boot()
 	check(OwnFiles.list() == own, "no test made, changed or deleted the player's own save, settings, try-out save or photos (%d files)" % own.size())
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
@@ -104,12 +119,17 @@ func test_calendar() -> void:
 	check(Cal.next_slot("night") == "morning" and Cal.next_slot("morning") == "shift", "slot order")
 
 func test_economy() -> void:
+	var said := [0.0, 22.5, 999.0, 1000.0, 1234.5, 25000.0, 1234567.0, -40.0, -1500.0].map(func(v): return Economy.money(v))
+	check(said == ["$0", "$22.50", "$999", "$1,000", "$1,234.50", "$25,000", "$1,234,567", "$-40", "$-1,500"], "big money has commas %s" % [said])
 	var p := Economy.pay("A")
 	check(is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"]), "pay = wage + tips")
 	check(Economy.pay("F").tips == 0.0, "an F earns no tips")
 	check(Economy.milestones_crossed(62, 120) == [100], "crossing $100 is a milestone")
 	check(Economy.milestones_crossed(100, 140) == [], "no milestone twice")
 	check(Economy.milestones_crossed(90, 600) == [100, 500], "two milestones in one deposit")
+	check(Economy.milestones_crossed(5000, 26000) == [10000, 25000], "the $10,000 and $25,000 fridge moments are milestones (Duff, Dec 18)")
+	check(Economy.reward(10000).caption.begins_with("$10,000") and Economy.reward(25000).caption.begins_with("$25,000"),
+		"the $10,000 and $25,000 moments use their written captions")
 	check(is_equal_approx(Economy.spare(100.0, 5.0, []), 100.0 - Economy.bills_total() - 5.0 - Tune.BUS_FARE),
 		"SPARE keeps bills, debts and the bus fare out of the jar")
 	check(Economy.spare(10.0, 0.0, []) == 0.0, "SPARE never goes below zero")
@@ -1075,6 +1095,59 @@ func test_quest_bus_pass_math() -> void:
 	g.delete_save()
 	g.free()
 
+## Real-life quest: Falcor's Fleas. Opens on day 3, plays to the end, and its fight is winnable early.
+func test_quest_falcors_fleas() -> void:
+	var q := Quests.get_quest("falcors_fleas")
+	check(not q.is_empty(), "Falcor's Fleas is in the quest list")
+	if q.is_empty():
+		return
+	var g = _fresh("user://test_save_falcors_fleas.json")
+	g.refresh_unlocks()
+	check(not g.quests.has("falcors_fleas"), "Falcor's Fleas is not open on day 1")
+	g.debug_jump(3)
+	g.refresh_unlocks()
+	check(g.quests.has("falcors_fleas") and g.districts.has(q.district), "Falcor's Fleas opens on day 3")
+	var picks := [1, 0]
+	for i in q.steps.size():
+		var st: Dictionary = g.quest_step("falcors_fleas")
+		var r := {}
+		if st.has("choice"):
+			var o: Dictionary = st.choice.options[int(picks[i])]
+			r = o.get("reward", {}).duplicate()
+			if o.has("flag"):
+				r["flag"] = o.flag
+		elif st.has("fight"):
+			r = st.win.get("reward", {})
+		g.finish_step("falcors_fleas", r)
+	check(Quests.done(g, "falcors_fleas") and g.flags.has("falcor_safe"), "Falcor's Fleas plays to the end (falcor_safe)")
+	var w := 0
+	for sd in range(1, 9):
+		var e := Encounters.get_fight("falcor_aisle")
+		var f := FightRules.new(e.foes, e.weapons, 2, sd, [], e.madison, 1.0, [])
+		while f.result == "" and f.time < 240:
+			_act(f, Bots.fight(f))
+		if f.result == "win":
+			w += 1
+	check(w >= 5, "Falcor's Fleas: the falcor_aisle fight is winnable at Strength 2 with no moves (%d/8)" % w)
+	var marked := []
+	for line in _quest_strings(q):
+		if line.contains("needs Duff's OK"):
+			marked.append(line)
+	check(marked.is_empty(), "Falcor's Fleas: Madison's lines are OK'd by Duff (Dec 21), no marker left %s" % [marked])
+	## Duff, Dec 21: leave finances out of Madison's lines. Speaker-scoped: a price in a player choice
+	## or narration is fine; a MADISON: line with a figure, rent, bills, borrowing or pay is not.
+	var money := RegEx.create_from_string("(?i)\\$|[0-9]|\\b(rent|bills?|borrow\\w*|loan|paycheck|check cashed|dollars?|cents?|money|cash|pay|paid|owe\\w*|debt|fares?|zero|math|count\\w*|budget|price\\w*|costs?|afford\\w*|spen[dt]\\w*)\\b")
+	var said_money := func(s: String) -> bool: return s.begins_with("MADISON:") and money.search(s) != null
+	check(said_money.call("MADISON: Rent's due, hun.") and said_money.call("MADISON: That's 5 a day.") and not said_money.call("THE GOOD DROPS ($18.49)"),
+		"Falcor's Fleas: the no-money guard catches Madison money talk, not a player price")
+	var spent := []
+	for line in _quest_strings(q):
+		if said_money.call(line):
+			spent.append(line)
+	check(spent.is_empty(), "Falcor's Fleas: Madison's lines carry no money (Duff, Dec 21) %s" % [spent])
+	g.delete_save()
+	g.free()
+
 ## Every string in a quest (pages, prompts, labels), for text guards.
 func _quest_strings(v) -> Array:
 	var out := []
@@ -1183,6 +1256,86 @@ func test_places() -> void:
 		check(ok, "%s: built from painted surfaces (%d of them)" % [kind, place.get_child_count() if place else 0])
 		st.free()
 	SetKit.audit = null
+
+## Every fight happens where its story says, and the thing the story talks about is there and in the picture.
+## fight -> [place, the things to see]. A mark is named by the builder (SetKit.mark) where the thing stands.
+const STORY := {
+	"cousins": ["attic", ["rafters", "trunk", "boxes"]],
+	"coupon_lot": ["store_lot", ["price_pharaoh", "parked_car", "cart"]],
+	"daycare_parents": ["daycare_lot", ["little_lambs", "minivan", "playground"]],
+	"inspector_boss": ["kitchen_rush", ["ninth_round", "tickets", "grill", "customers"]],
+	"landlord_lobby": ["lobby", ["front_desk", "elevator", "landlord_name"]],
+	"landlord_lawyers": ["lawoffice", ["law_sign", "law_books", "conference_table"]],
+	"gig_1": ["strip", ["neon", "delivery_bike", "club_door"]], "gig_2": ["strip", ["neon"]], "gig_boss": ["strip", ["neon"]],
+	"bus_seat": ["bus", ["window_seat", "driver", "grab_poles"]],
+	"rival_crew": ["vic_street", ["vargas_voracious"]],
+	"rival_cookoff": ["cookoff", ["vargas_voracious", "judges_table", "judges", "flipped_table"]],
+	"garage_1": ["garage_sale", ["sale_sign", "sale_table", "onesies"]],
+	"garage_2": ["garage_sale_crib", ["sale_sign", "sale_table", "crib"]],
+	"fare_reader": ["bus", ["window_seat", "driver", "grab_poles"]],
+	"falcor_aisle": ["pet_store", ["paws_and_claws", "flea_collars", "fish_tanks"]],
+	"daycare_director": ["daycare", []], "gent_hr": ["office", []], "gent_managers": ["office", []], "gent_ceo": ["walkin", []],
+	"porch_pirate": ["doorstep", []], "bus_stop": ["street_night", []], "inspector_goons": ["alley", []]}
+
+func test_story_places() -> void:
+	for id in STORY:
+		var want: Array = STORY[id]
+		var kind: String = Encounters.get_fight(id).set
+		check(kind == want[0], "%s is fought in %s (%s)" % [id, want[0], kind])
+		var st := Node3D.new()
+		get_root().add_child(st)
+		var place := Places.dress(st, kind)
+		var marks: Dictionary = place.get_meta("marks", {})
+		for what in want[1]:
+			var seen: bool = marks.has(what) and _in_first_shot(id, marks[what])
+			check(seen, "%s: the %s is there and in the opening shot %s" % [id, what.replace("_", " "), marks.get(what, "(missing)")])
+		st.free()
+
+## True if the fight's opening camera (scenes/street.gd: fov 50, 4.6 up, 8.2 back) shows this spot on a 16:9 phone,
+## clear of the frame's edge.
+func _in_first_shot(id: String, p: Vector3) -> bool:
+	var duff: Vector2 = FightRules.new(Encounters.get_fight(id).foes, []).duff.pos
+	var c := duff
+	var foes: Array = Encounters.get_fight(id).foes
+	for f in foes:
+		c += f.pos
+	c = (c / (foes.size() + 1)).lerp(duff, .4)
+	var eye := Vector3(c.x, 4.6, c.y + 8.2)
+	var at := Transform3D(Basis.IDENTITY, eye).looking_at(Vector3(c.x, .9, c.y)).affine_inverse() * p
+	var half := tan(deg_to_rad(25.0))
+	return at.z < 0 and absf(at.y / -at.z) < half * .97 and absf(at.x / -at.z) < half * 16.0 / 9.0 * .95
+## The food truck wears its name on its roof board, and the two carts show the camera their noses, one loaded
+## and one empty, clear of the fight.
+func test_truck_name_and_carts() -> void:
+	var st := Node3D.new()
+	get_root().add_child(st)
+	Places.dress(st, "garage")
+	var body := st.find_child("food_truck", true, false) as Node3D
+	var holder: Node = body
+	while holder and holder.get_parent() != st:
+		holder = holder.get_parent()
+	var names := (holder.find_children("*", "Label3D", true, false) if holder else []).filter(func(l): return l.text == "BRITT'S BITES")
+	var roof := (body as MeshInstance3D).get_aabb().end if body else Vector3.ZERO
+	check(names.size() == 1 and names[0].position.y > 2.2 and names[0].position.y < roof.y, "garage: the truck's roof board says BRITT'S BITES")
+	st.free()
+	st = Node3D.new()
+	get_root().add_child(st)
+	Places.dress(st, "grocery")
+	var carts := st.find_children("shopping_cart", "MeshInstance3D", true, false)
+	var noses := 0
+	var clear := 0
+	for c: MeshInstance3D in carts:
+		var xf := Transform3D.IDENTITY
+		var up: Node = c
+		while up != st:  # by hand: nodes have no global transform this early in the test run
+			xf = (up as Node3D).transform * xf
+			up = up.get_parent()
+		noses += int((xf.basis * Vector3.RIGHT).z > .5)  # the model's nose is +x, the camera is at +z
+		var box := xf * c.get_aabb()
+		clear += int(not Tune.ARENA.intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)))
+	var loaded := st.find_children("groceries", "MeshInstance3D", true, false).filter(func(g): return g.visible).size()
+	check(carts.size() == 2 and noses == 2 and clear == 2 and loaded == 1, "grocery: two carts, noses to the camera, one loaded, clear of the fight (%d, %d, %d, %d)" % [carts.size(), noses, clear, loaded])
+	st.free()
 
 ## Two foes in one fight never wear the same GLB, whatever their ids say. The only exception is named here, by fight.
 const TWINS := {"league_7": "the_twin"}
@@ -1937,6 +2090,190 @@ func test_octavia_ink() -> void:
 	check(ids.size() == 79 and inky.is_empty(), "each of the %d people has an outline, and it stays off their face (%d don't: %s)" % [ids.size(), inky.size(), inky.slice(0, 3)])
 	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "props keep their full outline")
 	holder.free()
+
+## Dec 23: Octavia moves. What each age can do, and the SHA-256 of the look Duff approved (points, normals, UVs,
+## triangles and painted picture of the four Meshy models as they came in on Dec 20): bones may never change it.
+const OCTAVIA := {
+	"baby": {"clips": ["idle"], "look": "545725b607eef62e871b8b2a52b3392a06127b0055304839c9c2d69368d4a787"},
+	"toddler": {"clips": ["idle", "wave", "bounce"], "look": "0527459dd233a92be0d9e1a287032660dc9b38ebd150b23bcdf4bc3278f76060"},
+	"adolescent": {"clips": ["idle", "wave", "pose"], "look": "a8dfb42eabd391113a8051703935d83712156d817a781cde89f3404b3dd61f84"},
+	"teen": {"clips": ["idle", "wave", "pose", "hug", "hug_right", "walk"], "look": "e1ebbc8f263059d7d6fe064ca2f0268fdeaf7de27b2eda8cd8e15ec64c9a1432"},
+}
+const OCTAVIA_BONES := ["Hips", "Spine", "Chest", "Neck", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm",
+	"RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"]
+
+func _octavia_look(path: String) -> String:
+	var raw := FileAccess.get_file_as_bytes(path)
+	var n := raw.decode_u32(12)
+	var j: Dictionary = JSON.parse_string(raw.slice(20, 20 + n).get_string_from_utf8())
+	var prim: Dictionary = j.meshes[0].primitives[0]
+	var views: Array = [prim.attributes.POSITION, prim.attributes.NORMAL, prim.attributes.TEXCOORD_0, prim.indices].map(func(i): return j.accessors[int(i)].bufferView)
+	views.append(j.images[0].bufferView)
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	for v in views:
+		var at := 28 + n + int(j.bufferViews[int(v)].get("byteOffset", 0))
+		h.update(raw.slice(at, at + int(j.bufferViews[int(v)].byteLength)))
+	return h.finish().hex_encode()
+
+func test_octavia_rig() -> void:
+	for age in OCTAVIA:
+		var path := "res://models/octavia/octavia_%s.glb" % age
+		check(_octavia_look(path) == OCTAVIA[age].look, "%s Octavia still has exactly the shape and paint Duff approved" % age)
+		var n: Node = (load(path) as PackedScene).instantiate()
+		var sk := n.find_child("Skeleton3D", true, false) as Skeleton3D
+		var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		check(sk != null and sk.get_bone_count() == 21 and OCTAVIA_BONES.all(func(b): return sk.find_bone(b) >= 0), "%s Octavia has a skeleton (%d bones)" % [age, sk.get_bone_count() if sk else 0])
+		check(ap != null and OCTAVIA[age].clips.all(func(c): return ap.has_animation(c)), "%s Octavia knows %s" % [age, OCTAVIA[age].clips])
+		if sk == null or ap == null:
+			n.free()
+			continue
+		var mi := n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var a := mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var bad := 0
+		var off := 0.0
+		var xf := _octavia_bones(sk, mi.skin)
+		for v in verts.size():
+			var sum := 0.0
+			for k in 4:
+				sum += ws[v * 4 + k]
+				if bones[v * 4 + k] < 0 or bones[v * 4 + k] >= mi.skin.get_bind_count() or ws[v * 4 + k] < 0 or is_nan(ws[v * 4 + k]):
+					bad += 1
+			if absf(sum - 1) > .004:
+				bad += 1
+			off = maxf(off, _octavia_at(verts, bones, ws, xf, v).distance_to(verts[v]))
+		check(ws.size() == verts.size() * 4 and bad == 0, "%s: each of %d points follows real bones, weights adding up to 1 (%d don't)" % [age, verts.size(), bad])
+		check(off < .001, "%s: standing on her bones at rest she is the old model to the millimetre (off by %.5f)" % [age, off])
+		n.free()
+
+func _octavia_bones(sk: Skeleton3D, skin: Skin) -> Array:
+	var out := []
+	var at := []  # by hand, parents first: outside a running tree get_bone_global_pose keeps its first answer
+	for b in sk.get_bone_count():
+		var up := sk.get_bone_parent(b)
+		at.append(sk.get_bone_pose(b) if up < 0 else at[up] * sk.get_bone_pose(b))
+	for i in skin.get_bind_count():
+		var b := sk.find_bone(skin.get_bind_name(i)) if skin.get_bind_name(i) != &"" else skin.get_bind_bone(i)
+		out.append(at[b] * skin.get_bind_pose(i))
+	return out
+
+func _octavia_at(verts: PackedVector3Array, bones: PackedInt32Array, ws: PackedFloat32Array, xf: Array, v: int) -> Vector3:
+	var p := Vector3.ZERO
+	for k in 4:
+		var w := ws[v * 4 + k]
+		if w > 0:
+			p += (xf[bones[v * 4 + k]] as Transform3D) * verts[v] * w
+	return p
+
+## Every clip, 14 moments each, on the real mesh: she really moves, never wildly; her feet stay on the floor while she
+## stands about; nothing tears; and each clip leaves her where idle can take over.
+func test_octavia_clips() -> void:
+	for age in OCTAVIA:
+		var n: Node = (load("res://models/octavia/octavia_%s.glb" % age) as PackedScene).instantiate()
+		var sk := n.find_child("Skeleton3D", true, false) as Skeleton3D
+		var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if sk == null or ap == null:
+			check(false, "%s Octavia has clips to look at" % age)
+			n.free()
+			continue
+		var mi := n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var a := mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var tris: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var tall: float = mi.mesh.get_aabb().size.y
+		var floor_: float = mi.mesh.get_aabb().position.y
+		var metres: float = Look.octavia_height({"adolescent": "big_kid"}.get(age, age)) / tall
+		var soles := []
+		for v in range(0, verts.size(), 3):
+			if verts[v].y < floor_ + tall * .012:
+				soles.append(v)
+		var first := {}
+		for clip in OCTAVIA[age].clips:
+			if not ap.has_animation(clip):
+				check(false, "%s Octavia can %s" % [age, clip])
+				continue
+			var anim := ap.get_animation(clip)
+			var most := 0.0
+			var travel := {}
+			var lift := 0.0
+			var slide := 0.0
+			var under := 0.0
+			var torn := 0.0
+			for f in 15:
+				_octavia_pose(sk, anim, anim.length * f / 14.0)
+				var xf := _octavia_bones(sk, mi.skin)
+				for i in range(0, tris.size(), 21):  # every seventh triangle
+					var p := []
+					for k in 3:
+						p.append(_octavia_at(verts, bones, ws, xf, tris[i + k]))
+						var at: Vector3 = p[k]
+						var gone := at.distance_to(verts[tris[i + k]])
+						most = maxf(most, gone)
+						if f > 0:
+							travel[i + k] = maxf(travel.get(i + k, 0.0), at.distance_to(first[clip][i + k]))
+						else:
+							if not first.has(clip):
+								first[clip] = {}
+							first[clip][i + k] = at
+					for k in 3:
+						var was := verts[tris[i + k]].distance_to(verts[tris[i + (k + 1) % 3]])
+						torn = maxf(torn, (p[k] as Vector3).distance_to(p[(k + 1) % 3]) - was)
+				for v in soles:
+					var q := _octavia_at(verts, bones, ws, xf, v)
+					lift = maxf(lift, q.y - verts[v].y)
+					under = maxf(under, floor_ - q.y)
+					slide = maxf(slide, Vector2(q.x - verts[v].x, q.z - verts[v].z).length())
+			var moved: float = travel.values().max() * metres
+			check(moved > .02 and most * metres < metres * tall * .75, "%s %s: she moves %.2f m at most between moments, and nothing gets further than %.2f m from where it rests" % [age, clip, moved, most * metres])
+			check(torn < tall * .06, "%s %s: nothing tears (the longest a triangle's edge grows is %.3f m)" % [age, clip, torn * metres])
+			if age != "baby":
+				check(under * metres < .01, "%s %s: her shoes don't sink into the floor (%.3f m)" % [age, clip, under * metres])
+			if clip == "idle" and age != "baby":
+				check(lift * metres < .02 and slide * metres < .02, "%s idle: her feet stay where they are (up %.3f m, along %.3f m)" % [age, lift * metres, slide * metres])
+			# loops meet, and one-shots end on idle's first pose; the photo stance is held and blended out by OctaviaMoves
+			if clip != "pose":
+				_octavia_pose(sk, ap.get_animation(clip if clip in ["idle", "walk"] else "idle"), 0.0)
+				var start := _octavia_bones(sk, mi.skin)
+				_octavia_pose(sk, anim, anim.length)
+				var end := _octavia_bones(sk, mi.skin)
+				var jump := 0.0
+				for i in range(0, tris.size(), 60):
+					jump = maxf(jump, _octavia_at(verts, bones, ws, start, tris[i]).distance_to(_octavia_at(verts, bones, ws, end, tris[i])))
+				check(jump * metres < .012, "%s %s ends where %s begins (%.3f m apart)" % [age, clip, clip if clip in ["idle", "walk"] else "idle", jump * metres])
+		n.free()
+
+func _octavia_pose(sk: Skeleton3D, anim: Animation, t: float) -> void:
+	sk.reset_bone_poses()
+	for i in anim.get_track_count():
+		var b := sk.find_bone(anim.track_get_path(i).get_concatenated_subnames())
+		if anim.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			sk.set_bone_pose_rotation(b, anim.rotation_track_interpolate(i, t))
+		elif anim.track_get_type(i) == Animation.TYPE_POSITION_3D:
+			sk.set_bone_pose_position(b, anim.position_track_interpolate(i, t))
+
+## The real home, photo and college scenes need the game's autoloads, so they run in a game of their own
+## (tools/octavia_motion.gd --check, no pictures, its own files folder), and its PASS and FAIL lines count here.
+func test_octavia_scenes() -> void:
+	var had := OS.get_environment("XDG_DATA_HOME")
+	var tmp := OS.get_cache_dir().path_join("wrr_octavia_check")
+	OS.set_environment("XDG_DATA_HOME", tmp)
+	var said := []
+	OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--fixed-fps", "30", "--audio-driver", "Dummy",
+		"res://tools/octavia_motion.tscn", "--", "--check"], said, true)
+	if had == "":
+		OS.unset_environment("XDG_DATA_HOME")
+	else:
+		OS.set_environment("XDG_DATA_HOME", had)
+	var lines := "".join(said).split("\n")
+	for l in lines:
+		if l.begins_with("PASS ") or l.begins_with("FAIL "):
+			check(l.begins_with("PASS "), l.substr(5))
+	check(Array(lines).any(func(l): return l.begins_with("OCTAVIA MOTION DONE")) and not "SCRIPT ERROR" in "".join(said), "home, photo and college ran to the end without a script error")
 
 ## Codex on #53: off the happy path the pointer taught the wrong move. Its two cases, then thousands of messy kitchens:
 ## whatever a new player has done so far, the pointer's next step has to work and must never spoil food someone ordered.
@@ -2800,3 +3137,108 @@ func test_sounds_exist() -> void:
 			if not ResourceLoader.exists(file) and not missing.has("%s in %s" % [file, path]):
 				missing.append("%s in %s" % [file, path])
 	check(seen.size() > 8 and missing.is_empty(), "all %d sounds and songs the scenes play are there %s" % [seen.size(), missing])
+
+## Every card has a picture of the game's own places behind it: each quest step, each everyday fight, the bus and the
+## bills. A step with a fight shows that fight's place with somebody from it, so a page can't promise the wrong one.
+const BackdropArt = preload("res://tools/backdrop_art.gd")
+const BACKDROP_KB := 110.0      ## one picture
+const BACKDROPS_MB := 3.0       ## all of them, the city map too
+func test_backdrops() -> void:
+	var none := []
+	var wrong := []
+	var steps := 0
+	var wanted := {"bus_ride": true, "walk_to_work": true, "home_bills": true, "home_morning": true}
+	for q in Quests.data().quests:
+		for i in q.steps.size():
+			var step: Dictionary = q.steps[i]
+			var id := Backdrops.for_step(q.id, i, step)
+			steps += 1
+			wanted[id] = true
+			var what := "%s, %s: %s" % [q.name, step.title, id]
+			if not Backdrops.has(id) or not BackdropArt.SHOTS.has(id):
+				none.append(what)
+				continue
+			var shot: Dictionary = BackdropArt.SHOTS[id]
+			if step.has("fight") and (shot.set != Encounters.get_fight(step.fight).set or not _in_it(shot, step.fight)):
+				wrong.append("%s is %s" % [what, shot.set])
+	check(steps == 47 and none.is_empty(), "backdrops: every one of the %d quest steps has its picture %s" % [steps, none])
+	check(wrong.is_empty() and none.is_empty(), "backdrops: a step with a fight shows that fight's own place, with one of its foes in it %s" % [wrong])
+	var everyday := []
+	for enc in Encounters.LIST.keys() + Encounters.M5.keys():
+		var id := Backdrops.for_fight(enc)
+		wanted[id] = true
+		if not Backdrops.has(id) or BackdropArt.SHOTS.get(id, {}).get("set", "") != Encounters.get_fight(enc).set or not _in_it(BackdropArt.SHOTS[id], enc):
+			everyday.append(enc)
+	var turns := []
+	var turned := 0
+	for q in Quests.data().quests:  # a choice that ends in a fight: its page and its way home show that fight, not the room he chose in
+		for i in q.steps.size():
+			for o in q.steps[i].get("choice", {}).get("options", []):
+				for out in o.get("outcomes", [o]):
+					var id := Backdrops.for_outcome(q.id, i, q.steps[i], out)
+					turned += int(out.has("fight"))
+					if id != (Backdrops.for_fight(out.fight) if out.has("fight") else Backdrops.for_step(q.id, i, q.steps[i])) or not Backdrops.has(id):
+						turns.append("%s %d %s" % [q.id, i, o.label])
+	check(turned == 4 and turns.is_empty(), "backdrops: the %d choices that turn into a fight show it %s" % [turned, turns])
+	check(Backdrops.for_commute(2.5) == "bus_ride" and Backdrops.for_commute(0.0) == "bus_ride" and Backdrops.for_commute(-1.0) == "walk_to_work"
+		and BackdropArt.SHOTS.walk_to_work.set == "street_day", "backdrops: with the fare he's on the bus, without it he's on foot, out on the street")
+	check(everyday.is_empty(), "backdrops: every fight in the game has a picture of its own place and foes %s" % [everyday])
+	var bad := []
+	var total := 0.0
+	for id in wanted.keys() + ["city_map"]:
+		var bytes := _carried(Backdrops.path(id))
+		total += bytes / 1048576.0
+		var tex := load(Backdrops.path(id)) as Texture2D if ResourceLoader.exists(Backdrops.path(id)) else null
+		if bytes <= 0 or tex == null or tex.get_width() < 1000 or tex.get_height() < 460 or bytes > BACKDROP_KB * 1024 * (2.6 if id == "city_map" else 1.0):
+			bad.append("%s %.0f KB" % [id, bytes / 1024.0])
+	check(_carried("res://models/backdrops/nobody_took_this.webp") == 0, "backdrops: a picture whose packed copy is missing weighs nothing, and nothing is a failure below")
+	check(bad.is_empty() and total < BACKDROPS_MB, "backdrops: %d pictures load, big enough for a phone and light enough to carry, %.2f MB together %s" % [wanted.size() + 1, total, bad])
+	var spare := []
+	for f in _files("res://models/backdrops", ["webp"]):
+		var id: String = f.get_file().get_basename()
+		if not wanted.has(id) and id != "city_map":
+			spare.append(id)
+	check(spare.is_empty(), "backdrops: no picture is carried that no card shows %s" % [spare])
+
+## How big a picture is as the phone gets it: Godot's own packed copy, not the file in the repo.
+func _carried(path: String) -> int:
+	var how := ConfigFile.new()
+	if how.load(path + ".import") != OK:
+		return 0
+	return FileAccess.get_file_as_bytes(how.get_value("remap", "path", "")).size()
+
+func _in_it(shot: Dictionary, enc: String) -> bool:
+	return Encounters.get_fight(enc).foes.any(func(f): return shot.who.any(func(w): return w[0] == f.model))
+
+## The icon is a picture of the game (it was a yellow square with letters on it), in every size a phone asks for, and
+## the first thing on the screen is the studio's own badge, whole, instead of the engine's.
+func test_icon_and_boot() -> void:
+	var path: String = ProjectSettings.get_setting("application/config/icon")
+	var tex := load(path) as Texture2D if ResourceLoader.exists(path) else null
+	check(path != "res://icon.svg" and tex != null and tex.get_size() == Vector2(512, 512), "icon: a 512 px picture, not the old letters (%s)" % path)
+	if tex:
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(48, 48, Image.INTERPOLATE_LANCZOS)
+		var tones := {}
+		for y in 48:
+			for x in 48:
+				var c := img.get_pixel(x, y)
+				tones[Vector3i(int(c.r * 7.99), int(c.g * 7.99), int(c.b * 7.99))] = true
+		check(tones.size() > 60, "icon: at 48 px it is still a picture (%d tones; the old one had a handful)" % tones.size())
+	var ex := ConfigFile.new()
+	ex.load("res://export_presets.cfg")
+	var sizes := []
+	for key in [["main_192x192", 192], ["adaptive_foreground_432x432", 432], ["adaptive_background_432x432", 432]]:
+		var f: String = ex.get_value("preset.1.options", "launcher_icons/" + key[0], "")
+		var t := Image.load_from_file(ProjectSettings.globalize_path(f)) if f != "" and FileAccess.file_exists(f) else null
+		if t == null or t.get_size() != Vector2i.ONE * key[1]:
+			sizes.append(key[0])
+	check(sizes.is_empty(), "icon: Android gets its launcher icon and both adaptive layers at their sizes %s" % [sizes])
+	var boot: String = ProjectSettings.get_setting("application/boot_splash/image", "")
+	var shown := Image.load_from_file(ProjectSettings.globalize_path(boot)) if boot != "" and FileAccess.file_exists(boot) else null
+	check(boot.ends_with(".png") and shown != null and shown.get_width() >= 700 and shown.get_width() > shown.get_height() * 1.6,
+		"opening screen: the studio badge is there, wide enough to stand clear of a phone's edges (%s)" % boot)
+	check(int(ProjectSettings.get_setting("application/boot_splash/minimum_display_time", 0)) >= 1000 and bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)),
+		"opening screen: it stays up long enough to read")

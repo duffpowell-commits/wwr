@@ -55,7 +55,7 @@ func goto(scene: String, data := {}) -> void:
 func resume() -> void:
 	match Game.resume_target():
 		"kitchen":
-			goto("kitchen")  # the fare was paid when you left; a reload doesn't charge it again
+			run(way_to_work())  # the fare was paid when you left; a reload doesn't charge it again
 		"after_shift":
 			after_shift()  # already paid today: straight to the walk home
 		_:
@@ -80,30 +80,40 @@ func advance() -> void:
 		Game.set_slot(s.slot)
 	goto(s.scene, s.get("data", {}))
 
-func fight_steps(id: String) -> Array:
-	var e := Encounters.get_fight(id)
+func fight_steps(id: String, walked_to_work := false) -> Array:
+	var on_foot := id == "bus_seat" and walked_to_work
+	var e := Encounters.get_fight(id, on_foot)
 	var night: bool = e.set in ["street_night", "alley", "doorstep"]
+	var intro := "walk_intro" if on_foot else "intro"
 	return [
-		{"scene": "story", "data": {"pages": [{"title": e.title, "body": Game.line("fights/%s/intro" % id), "button": "FIGHT", "color": Ui.RED}],
-			"advance": true, "music": "mus_edm_night" if night else "mus_edm_neighborhood",
+		{"scene": "story", "data": {"pages": [{"title": e.title, "body": Game.line("fights/%s/%s" % [id, intro]), "button": "FIGHT", "color": Ui.RED}],
+			"backdrop": "walk_to_work" if on_foot else Backdrops.for_fight(id), "advance": true, "music": "mus_edm_night" if night else "mus_edm_neighborhood",
 			"bg": Color(.06, .06, .14) if night else Color(.12, .2, .3)}},
-		{"scene": "street", "data": {"enc": id}},
+		{"scene": "street", "data": {"enc": id, "on_foot": on_foot}},
 	]
 
 ## Morning: out the door (optionally via Sonny's gym), any commute fight, then the shift.
 func leave_for_work(train := false) -> void:
-	var fare := Game.start_shift()
-	var fare_text := "Bus pass: free ride." if fare == 0 else ("No money for the bus. You walk. Same town, more fights." if fare < 0 else "Bus fare: %s." % Economy.money(fare))
-	var steps := [{"scene": "story", "data": {"pages": [{"title": "THE BUS",
-		"body": Game.line("activity/morning:training" if train else "bus_to_work") + "\n\n" + fare_text}],
-		"advance": true, "music": "mus_edm_neighborhood"}}]
+	var fare := Game.start_shift(train)
+	var fare_text := "Bus pass: free ride." if fare == 0 else ("You're short on fare, so you walk. You pass the bus at every light." if fare < 0 else "Bus fare: %s." % Economy.money(fare))
+	var walks := fare < 0  # then nothing on the card may say he's on the bus
+	var line: String = Game.line("activity/morning:training") if train else ("" if walks else Game.line("bus_to_work"))
+	var steps := [{"scene": "story", "data": {"pages": [{"title": "ON FOOT" if walks else "THE BUS",
+		"body": (line + "\n\n" + fare_text).strip_edges()}],
+		"backdrop": Backdrops.for_commute(fare), "advance": true, "music": "mus_edm_neighborhood"}}]
+	run(steps + way_to_work())
+
+## What's still on the way to the kitchen: the commute's fight, Sonny's pads, then the shift.
+func way_to_work() -> Array:
+	var steps := []
 	var plan := Game.day_plan()
 	if plan.has("morning") and not Game.done_today.has("fight:" + plan.morning):
-		steps += fight_steps(plan.morning)
-	if train:
+		# Older saves have no transport marker and use the original bus presentation.
+		steps += fight_steps(plan.morning, Game.done_today.has("walked_to_work"))
+	if Game.owes_training():
 		steps.append({"scene": "training"})
 	steps.append({"scene": "kitchen"})
-	run(steps)
+	return steps
 
 ## Kept for M1 callers: the plain commute.
 func goto_shift() -> void:

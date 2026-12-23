@@ -8,7 +8,7 @@
         "birthday": true
       },
       "title": "BIRTHDAY",
-      "body": "Octavia's birthday. Cake, candles, a crown from the dollar store.",
+      "body": "Octavia's birthday. You got candles and a crown from the dollar store. She's wearing the crown.",
       "choices": [
         {
           "label": "BIG CAKE",
@@ -16,7 +16,7 @@
             "family": 2,
             "cash": -15
           },
-          "line": "The big cake. Worth every dollar. She wears most of it."
+          "line": "You get the big cake. Everybody has seconds, and you have thirds for breakfast."
         },
         {
           "label": "CUPCAKE + JAR",
@@ -24,10 +24,10 @@
             "family": 1,
             "fund": 10
           },
-          "line": "One cupcake, ten bucks in the jar. She'll thank you in eighteen years."
+          "line": "She gets a cupcake, and ten bucks goes in the jar. She lets you have the wrapper."
         }
       ],
-      "photo": "Another year. Another crown."
+      "photo": "The crown fits."
     },
     {
       "id": "first_steps",
@@ -36,14 +36,14 @@
         "age": 12
       },
       "title": "FIRST STEPS",
-      "body": "Octavia lets go of the couch, takes three steps, and walks straight into Duff's shin like she's been training for it.",
+      "body": "Octavia lets go of the couch, takes three steps and walks right into your shin.",
       "choices": [
         {
           "label": "CHEER",
           "effects": {
             "family": 1
           },
-          "line": "You cheer. She falls over. She's thrilled."
+          "line": "You cheer so loud she sits back down. Then she gets up again to see if you'll do it twice."
         },
         {
           "label": "FILM IT",
@@ -54,7 +54,7 @@
           "line": "You get it on video. Madison watches it nine times. \"Okay, ten. That's the LAST one.\""
         }
       ],
-      "photo": "Three steps. One shin. Zero regrets."
+      "photo": "First steps, right before she hit the shin."
     },
     {
       "id": "first_word",
@@ -63,7 +63,7 @@
         "age": 14
       },
       "title": "FIRST WORD",
-      "body": "Octavia points at the TV during a fight replay and says her first word.",
+      "body": "There's a fight replay on TV. Octavia points at the screen and says her first word.",
       "choices": [
         {
           "label": "\"POW\"?",
@@ -77,7 +77,7 @@
           "effects": {
             "family": 1
           },
-          "line": "You decide it was 'Dada'. Nobody can prove otherwise."
+          "line": "You tell everybody it was \"Dada.\" You were sitting closest, so that's the record."
         }
       ]
     },
@@ -87,21 +87,21 @@
         "month": "Nov"
       },
       "title": "THANKSGIVING",
-      "body": "The family comes over. Somebody brings up politics. Somebody always does.",
+      "body": "The whole family's over. The turkey isn't even cut, and somebody's already brought up politics.",
       "choices": [
         {
           "label": "CHANGE THE SUBJECT",
           "effects": {
             "bond": 1
           },
-          "line": "You bring up the pie. Peace holds. For now."
+          "line": "You ask who wants pie. Everybody wants pie. That buys you about twenty minutes."
         },
         {
           "label": "SETTLE IT OUTSIDE",
           "effects": {
             "strength": 1
           },
-          "line": "It's a fight town. You settle it on the lawn. Then you eat pie."
+          "line": "You take it out on the lawn. Ten minutes later you're all back inside, passing the ice and the pie."
         }
       ]
     },
@@ -111,7 +111,7 @@
         "month": "Dec"
       },
       "title": "THE HOLIDAYS",
-      "body": "Lights, a tree that's mostly lean, and one gift each.",
+      "body": "The lights are up, the tree leans, and you've got room for one gift under it.",
       "choices": [
         {
           "label": "BIG GIFT",
@@ -119,7 +119,7 @@
             "family": 2,
             "cash": -25
           },
-          "line": "The big gift. She plays with the box."
+          "line": "You get her the big one. She screams, and a neighbor yells \"Fight?\" through the wall."
         },
         {
           "label": "JAR GIFT",
@@ -127,10 +127,10 @@
             "family": 1,
             "fund": 20
           },
-          "line": "A card: '$20 toward college.' She draws on it. Close enough."
+          "line": "You put $20 in the jar and wrap the receipt in a big box with a bow. She likes the bow."
         }
       ],
-      "photo": "The tree leans. The family doesn't."
+      "photo": "Everybody's leaning so the tree looks straight."
     },
     {
       "id": "anniversary",
@@ -165,7 +165,7 @@
         "age": 60
       },
       "title": "FIRST DAY OF KINDERGARTEN",
-      "body": "Backpack bigger than she is. She doesn't look back. Duff does. A lot.",
+      "body": "Her backpack's bigger than she is. She gets on the bus and never looks back. You checked every window.",
       "choices": [
         {
           "label": "WAVE",
@@ -175,7 +175,7 @@
           "line": "You wave until the bus turns the corner. Then a little longer."
         }
       ],
-      "photo": "Kindergarten. Backpack: 1, Octavia: 0."
+      "photo": "Kindergarten. The backpack's winning."
     },
     {
       "id": "lost_tooth",
@@ -184,7 +184,7 @@
         "age": 74
       },
       "title": "THE TOOTH",
-      "body": "Octavia lost a tooth on the playground. 'It wasn't a fight, Dad. It was a negotiation.'",
+      "body": "Octavia comes home with a tooth in a sandwich bag. \"It was already loose,\" she says. \"Somebody helped.\"",
       "choices": [
         {
           "label": "TOOTH FAIRY $5",
@@ -192,7 +192,7 @@
             "family": 1,
             "cash": -5
           },
-          "line": "The tooth fairy pays well in this house."
+          "line": "Five bucks under the pillow. The next morning she shows you another one she thinks is loose."
         },
         {
           "label": "TOOTH FAIRY + JAR",
@@ -200,7 +200,7 @@
             "family": 1,
             "fund": 5
           },
-          "line": "The tooth fairy invests it for her. She is not impressed."
+          "line": "The tooth fairy leaves a note saying it's in the jar. Octavia would like to speak to the tooth fairy."
         }
       ]
     },
@@ -211,17 +211,17 @@
         "age": 120
       },
       "title": "SCIENCE FAIR",
-      "body": "Her project: 'Why does Dad come home with ice on his face?'",
+      "body": "Octavia's science fair project is called \"Why Does Dad Come Home With Ice on His Face?\"",
       "choices": [
         {
           "label": "HELP BUILD IT",
           "effects": {
             "family": 2
           },
-          "line": "Second place. The kid with the volcano had connections."
+          "line": "You hold still while she takes measurements. She gets second. The volcano kid's dad was a judge."
         }
       ],
-      "photo": "Second place. Robbed."
+      "photo": "Second place, to a volcano."
     },
     {
       "id": "permit",
@@ -230,17 +230,17 @@
         "age": 192
       },
       "title": "LEARNER'S PERMIT",
-      "body": "Octavia passed her permit test. She wants to drive to school. Through the fight district.",
+      "body": "Octavia passed her permit test. She'd like to drive to school, and she'd like you to sit in the back.",
       "choices": [
         {
           "label": "TEACH HER",
           "effects": {
             "family": 2
           },
-          "line": "She brakes better than you. She also yells better than you."
+          "line": "She checks her mirrors and stops at every sign. You're the one yelling."
         }
       ],
-      "photo": "Learner's permit. God help the bus lane."
+      "photo": "Learner's permit. Real roads now."
     },
     {
       "id": "prom",
@@ -249,7 +249,7 @@
         "age": 204
       },
       "title": "PROM",
-      "body": "Prom night. Her date shakes your hand. Your hand is still wrapped from Thursday.",
+      "body": "Prom night. Her date goes to shake your hand, and it's still wrapped from Thursday. They shake it very gently.",
       "choices": [
         {
           "label": "BE COOL",
@@ -259,7 +259,7 @@
           "line": "You are extremely cool. Then Madison tells the other parents, \"He cried in the car btw.\""
         }
       ],
-      "photo": "Prom. Dad was cool. Dad was not cool."
+      "photo": "Prom. You were fine until the car."
     }
   ]
 }

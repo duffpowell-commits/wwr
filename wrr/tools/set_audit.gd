@@ -7,7 +7,7 @@ const FIGHTS := {"street_day": "bus_seat", "street_night": "bus_stop", "alley": 
 	"debt1": "debt_1", "debt2": "debt_2", "debt_silk": "debt_boss", "hr": "gent_hr", "office": "gent_managers", "walkin_blaze": "gent_ceo",
 	"prelims": "pageant_prelims", "stage": "pageant_finals", "lobby": "landlord_lobby", "lawyers": "landlord_lawyers", "roof": "landlord_boss",
 	"garage1": "garage_1", "garage2": "garage_2", "gig1": "gig_1", "gig2": "gig_2", "gig_boss": "gig_boss", "aisle": "coupon_aisle", "night1": "nosleep_1",
-	"league10": "league_10", "league7": "league_7", "goons": "inspector_goons"}
+	"league10": "league_10", "league7": "league_7", "goons": "inspector_goons", "pets": "falcor_aisle", "reader": "fare_reader"}
 const ROOMS := ["kitchen", "home", "training", "milestone", "credits", "city", "title"]
 func _ready() -> void:
 	var out := "/tmp/sets"; var only := []; var wide := false

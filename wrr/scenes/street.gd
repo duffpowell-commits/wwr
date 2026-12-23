@@ -47,7 +47,7 @@ var bot_driven := false
 var _cam_focus := Vector3.ZERO
 
 func _ready() -> void:
-	enc = Encounters.get_fight(data.get("enc", "bus_stop"))
+	enc = Encounters.get_fight(data.get("enc", "bus_stop"), data.get("on_foot", false))
 	with_madison = Buffs.joins(data.get("enc", "bus_stop"), enc.madison, Game.bond)
 	var help := Buffs.total(Game.buffs, Game.day)
 	help["hearts"] = Game.hearts()
@@ -155,6 +155,8 @@ func _build_set(kind: String) -> void:
 			Places.dress(self, kind)
 			Look.lamp(self, Vector3(-3, 3.4, -2.5), Color(1, .8, .55), 1.8, 9.0)
 			Look.lamp(self, Vector3(5, 3.4, -1.5), Color(1, .86, .62), 1.6, 9.0)
+		_ when Places.light(self, kind):
+			Places.dress(self, kind)
 		_:
 			Look.world(self, Color(.05, .05, .12), Color(.35, .38, .62), .7)
 			Look.sun(self, -55, 30, Color(.55, .62, 1.0), .45)
@@ -283,7 +285,9 @@ func _on_event(e: String) -> void:
 			var i := int(p[1])
 			foe_actors[i].strike("ko")
 			Game.sfx("sting_ko")
-			_shout("%s IS DOWN!" % enc.foes[i].name, Ui.YELLOW, 1.0)
+			var foe: Dictionary = enc.foes[i]
+			var display_name: String = enc.get("foe_display_names", {}).get(foe.model, foe.name)
+			_shout("%s IS DOWN!" % display_name, Ui.YELLOW, 1.0)
 		"finisher_hit":
 			var i := int(p[1])
 			foe_actors[i].strike("flyup")

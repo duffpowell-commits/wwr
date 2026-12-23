@@ -1,28 +1,28 @@
 {
   "_note": "PLACEHOLDER writing by Claude for Milestone 1, to be replaced by the WRR writing pass. Madison's lines were OK'd by Duff on Dec 21, 2026; any new Madison line still needs his OK.",
-  "morning_open": "Morning. Octavia's up. That means everyone's up.",
+  "morning_open": "Morning. The alarm goes off, and then your shoulder does.",
   "morning_spent": "Morning's spent. The bus doesn't wait and neither does rent.",
-  "evening_open": "Home. Your knuckles hurt. Octavia doesn't care. She wants the spoon.",
-  "evening_spent": "That's the evening. Bed's calling.",
-  "night_open": "Night. One thing, then sleep.",
+  "evening_open": "Home. You hold a bag of frozen peas on your knuckles. Dinner is also the peas.",
+  "evening_spent": "That's the evening gone. There's still the night, if you can stay up.",
+  "night_open": "It's late. You've got one more thing in you, then bed.",
   "activity": {
-    "morning:family": "You feed Octavia. Half of it lands in her. That counts.",
-    "morning:strength": "Shadowboxing before work. The landlord saw. Good.",
+    "morning:family": "You feed Octavia. About half goes in, and you wear the rest to work.",
+    "morning:strength": "You shadowbox until the coffee's done. You win on points.",
     "morning:bond": "Coffee with Madison on the couch. Five minutes, no phones.",
-    "evening:family": "Peekaboo. She thinks you vanish. In this town, fair guess.",
+    "evening:family": "You play peekaboo. Every time you come back, she looks at you like you owe her money.",
     "evening:strength": "You hit the bag until the downstairs neighbor hits the ceiling.",
     "evening:bond": "Couch time with Madison. She picks the show. You lose anyway.",
-    "night:family": "Night feeding. You and Octavia, awake at 2 AM, both judging the ceiling fan.",
-    "night:strength": "Midnight bag work. Quiet punches. Mostly quiet.",
-    "morning:training": "Early bus to The Ninth Round. Sonny's already in the ring. He's always already in the ring."
+    "night:family": "It's 2 AM. Octavia's got her bottle. You both watch the ceiling fan. Neither of you trusts it.",
+    "night:strength": "You work the bag in your socks so nobody wakes up. It sounds like you're moving a couch.",
+    "morning:training": "You go in early to train. Sonny's already in the ring. Nobody's ever seen him climb in."
   },
   "bus_to_work": "The 7:10 to The Ninth Round. Two guys fight over the window seat. The driver referees.",
   "sonny_intro": "SONNY DUTTON: Tickets don't punch back. Get 'em out clean and the tips come in.",
   "sonny": {
     "served": [
       "SONNY: Clean.",
-      "SONNY: That's a combo.",
-      "SONNY: Keep that rhythm.",
+      "SONNY: Hands! Food's up.",
+      "SONNY: Good plate. Next.",
       "SONNY: Ding ding."
     ],
     "missed": [
@@ -31,23 +31,23 @@
     ],
     "burnt": [
       "SONNY: I can smell that from the ring.",
-      "SONNY: Charcoal's not on the menu."
+      "SONNY: That's dead. Fire another one."
     ],
     "wrong": [
-      "SONNY: Nobody ordered that."
+      "SONNY: Whose is that? Read the ticket."
     ]
   },
   "grade": {
     "A+": "SONNY: Perfect round. Don't let it go to your head. Let it go to the jar.",
-    "A": "SONNY: Strong shift. You'll make a cook yet.",
-    "B": "SONNY: Solid. Tighten the footwork.",
-    "C": "SONNY: You survived. That's a start.",
-    "D": "SONNY: Rough round. Shake it off.",
+    "A": "SONNY: Good shift. Don't make me say it twice.",
+    "B": "SONNY: Plates were good. Feet were slow. Same as your boxing.",
+    "C": "SONNY: You made it to the bell. Barely counts, but it counts.",
+    "D": "SONNY: I've seen guys get up from worse. Not a lot of guys. See you tomorrow.",
     "F": "SONNY: You got knocked out by a fryer. Go home, kid."
   },
-  "street_intro": "11:40 PM. The bus stop. The guy who sent his burger back three times is waiting. He brought friends. In this town a one-star review gets settled in the parking lot.",
-  "fight_win": "{count} down. Somebody claps from a window. Nobody calls the cops. Everyone here has a fight booked for Thursday.",
-  "fight_lose": "You wake up on the bench. Wallet's still there. Everybody's is. This is a fight town, not a crime town.",
+  "street_intro": "A guy sent his burger back three times today. Now he's at the bus stop with two friends, and he'd like to send back the cook.",
+  "fight_win": "{count} down. You count your teeth. Same number as this morning.",
+  "fight_lose": "You wake up with somebody's jacket folded under your head. Your wallet hasn't moved.",
   "brittany_text": "BRITTANY (text): I have an idea. Don't say no yet.",
   "glitch": {
     "text": "Brittany texted. I didn't read it. I read all of it.",
@@ -58,8 +58,8 @@
     "quiet": "Bills covered, nobody texted. I don't trust it."
   },
   "brittany_replies": [
-    {"say": "WHAT IS IT?", "back": "BRITTANY (text): Not over text. Get that jar to $100, then take the bus downtown. My garage."},
-    {"say": "IS IT LEGAL?", "back": "BRITTANY (text): Mostly. Get that jar to $100, then come see me at my garage downtown."},
+    {"say": "WHAT IS IT?", "back": "BRITTANY (text): Not over text. Get that jar to $100, then come by my garage downtown. Eat first."},
+    {"say": "IS IT LEGAL?", "back": "BRITTANY (text): Mostly. Get that jar to $100 and come by my garage downtown. I'll explain the rest."},
     {"say": "NO.", "back": "BRITTANY (text): I said don't say no YET. Get that jar to $100, then come by my garage downtown."}
   ],
   "jar": "Octavia's college fund. The jar on the fridge.",
@@ -68,13 +68,14 @@
   "milestone_cheese": "Everybody say \"tuition\"!",
   "fights": {
     "bus_stop": {
-      "intro": "11:40 PM. The bus stop. The guy who sent his burger back three times is waiting. He brought friends. In this town a one-star review gets settled in the parking lot."
+      "intro": "A guy sent his burger back three times today. Now he's at the bus stop with two friends, and he'd like to send back the cook."
     },
     "bus_seat": {
-      "intro": "7:05 AM. Two guys have fought over the window seat every morning for a year. Today they agree on one thing: you're sitting in it."
+      "intro": "The window seat guys have fought each other every morning for a year. Today they stop, look at each other, and then look at you.",
+      "walk_intro": "Two guys are arguing on the sidewalk. They stop when you try to walk past. Both turn to face you."
     },
     "dine_dash": {
-      "intro": "Table nine skipped the bill. All five of them. Sonny tosses you a frying pan. 'Collect.' (The bill never comes out of your pay. Sonny eats it. He's eaten worse.)"
+      "intro": "Table nine walked on the check, all five of them. Sonny hands you a frying pan. \"Go ask nice.\" (The check never comes out of your pay.)"
     },
     "porch_pirate": {
       "intro": "Someone's walking off with Octavia's diaper delivery. Madison already has her shoes on. \"Nope. That box is HERS.\""
@@ -83,8 +84,8 @@
   "tag_in": ["MADISON: Down but never out."],
   "sonny_training": {
     "intro": "SONNY DUTTON: You fight like you cook. Fast and sloppy. Hit the pads when I call it: JAB, HOOK, SLIP.",
-    "pass": "SONNY: Okay. That one's yours now. Don't waste it on a guy over a parking spot.",
-    "fail": "SONNY: You hit like rent's due. Come back tomorrow.",
+    "pass": "SONNY: That one's yours now. Don't waste it on some guy over a parking spot.",
+    "fail": "SONNY: That was mostly you hugging the pads. Come back tomorrow.",
     "nothing": "SONNY: Nothing new till you've bled a little more. Go win some fights. Go cook.",
     "hit": [
       "SONNY: Good!",
@@ -94,35 +95,35 @@
     ],
     "miss": [
       "SONNY: Late!",
-      "SONNY: Other hand, genius.",
-      "SONNY: My grandma slips faster."
+      "SONNY: Wake up, genius.",
+      "SONNY: Pretty, but wrong."
     ]
   },
   "family_time": {
     "toddler": {
-      "morning": "You chase Octavia around the couch. She's faster than the dine-and-dash crew.",
-      "evening": "Block tower. She knocks it down. You build it again. She knocks it down. This is the whole game.",
-      "night": "Story time. You do the voices. She falls asleep during the villain's speech."
+      "morning": "You chase Octavia around the couch. Table nine was easier to catch.",
+      "evening": "You stack the blocks and she flattens them. You've been at it an hour and never finished a tower.",
+      "night": "You do all the voices at story time. She falls asleep during your best one."
     },
     "kid": {
-      "morning": "Pancakes shaped like boxing gloves. She asks for 'normal ones'. You make more gloves.",
-      "evening": "Catch in the parking lot. Nobody starts a fight. A first.",
-      "night": "Story time. She wants the one where Dad beats the dine-and-dash crew. Again."
+      "morning": "You make her pancakes shaped like boxing gloves. \"These are mittens,\" she says.",
+      "evening": "You play catch in the parking lot. Two guys are fighting in the next space, so you keep it low.",
+      "night": "Story time. She wants the one about table nine again. It's up to seven guys now."
     },
     "big_kid": {
-      "morning": "The school run. She asks you to drop her a block early. It begins.",
-      "evening": "Homework. Fractions. You're both losing.",
-      "night": "She tells you about her day. All of it. Every single kid's name."
+      "morning": "You take her to school. She asks you to stop a block early, on account of your eye.",
+      "evening": "You explain fractions with a pizza. She explains them back, and now you understand fractions.",
+      "night": "She tells you about her whole day. You learn eleven kids' names and who's mad at who."
     },
     "teen": {
-      "morning": "Driving lesson. She takes the corner at forty. You grip the door like a mouthguard.",
-      "evening": "You listen. Just listen. It's harder than a five-on-one.",
-      "night": "You wait up. She's home at 11:59. She's your kid."
+      "morning": "Driving lesson, in the empty lot behind the grocery. She finds the one cart.",
+      "evening": "You listen for an hour and don't give any advice. Your jaw's sore, and nobody even hit it.",
+      "night": "You wait up. She walks in at 11:59, looking right at the clock."
     },
     "college": {
-      "morning": "You call. It goes to voicemail. She texts 'busy, love you'. Fair.",
-      "evening": "You pack a care package. Half of it is ramen. The other half is the jar's leftover change.",
-      "night": "A text: a photo of her dorm. You stare at it for an hour."
+      "morning": "You call and get voicemail. A minute later she texts, \"in class. love you. eat something.\"",
+      "evening": "You mail her ramen and a frying pan. The card says the pan is for eggs.",
+      "night": "You text her good night. She sends back the ceiling fan in her dorm. \"I don't trust it.\""
     }
   }
 }
