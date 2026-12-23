@@ -895,6 +895,15 @@ func _phone_shapes() -> void:
 				dead.append(["PUT AWAY", i])
 				home.duffphone.close()
 				await frames(2)
+		for n in 3:  # Brittany's replies
+			for i in 5:
+				Game.texts = {"brittany_idea": {"day": Game.day}}
+				home.open_phone(true)
+				await frames(3)
+				await tap_at(spots.call(find.call(Game.lines.brittany_replies[n].say))[i])
+				if int(Game.texts.brittany_idea.get("reply", -1)) != n: dead.append([Game.lines.brittany_replies[n].say, i])
+				home.duffphone.close()
+				await frames(2)
 		check(dead.is_empty() and Game.slot == "evening" and not Game.activity_done and home.tap_target == "", "%s: PHONE and every button on it answer a finger in the middle and at all four corners %s" % [shape, dead])
 	get_window().size = was
 	await wait(.3)
