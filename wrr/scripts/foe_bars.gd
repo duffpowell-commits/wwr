@@ -32,6 +32,7 @@ const TIED := 10.0   ## a bar this far from its usual spot gets a line
 
 static var _spots: Array = []  ## every place to try, nearest first
 var state := {}   ## foe id -> {"off", "alpha", "dwell", "hid" (not drawn last frame) ...}
+var slow := false ## was the last frame a slow one
 var fades := 0    ## how many times a bar has had to fade over to a new spot (for the tests)
 
 ## `foes`: [{"id", "top" (the point just over his head where the bar usually hangs), "face", "size", "body" (neck to feet, if known)}]. `others` = everybody
@@ -39,7 +40,7 @@ var fades := 0    ## how many times a bar has had to fade over to a new spot (fo
 ## Returns id -> {"rect" (ink included), "alpha", "line" ([from, to] or [])}. What comes back is safe to draw as it is: no
 ## bar on a face and no line across somebody else's. With nowhere safe, that bar and its line are left out this frame.
 func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := []) -> Dictionary:
-	var slow := dt > SLOW
+	slow = dt > SLOW
 	_make_spots()
 	var faces: Array = foes.map(func(f): return f.face) + others
 	var out := {}
