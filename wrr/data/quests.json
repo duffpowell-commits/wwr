@@ -39,7 +39,7 @@
     },
     "strip": {
       "name": "THE STRIP",
-      "blurb": "Neon, delivery bikes and customers who rate with fists.",
+      "blurb": "Neon, takeout and rides home. The tips are up for debate.",
       "color": [
         0.9,
         0.3,
@@ -61,7 +61,7 @@
           "pages": [
             {
               "title": "BRITTANY'S BIG IDEA",
-              "body": "BRITTANY: A food truck. You cook, I drive, we park outside the fight club. They come out hungry. It's science."
+              "body": "BRITTANY: Food truck. You cook, I drive, and we park right outside the fights. Everybody comes out starving, and they've all got one good hand. Burgers, Duff."
             }
           ],
           "choice": {
@@ -89,7 +89,7 @@
                     "pages": [
                       {
                         "title": "IT DID NOT WORK",
-                        "body": "The fight club came out hungry AND angry. Somebody wanted extra pickles."
+                        "body": "Nobody buys a burger. Then you find out you weren't the only investor."
                       }
                     ],
                     "fight": "scheme_brawl"
@@ -101,7 +101,7 @@
                 "pages": [
                   {
                     "title": "PASS",
-                    "body": "BRITTANY: Your loss. (It was your loss. She sold the truck for a profit.)"
+                    "body": "BRITTANY: Your loss. (It was. She sold the truck for a profit.)"
                   }
                 ]
               }
@@ -114,7 +114,7 @@
           "pages": [
             {
               "title": "BRITTANY'S BIG IDEA",
-              "body": "BRITTANY: FistCoin. Every punch thrown in this city mints a coin. We'd be billionaires by Thursday."
+              "body": "BRITTANY: FistCoin. Every punch thrown in this city makes one coin. You threw like forty on the way here, Duff. That's money you just left on the ground."
             }
           ],
           "choice": {
@@ -129,7 +129,7 @@
                     "pages": [
                       {
                         "title": "TO THE MOON",
-                        "body": "FistCoin hits two cents. You sell at the top like a genius."
+                        "body": "FistCoin hits two cents and you sell. By dinner it's worth nothing. Brittany tells people you're a genius."
                       }
                     ],
                     "reward": {
@@ -141,7 +141,7 @@
                     "pages": [
                       {
                         "title": "TO THE CURB",
-                        "body": "FistCoin is now worth one punch. The other investors would like theirs."
+                        "body": "By lunch FistCoin is worth nothing. The other investors are at the garage, and punches are still free."
                       }
                     ],
                     "fight": "scheme_brawl"
@@ -153,7 +153,7 @@
                 "pages": [
                   {
                     "title": "PASS",
-                    "body": "BRITTANY: Fine. When I'm rich I'm buying Octavia a pony and not you."
+                    "body": "BRITTANY: Fine. When I'm rich I'm buying Octavia a pony, and you can feed it."
                   }
                 ]
               }
@@ -166,11 +166,11 @@
           "pages": [
             {
               "title": "BRITTANY'S BIG IDEA",
-              "body": "BRITTANY: It's not a pyramid. It's a triangle of opportunity. You'd be under me. Way under me."
+              "body": "BRITTANY: Essential oils. You sell to ten people, and they sell to ten people. I drew it out and yeah, it's a pyramid. Look how close you are to the top, though."
             }
           ],
           "choice": {
-            "prompt": "Join the triangle?",
+            "prompt": "Get in the pyramid?",
             "options": [
               {
                 "label": "JOIN ($25)",
@@ -191,7 +191,7 @@
                     "pages": [
                       {
                         "title": "UPLINE",
-                        "body": "You sell a case to Sonny. He uses it as fryer oil. You get paid anyway."
+                        "body": "Sonny buys a whole case for the mop bucket. The walk-in smells like lavender for a week, and nobody complains."
                       }
                     ],
                     "reward": {
@@ -218,11 +218,11 @@
           "pages": [
             {
               "title": "BRITTANY'S BIG IDEA",
-              "body": "BRITTANY: Last one, I swear. A college fund... for other people's kids. We charge a fee. It's the only honest scam in town."
+              "body": "BRITTANY: Last one, I swear. College funds, but for other people's kids, and we take a fee. I looked it up and it's legal. I'm as surprised as you are."
             }
           ],
           "choice": {
-            "prompt": "Last chance:",
+            "prompt": "What do you tell her?",
             "options": [
               {
                 "label": "BACK HER",
@@ -243,7 +243,7 @@
                 "pages": [
                   {
                     "title": "FRIENDS",
-                    "body": "You talk her into a real job. She hates it. She's great at it. She buys you lunch for a year."
+                    "body": "You talk her into a regular job. She complains about it every day and gets promoted twice. Lunch is on her for a year."
                   }
                 ],
                 "reward": {
@@ -269,7 +269,7 @@
           "pages": [
             {
               "title": "THE LEAGUE",
-              "body": "The Pit. A parking garage with a ring in it. BRITTANY: I'm your corner. I brought a stool and a juice box. Win and you're ranked."
+              "body": "The Pit is a parking garage with a ring in it. BRITTANY: I'm your corner. I brought a stool and a juice box, so don't get hurt, because that's all I brought."
             }
           ],
           "fight": "league_10",
@@ -277,7 +277,7 @@
             "pages": [
               {
                 "title": "RANKED",
-                "body": "You're number 10 in the city. Brittany drinks the juice box in celebration."
+                "body": "You're number ten in the city. Brittany drinks the juice box."
               }
             ],
             "reward": {
@@ -289,7 +289,7 @@
             "pages": [
               {
                 "title": "UNRANKED",
-                "body": "BRITTANY: Shake it off. They'll let you try again. They let everybody try again. It's a business."
+                "body": "BRITTANY: Shake it off. They let you try again tomorrow. They let everybody try again, it sells more beer."
               }
             ]
           }
@@ -308,7 +308,7 @@
             "pages": [
               {
                 "title": "RANK 7",
-                "body": "Number 7. People in the Pit know your name now. They spell it wrong."
+                "body": "Number seven. They put you up on the board and spelled it DUFFY. Brittany says leave it, DUFFY's on a streak."
               }
             ],
             "reward": {
@@ -320,7 +320,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "BRITTANY: Next month. I'll bring two juice boxes."
+                "body": "BRITTANY: Okay. Tomorrow. I'm bringing two juice boxes."
               }
             ]
           }
@@ -331,7 +331,7 @@
           "pages": [
             {
               "title": "THE LEAGUE",
-              "body": "Rank 3 is four guys and a referee who's also fighting. BRITTANY: That's illegal. Also everything here is illegal."
+              "body": "Number three is three guys and the referee. BRITTANY: I read the rules and the ref's allowed to do that. There's only one rule. It's about parking."
             }
           ],
           "fight": "league_3",
@@ -339,7 +339,7 @@
             "pages": [
               {
                 "title": "RANK 3",
-                "body": "Number 3. The Champ sends a note: 'See you on the big day.' Brittany checks the calendar. It's Octavia's birthday."
+                "body": "The Champ sends a note: \"See you on the big day.\" Brittany looks up the date. It's Octavia's birthday."
               }
             ],
             "reward": {
@@ -351,7 +351,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "You'll get them. BRITTANY: I believe in you. I also bet against you. Hedging."
+                "body": "BRITTANY: I believe in you. I also had twenty bucks on the other guys. We'll both do better tomorrow."
               }
             ]
           }
@@ -410,7 +410,7 @@
           "pages": [
             {
               "title": "COUPON WARS",
-              "body": "Formula is buy-one-get-one. There's one left. Three couponers have binders. Big binders."
+              "body": "Octavia's cereal is buy one, get one, and there are two boxes left. Three people with coupon binders got to the shelf when you did."
             }
           ],
           "fight": "coupon_aisle",
@@ -418,7 +418,7 @@
             "pages": [
               {
                 "title": "SAVED",
-                "body": "You got the formula AND the coupon. Savings in the jar."
+                "body": "You get both boxes, and the coupon still scans. What you saved goes in the jar."
               }
             ],
             "reward": {
@@ -429,7 +429,7 @@
             "pages": [
               {
                 "title": "CLIPPED",
-                "body": "They took the last one. You pay full price like an animal."
+                "body": "They take both boxes. You pay full price for the store brand, and they watch you do it."
               }
             ]
           }
@@ -440,7 +440,7 @@
           "pages": [
             {
               "title": "COUPON WARS",
-              "body": "Double coupon day. The parking lot is a war zone. Somebody brought a shopping cart with spikes on it."
+              "body": "Double coupon day. Binder Barb's back, and she brought a man wearing a shopping cart. The sample lady puts down her tray."
             }
           ],
           "fight": "coupon_lot",
@@ -448,7 +448,7 @@
             "pages": [
               {
                 "title": "DOUBLED",
-                "body": "Double savings. The cashier gives you a nod. She's seen things."
+                "body": "The store ends up owing you a ham. The cashier gives you a nod."
               }
             ],
             "reward": {
@@ -459,7 +459,7 @@
             "pages": [
               {
                 "title": "HALVED",
-                "body": "You get home with half the list and a sticker that says 'I SAVED'."
+                "body": "You get home with half the list and a sticker that says \"I SAVED.\""
               }
             ]
           }
@@ -470,7 +470,7 @@
           "pages": [
             {
               "title": "COUPON WARS",
-              "body": "The Coupon Queen holds every coupon in the city. She's never paid full price for anything. Including fights."
+              "body": "The Coupon Queen hasn't paid full price since high school. She slides a coupon across to you. It's good for one free beating."
             }
           ],
           "fight": "coupon_queen",
@@ -491,7 +491,7 @@
             "pages": [
               {
                 "title": "LONG LIVE THE QUEEN",
-                "body": "She clips you. Literally. Try again next month."
+                "body": "She staples a coupon to your shirt. One free rematch, good tomorrow."
               }
             ]
           }
@@ -523,7 +523,7 @@
                 "pages": [
                   {
                     "title": "CHARMED",
-                    "body": "You compliment the finger paintings. All of them. You're on the list. At number 212."
+                    "body": "You say something nice about every finger painting in the hall, even the biter's. You're on the list, at number 212."
                   }
                 ],
                 "reward": {
@@ -536,7 +536,7 @@
                 "pages": [
                   {
                     "title": "VOLUNTEERED",
-                    "body": "You sign up to cook the Friday snacks. The kids love you. The list moves up to 40."
+                    "body": "You cook the Friday snack. The kids want seconds, and the French teacher wants the recipe. They move you up to number 40."
                   }
                 ],
                 "reward": {
@@ -552,7 +552,7 @@
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
-              "body": "Three parents ahead of you on the list meet you in the parking lot. They brought their own snacks."
+              "body": "Three of the parents ahead of you have a problem with your spot on the list. One's a lawyer, and he's already stretching."
             }
           ],
           "fight": "daycare_parents",
@@ -571,7 +571,7 @@
             "pages": [
               {
                 "title": "STILL WAITING",
-                "body": "They hold their spots. You hold an ice pack."
+                "body": "They keep their spots. You keep the ice pack. It's got a lamb on it."
               }
             ]
           }
@@ -582,7 +582,7 @@
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
-              "body": "The director, Ms. Prim, conducts every interview personally. With her fists. 'Show me you can protect a child.'"
+              "body": "Ms. Prim does every interview herself. She puts her glasses in their case and moves the tiny chairs. \"Show me you can protect a child.\""
             }
           ],
           "fight": "daycare_director",
@@ -602,7 +602,7 @@
             "pages": [
               {
                 "title": "REJECTED",
-                "body": "Ms. Prim: 'Reapply next month.' She stamps your hand. It's a skull."
+                "body": "Ms. Prim stamps your hand. \"You may reapply tomorrow.\" The stamp is a lamb, and it's frowning."
               }
             ]
           }
@@ -622,7 +622,7 @@
           "pages": [
             {
               "title": "NO SLEEP",
-              "body": "3 AM. Octavia's screaming. Duff hasn't slept in four days. The shadows in the hallway have started throwing hands."
+              "body": "Octavia's screaming and you haven't slept in four days. Tonight the shadows in the hallway square up."
             }
           ],
           "fight": "nosleep_1",
@@ -630,7 +630,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The shadows retreat. Octavia sleeps for forty minutes. A record."
+                "body": "The shadows go back to being coats. Octavia sleeps for forty minutes, which is a house record."
               }
             ],
             "reward": {
@@ -690,7 +690,7 @@
           "pages": [
             {
               "title": "NO SLEEP",
-              "body": "The Sandman himself. He's seven feet tall, made of sleep debt, and he's been waiting for you."
+              "body": "The Sandman shows up in person, seven feet tall and months late. He brought a yawn with him."
             }
           ],
           "fight": "nosleep_boss",
@@ -698,7 +698,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Octavia sleeps through the night. All of it. You stand over the crib at 6 AM like you won the title."
+                "body": "Octavia sleeps through the night. You don't, because you keep getting up to check that she's asleep."
               }
             ],
             "reward": {
@@ -757,7 +757,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "The dishwasher says sorry the whole time and still wins. They're all on again tomorrow. The cat watches from Vic's window."
               }
             ]
           }
@@ -768,7 +768,7 @@
           "pages": [
             {
               "title": "THE RIVAL",
-              "body": "VIC: Cook-off. Saturday. Winner gets the block's lunch crowd. Loser gets a fist sandwich. Judges are the neighborhood. (Grandma's recipe would help.)"
+              "body": "VIC: Cook-off. You and me, the neighborhood judges, winner gets the lunch crowd. I already printed the shirts. (Your grandma's recipe would help.)"
             }
           ],
           "cook": {
@@ -780,7 +780,7 @@
             "pages": [
               {
                 "title": "COOK-OFF",
-                "body": "The judges pick you. Vic flips the table. The cook-off becomes a brawl. You win that too."
+                "body": "You win the cook-off, and then you win the recount. The lunch crowd lines up at Sonny's."
               }
             ],
             "reward": {
@@ -803,7 +803,7 @@
           "pages": [
             {
               "title": "THE RIVAL",
-              "body": "Vic sits on the curb holding a bag of frozen peas to his face. 'You're good, man. You were always good.'"
+              "body": "Vic's on the curb with a bag of frozen peas on his eye. You sit down. \"You were always the better cook,\" he says. \"I'm just louder.\""
             }
           ],
           "choice": {
@@ -814,7 +814,7 @@
                 "pages": [
                   {
                     "title": "PARTNERS",
-                    "body": "You and Vic go in on a lunch window together. Sonny grumbles. Sonny takes a cut."
+                    "body": "You and Vic open a lunch window together. Sonny complains about it and takes his cut. The cat works both sides."
                   }
                 ],
                 "reward": {
@@ -827,7 +827,7 @@
                 "pages": [
                   {
                     "title": "CLOSED",
-                    "body": "Vargas Voracious closes. The crew comes back to The Ninth Round. Sonny gives you a raise and a look."
+                    "body": "Vargas Voracious shuts down and the crew comes back. Sonny gives you a raise. He keeps looking at the dark windows over there."
                   }
                 ],
                 "reward": {
@@ -853,7 +853,7 @@
           "pages": [
             {
               "title": "GRANDMA'S RECIPE",
-              "body": "The recipe was Grandma's. Nobody's seen the card since the funeral. Time to call the family."
+              "body": "Grandma never lost a cook-off, and nobody's seen the recipe card since her funeral. You're going to have to call the family."
             }
           ],
           "choice": {
@@ -865,7 +865,7 @@
                 "pages": [
                   {
                     "title": "MOM",
-                    "body": "Mom says it's in the attic. Then she talks for an hour about your cousin's divorce. Worth it."
+                    "body": "She says it's in the attic. She also says Cousin Dale and his wife are trying again, and that part takes an hour."
                   }
                 ],
                 "reward": {
@@ -878,7 +878,7 @@
                 "pages": [
                   {
                     "title": "THE COUSINS",
-                    "body": "The cousins say they don't have it. They say it too fast."
+                    "body": "Cousin Dale says he doesn't have it, and there's nobody in the attic. You hadn't said attic."
                   }
                 ]
               }
@@ -899,7 +899,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The card was in a coffee can marked 'NOT RECIPES'. Grandma was smart."
+                "body": "The card was in a coffee can marked \"NOT RECIPES.\" Both Dales had already moved it to look behind it."
               }
             ],
             "reward": {
@@ -911,7 +911,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "The Dales have the attic for tonight. They still haven't found the card. You can hear them looking."
               }
             ]
           }
@@ -931,7 +931,7 @@
           "pages": [
             {
               "title": "THE INSPECTOR",
-              "body": "Inspector Grimes clipboards his way in. 'Nice kitchen. Shame if it failed.' He wants $50 a month. Sonny looks at you."
+              "body": "Inspector Grimes runs a finger down the pass and eats one of your fries. \"Nice kitchen. Be a shame if it failed. Fifty a month?\" Sonny looks at you."
             }
           ],
           "choice": {
@@ -944,7 +944,7 @@
                 "pages": [
                   {
                     "title": "PAID",
-                    "body": "Grimes leaves. Sonny doesn't speak to you for a day. He's not mad. He's disappointed. Worse."
+                    "body": "Grimes takes the money and another fry. Sonny doesn't say a word to you till closing."
                   }
                 ]
               },
@@ -954,7 +954,7 @@
                 "pages": [
                   {
                     "title": "NO",
-                    "body": "Grimes smiles. 'My associates will be in touch.' They're in touch by the dumpster that night."
+                    "body": "Grimes makes a small note. \"Okay. Go take your trash out.\" They're already out by the dumpster."
                   }
                 ],
                 "fight": "inspector_goons"
@@ -968,7 +968,7 @@
           "pages": [
             {
               "title": "THE INSPECTOR",
-              "body": "Grimes' enforcers come for every kitchen that said no. The one in the hairnet is the worst."
+              "body": "Grimes's people are going kitchen to kitchen tonight, and they don't care who's paid up. The big one's in a hairnet. You can't see any hair."
             }
           ],
           "fight": "inspector_enforcers",
@@ -976,7 +976,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The enforcers go down. Three other kitchens send you a thank-you fruit basket."
+                "body": "They leave in one van, lying down. Three other kitchens send you fruit baskets, and one has cash under the pears."
               }
             ],
             "reward": {
@@ -988,7 +988,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "They write you up for lying on the floor. The reinspection's tomorrow."
               }
             ]
           }
@@ -999,7 +999,7 @@
           "pages": [
             {
               "title": "THE INSPECTOR",
-              "body": "Grimes himself, mid-inspection, in the middle of the lunch rush. He's taking his jacket off. He's done this before."
+              "body": "Grimes is here to finish the inspection, and he's already filled in the F. He hangs up his jacket and rolls both sleeves to the same height."
             }
           ],
           "fight": "inspector_boss",
@@ -1007,7 +1007,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Grimes is exposed. The city fires him. The Ninth Round gets an A sticker. A real one."
+                "body": "The city fires Grimes and sends a real inspector. She finds two things wrong and gives you the A anyway. Sonny hangs it crooked."
               }
             ],
             "reward": {
@@ -1020,7 +1020,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "You get an F and a pen with Grimes's name on it. He'll be back tomorrow to check your progress."
               }
             ]
           }
@@ -1040,7 +1040,7 @@
           "pages": [
             {
               "title": "THE DEBT",
-              "body": "Knock knock. A guy in a velvet tracksuit: 'Mr. Silk bought your bills. Mr. Silk would like them paid. Mr. Silk would like them paid now.'"
+              "body": "There's a man in a velvet tracksuit at the door. \"Mr. Silk bought your old bills. He says take your time. I'm supposed to say that first.\""
             }
           ],
           "fight": "debt_1",
@@ -1060,7 +1060,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "There's a business card in your pocket now. On the back it says \"tomorrow is fine.\""
               }
             ]
           }
@@ -1071,7 +1071,7 @@
           "pages": [
             {
               "title": "THE DEBT",
-              "body": "This month's collector is a clown. Not a metaphor. A professional birthday clown with a second job."
+              "body": "This month's collector is a clown. He does birthdays on weekends, but collections has dental. His mom drove him."
             }
           ],
           "fight": "debt_2",
@@ -1091,7 +1091,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "Boffo ties you a balloon dog while you're down. His mom's free tomorrow, too."
               }
             ]
           }
@@ -1102,7 +1102,7 @@
           "pages": [
             {
               "title": "THE DEBT",
-              "body": "Mr. Silk comes himself. Silk robe, silk gloves, silk-wrapped brass knuckles. 'Final payment, Duff.'"
+              "body": "Mr. Silk comes himself, in a silk robe, and wipes his feet on the mat. \"Duff. I've heard so much about your head.\""
             }
           ],
           "fight": "debt_boss",
@@ -1110,7 +1110,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Mr. Silk tears up the ledger. 'Paid in full.' He leaves his card. 'If you ever want work.' You don't."
+                "body": "Mr. Silk tears up the ledger and looks around for somewhere to put it. \"Paid in full.\" You hold the trash bag for him."
               }
             ],
             "reward": {
@@ -1123,7 +1123,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "Mr. Silk helps you up and straightens your collar. He'll call again tomorrow."
               }
             ]
           }
@@ -1146,7 +1146,7 @@
           "pages": [
             {
               "title": "GENTRIFIED",
-              "body": "Flambé Nation HQ, floor 3: Human Resources. They want to discuss your 'culture fit'. With their fists."
+              "body": "Flambé Nation wants Sonny's corner. You go down there to complain, and they send you up to HR on floor 3. The intern locks the door."
             }
           ],
           "fight": "gent_hr",
@@ -1154,7 +1154,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "HR files a report about you. You tear it up. Floor 3 cleared."
+                "body": "HR writes you up from the floor. You sign it, because it's accurate."
               }
             ],
             "reward": {
@@ -1165,7 +1165,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "Security walks you out with a cardboard box of your things. You don't even work there. They're open again tomorrow."
               }
             ]
           }
@@ -1176,7 +1176,7 @@
           "pages": [
             {
               "title": "GENTRIFIED",
-              "body": "Floor 12: middle management. Lanyards. Synergy. Folding chairs in a circle."
+              "body": "Floor 12 is middle management. The folding chairs are in a circle, and they want everybody to share before the fight."
             }
           ],
           "fight": "gent_managers",
@@ -1184,7 +1184,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Middle management is restructured. By you. With a chair."
+                "body": "The meeting ends early. They say that's never happened before."
               }
             ],
             "reward": {
@@ -1196,7 +1196,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "They put you down for a follow-up. Tomorrow, same chairs."
               }
             ]
           }
@@ -1215,7 +1215,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Blaze Bellamy is out cold in his own freezer. The lease is on the table."
+                "body": "Blaze is out cold next to the good butter. His lawyer wants to talk about Sonny's corner."
               }
             ],
             "reward": {
@@ -1226,7 +1226,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "Blaze wins and asks for another take. They've got the freezer again tomorrow."
               }
             ]
           }
@@ -1237,7 +1237,7 @@
           "pages": [
             {
               "title": "GENTRIFIED",
-              "body": "Bellamy's lawyer slides a check across the table. 'Sell us The Ninth Round's corner of the block, and this goes straight into your daughter's fund.' Sonny is watching."
+              "body": "Bellamy's lawyer slides a check across the table. \"Get Sonny to sell the corner, and this goes in your daughter's college fund.\" Sonny's sitting right there."
             }
           ],
           "choice": {
@@ -1248,7 +1248,7 @@
                 "pages": [
                   {
                     "title": "SOLD",
-                    "body": "The check clears. The jar is happy. Sonny moves The Ninth Round two blocks over. It's smaller. It still has a ring."
+                    "body": "The check clears. Sonny moves The Ninth Round two blocks over, somewhere smaller. He moves the ring first."
                   }
                 ],
                 "reward": {
@@ -1261,7 +1261,7 @@
                 "pages": [
                   {
                     "title": "KEPT",
-                    "body": "You tear up the check. Sonny pretends he isn't moved. The block throws a party. Everybody fights at it, lovingly."
+                    "body": "You tear up the check. Sonny goes and stands in the walk-in for a bit. The block throws a party, and the fights are friendly."
                   }
                 ],
                 "reward": {
@@ -1307,7 +1307,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "You're out cold for the talent round. The judges think it's the talent. They'd like to see it again tomorrow."
               }
             ]
           }
@@ -1318,7 +1318,7 @@
           "pages": [
             {
               "title": "CUTEST BABY PAGEANT",
-              "body": "The finals. Stage moms, stage dads, a stage grandpa with a cane he doesn't need."
+              "body": "The finals. The stage grandpa has a cane he doesn't need. The reigning champ's mom takes out her earrings and hands them to the MC."
             }
           ],
           "fight": "pageant_finals",
@@ -1339,7 +1339,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "The grandpa gets you with the cane. They're doing the finals over tomorrow, because he got the MC too."
               }
             ]
           }
@@ -1359,7 +1359,7 @@
           "pages": [
             {
               "title": "THE LANDLORD",
-              "body": "The Landlord's tower. The doorman is a former linebacker. The concierge is a former doorman."
+              "body": "You're here about the rent. The doorman used to be a linebacker. The concierge used to be the doorman. They both ask if you're on the list."
             }
           ],
           "fight": "landlord_lobby",
@@ -1367,7 +1367,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Lobby cleared. The elevator is out of order. Of course it is."
+                "body": "The elevator's broken. There's a sign saying the Landlord knows about it. You take the stairs."
               }
             ],
             "reward": {
@@ -1378,7 +1378,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "They set you down on the sidewalk and validate your parking. You took the bus."
               }
             ]
           }
@@ -1389,7 +1389,7 @@
           "pages": [
             {
               "title": "THE LANDLORD",
-              "body": "Floor 20. The Landlord's lawyers. They bill by the punch."
+              "body": "Floor 20, on foot. The Landlord's lawyers let you catch your breath first, and they bill you for it."
             }
           ],
           "fight": "landlord_lawyers",
@@ -1397,7 +1397,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The lawyers settle. Out of court. On the floor."
+                "body": "They settle, once everybody helps the notary look for the stamp."
               }
             ],
             "reward": {
@@ -1409,7 +1409,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "The lawyers send you an invoice for the beating. It's due tomorrow, and so are you."
               }
             ]
           }
@@ -1420,7 +1420,7 @@
           "pages": [
             {
               "title": "THE LANDLORD",
-              "body": "The roof. The Landlord himself, in a bathrobe, holding the deed to every building in town."
+              "body": "The Landlord's on the roof in his bathrobe, watering a plant. He's got the deed to the whole town in his pocket and his super standing in front of him."
             }
           ],
           "fight": "landlord_boss",
@@ -1428,7 +1428,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The Landlord drops the deed. It's in your hands. The whole town is in your hands."
+                "body": "The Landlord drops the deed. He asks if this means you're fixing the elevator."
               }
             ],
             "reward": {
@@ -1439,7 +1439,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "The super carries you down all those stairs. He'll see you tomorrow. He says the elevator's next on his list."
               }
             ]
           }
@@ -1450,18 +1450,18 @@
           "pages": [
             {
               "title": "THE LANDLORD",
-              "body": "The deed to the whole town. What do you do with it?"
+              "body": "The deed to the whole town fits in your back pocket. You should decide something before it goes through the wash."
             }
           ],
           "choice": {
-            "prompt": "Choose:",
+            "prompt": "Who gets the town?",
             "options": [
               {
                 "label": "KEEP YOUR BUILDING",
                 "pages": [
                   {
                     "title": "LANDLORD DUFF",
-                    "body": "You keep your own building and nothing else. No more rent. The neighbors bring you casseroles. Some of them are bribes."
+                    "body": "You keep your own building and give back the rest. No more rent. The first call comes that same night, and it's about a toilet."
                   }
                 ],
                 "reward": {
@@ -1474,7 +1474,7 @@
                 "pages": [
                   {
                     "title": "TENANT UNION",
-                    "body": "You hand the deeds to the tenants. Rent drops for everybody. The town throws you a parade. Somebody fights at the parade."
+                    "body": "You give the deeds to the tenants, and rent drops for everybody. There's a parade, and a fight about who rides in front."
                   }
                 ],
                 "reward": {
@@ -1501,7 +1501,7 @@
           "pages": [
             {
               "title": "GARAGE SALE GAUNTLET",
-              "body": "Octavia outgrew everything. Box of onesies: $20. Three hagglers want it for $2. They brought gloves."
+              "body": "Octavia's outgrown everything, so it's all out on the lawn. The onesies are $20. Three people are offering $2, and they brought gloves."
             }
           ],
           "fight": "garage_1",
@@ -1509,7 +1509,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Sold at full price. The jar thanks you."
+                "body": "You get your $20 and then some. Hank Jr. helps you fold. It all goes in the jar."
               }
             ],
             "reward": {
@@ -1520,7 +1520,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "The onesies go for $2. You find another box in the closet, so you're open again tomorrow."
               }
             ]
           }
@@ -1539,7 +1539,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The crib goes to the last one standing. It's a fair price. You made sure."
+                "body": "The first one back up pays what you asked. You carry the crib out to the car for them. You take your time."
               }
             ],
             "reward": {
@@ -1551,7 +1551,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "Nobody can agree on a price. The crib comes back inside for one more night."
               }
             ]
           }
@@ -1571,7 +1571,7 @@
           "pages": [
             {
               "title": "GIG NIGHT",
-              "body": "Order #1: twelve tacos for a bachelor party. They'd like to rate you in person."
+              "body": "First order: twelve tacos for a bachelor party. There are eleven in the bag. The groom comes to the door with both best men."
             }
           ],
           "fight": "gig_1",
@@ -1579,7 +1579,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Five stars. One of them was written on your forehead. Tips in the jar."
+                "body": "Five stars. The groom says it's the best part of the night, and they all tip like it."
               }
             ],
             "reward": {
@@ -1590,7 +1590,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "One star. \"Food was cold. So was the driver.\" There'll be more orders tomorrow."
               }
             ]
           }
@@ -1601,7 +1601,7 @@
           "pages": [
             {
               "title": "GIG NIGHT",
-              "body": "Surge pricing on the Strip. Everybody wants a ride. Everybody wants to fight about the price."
+              "body": "Prices just doubled on the Strip, and you've got four people in the back seat. Watch the quiet one."
             }
           ],
           "fight": "gig_2",
@@ -1609,7 +1609,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Surge tips. The jar is very happy."
+                "body": "Everybody pays the full fare, and the chatty one tips double. The quiet one says \"good ride.\""
               }
             ],
             "reward": {
@@ -1620,7 +1620,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "You ride home in the back seat. The backseat driver drove. He'll need a ride again tomorrow."
               }
             ]
           }
@@ -1631,7 +1631,7 @@
           "pages": [
             {
               "title": "GIG NIGHT",
-              "body": "A whale: a guy in a gold suit who tips in hundreds. If you can beat his bodyguards to prove the delivery was 'tough enough'."
+              "body": "A man in a gold suit ordered one coffee. He tips in hundreds, but only if the delivery was hard. He nods at his two bodyguards."
             }
           ],
           "fight": "gig_boss",
@@ -1639,7 +1639,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "He tips $400 and a gold tooth. The tooth you return."
+                "body": "He tips you $400, and a gold tooth lands in the cup. You give the tooth back."
               }
             ],
             "reward": {
@@ -1651,7 +1651,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "His tip is \"duck.\" The bodyguards say he'll want another coffee tomorrow."
               }
             ]
           }

@@ -85,7 +85,7 @@ func _fight(enc_id: String, choice_reward: Dictionary) -> void:
 
 func _after_cook() -> void:
 	if Economy.grade_at_least(Game.last_cook_grade, step.cook.get("need", "B")):
-		Ui.card(root, "THE JUDGES PICK YOU", "Grade %s. Vic doesn't take it well." % Game.last_cook_grade,
+		Ui.card(root, "THE JUDGES PICK YOU", "Grade %s. Vic would like a recount." % Game.last_cook_grade,
 			[["FIGHT", func(): _fight(step.fight, {}), Ui.RED]], Ui.RED)
 	else:
 		Game.last_fight_won = false
@@ -117,7 +117,7 @@ func _finish(reward: Dictionary, _lines: Array) -> void:
 
 func _home(lines: Array) -> void:
 	Game.sfx("achievement" if not lines.is_empty() else "whoosh")
-	var body := "\n".join(lines) if not lines.is_empty() else "Nothing gained tonight but the story."
+	var body := "\n".join(lines) if not lines.is_empty() else "Nothing for the jar tonight."
 	Ui.card(root, "HEADING HOME", body, [["HOME", _go_home, Ui.TEAL]], Ui.TEAL)
 
 func _go_home() -> void:
