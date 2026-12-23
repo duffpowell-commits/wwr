@@ -37,6 +37,8 @@ func _ready() -> void:
 	else:
 		var kid := Look.kid(self, stage, Vector3(0, 0, .45))
 		kid.rotation_degrees.y = 180
+		if Look.OctaviaMoves.on(kid):
+			Look.OctaviaMoves.on(kid).photo(2.4)  # in her pose by the time _run takes the picture (4 s in)
 	cam = Camera3D.new()
 	cam.fov = 40
 	cam.position = Vector3(0, 1.45, 4.4)

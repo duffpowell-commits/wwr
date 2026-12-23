@@ -239,12 +239,12 @@ def hug():
     return E, pose
 
 
-WALK_STRIDE = .62   # model units covered by one full cycle (two steps)
+WALK_STRIDE = .90   # model units covered by one full cycle (two steps)
 
 
 def walk():
     """An easy walk across the grass, for going from one parent to the other."""
-    L = .96
+    L = .94
     s = WALK_STRIDE / 2
     a = REST_ARM["teen"]
     # planted for 60% of the cycle, straight back at walking speed; then up and through
@@ -259,9 +259,30 @@ def walk():
             q[2] += .34 * m * c
             q[5] += .30 * m * np.cos(p - .3) + .12
             q[8] += .26 * m * np.cos(p - .5) + .10
-        return {"hips": (.016 * np.sin(p), -.030 - .012 * np.cos(2 * p), 0), "pelvis": (2, -5 * c, -1.8 * np.sin(p)), "spine": (1, 3 * c, 1.0 * np.sin(p)),
+        return {"hips": (.016 * np.sin(p), -.050 - .012 * np.cos(2 * p), 0), "pelvis": (2, -5 * c, -1.8 * np.sin(p)), "spine": (1, 3 * c, 1.0 * np.sin(p)),
                 "chest": (1, 6 * c, .8 * np.sin(p)), "neck": (-1, -2 * c, 0), "head": (-1, -2 * c, 0), "LeftArm": l, "RightArm": r,
                 "LeftFoot": foot(t), "RightFoot": foot(t + L / 2)}
+    return L, pose
+
+
+def mirrored(clip):
+    """The same thing, the other way round."""
+    L, fn = clip
+    other = {"Left": "Right", "Right": "Left"}
+
+    def pose(t):
+        q = {}
+        for k, v in fn(t).items():
+            side = next((s for s in other if k.startswith(s)), None)
+            if side:
+                q[other[side] + k[len(side):]] = v       # her sides are written alike, so they just swap
+            elif k == "hips":
+                q[k] = np.asarray(v) * [-1, 1, 1]
+            elif k == "breath":
+                q[k] = v
+            else:
+                q[k] = np.asarray(v) * [1, -1, -1]
+        return q
     return L, pose
 
 
@@ -272,5 +293,5 @@ def clips(age):
         return {"idle": idle(age), "wave": hello(age), "bounce": bounce()}
     out = {"idle": idle(age), "wave": hello(age), "pose": photo(age)}
     if age == "teen":
-        out.update({"hug": hug(), "walk": walk()})
+        out.update({"hug": hug(), "hug_right": mirrored(hug()), "walk": walk()})
     return out
