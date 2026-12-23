@@ -590,7 +590,7 @@ static func _school(k: SetKit, parent: Node) -> void:
 				k.cyl(.06, .02, c + Vector3(0, .1, .004), "paint", P.CREAM, Vector3(90, 0, 0), -1, 8, "flat")
 		k.box(Vector3(2.0, .20, .30), Vector3(q[0], 1.18, FACE + .28), "paint", PLUM * 1.25)
 		for i in 6:
-			k.ball(.12, Vector3(q[0] - .84 + i * .28, 1.33, FACE + .30), "grass", [Color(3.0, .9, 1.4), Color(1.2, 1.2, 1), Color(3.0, 2.1, .9)][i % 3], Vector3.ONE, "", 5)
+			k.ball(.12, Vector3(q[0] - .84 + i * .28, 1.33, FACE + .30), "grass", [Color(3.0, .9, 1.4), Color(1.2, 1.2, 1), Color(3.0, 2.1, .9)][i % 3], Vector3.ONE, "flat", 5)
 	# the porch
 	k.box(Vector3(4.4, .16, 1.5), Vector3(cx + .6, .16, FACE + .75), "concrete", Color(1.22, 1.14, 1.10))
 	for s in [-1.0, 1.0]:
@@ -613,17 +613,25 @@ static func _paper_lamb(k: SetKit, p: Vector3, s := 1.0) -> void:
 	for x in [-.18, .18]:
 		k.box(Vector3(.06, .24, .02) * s, p + Vector3(x, -.36, 0) * s, "paint", Color(.36, .30, .34), Vector3.ZERO, .004, "flat")
 
+## A tree far behind a fence: the street's tree (P.tree) in five clumps, not nine.
+static func _far_tree(k: SetKit, p: Vector3, h: float, col: Color, seed_: int) -> void:
+	k.tube([p, p + Vector3(.04, h * .30, 0), p + Vector3(-.03, h * .55, .02)], .11, "planks", Color(.8, .66, .55), 6)
+	for i in 5:
+		var a := TAU * i / 4.0 + seed_
+		var ring := .55 if i < 4 else 0.0
+		k.ball(h * (.24 + .02 * sin(seed_ + i * 2.0)), p + Vector3(cos(a) * ring * h * .32, h * (.64 + .08 * sin(a * 2) + (.16 if i == 4 else 0.0)), sin(a) * ring * h * .22), "grass", col * (.90 + .05 * (i % 4)), Vector3(1.08, .86, 1.0), "", 8)
+
 ## One clump of a far hedge.
 static func _hedge(k: SetKit, p: Vector3, col: Color, seed_: int) -> void:
 	for i in 2:
-		k.ball(.72 + .05 * sin(seed_ * 1.7 + i), p + Vector3((i - .5) * .92, .42 + .06 * sin(seed_ * 2.3 + i), 0), "grass", col * (.94 + .06 * i), Vector3(1.05, .9, .8), "", 8)
+		k.ball(.72 + .05 * sin(seed_ * 1.7 + i), p + Vector3((i - .5) * .92, .42 + .06 * sin(seed_ * 2.3 + i), 0), "grass", col * (.94 + .06 * i), Vector3(1.05, .9, .8), "flat", 8)
 
 ## Left of the school, behind the picket fence.
 static func _playground(k: SetKit) -> void:
 	for i in 11:  # hedge
 		_hedge(k, Vector3(-19.5 + i * 1.75, 0, -11.2), Color(1.02, 1.05, .90) * (1.0 + .08 * (i % 2)), i + 20)
-	P.tree(k, Vector3(-13.6, 0, -9.6), 4.4, Color(1.35, 1.15, .82), 3)
-	P.tree(k, Vector3(-3.0, 0, -10.2), 3.8, Color(1.45, 1.00, .78), 12)
+	_far_tree(k, Vector3(-13.6, 0, -9.6), 4.4, Color(1.35, 1.15, .82), 3)
+	_far_tree(k, Vector3(-3.0, 0, -10.2), 3.8, Color(1.45, 1.00, .78), 12)
 	# the slide: a ladder, a little house on legs, a long yellow chute
 	var keep := _step(k, Vector3(-7.6, 0, -7.3), Vector3(0, 16, 0), 1.12)
 	for x in [-.45, .45]:
@@ -694,7 +702,7 @@ static func statue(k: SetKit, p: Vector3, yaw: float, s := 1.0, wool := Color(1.
 	for q in [[-.26, -.15], [-.26, .15], [.24, -.15], [.24, .15]]:
 		k.cyl(.065, .40, Vector3(q[0], .20, q[1]), "paint", face, Vector3.ZERO, .055, 8)
 	for q in [[0, .62, 0, .36], [-.32, .66, .06, .24], [.30, .72, 0, .26], [-.10, .82, .12, .22], [.12, .60, .22, .22], [-.18, .56, .20, .20], [.10, .84, -.12, .22], [-.44, .74, 0, .12]]:
-		k.ball(q[3], Vector3(q[0], q[1], q[2]), "plaster", wool, Vector3.ONE, "", 7)
+		k.ball(q[3], Vector3(q[0], q[1], q[2]), "plaster", wool, Vector3.ONE, "", 6)
 	k.ball(.19, Vector3(.58, .92, 0), "paint", face, Vector3(1.15, 1.0, .85), "", 8)
 	k.ball(.15, Vector3(.48, 1.08, 0), "plaster", wool, Vector3(1, .8, 1.1), "", 7)
 	for z in [-1.0, 1.0]:
@@ -715,7 +723,7 @@ static func _drop_off(k: SetKit, parent: Node) -> void:
 	statue(k, Vector3(-2.0, .82, -5.6), -22, 1.25, Color(1.24, 1.20, 1.10), Color(.78, .62, .40))
 	for i in 12:
 		var a := TAU * i / 12
-		k.ball(.13, Vector3(-1.9 + cos(a) * 1.12, .22, -5.6 + sin(a) * .85), "grass", [Color(3.0, .9, 1.3), Color(2.8, 2.0, .8), Color(1.3, 1.3, 1.1)][i % 3], Vector3.ONE, "", 6)
+		k.ball(.13, Vector3(-1.9 + cos(a) * 1.12, .22, -5.6 + sin(a) * .85), "grass", [Color(3.0, .9, 1.3), Color(2.8, 2.0, .8), Color(1.3, 1.3, 1.1)][i % 3], Vector3.ONE, "flat", 6)
 	minivan(k, parent, Vector3(4.4, 0, -5.75), 34)
 	k.mark("minivan", Vector3(4.4, 1.0, -5.75))
 	car(k, Vector3(10.0, 0, -5.7), 180 + 32, Color(.36, .26, .42), "coupe", 0)

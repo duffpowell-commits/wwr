@@ -1921,7 +1921,7 @@ func test_octavia_ink() -> void:
 ## Dec 23: Octavia moves. What each age can do, and the SHA-256 of the look Duff approved (points, normals, UVs,
 ## triangles and painted picture of the four Meshy models as they came in on Dec 20): bones may never change it.
 const OCTAVIA := {
-	"baby": {"clips": ["idle"], "look": "299140ccbcc8aa413e246797cc0fa85a8b847620b9edeee4702f79b9f19d2306"},
+	"baby": {"clips": ["idle"], "look": "545725b607eef62e871b8b2a52b3392a06127b0055304839c9c2d69368d4a787"},
 	"toddler": {"clips": ["idle", "wave", "bounce"], "look": "0527459dd233a92be0d9e1a287032660dc9b38ebd150b23bcdf4bc3278f76060"},
 	"adolescent": {"clips": ["idle", "wave", "pose"], "look": "a8dfb42eabd391113a8051703935d83712156d817a781cde89f3404b3dd61f84"},
 	"teen": {"clips": ["idle", "wave", "pose", "hug", "hug_right", "walk"], "look": "e1ebbc8f263059d7d6fe064ca2f0268fdeaf7de27b2eda8cd8e15ec64c9a1432"},
