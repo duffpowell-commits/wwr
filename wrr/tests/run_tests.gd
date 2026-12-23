@@ -115,6 +115,8 @@ func test_calendar() -> void:
 	check(Cal.next_slot("night") == "morning" and Cal.next_slot("morning") == "shift", "slot order")
 
 func test_economy() -> void:
+	var said := [0.0, 22.5, 999.0, 1000.0, 1234.5, 25000.0, 1234567.0, -40.0, -1500.0].map(func(v): return Economy.money(v))
+	check(said == ["$0", "$22.50", "$999", "$1,000", "$1,234.50", "$25,000", "$1,234,567", "$-40", "$-1,500"], "big money has commas %s" % [said])
 	var p := Economy.pay("A")
 	check(is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"]), "pay = wage + tips")
 	check(Economy.pay("F").tips == 0.0, "an F earns no tips")

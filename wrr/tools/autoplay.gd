@@ -1169,7 +1169,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -2070,6 +2070,36 @@ func seg_replay() -> void:
 	Game.meta.lite = false
 	Look.lite = false
 	Game.save_meta()
+
+## Closing the game between the bus and the kitchen: CONTINUE picks up what was still to come, and nothing twice.
+func seg_resume() -> void:
+	var reopen := func() -> void:
+		Game.load_game()
+		main.flow = []
+		main.resume()
+	Game.new_game()
+	Game.set_slot("morning")
+	main.leave_for_work(true)
+	var cash: float = Game.cash
+	reopen.call()
+	check(main.current.name == "Training" and is_equal_approx(Game.cash, cash), "closed on the bus to the gym: CONTINUE opens Sonny's gym, and the fare isn't charged again (%s)" % main.current.name)
+	main.current._finish()
+	reopen.call()
+	check(main.current.name == "Kitchen", "closed after the pads: straight to the kitchen, no second training (%s)" % main.current.name)
+	Game.new_game()
+	Game.day = 2  # the window seat fight is on the way to work
+	Game.set_slot("morning")
+	main.leave_for_work(false)
+	reopen.call()
+	check(main.current.name == "Story" and main.flow.map(func(x): return x.scene) == ["street", "kitchen"], "closed on the bus with a fight ahead: the fight is still there (%s, then %s)" % [main.current.name, main.flow])
+	Game.fight_over(false, "bus_seat")
+	reopen.call()
+	check(main.current.name == "Kitchen", "a fight he's had isn't fought again (%s)" % main.current.name)
+	Game.new_game()
+	Game.set_slot("morning")
+	main.leave_for_work(false)
+	reopen.call()
+	check(main.current.name == "Kitchen", "no gym picked: CONTINUE opens the kitchen (%s)" % main.current.name)
 
 func seg_day() -> void:
 	await wait(1.0)

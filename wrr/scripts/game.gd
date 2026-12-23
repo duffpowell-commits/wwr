@@ -118,7 +118,7 @@ func do_activity(stat: String, next_slot := "", buff := "") -> void:
 		activity_done = false
 	save_game()
 
-var done_today: Array = []    ## things that happen once a day ("paid", "fight:<id>"), saved
+var done_today: Array = []    ## things that happen once a day ("paid", "fight:<id>", "to_gym", "trained"), saved
 
 ## Where a loaded save picks up: the kitchen, the walk home after payroll, or home.
 func resume_target() -> String:
@@ -128,7 +128,8 @@ func resume_target() -> String:
 
 ## Leave for work: the fare and the slot change land in one save. With no money for the bus,
 ## Duff walks (cash never goes below zero). Returns the fare paid, or -1 for walking.
-func start_shift() -> float:
+## `train` = by way of Sonny's gym: saved, so closing the game on the way doesn't lose the training.
+func start_shift(train := false) -> float:
 	var fare := Economy.bus_fare(perks)
 	var paid := fare
 	if cash < fare:
@@ -140,8 +141,14 @@ func start_shift() -> float:
 			note("Bus fare %s." % Economy.money(fare))
 	slot = "shift"
 	activity_done = false
+	if train and not done_today.has("to_gym"):
+		done_today.append("to_gym")
 	save_game()
 	return paid
+
+## He left for Sonny's this morning and hasn't done the pads yet.
+func owes_training() -> bool:
+	return done_today.has("to_gym") and not done_today.has("trained")
 
 ## Sonny teaches the next move Strength allows. Returns the move ({} if nothing to teach yet).
 func learn_next() -> Dictionary:
