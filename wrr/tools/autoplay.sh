@@ -9,7 +9,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 RUN=(xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3)
 [ -n "$HEADLESS" ] && RUN=(godot --headless)
 timeout 2400 "${RUN[@]}" --path . --audio-driver Dummy ${FPS:+--fixed-fps $FPS} \
-  --resolution 844x390 -- --autoplay="$OUT" ${SEGMENTS:+--segments=$SEGMENTS} > "$OUT/autoplay.log" 2>&1
+  --resolution 844x390 -- --autoplay="$OUT" ${SEGMENTS:+--segments=$SEGMENTS} ${FPS:+--fps=$FPS} > "$OUT/autoplay.log" 2>&1
 grep -E "^PASS|^FAIL|SCRIPT ERROR" "$OUT/autoplay.log"
 if grep -q "SCRIPT ERROR" "$OUT/autoplay.log"; then echo "AUTOPLAY FAIL (script error)"; exit 1; fi
 if grep -q "^AUTOPLAY PASS" "$OUT/autoplay.log"; then echo "AUTOPLAY PASS"; else echo "AUTOPLAY FAIL"; exit 1; fi

@@ -24,7 +24,7 @@ var bars: Control
 var foe_bars := {}  ## foe index -> where his bar was drawn this frame (FoeBars.step)
 var bar_layout := FoeBars.new()
 var bar_dt := 0.0    ## how long the last frame really took, slow motion taken out: bars keep an eye's time, not the fight's
-var _bar_scale := 1.0  ## the time scale at the last frame. Slow motion that starts in this one hasn't stretched its delta yet
+var _bars_at := -1.0
 var stick
 var btn := {}
 const BLOCK_BLUE := Color(.25, .6, 1.0)
@@ -473,8 +473,9 @@ func _draw_bars() -> void:
 	if f.ally_ready:
 		var tag_frac: float = 0.0 if f.ally_used and f.ally.is_empty() else (f.ally.t / Tune.ALLY_TIME if not f.ally.is_empty() else d.tag / 100.0)
 		_bar(Vector2(16, 74), w * .8, 16, tag_frac, Color(.95, .45, .7), "TAG" if f.ally.is_empty() else "MADISON")
-	bar_dt = get_process_delta_time() / maxf(maxf(Engine.time_scale, _bar_scale), .01)
-	_bar_scale = Engine.time_scale
+	var now := Game.real_time()
+	bar_dt = now - _bars_at if _bars_at >= 0 else 0.0
+	_bars_at = now
 	foe_bars = lay_out_foe_bars(bar_dt)
 	for i in foe_bars:
 		var b: Dictionary = foe_bars[i]
