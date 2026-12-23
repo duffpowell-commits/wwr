@@ -1,0 +1,71 @@
+tap 77 115
+wait 3000
+tap 160 127
+wait 4000
+tap 160 164
+wait 300
+hold 56 127 89 127 700
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+hold 56 127 89 120 350
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+shot b1
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+hold 56 127 23 130 350
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+hold 56 127 89 120 350
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+tap 281 141
+tap 281 141
+tap 234 152
+tap 200 133
+wait 1500
+shot b2
+log
+quit

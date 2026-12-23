@@ -4,7 +4,7 @@ name: itch file copy
 on:
   push:
     branches: [duff/project-thread-yckrrh]
-    paths: ["web-export/**", ".github/workflows/web_export_copy.yml"]
+    paths: ["web-export/*.zip", ".github/workflows/web_export_copy.yml"]
 permissions:
   contents: read
 jobs:

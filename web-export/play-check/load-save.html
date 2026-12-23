@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width">
+<title>WRR prepared saves (QA only)</title>
+<body style="font:16px sans-serif;margin:12px">
+<b>WRR prepared saves, QA only.</b> Drop this file beside index.html, in a throwaway browser profile. It replaces that profile's WRR save.
+<p id=links></p><pre id=out></pre>
+<script>
+const SAVES={"fight-day1": [{"activity_done": false, "bad_shifts": 0, "bond": 0, "buffs": {}, "cash": 88.5, "credits_seen": false, "day": 1, "districts": ["downtown"], "done_today": ["paid"], "event_day": 0, "events_seen": [], "family": 0, "fights_lost": 0, "fights_won": 0, "flags": [], "fund": 62.0, "last_grade": "", "last_pay": 66.0, "last_tips": 0.0, "losses": 0, "milestones": [], "moves": [], "ng_level": 0, "owed": 0.0, "pending_moments": [], "perks": [], "photos": {}, "quest_state": {}, "quests": [], "run_seed": 7, "slot": "shift", "strength": 1, "texts": {}, "twist_day": 0, "version": 7, "wage_bonus": 0.0}, {"finished": 0, "best_fund": 0.0, "endings": [], "lite": true, "music": false, "sfx": false}], "fight-strong": [{"activity_done": false, "bad_shifts": 0, "bond": 0, "buffs": {}, "cash": 88.5, "credits_seen": false, "day": 1, "districts": ["downtown"], "done_today": ["paid"], "event_day": 0, "events_seen": [], "family": 0, "fights_lost": 0, "fights_won": 0, "flags": [], "fund": 62.0, "last_grade": "", "last_pay": 66.0, "last_tips": 0.0, "losses": 3, "milestones": [], "moves": ["counter", "haymaker", "sweep"], "ng_level": 0, "owed": 0.0, "pending_moments": [], "perks": [], "photos": {}, "quest_state": {}, "quests": [], "run_seed": 7, "slot": "shift", "strength": 12, "texts": {}, "twist_day": 0, "version": 7, "wage_bonus": 0.0}, {"finished": 0, "best_fund": 0.0, "endings": [], "lite": true, "music": false, "sfx": false}], "ngplus": [{"activity_done": false, "bad_shifts": 0, "bond": 0, "buffs": {}, "cash": 88.5, "credits_seen": false, "day": 1, "districts": ["downtown"], "done_today": ["paid"], "event_day": 0, "events_seen": [], "family": 0, "fights_lost": 0, "fights_won": 0, "flags": [], "fund": 62.0, "last_grade": "", "last_pay": 66.0, "last_tips": 0.0, "losses": 0, "milestones": [], "moves": [], "ng_level": 0, "owed": 0.0, "pending_moments": [], "perks": [], "photos": {}, "quest_state": {}, "quests": [], "run_seed": 7, "slot": "shift", "strength": 1, "texts": {}, "twist_day": 0, "version": 7, "wage_bonus": 0.0}, {"finished": 1, "best_fund": 0.0, "endings": [], "lite": true, "music": false, "sfx": false, "ng_moves": ["counter", "haymaker", "sweep"], "ng_strength": 9, "ng_level": 1}]};
+const DIR='/userfs/godot/app_userdata/Wash, Rinse, Regret';
+const say=t=>document.getElementById('out').textContent+=t+'\n';
+for(const k in SAVES){const a=document.createElement('a');a.href='?save='+k;a.textContent=k;a.style.marginRight='16px';document.getElementById('links').append(a)}
+const want=new URLSearchParams(location.search).get('save');
+if(want&&SAVES[want]){
+  const r=indexedDB.open('/userfs',21);
+  r.onupgradeneeded=()=>{const s=r.result.objectStoreNames.contains('FILE_DATA')?r.transaction.objectStore('FILE_DATA'):r.result.createObjectStore('FILE_DATA');if(!s.indexNames.contains('timestamp'))s.createIndex('timestamp','timestamp',{unique:false})};
+  r.onerror=()=>say('FAILED to open the browser store: '+r.error);
+  r.onblocked=()=>say('Close every other WRR tab first.');
+  r.onsuccess=()=>{const t=r.result.transaction('FILE_DATA','readwrite'),s=t.objectStore('FILE_DATA'),now=new Date();
+    let p='/userfs';for(const d of DIR.split('/').slice(2)){p+='/'+d;s.put({timestamp:now,mode:16895},p)}
+    const put=(f,o)=>s.put({timestamp:now,mode:33206,contents:new TextEncoder().encode(JSON.stringify(o,null,'\t'))},DIR+'/'+f);
+    put('wrr_save.json',SAVES[want][0]);put('wrr_meta.json',SAVES[want][1]);
+    t.oncomplete=()=>{r.result.close();say('SAVE READY: '+want+'. Opening the game...');setTimeout(()=>location.href='index.html',600)};
+    t.onerror=()=>say('FAILED: '+t.error)};
+}else say('Pick one.');
+</script>

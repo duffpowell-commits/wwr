@@ -1,0 +1,28 @@
+shot 1-title
+tap 33 115
+wait 1500
+shot 2-start-over-asks
+tap 194 109
+wait 1000
+shot 3-back-keeps-the-save
+reopen
+wait 1000
+shot 4-title-after-a-cold-restart
+tap 77 115
+wait 3000
+shot 5-continue-loads-the-save
+reopen
+wait 1000
+tap 33 115
+wait 1500
+shot 6-asks-again
+tap 132 109
+wait 5000
+shot 7-a-new-day-1
+tap 280 140
+wait 3000
+tap 160 127
+wait 4000
+shot 8-sonny
+log
+quit
