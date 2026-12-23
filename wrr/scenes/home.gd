@@ -618,14 +618,9 @@ func open_jar() -> void:
 	jar_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 
 func _jar_info() -> void:
-	var nxt := 0
-	for m in Tune.MILESTONES:
-		if Game.fund < m:
-			nxt = m
-			break
 	var info: Label = jar_panel.find_child("Info", true, false)
-	info.text = "Cash %s   ·   In the jar %s\nNext goal: %s (%s to go)\nBills tonight %s · SPARE keeps that and bus fare" % [
-		Economy.money(Game.cash), Economy.money(Game.fund), Economy.money(nxt), Economy.money(maxf(0, nxt - Game.fund)),
+	info.text = "Cash %s   ·   In the jar %s\n%s\nBills tonight %s · SPARE keeps that and bus fare" % [
+		Economy.money(Game.cash), Economy.money(Game.fund), Economy.goal_line(Game.fund),
 		Economy.money(Game.bills_total() + Game.owed)]
 
 ## What can go in the jar and still cover tonight's bills and tomorrow's bus.

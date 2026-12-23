@@ -55,6 +55,9 @@ func _init() -> void:
 	test_foe_bars()
 	test_foe_bars_off_bodies()
 	test_foe_bars_moving()
+	test_foe_bars_slow_moves()
+	test_fight_words_fit()
+	test_jar_goal_line()
 	test_slot_buffs()
 	test_madison_hearts()
 	test_foe_bars_lines_and_thumbs()
@@ -2142,6 +2145,58 @@ func test_foe_bars_moving() -> void:
 	check(longest <= 15, "no two bars lie over each other for more than a quarter of a second (%d frames at worst)" % longest)
 	check(fades < seconds, "and a bar has to fade over less than once a second between them (%d in %d s)" % [fades, seconds])
 	print("LOG: bar layout costs %d us a frame on average, %d us at worst" % [spent / 7200, slowest])
+
+## Vig on #59: on a slow machine the bars jumped about. They still have to be whole and safe in every frame, so a bar may
+## jump when it has nowhere safe to stop on the way. It used to do it for every move.
+func test_foe_bars_slow_moves() -> void:
+	for rate in [4.0, 8.0, 15.0]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 59
+		var jumps := 0
+		var followed := 0.0
+		for run in 30:
+			var layout := FoeBars.new()
+			var ways := range(4).map(func(_i): return [rng.randf_range(420, 560), rng.randf_range(20, 90), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(190, 260), rng.randf_range(4, 25)])
+			var was := {}
+			for frame in int(15 * rate):
+				var t: float = frame / rate
+				var foes := []
+				for i in 4:
+					var w: Array = ways[i]
+					var at := Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5])
+					foes.append(_bar_foe(i, Rect2(at - Vector2(12, 12), Vector2(24, 24))))
+				var got := layout.step(foes, [], [], 1 / rate)
+				for i in 4:
+					if not got.has(i):
+						was.erase(i)
+						continue
+					var off: Vector2 = got[i].rect.position - foes[i].top
+					if was.has(i):
+						followed += 1 / rate
+						jumps += int(off.distance_to(was[i]) > 40)
+					was[i] = off
+		check(jumps < followed * .16, "at %d frames a second a bar jumps %.2f times a second (%d in %d s of bars)" % [rate, jumps / followed, jumps, followed])
+
+## Everything a fight says goes on one line beside Duff's own bars, on the narrowest screen (960 wide), in letters you can read.
+func test_fight_words_fit() -> void:
+	var words := ["MADISON TAGS OUT", "SCREEEECH!", "IT BROKE"]
+	words.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json")).tag_in)
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		for foe in Encounters.get_fight(id).foes:
+			words.append("%s IS DOWN!" % foe.name)
+	var tells := RegEx.create_from_string("_tell\\(\"\\w+\", \"([^\"]+)\"\\)")
+	for m in tells.search_all(FileAccess.get_file_as_string("res://scenes/street.gd")):
+		words.append(m.get_string(1))
+	var room := FightWords.room(960).size.x
+	var small: Array = words.filter(func(w): return FightWords.line_size(w, room) < 24 or FightWords.wide(w, FightWords.line_size(w, room)) + FightWords.MARGIN * 2 > room)
+	check(words.size() > 40 and small.is_empty(), "%d lines a fight can say each fit on one line beside Duff's bars %s" % [words.size(), small])
+
+func test_jar_goal_line() -> void:
+	check(Economy.goal_line(0) == "Next goal: $100 ($100 to go)" and Economy.goal_line(100) == "Next goal: $500 ($400 to go)", "the jar names the next goal and what's left to it (%s)" % Economy.goal_line(100))
+	var last: int = Tune.MILESTONES[-1]
+	check(Economy.goal_line(last - 1) == "Next goal: %s ($1 to go)" % Economy.money(last), "right up to the last one (%s)" % Economy.goal_line(last - 1))
+	for fund in [last, last + 12345.0]:
+		check("$0" not in Economy.goal_line(fund) and "Next" not in Economy.goal_line(fund), "with every goal met it doesn't make up another (%s)" % Economy.goal_line(fund))
 
 ## Vig on #56: heads move on their own, apart from where the bars hang, so a line that was clear can end up across a face.
 ## And a bar shouldn't sit under a thumb button when there's a clear spot beside it. Every frame, stroke width included.

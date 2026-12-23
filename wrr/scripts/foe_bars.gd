@@ -26,7 +26,8 @@ const BARE := .4     ## seconds a sliding bar may go without its line while a fa
 const CHASE := .4    ## seconds a bar may slide about under a thumb button. He may be walking the same way: then it fades over instead
 const SHARED := .2   ## seconds two bars may lie over each other while one slides out: after that it fades over to its new spot
 const COVER := .3    ## how much of a bar, the smaller of the two, may lie over another man's while one slides past
-const SLOW := .05    ## at fewer frames a second than this nothing can be followed sliding: every bar goes straight to its place, whole
+const SLOW := .05    ## at fewer frames a second than this a slide is a row of still pictures: every bar is whole and somewhere safe in each of them
+const STRIDE := 36.0 ## how far a bar may go between two of those pictures, canvas px. Further reads as a jump, so it only does it with nowhere safe to stand
 const BLINK := .12   ## seconds
 const TIED := 10.0   ## a bar this far from its usual spot gets a line
 
@@ -91,6 +92,14 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 			if near != Vector2.INF and near.length() < s.off.length() - STRAY * .5:
 				to = near
 			s.dwell = .25
+		if slow and not fresh and not s.hid and to != s.off:  # a stride at a time, if every place it stops at is a good one
+			var stride: Vector2 = s.off.move_toward(to, minf(GLIDE * dt, STRIDE))
+			var there := _at(usual, stride)
+			var lined: bool = _safe(there, f, faces) or (s.bare + dt * 2 < BARE and _off_faces(there, faces) and not _claimed(there, f, faces))  # his line may be missing for a moment, as at full speed
+			if lined and not _covers(there, laid) and _off_faces(there, bodies) and not hud.any(func(q): return there.intersects(q)):
+				to = stride
+			elif safe and not on_body and not on_hud:
+				to = s.off  # no good way there, and nothing wrong with here
 		if to != s.off:
 			var part: Vector2 = s.off.move_toward(to, GLIDE * dt)
 			if fresh or s.hid or slow:  # nobody can see it move, so it comes up where it's going
@@ -117,7 +126,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 		s.over = s.over + dt if _covers(r, laid) else 0.0
 		if slow:
 			s.alpha = 1.0
-		s.hid = not _off_faces(r, faces) or s.over > SHARED + dt * 2 or (bare and (fresh or slow or s.bare > BARE or _claimed(r, f, faces)))
+		s.hid = not _off_faces(r, faces) or s.over > SHARED + dt * 2 or (bare and (fresh or s.bare > BARE or _claimed(r, f, faces)))
 		if s.hid:
 			s.alpha = 0.0  # nowhere safe: neither the bar nor its line
 			continue
