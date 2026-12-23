@@ -81,6 +81,9 @@ func _init() -> void:
 	test_try_day_30()
 	test_duffphone()
 	test_octavia_ink()
+	test_octavia_rig()
+	test_octavia_clips()
+	test_octavia_scenes()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
@@ -1863,6 +1866,190 @@ func test_octavia_ink() -> void:
 	check(ids.size() == 79 and inky.is_empty(), "each of the %d people has an outline, and it stays off their face (%d don't: %s)" % [ids.size(), inky.size(), inky.slice(0, 3)])
 	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "props keep their full outline")
 	holder.free()
+
+## Dec 23: Octavia moves. What each age can do, and the SHA-256 of the look Duff approved (points, normals, UVs,
+## triangles and painted picture of the four Meshy models as they came in on Dec 20): bones may never change it.
+const OCTAVIA := {
+	"baby": {"clips": ["idle"], "look": "299140ccbcc8aa413e246797cc0fa85a8b847620b9edeee4702f79b9f19d2306"},
+	"toddler": {"clips": ["idle", "wave", "bounce"], "look": "0527459dd233a92be0d9e1a287032660dc9b38ebd150b23bcdf4bc3278f76060"},
+	"adolescent": {"clips": ["idle", "wave", "pose"], "look": "a8dfb42eabd391113a8051703935d83712156d817a781cde89f3404b3dd61f84"},
+	"teen": {"clips": ["idle", "wave", "pose", "hug", "hug_right", "walk"], "look": "e1ebbc8f263059d7d6fe064ca2f0268fdeaf7de27b2eda8cd8e15ec64c9a1432"},
+}
+const OCTAVIA_BONES := ["Hips", "Spine", "Chest", "Neck", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm",
+	"RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"]
+
+func _octavia_look(path: String) -> String:
+	var raw := FileAccess.get_file_as_bytes(path)
+	var n := raw.decode_u32(12)
+	var j: Dictionary = JSON.parse_string(raw.slice(20, 20 + n).get_string_from_utf8())
+	var prim: Dictionary = j.meshes[0].primitives[0]
+	var views: Array = [prim.attributes.POSITION, prim.attributes.NORMAL, prim.attributes.TEXCOORD_0, prim.indices].map(func(i): return j.accessors[int(i)].bufferView)
+	views.append(j.images[0].bufferView)
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	for v in views:
+		var at := 28 + n + int(j.bufferViews[int(v)].get("byteOffset", 0))
+		h.update(raw.slice(at, at + int(j.bufferViews[int(v)].byteLength)))
+	return h.finish().hex_encode()
+
+func test_octavia_rig() -> void:
+	for age in OCTAVIA:
+		var path := "res://models/octavia/octavia_%s.glb" % age
+		check(_octavia_look(path) == OCTAVIA[age].look, "%s Octavia still has exactly the shape and paint Duff approved" % age)
+		var n: Node = (load(path) as PackedScene).instantiate()
+		var sk := n.find_child("Skeleton3D", true, false) as Skeleton3D
+		var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		check(sk != null and OCTAVIA_BONES.all(func(b): return sk.find_bone(b) >= 0), "%s Octavia has a skeleton (%d bones)" % [age, sk.get_bone_count() if sk else 0])
+		check(ap != null and OCTAVIA[age].clips.all(func(c): return ap.has_animation(c)), "%s Octavia knows %s" % [age, OCTAVIA[age].clips])
+		if sk == null or ap == null:
+			n.free()
+			continue
+		var mi := n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var a := mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var bad := 0
+		var off := 0.0
+		var xf := _octavia_bones(sk, mi.skin)
+		for v in verts.size():
+			var sum := 0.0
+			for k in 4:
+				sum += ws[v * 4 + k]
+				if bones[v * 4 + k] < 0 or bones[v * 4 + k] >= mi.skin.get_bind_count() or ws[v * 4 + k] < 0 or is_nan(ws[v * 4 + k]):
+					bad += 1
+			if absf(sum - 1) > .004:
+				bad += 1
+			off = maxf(off, _octavia_at(verts, bones, ws, xf, v).distance_to(verts[v]))
+		check(ws.size() == verts.size() * 4 and bad == 0, "%s: each of %d points follows real bones, weights adding up to 1 (%d don't)" % [age, verts.size(), bad])
+		check(off < .001, "%s: standing on her bones at rest she is the old model to the millimetre (off by %.5f)" % [age, off])
+		n.free()
+
+func _octavia_bones(sk: Skeleton3D, skin: Skin) -> Array:
+	var out := []
+	var at := []  # by hand, parents first: outside a running tree get_bone_global_pose keeps its first answer
+	for b in sk.get_bone_count():
+		var up := sk.get_bone_parent(b)
+		at.append(sk.get_bone_pose(b) if up < 0 else at[up] * sk.get_bone_pose(b))
+	for i in skin.get_bind_count():
+		var b := sk.find_bone(skin.get_bind_name(i)) if skin.get_bind_name(i) != &"" else skin.get_bind_bone(i)
+		out.append(at[b] * skin.get_bind_pose(i))
+	return out
+
+func _octavia_at(verts: PackedVector3Array, bones: PackedInt32Array, ws: PackedFloat32Array, xf: Array, v: int) -> Vector3:
+	var p := Vector3.ZERO
+	for k in 4:
+		var w := ws[v * 4 + k]
+		if w > 0:
+			p += (xf[bones[v * 4 + k]] as Transform3D) * verts[v] * w
+	return p
+
+## Every clip, 14 moments each, on the real mesh: she really moves, never wildly; her feet stay on the floor while she
+## stands about; nothing tears; and each clip leaves her where idle can take over.
+func test_octavia_clips() -> void:
+	for age in OCTAVIA:
+		var n: Node = (load("res://models/octavia/octavia_%s.glb" % age) as PackedScene).instantiate()
+		var sk := n.find_child("Skeleton3D", true, false) as Skeleton3D
+		var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if sk == null or ap == null:
+			check(false, "%s Octavia has clips to look at" % age)
+			n.free()
+			continue
+		var mi := n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var a := mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var tris: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var tall: float = mi.mesh.get_aabb().size.y
+		var floor_: float = mi.mesh.get_aabb().position.y
+		var metres: float = Look.octavia_height({"adolescent": "big_kid"}.get(age, age)) / tall
+		var soles := []
+		for v in range(0, verts.size(), 3):
+			if verts[v].y < floor_ + tall * .012:
+				soles.append(v)
+		var first := {}
+		for clip in OCTAVIA[age].clips:
+			if not ap.has_animation(clip):
+				check(false, "%s Octavia can %s" % [age, clip])
+				continue
+			var anim := ap.get_animation(clip)
+			var most := 0.0
+			var travel := {}
+			var lift := 0.0
+			var slide := 0.0
+			var under := 0.0
+			var torn := 0.0
+			for f in 15:
+				_octavia_pose(sk, anim, anim.length * f / 14.0)
+				var xf := _octavia_bones(sk, mi.skin)
+				for i in range(0, tris.size(), 21):  # every seventh triangle
+					var p := []
+					for k in 3:
+						p.append(_octavia_at(verts, bones, ws, xf, tris[i + k]))
+						var at: Vector3 = p[k]
+						var gone := at.distance_to(verts[tris[i + k]])
+						most = maxf(most, gone)
+						if f > 0:
+							travel[i + k] = maxf(travel.get(i + k, 0.0), at.distance_to(first[clip][i + k]))
+						else:
+							if not first.has(clip):
+								first[clip] = {}
+							first[clip][i + k] = at
+					for k in 3:
+						var was := verts[tris[i + k]].distance_to(verts[tris[i + (k + 1) % 3]])
+						torn = maxf(torn, (p[k] as Vector3).distance_to(p[(k + 1) % 3]) - was)
+				for v in soles:
+					var q := _octavia_at(verts, bones, ws, xf, v)
+					lift = maxf(lift, q.y - verts[v].y)
+					under = maxf(under, floor_ - q.y)
+					slide = maxf(slide, Vector2(q.x - verts[v].x, q.z - verts[v].z).length())
+			var moved: float = travel.values().max() * metres
+			check(moved > .02 and most * metres < metres * tall * .75, "%s %s: she moves %.2f m at most between moments, and nothing gets further than %.2f m from where it rests" % [age, clip, moved, most * metres])
+			check(torn < tall * .06, "%s %s: nothing tears (the longest a triangle's edge grows is %.3f m)" % [age, clip, torn * metres])
+			if age != "baby":
+				check(under * metres < .01, "%s %s: her shoes don't sink into the floor (%.3f m)" % [age, clip, under * metres])
+			if clip == "idle" and age != "baby":
+				check(lift * metres < .02 and slide * metres < .02, "%s idle: her feet stay where they are (up %.3f m, along %.3f m)" % [age, lift * metres, slide * metres])
+			# loops meet, and one-shots end on idle's first pose; the photo stance is held and blended out by OctaviaMoves
+			if clip != "pose":
+				_octavia_pose(sk, ap.get_animation(clip if clip in ["idle", "walk"] else "idle"), 0.0)
+				var start := _octavia_bones(sk, mi.skin)
+				_octavia_pose(sk, anim, anim.length)
+				var end := _octavia_bones(sk, mi.skin)
+				var jump := 0.0
+				for i in range(0, tris.size(), 60):
+					jump = maxf(jump, _octavia_at(verts, bones, ws, start, tris[i]).distance_to(_octavia_at(verts, bones, ws, end, tris[i])))
+				check(jump * metres < .012, "%s %s ends where %s begins (%.3f m apart)" % [age, clip, clip if clip in ["idle", "walk"] else "idle", jump * metres])
+		n.free()
+
+func _octavia_pose(sk: Skeleton3D, anim: Animation, t: float) -> void:
+	sk.reset_bone_poses()
+	for i in anim.get_track_count():
+		var b := sk.find_bone(anim.track_get_path(i).get_concatenated_subnames())
+		if anim.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			sk.set_bone_pose_rotation(b, anim.rotation_track_interpolate(i, t))
+		elif anim.track_get_type(i) == Animation.TYPE_POSITION_3D:
+			sk.set_bone_pose_position(b, anim.position_track_interpolate(i, t))
+
+## The real home, photo and college scenes need the game's autoloads, so they run in a game of their own
+## (tools/octavia_motion.gd --check, no pictures, its own files folder), and its PASS and FAIL lines count here.
+func test_octavia_scenes() -> void:
+	var had := OS.get_environment("XDG_DATA_HOME")
+	var tmp := OS.get_cache_dir().path_join("wrr_octavia_check")
+	OS.set_environment("XDG_DATA_HOME", tmp)
+	var said := []
+	OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--fixed-fps", "30", "--audio-driver", "Dummy",
+		"res://tools/octavia_motion.tscn", "--", "--check"], said, true)
+	if had == "":
+		OS.unset_environment("XDG_DATA_HOME")
+	else:
+		OS.set_environment("XDG_DATA_HOME", had)
+	var lines := "".join(said).split("\n")
+	for l in lines:
+		if l.begins_with("PASS ") or l.begins_with("FAIL "):
+			check(l.begins_with("PASS "), l.substr(5))
+	check(Array(lines).any(func(l): return l.begins_with("OCTAVIA MOTION DONE")) and not "SCRIPT ERROR" in "".join(said), "home, photo and college ran to the end without a script error")
 
 ## Codex on #53: off the happy path the pointer taught the wrong move. Its two cases, then thousands of messy kitchens:
 ## whatever a new player has done so far, the pointer's next step has to work and must never spoil food someone ordered.

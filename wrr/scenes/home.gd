@@ -134,6 +134,8 @@ func _build_room() -> void:
 		if stage != "college":  # in college she's away; the play corner stays as she left it
 			var kid := Look.kid(self, stage, Vector3(-3.6, 0, -2.6))
 			kid.rotation_degrees.y = 200  # her model faces -Z like the cast; turn her to the room
+			if Look.OctaviaMoves.on(kid):
+				Look.OctaviaMoves.on(kid).at_home(func(): return duff)  # she waves or bounces now and then, and when he comes over
 	# the college fund jar on the kitchenette, where everything in this apartment points
 	var jk := SetKit.new()
 	Rooms.jar(jk, Vector3.ZERO, clampf(.18 + Game.fund / 6000.0, .18, .95))

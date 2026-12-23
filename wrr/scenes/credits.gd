@@ -25,6 +25,8 @@ func _ready() -> void:
 	madison.face(-PI * .9)
 	var kid := Look.kid(self, "college", Vector3(0, 0, 0))
 	kid.rotation_degrees.y = 180
+	if Look.OctaviaMoves.on(kid):
+		Look.OctaviaMoves.on(kid).goodbye(madison, duff)  # Madison first, then Duff, then Duff again, longer
 	family = [duff, kid, madison]
 	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_WIDTH  # so the three of them take the same share of every screen's width
@@ -101,7 +103,7 @@ func family_on_screen() -> Array:
 			for i in sk.get_bone_count():
 				var at: Vector3 = sk.global_transform * sk.get_bone_global_pose(i).origin
 				points += [at + Vector3(-.14, -.08, 0), at + Vector3(.14, .22, 0)]
-		if points.is_empty():  # Octavia's grown-up models have no bones
+		if points.is_empty():  # somebody without bones (Octavia's stand-in shapes)
 			for mi in who.find_children("*", "MeshInstance3D", true, false):
 				for i in 8:
 					points.append(mi.global_transform * (mi.get_aabb() as AABB).get_endpoint(i))

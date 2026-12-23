@@ -161,6 +161,17 @@ like the cast and skins her with the cast's toon + ink. `Look.baby` / `Look.kid`
 milestone and credits all show her; the primitives stay as the fallback if a model is missing.
 Home turns her 200 degrees to face the room. Stills: `tools/octavia_stills.tscn` (see its header).
 Tests: `test_octavia_models` (13 checks); autoplay `Octavia's baby model lies in the crib on day 1`.
+**She moves (Dec 23, 2026, branch `wrr-mp-octavia`).** `python3 tools/octavia/rig.py` adds 21 bones, weights and clips to the
+four GLBs (then `--import`); points, normals, UVs, triangles and texture stay byte for byte (`test_octavia_rig` holds their SHA-256).
+`body.py` = joints per age, `weights.py` = bone heat, hair by its paint, face rigid, `pose.py` + `clips.py` = the movements
+(baby idle; toddler idle/wave/bounce; adolescent idle/wave/pose; teen idle/wave/pose/hug/hug_right/walk).
+Game side: `scripts/octavia_moves.gd`, given to every Octavia by `Look.octavia_model` as her child `Moves` (`Look.OctaviaMoves.on(kid)`):
+`at_home(who)` waves or bounces now and then and when `who` walks up, `photo(after)` poses for the shutter, `goodbye(madison, duff)`
+is the college hugs. The cast has no hug clip, so `HugBack` (a SkeletonModifier3D) lays the parents' arms round her over their idle.
+Boxes and `_box_in` measure her at rest: a skinned mesh's box doesn't follow its bones. Each model came with a level cut
+(baby's chest, the others' neck) whose halves only touch: weights must agree across it or it opens.
+Look: `tools/octavia_motion.tscn` (clips and real scenes), sheets with `tools/octavia/sheet.py`. Checks: `test_octavia_rig`,
+`test_octavia_clips`, `test_octavia_scenes` (runs that tool with `--check` in a game of its own).
 Placement fix (Codex fix list, PR #43): crib and $100 bouncer built by `scripts/nursery.gd`. Crib: baby on the mattress top (.58, was .55). Bouncer: backrest reclined 35 degrees, head end up, face to camera, whole back on the slab, rear post. `test_octavia_placement` (10 checks: crib parent, contact, containment, face up; bouncer support, head raised, facing, no dip into base); autoplay day-1 crib-parent check. Tint is still Duff's call.
 
 ## Sonny's own body (Dec 21, 2026, branch `claude/wrr-sonny-3d-e7ht8c`, draft)
