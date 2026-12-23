@@ -19,8 +19,8 @@ const VIOLET := Color(.86, .46, 1.75)
 const DUSK := Color(.52, .40, .62)         ## painted walls with no light on them
 
 static func light(parent: Node3D, _kind: String) -> void:
-	Look.world(parent, Color(.09, .04, .15), Color(.62, .50, .78), .62)
-	Look.sun(parent, -58, 22, Color(.80, .76, 1.0), .52)
+	Look.world(parent, Color(.09, .04, .15), Color(.64, .53, .78), .68)
+	Look.sun(parent, -58, 22, Color(.84, .80, 1.0), .62)
 	Look.lamp(parent, Vector3(-7.6, 3.0, -4.6), Color(1, .66, .26), 1.7, 6.5)
 	Look.lamp(parent, Vector3(-.6, 3.0, -4.4), Color(1, .30, .74), 2.0, 7.5)
 	Look.lamp(parent, Vector3(6.6, 3.0, -4.6), Color(.24, .86, 1), 1.7, 6.5)
@@ -462,7 +462,7 @@ static func strip(k: SetKit, parent: Node) -> void:
 	P.news_box(k, Vector3(8.9, .15, -5.9), Color(.80, .36, .62))
 	P.cone_(k, Vector3(9.7, 0, -4.4))
 	P.cone_(k, Vector3(10.4, 0, -4.6), 0)
-	var x0 := 1.6
+	var x0 := .5
 	for ch in "CABS":  # painted on the road, driven over since
 		for l: Array in _letter(ch):
 			var pts := []
