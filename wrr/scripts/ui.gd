@@ -88,7 +88,8 @@ static func button(parent: Node, text: String, on_press: Callable, color := YELL
 
 ## A comic panel in the middle of the screen: a title, body text and buttons.
 ## `buttons` is an Array of [text, Callable] or [text, Callable, Color].
-static func card(root: Control, title: String, body: String, buttons: Array, accent := RED) -> PanelContainer:
+## Whoever's talking in it has their portrait beside the words: `who`, or worked out from the words (Art.speaker).
+static func card(root: Control, title: String, body: String, buttons: Array, accent := RED, who := "") -> PanelContainer:
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, .45)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -108,11 +109,21 @@ static func card(root: Control, title: String, body: String, buttons: Array, acc
 		t.add_theme_color_override("font_outline_color", INK)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if body != "":
-		var b := label(v, body, 24, INK, 0)
+		var words: Container = v
+		var face := face_of(who if who != "" else Art.speaker(body), FACE)
+		if face:  # the card gets wider, so the words wrap just as they would without it
+			words = HBoxContainer.new()
+			words.add_theme_constant_override("separation", 20)
+			v.add_child(words)
+			words.add_child(face)
+		var b := label(words, body, 24, INK, 0)
 		b.add_theme_font_override("font", BODY_FONT)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(580, 0)
-		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if face else HORIZONTAL_ALIGNMENT_CENTER
+		if face:
+			b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			b.size_flags_vertical = Control.SIZE_FILL
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -123,6 +134,26 @@ static func card(root: Control, title: String, body: String, buttons: Array, acc
 			spec[1].call(), spec[2] if spec.size() > 2 else YELLOW)
 	dim.set_meta("card", true)
 	return p
+
+const FACE := 150.0       ## a portrait on a card
+const SMALL_FACE := 62.0  ## and beside a line that pops up
+
+## Somebody's portrait, `size` square, or null if they haven't got one. Octavia's is the age she is today.
+static func face_of(who: String, size: float) -> TextureRect:
+	var tex := Art.portrait(who, Cal.stage(Game.day)) if who != "" else null
+	if tex == null:
+		return null
+	var t := TextureRect.new()
+	t.name = "Face"
+	t.set_meta("who", who)
+	t.texture = tex
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.custom_minimum_size = Vector2(size, size)
+	t.size = Vector2(size, size)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 ## A line that pops up mid-screen for a moment ("SONNY: Behind!").
 static func toast(root: Control, text: String, color := YELLOW, seconds := 2.2, y := 0.24) -> Label:
@@ -137,6 +168,12 @@ static func toast(root: Control, text: String, color := YELLOW, seconds := 2.2, 
 	l.set_deferred("size", box)  # a new label is still as wide as its text on one line: it wraps from the next moment on
 	var tall := words.y + (roundi(words.y / FONT.get_height(30)) - 1) * l.get_theme_constant("line_spacing")
 	l.position = Vector2((root.size.x - box.x) / 2, root.size.y * y if y >= 0 else root.size.y * (1 + y) - tall)
+	var who := Art.speaker(text)
+	var face := face_of(who, SMALL_FACE) if text.begins_with(who.to_upper()) else null
+	if face:
+		l.add_child(face)
+		face.position = Vector2(-SMALL_FACE - 8, (tall - SMALL_FACE) / 2)
+		l.position.x += (SMALL_FACE + 8) / 2
 	return _come_and_go(l, seconds)
 
 ## Solid dark behind the letters, so a sign or a room's own label can't show through them.

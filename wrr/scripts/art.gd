@@ -36,10 +36,26 @@ static func prop(id: String) -> Node3D:
 		return (load(p.scene) as PackedScene).instantiate()
 	return Look.weapon(id)
 
-## A 2D portrait texture, or null while it's still a placeholder.
-static func portrait(id: String) -> Texture2D:
+## A 2D portrait texture, or null while it's still a placeholder. Octavia has one per age: hers is the one for `stage`
+## (Cal.stage), folded onto her four ages the same way her models are.
+static func portrait(id: String, stage := "") -> Texture2D:
 	var p: Dictionary = data().portraits.get(id, {})
+	if p.has("ages"):
+		return load(p.ages[character(id).stages.get(stage, "baby")])
 	return load(p.texture) if p.has("texture") else null
+
+## Who's talking in a card or a line: "SONNY DUTTON: ...", "BRITTANY (text): ...", or Madison named and then quoted.
+## `other` if it's nobody with a portrait. A buff ("MADISON: +3 damage") isn't talk.
+static var _talk: RegEx
+static var _quote: RegEx
+static func speaker(text: String, other := "") -> String:
+	if _talk == null:
+		_talk = RegEx.create_from_string("\\b(SONNY|MADISON|BRITTANY)(?: DUTTON)?(?: \\(text\\))?: (?!\\+|customers)")
+		_quote = RegEx.create_from_string("Madison[^\"]*\"")
+	var m := _talk.search(text)
+	if m:
+		return m.get_string(1).to_lower()
+	return "madison" if _quote.search(text) else other
 
 ## Every slot still marked placeholder, for the art pass list.
 static func placeholders() -> Array:

@@ -43,4 +43,4 @@ func _page() -> void:
 		return
 	var p: Dictionary = pages[_i]
 	_i += 1
-	Ui.card(root, p.get("title", ""), p.get("body", ""), [[p.get("button", "NEXT"), _page]], p.get("color", Ui.RED))
+	Ui.card(root, p.get("title", ""), p.get("body", ""), [[p.get("button", "NEXT"), _page]], p.get("color", Ui.RED), p.get("who", ""))

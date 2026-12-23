@@ -2,6 +2,8 @@ extends SceneTree
 ## What really differs between two exported builds, file by file. For showing that a test copy is the pull request's own build
 ## and nothing more.
 ## godot --headless --path . --script tools/pack_diff.gd -- /path/a/index.pck /path/b/index.pck
+## Exit code: 0 = the same but for node ids, 1 = something differs, 2 = couldn't read them. Compares the page and engine files beside
+## the packs too.
 ## Godot gives every node of an imported model a random id each time it imports (node_ids), so two exports of the very same
 ## commit never match byte for byte. Those files are unpacked and compared with the ids blanked, and counted apart.
 const IDS := "node_ids"
@@ -43,7 +45,26 @@ func _init() -> void:
 		for f in only[side]: print("  ", f)
 	print("CHANGED: %d" % changed.size())
 	for f in changed: print("  ", f)
-	quit(0)
+	var around := wrapper(paths[0], paths[1])
+	print("AROUND the packs (page, engine): %d differ" % around.size())
+	for f in around: print("  ", f)
+	quit(int(not (changed.is_empty() and only[0].is_empty() and only[1].is_empty() and around.is_empty())))
+
+## The other files beside each pack (the page, the engine) that aren't the same in both folders.
+static func wrapper(a: String, b: String) -> Array:
+	var out := []
+	var seen := {}
+	for side in [a, b]:
+		for f in DirAccess.get_files_at(side.get_base_dir()):
+			if f.ends_with(".pck") or seen.has(f): continue
+			seen[f] = true
+			var x := a.get_base_dir().path_join(f)
+			var y := b.get_base_dir().path_join(f)
+			if not FileAccess.file_exists(x) or not FileAccess.file_exists(y):
+				out.append(f + " (only in one)")
+			elif FileAccess.get_sha256(x) != FileAccess.get_sha256(y):
+				out.append(f)
+	return out
 
 ## path -> [offset, size]
 static func files(pck: String) -> Dictionary:

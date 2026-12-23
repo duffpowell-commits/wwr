@@ -132,9 +132,18 @@ func _draw_shade() -> void:
 		PackedColorArray([dark, none, none, dark] if is_wide() else [dark, dark, none, none]))
 
 func _new() -> void:
-	Game.new_game()
-	Game.set_slot("morning")
-	main.goto("home")
+	_start_over(Game.new_game, "Your saved game will be gone for good.")
+
+## Starting again wipes the save, so a save on this phone gets a question first.
+func _start_over(start: Callable, what: String) -> void:
+	var go := func() -> void:
+		start.call()
+		Game.set_slot("morning")
+		main.goto("home")
+	if not Game.has_save():
+		go.call()
+		return
+	Ui.card(words.get_parent(), "START OVER?", what, [["START OVER", go, Ui.RED], ["BACK", func(): pass, Ui.TEAL]], Ui.RED)
 
 ## Test build only: one later fight or shift, with a made-up Duff to match. The real save isn't touched.
 func _try() -> void:
@@ -150,9 +159,7 @@ func _try() -> void:
 		["BACK", func(): main.goto("title"), Ui.PLUM]], Ui.PLUM)
 
 func _new_plus() -> void:
-	Game.new_game_plus()
-	Game.set_slot("morning")
-	main.goto("home")
+	_start_over(Game.new_game_plus, "Your moves and Strength come along. The calendar and the jar start again.")
 
 func _settings() -> void:
 	var root: Control = get_child(get_child_count() - 1).get_child(0)
