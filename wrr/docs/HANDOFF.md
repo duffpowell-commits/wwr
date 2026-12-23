@@ -30,8 +30,12 @@ Duff asked for "the wrong places" fixed and "everything matched". Set dressing a
   and in the college scene, where she hugs both parents. Shape and paint are byte-for-byte the approved models (a test holds
   their hashes), but for one thing Duff picked on Dec 23: the baby's onesie is mint (`tools/octavia/onesie.py`), because the pink was so near her skin.
 - `tools/whole_run.sh` stalled on day 3 since Duffphone: the bot pressed the PHONE button under Madison's heart card. The bot skips it now.
+- **After a choice** the picture is the fight's, if the choice turned into one (`Backdrops.for_outcome`), on its page and on the way home. Short on fare,
+  the way to work is ON FOOT past the bus stop, and the 7:10 line stays off the card (`Backdrops.for_commute`).
+- **Looked at:** `docs/renders/match_pass/`: before and after, and every new place with the HUD on and with Duff at the left end, the right end and the front,
+  seen by a builder who made none of it. The prop test can't tell when a fighter or a button covers something; those pictures are the check for that.
 - **Known gaps:** no phone run yet (frame rate in the two lots first).
-  The inspector's SAY NO page shows the kitchen, not the dumpster. Her face and fingers don't move.
+  A morning he walks can still bring the fight on the bus. Her face and fingers don't move.
 
 ## Portraits and small breaks (Dec 23, 2026, on #59 after its review)
 - **Portraits** (Duff: "Yes, use them"): Sonny, Madison, Brittany, and Octavia at four ages, beside the words on every card where they talk
