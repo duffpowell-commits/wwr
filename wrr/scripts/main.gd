@@ -94,9 +94,11 @@ func fight_steps(id: String) -> Array:
 func leave_for_work(train := false) -> void:
 	var fare := Game.start_shift(train)
 	var fare_text := "Bus pass: free ride." if fare == 0 else ("You're short on fare, so you walk. You pass the bus at every light." if fare < 0 else "Bus fare: %s." % Economy.money(fare))
-	var steps := [{"scene": "story", "data": {"pages": [{"title": "THE BUS",
-		"body": Game.line("activity/morning:training" if train else "bus_to_work") + "\n\n" + fare_text}],
-		"backdrop": "bus_ride", "advance": true, "music": "mus_edm_neighborhood"}}]
+	var walks := fare < 0  # then nothing on the card may say he's on the bus
+	var line: String = Game.line("activity/morning:training") if train else ("" if walks else Game.line("bus_to_work"))
+	var steps := [{"scene": "story", "data": {"pages": [{"title": "ON FOOT" if walks else "THE BUS",
+		"body": (line + "\n\n" + fare_text).strip_edges()}],
+		"backdrop": Backdrops.for_commute(fare), "advance": true, "music": "mus_edm_neighborhood"}}]
 	run(steps + way_to_work())
 
 ## What's still between the bus and the kitchen: the commute's fight, Sonny's pads, then the shift.

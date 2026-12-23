@@ -45,6 +45,14 @@ static func for_fight(enc: String) -> String:
 static func for_step(quest: String, i: int, step: Dictionary) -> String:
 	return for_fight(step.fight) if step.has("fight") else str(STEP.get("%s/%d" % [quest, i], ""))
 
+## After a choice: if it turns into a fight, that fight's picture. Otherwise the page stays where he chose.
+static func for_outcome(quest: String, i: int, step: Dictionary, out: Dictionary) -> String:
+	return for_fight(out.fight) if out.has("fight") else for_step(quest, i, step)
+
+## The way to work: on the bus, or on foot when he couldn't pay the fare (Game.start_shift gives -1).
+static func for_commute(fare: float) -> String:
+	return "walk_to_work" if fare < 0 else "bus_ride"
+
 ## Puts picture `id` over the whole of `layer`. False (and nothing put up) if there is no such picture, so the
 ## screen's own plain backdrop shows.
 static func show(layer: Control, id: String) -> bool:

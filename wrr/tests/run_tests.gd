@@ -1988,7 +1988,7 @@ func test_octavia_rig() -> void:
 		var n: Node = (load(path) as PackedScene).instantiate()
 		var sk := n.find_child("Skeleton3D", true, false) as Skeleton3D
 		var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		check(sk != null and OCTAVIA_BONES.all(func(b): return sk.find_bone(b) >= 0), "%s Octavia has a skeleton (%d bones)" % [age, sk.get_bone_count() if sk else 0])
+		check(sk != null and sk.get_bone_count() == 21 and OCTAVIA_BONES.all(func(b): return sk.find_bone(b) >= 0), "%s Octavia has a skeleton (%d bones)" % [age, sk.get_bone_count() if sk else 0])
 		check(ap != null and OCTAVIA[age].clips.all(func(c): return ap.has_animation(c)), "%s Octavia knows %s" % [age, OCTAVIA[age].clips])
 		if sk == null or ap == null:
 			n.free()
@@ -3012,7 +3012,7 @@ func test_backdrops() -> void:
 	var none := []
 	var wrong := []
 	var steps := 0
-	var wanted := {"bus_ride": true, "home_bills": true, "home_morning": true}
+	var wanted := {"bus_ride": true, "walk_to_work": true, "home_bills": true, "home_morning": true}
 	for q in Quests.data().quests:
 		for i in q.steps.size():
 			var step: Dictionary = q.steps[i]
@@ -3034,6 +3034,19 @@ func test_backdrops() -> void:
 		wanted[id] = true
 		if not Backdrops.has(id) or BackdropArt.SHOTS.get(id, {}).get("set", "") != Encounters.get_fight(enc).set or not _in_it(BackdropArt.SHOTS[id], enc):
 			everyday.append(enc)
+	var turns := []
+	var turned := 0
+	for q in Quests.data().quests:  # a choice that ends in a fight: its page and its way home show that fight, not the room he chose in
+		for i in q.steps.size():
+			for o in q.steps[i].get("choice", {}).get("options", []):
+				for out in o.get("outcomes", [o]):
+					var id := Backdrops.for_outcome(q.id, i, q.steps[i], out)
+					turned += int(out.has("fight"))
+					if id != (Backdrops.for_fight(out.fight) if out.has("fight") else Backdrops.for_step(q.id, i, q.steps[i])) or not Backdrops.has(id):
+						turns.append("%s %d %s" % [q.id, i, o.label])
+	check(turned == 4 and turns.is_empty(), "backdrops: the %d choices that turn into a fight show it %s" % [turned, turns])
+	check(Backdrops.for_commute(2.5) == "bus_ride" and Backdrops.for_commute(0.0) == "bus_ride" and Backdrops.for_commute(-1.0) == "walk_to_work"
+		and BackdropArt.SHOTS.walk_to_work.set == "street_day", "backdrops: with the fare he's on the bus, without it he's on foot, out on the street")
 	check(everyday.is_empty(), "backdrops: every fight in the game has a picture of its own place and foes %s" % [everyday])
 	var bad := []
 	var total := 0.0
@@ -3041,8 +3054,9 @@ func test_backdrops() -> void:
 		var bytes := _carried(Backdrops.path(id))
 		total += bytes / 1048576.0
 		var tex := load(Backdrops.path(id)) as Texture2D if ResourceLoader.exists(Backdrops.path(id)) else null
-		if tex == null or tex.get_width() < 1000 or tex.get_height() < 460 or bytes > BACKDROP_KB * 1024 * (2.6 if id == "city_map" else 1.0):
+		if bytes <= 0 or tex == null or tex.get_width() < 1000 or tex.get_height() < 460 or bytes > BACKDROP_KB * 1024 * (2.6 if id == "city_map" else 1.0):
 			bad.append("%s %.0f KB" % [id, bytes / 1024.0])
+	check(_carried("res://models/backdrops/nobody_took_this.webp") == 0, "backdrops: a picture whose packed copy is missing weighs nothing, and nothing is a failure below")
 	check(bad.is_empty() and total < BACKDROPS_MB, "backdrops: %d pictures load, big enough for a phone and light enough to carry, %.2f MB together %s" % [wanted.size() + 1, total, bad])
 	var spare := []
 	for f in _files("res://models/backdrops", ["webp"]):

@@ -1785,6 +1785,35 @@ func seg_screens() -> void:
 	await frames(2)
 	check(showing("bus_ride"), "THE BUS is a card on the bus")
 	Game.new_game()
+	Game.cash = 1.0  # not enough for the fare
+	main.leave_for_work()
+	await frames(2)
+	var words := " ".join(main.current.find_children("*", "Label", true, false).map(func(l): return l.text))
+	check(showing("walk_to_work") and "ON FOOT" in words and "you walk" in words and not "7:10" in words and not "THE BUS" in words, "short on fare: he's on foot in the picture and in the words (%s)" % words)
+	var turns := []
+	var turned := 0
+	for q in Quests.data().quests:
+		for i in q.steps.size():
+			for o in q.steps[i].get("choice", {}).get("options", []):
+				for out in o.get("outcomes", [o]):
+					if not out.has("fight"): continue
+					turned += 1
+					Game.new_game()
+					Game.quests = [q.id]
+					Game.quest_state = {q.id: {"step": i, "next_day": 0}}
+					main.goto("quest", {"id": q.id})
+					await frames(2)
+					var before := showing(Backdrops.for_step(q.id, i, q.steps[i]))
+					for c in main.current.root.get_children(): c.queue_free()
+					main.current._outcome(out, {})
+					await frames(2)
+					var during := showing(Backdrops.for_fight(out.fight))
+					Game.last_fight_won = true
+					main.goto("quest", {"id": q.id, "phase": "after_fight", "from_choice": true, "choice_reward": {}, "enc": out.fight})
+					await frames(2)
+					if not (before and during and showing(Backdrops.for_fight(out.fight))): turns.append("%s %s" % [q.id, o.label])
+	check(turned == 4 and turns.is_empty(), "the %d choices that turn into a fight: the page before it and the way home show where it is %s" % [turned, turns])
+	Game.new_game()
 	Game.set_slot("night")
 	main.goto("home", {"quiet": true})
 	var home: Node = await wait_scene("Home")
