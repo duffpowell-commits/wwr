@@ -4,8 +4,12 @@ extends Node
 
 var current: Node
 var autoplay: Node
+var turn_phone: CanvasLayer
 
 func _ready() -> void:
+	turn_phone = load("res://scripts/turn_phone.gd").new()
+	turn_phone.on = OS.has_feature("web")
+	add_child(turn_phone)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--autoplay"):
 			var dir := a.get_slice("=", 1) if a.contains("=") else "user://autoplay"

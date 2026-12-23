@@ -3,6 +3,7 @@
   "events": [
     {
       "id": "birthday",
+      "who": "octavia",
       "when": {
         "birthday": true
       },
@@ -30,6 +31,7 @@
     },
     {
       "id": "first_steps",
+      "who": "octavia",
       "when": {
         "age": 12
       },
@@ -56,6 +58,7 @@
     },
     {
       "id": "first_word",
+      "who": "octavia",
       "when": {
         "age": 14
       },
@@ -157,6 +160,7 @@
     },
     {
       "id": "kindergarten",
+      "who": "octavia",
       "when": {
         "age": 60
       },
@@ -175,6 +179,7 @@
     },
     {
       "id": "lost_tooth",
+      "who": "octavia",
       "when": {
         "age": 74
       },
@@ -201,6 +206,7 @@
     },
     {
       "id": "science_fair",
+      "who": "octavia",
       "when": {
         "age": 120
       },
@@ -219,6 +225,7 @@
     },
     {
       "id": "permit",
+      "who": "octavia",
       "when": {
         "age": 192
       },
@@ -237,6 +244,7 @@
     },
     {
       "id": "prom",
+      "who": "octavia",
       "when": {
         "age": 204
       },

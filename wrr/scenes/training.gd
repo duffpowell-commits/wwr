@@ -139,7 +139,7 @@ func _draw_prompt() -> void:
 
 func _finish() -> void:
 	finished = true
-	Game.do_activity("strength")
+	Game.do_activity("strength", "", "gym")
 	var title := "DRILL DONE"
 	var body := ""
 	if dr.passed():

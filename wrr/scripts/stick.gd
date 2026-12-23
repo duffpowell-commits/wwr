@@ -9,6 +9,7 @@ var _center := Vector2.ZERO
 var _knob := Vector2.ZERO
 var hold_at := Callable()  ## optional: true for a press that may be a tap on a thing (held until it moves)
 var on_tap := Callable()   ## optional: called with the press point when a held press lifts without moving
+var blocked := Callable()  ## optional: true while something is open over the room. No finger steers then, and one that was has to come down again
 const TAP_SLOP := 18.0     ## px a held press may move and still count as a tap
 var _pending := {}         ## finger index -> press point, for held presses that may still be taps
 signal steer_started       ## a finger took the stick: every pending tap is void
@@ -27,13 +28,28 @@ func _reset() -> void:
 
 func _process(_dt: float) -> void:
 	position = Vector2(20, get_parent().size.y - size.y - 10)
+	if _shut():
+		_drop()
 	if _touch < 0:
 		var k := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		value = k
 		_knob = _center + k * RADIUS
 		queue_redraw()
 
+func _shut() -> bool:
+	return blocked.is_valid() and blocked.call()
+
+## Forget every finger, held ones too.
+func _drop() -> void:
+	_pending.clear()
+	if _touch >= 0:
+		_touch = -1
+		_reset()
+
 func _input(event: InputEvent) -> void:
+	if _shut():
+		_drop()
+		return
 	if event is InputEventScreenTouch:
 		var local: Vector2 = event.position - global_position
 		if event.pressed:

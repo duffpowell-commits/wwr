@@ -25,6 +25,8 @@ const BIN_COLORS := {"crate_bun": Color(.98, .74, .38), "crate_patty": Color(.86
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
+const NAME_FADE := .18  ## seconds for a station name to come up
+
 var main: Node
 var data := {}
 var k: KitchenRules
@@ -40,23 +42,31 @@ var started := false
 var finished := false
 var held_node: Node3D
 var held_key := ""
-var station_nodes := {}   ## id -> {"root", "item_key", "item", "bar_bg", "bar"}
+var station_nodes := {}   ## id -> {"root", "body" (turned to face him), "item_key", "item", "bar_bg", "bar", "name"}
 var ring: MeshInstance3D
 var fry_spot := Vector3.ZERO  ## where fries cook: the fryer model's own marker, in its lowered basket
 var bot_move := Vector2.ZERO
 var bot_driven := false   ## autoplay: the bot drives instead of the thumb
+var bot := Callable()  ## autoplay: asked for its next move 60 times a game second, so a slow test machine plays the same shift
+var _bot_cool := 0.0
 var _rail_key := ""
+var first := false  ## the first shift ever
+var coach: KitchenCoach  ## first shift ever: points at the next station until the player has the loop
+var mark: Node3D
+var hint_lbl: Label
 
 func _ready() -> void:
 	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
+	k.ramp = Tune.shift_ramp(Game.day)
 	var t := Game.today()
-	k.patience_mult = Family.mod(t, "patience", 1.0)
+	k.patience_mult = Family.mod(t, "patience", 1.0) * Buffs.total(Game.buffs, Game.day).patience * (1.0 + Tune.EASE_PATIENCE * mini(Game.bad_shifts, 3))
 	k.every_mult = Family.mod(t, "every", 1.0)
 	if data.get("mode", "") == "cookoff":
 		k.length = Tune.COOKOFF_SECONDS
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
+	first = Game.day == 1 and int(Game.meta.get("finished", 0)) == 0 and data.get("mode", "") != "cookoff"
 	_build_set()
 	duff = Art.actor(self, "duff")
 	var sonny := Art.actor(self, "sonny")
@@ -68,13 +78,20 @@ func _ready() -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, 0, -.2))
 	_build_ui()
+	if first:
+		coach = KitchenCoach.new()
+		mark = load("res://scripts/coach_mark.gd").new()
+		add_child(mark)
+		hint_lbl = Ui.label(ui, "", 28, Ui.YELLOW, 10)
+		hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Game.music("mus_edm_kitchen")
+	var on := Buffs.summary(Game.buffs, Game.day, Buffs.SHIFT)
 	if data.get("mode", "") == "cookoff":
 		Ui.card(ui, "THE COOK-OFF", "VIC VARGAS: Same tickets, same clock, the neighborhood judges. Loser eats it.%s" % (
 			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
 			[["START SHIFT", _start, Ui.RED]], Ui.RED)
 	else:
-		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS.",
+		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on),
 			[["START SHIFT", _start, Ui.RED]], Ui.RED)
 
 func _start() -> void:
@@ -92,39 +109,49 @@ func _build_set() -> void:
 		var root := Node3D.new()
 		root.position = Vector3(s.pos.x, 0, s.pos.y)
 		add_child(root)
+		var front := k.front(id)
+		var body := Node3D.new()  # everything solid turns to face the spot he works from; the name and bar stay facing us
+		body.name = "Body"
+		body.rotation.y = atan2(front.x, front.y)
+		root.add_child(body)
 		var h := .9
 		match s.kind:
 			"grill":  # W1 stove
-				Look.model(root, STOVE, Vector3.ZERO, 0, 1.0, {}, SET_INK)
+				Look.model(body, STOVE, Vector3.ZERO, 0, 1.0, {}, SET_INK)
 			"fryer":  # W2 fryer: made for this station, so no squash; baskets are its own nodes
-				var fryer := Look.model(root, FRYER, Vector3.ZERO, 0, 1.0, {}, SET_INK)  # thinner ink: 2 px swallows the basket wire at 390 px
+				var fryer := Look.model(body, FRYER, Vector3.ZERO, 0, 1.0, {}, SET_INK)  # thinner ink: 2 px swallows the basket wire at 390 px
 				fry_spot = (fryer.find_child("fry_spot", true, false) as Node3D).position
 			"crate":
-				Rooms.bin(root, BIN_COLORS.get(id, Ui.TEAL))
+				Rooms.bin(body, BIN_COLORS.get(id, Ui.TEAL))
 			"trash":
-				Rooms.trash(root)
+				Rooms.trash(body)
 			_:  # W2 counter: same 0.9 m counter as before, its body in the station's old colour
-				Look.model(root, COUNTER_WRR, Vector3.ZERO, 0, 1.0, {"@body": StudioLook.STATION[s.kind]}, SET_INK)
+				Look.model(body, COUNTER_WRR, Vector3.ZERO, 0, 1.0, {"@body": StudioLook.STATION[s.kind]}, SET_INK)
+				Rooms.counter_panels(body, StudioLook.STATION[s.kind] * 1.7)
 		match s.kind:
 			"board":
-				Look.model(root, KK + "cuttingboard.gltf", Vector3(0, h, 0), 0, .5, WRR_ATLAS, 1.6, true)
+				Look.model(body, KK + "cuttingboard.gltf", Vector3(0, h, 0), 0, .5, WRR_ATLAS, 1.6, true)
 				# W9 KayKit knife lying on the board; the knife block stays Kenney's (KayKit has none)
-				var knife := Look.model(root, KK + "knife.gltf", Vector3(.05, h + .1, .05), 80, .3, WRR_ATLAS, 1.6, true)
+				var knife := Look.model(body, KK + "knife.gltf", Vector3(.05, h + .1, .05), 80, .3, WRR_ATLAS, 1.6, true)
 				knife.rotation_degrees.x = -90
-				Look.model(root, FOOD + "knife-block.glb", Vector3(-.3, h, -.32), 20, .4, {}, 1.6, true)
+				Look.model(body, FOOD + "knife-block.glb", Vector3(-.3, h, -.32), 20, .4, {}, 1.6, true)
 			"pass":
-				Rooms.pass_top(root, h)
+				Rooms.pass_top(body, h)
 			"crate":
 				var demo := _item(s.gives)
 				demo.position = Vector3(0, h + .05, 0)
-				root.add_child(demo)
-		var name_lbl := Look.label(root, STATION_NAMES[id], Vector3(0, h + .75, 0), 56, Color.WHITE)
+				body.add_child(demo)
+		var name_lbl := Look.label(root, STATION_NAMES[id], Vector3(0, h + .75, 0), 46 if s.kind == "crate" and first else 56, Color.WHITE)  # all four bins named at once: they stand close together
 		name_lbl.name = "Name"
+		name_lbl.visible = first  # later shifts bring names up one by one
+		if not first:
+			name_lbl.modulate.a = 0.0
+			name_lbl.outline_modulate.a = 0.0
 		var bg := Look.box(root, Vector3(.9, .08, .02), Vector3(0, h + 1.1, 0), Color(.1, .1, .1), false)
 		var bar := Look.box(root, Vector3(.86, .06, .03), Vector3(0, h + 1.1, .01), Ui.GREEN, false)
 		bg.visible = false
 		bar.visible = false
-		station_nodes[id] = {"root": root, "item_key": "", "item": null, "bar_bg": bg, "bar": bar}
+		station_nodes[id] = {"root": root, "body": body, "item_key": "", "item": null, "bar_bg": bg, "bar": bar, "name": name_lbl}
 	var torus := TorusMesh.new()
 	torus.inner_radius = .55
 	torus.outer_radius = .68
@@ -253,25 +280,46 @@ func press_use() -> void:
 	else:
 		Game.sfx("pickup", 1.2)
 
+func _bot_steps(dt: float) -> void:
+	while dt > 0 and not k.done():
+		var h := minf(dt, 1.0 / 60)
+		dt -= h
+		var inp: Dictionary = bot.call(k)
+		bot_move = inp.move
+		k.step(h, inp.move)
+		_bot_cool -= h
+		if inp.use and _bot_cool <= 0:
+			_bot_cool = .12
+			press_use()
+
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
 		return
 	var move: Vector2 = bot_move if bot_driven else stick.value
 	if started and not finished:
-		k.step(dt, move)
+		if bot.is_valid():
+			_bot_steps(dt)
+			move = bot_move
+		else:
+			k.step(dt, move)
 		if Input.is_action_just_pressed("use"):
 			press_use()
 		for e in k.take_events():
+			if coach:
+				coach.saw(e)
 			_on_event(e)
 		if k.done():
 			_finish()
 	duff.position = Vector3(k.chef.x, 0, k.chef.y)
 	duff.turn_to(atan2(-k.facing.x, -k.facing.y))
 	var moving := started and not finished and move.length() > .05
-	duff.move_at(move.limit_length(1.0).length() * Tune.CHEF_SPEED if moving else 0.0)
+	var over := started and not finished and k.stepping_over()
+	duff.move_at(move.limit_length(1.0).length() * Tune.CHEF_SPEED if moving else Tune.CHEF_SPEED if over else 0.0)
 	_sync_held()
 	_sync_stations()
+	_sync_names(dt)
 	_refresh_rail()
+	_coach()
 	var left := k.time_left_at_end if k.ended_early else maxf(0, k.length - k.time)
 	clock.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
 	score_lbl.text = "SERVED %d   WALKED %d" % [k.served, k.missed]
@@ -283,6 +331,19 @@ func _process(dt: float) -> void:
 	if near != "":
 		var p: Vector2 = k._reach_point(k.stations[near].pos)
 		ring.position = Vector3(p.x, .03, p.y)
+
+func _coach() -> void:
+	if coach == null:
+		return
+	var p := coach.point(k) if started and not finished else {}
+	mark.visible = not p.is_empty()
+	hint_lbl.text = p.get("text", "")
+	if p.is_empty():
+		return
+	var at: Vector2 = k.stations[p.station].pos
+	mark.point(Vector3(at.x, 1.95, at.y), k._reach_point(at), "")  # the words sit at the bottom, clear of the station names
+	hint_lbl.size = Vector2(ui.size.x, 34)
+	hint_lbl.position = Vector2(0, ui.size.y - 44)
 
 func _on_event(e: String) -> void:
 	var kind := e.get_slice(":", 0)
@@ -299,6 +360,9 @@ func _on_event(e: String) -> void:
 			Ui.toast(ui, Game.line("sonny/wrong"), Ui.YELLOW, 1.2, .32)
 		"ticket":
 			Game.sfx("tele", 1.4)
+		"squeeze":
+			Ui.toast(ui, "HERE COMES THE RUSH", Ui.RED.lightened(.2), 1.6, .32)
+			Game.sfx("tele", .9)
 		"cooked":
 			Game.sfx("pickup", 1.6)
 		"all_served":
@@ -317,6 +381,17 @@ func _sync_held() -> void:
 	if held_node:
 		var f := Vector3(k.facing.x, 0, k.facing.y) * .45
 		held_node.position = duff.position + f + Vector3(0, 1.05, 0)
+
+## First shift: every station wears its name. After that only the ones that matter right now. They fade in and leave at
+## once, so what's on screen is never more than what was asked for.
+func _sync_names(dt: float) -> void:
+	var want: Array = k.stations.keys() if coach else (KitchenCoach.names(k) if started and not finished else [])
+	for id in station_nodes:
+		var l: Label3D = station_nodes[id].name
+		var a := move_toward(l.modulate.a, 1.0, dt / NAME_FADE) if id in want else 0.0
+		l.modulate.a = a
+		l.outline_modulate.a = a
+		l.visible = a > 0
 
 func _sync_stations() -> void:
 	for id in k.stations:
@@ -338,7 +413,7 @@ func _sync_stations() -> void:
 			if show != "" or s.kind == "plate":
 				sn.item = _item(show if show != "" else "plate", s.plate)
 				sn.item.position = Vector3(0, .95, 0) if s.kind != "fryer" else fry_spot
-				sn.root.add_child(sn.item)
+				sn.body.add_child(sn.item)
 		var frac := -1.0
 		var col := Ui.GREEN
 		if s.kind == "grill" or s.kind == "fryer":
@@ -387,4 +462,7 @@ func _finish() -> void:
 	Ui.card(ui, "GRADE  " + g, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
 
 func _clock_out() -> void:
+	if Game.trying:
+		main.goto("title")
+		return
 	main.after_shift()
