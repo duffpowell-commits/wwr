@@ -92,7 +92,19 @@
                         "body": "Nobody buys a burger. Then you find out you weren't the only investor."
                       }
                     ],
-                    "fight": "scheme_brawl"
+                    "fight": "scheme_brawl",
+                    "won": [
+                      {
+                        "title": "INVESTOR RELATIONS",
+                        "body": "The other investors agree to call it even. Brittany says the truck just needs a better corner."
+                      }
+                    ],
+                    "lost": [
+                      {
+                        "title": "NO REFUNDS",
+                        "body": "They take their thirty bucks out of you. Brittany holds the ice and starts in on the next idea."
+                      }
+                    ]
                   }
                 ]
               },
@@ -144,7 +156,19 @@
                         "body": "By lunch FistCoin is worth nothing. The other investors are at the garage, and punches are still free."
                       }
                     ],
-                    "fight": "scheme_brawl"
+                    "fight": "scheme_brawl",
+                    "won": [
+                      {
+                        "title": "CLOSED HIGHER",
+                        "body": "FistCoin's still worth nothing, but the investors have stopped asking you about it."
+                      }
+                    ],
+                    "lost": [
+                      {
+                        "title": "MARKET CORRECTION",
+                        "body": "You're down twenty bucks and a fight. Brittany says FistCoin never dropped that fast."
+                      }
+                    ]
                   }
                 ]
               },
@@ -184,7 +208,19 @@
                         "body": "Your downline is Madison. \"I am NOT buying, hun.\""
                       }
                     ],
-                    "fight": "scheme_brawl"
+                    "fight": "scheme_brawl",
+                    "won": [
+                      {
+                        "title": "SMELLS LIKE VICTORY",
+                        "body": "Everybody limps home smelling like a spa. Brittany says lavender's good for bruises, and she's got a lot of it."
+                      }
+                    ],
+                    "lost": [
+                      {
+                        "title": "SMELLS LIKE LAVENDER",
+                        "body": "You go down in a puddle of lavender. Brittany says if you feel relaxed, it's working."
+                      }
+                    ]
                   },
                   {
                     "weight": 1,
@@ -957,7 +993,19 @@
                     "body": "Grimes makes a small note. \"Okay. Go take your trash out.\" They're already out by the dumpster."
                   }
                 ],
-                "fight": "inspector_goons"
+                "fight": "inspector_goons",
+                "won": [
+                  {
+                    "title": "TRASH NIGHT",
+                    "body": "The dumpster's full and the lid won't close. Out front, Inspector Grimes turns to a clean page."
+                  }
+                ],
+                "lost": [
+                  {
+                    "title": "TRASH NIGHT",
+                    "body": "They leave you out by the bags. Grimes checks a box that says the trash got taken out."
+                  }
+                ]
               }
             ]
           }

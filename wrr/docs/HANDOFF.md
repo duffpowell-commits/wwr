@@ -12,6 +12,17 @@ GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed i
 - Their loss cards have their own lines. The autoplay map and picture checks count quests and steps from the data now.
 - **Backdrops** weigh 2.99 of the 3.0 MB the test allows: the next picture needs a smaller one somewhere, or a new limit.
 
+## After the jam: the pause button and the small breaks (Dec 23, 2026, on #61)
+- **Pause** (`scripts/pause_menu.gd`, a layer of its own in `main.gd`): a screen that can be paused has `can_pause()` and `PAUSED_IN` (street, kitchen,
+  training). The button sits at `PauseMenu.spot()`, which the foes' bars keep off. Esc or P, a phone's back button (project setting `quit_on_go_back` is off,
+  so the back button is ours everywhere: it quits from any other screen, as before) and leaving the app (phone and browser builds) pause too.
+  QUIT goes to the title without saving, so CONTINUE is back before that shift or fight. Check: `SEGMENTS=pause`.
+- **LANDLORD NOTE** days stop once the fight on his roof is won (`Game.today`, `LANDLORD_BEATEN`).
+- **A choice's fight** (three of Brittany's schemes, the inspector's shakedown) says how it went: `won` and `lost` pages beside its `fight` in
+  `quests.json` (`Quests.fight_pages`). The eight lines are Claude's and wait on Vig's read.
+- The cook-off's button says START COOKING. People who leave are "Walked" on every screen.
+- **Still open from the Dec 23 count** (`/mnt/project-files/wrr/next-version.md`): boss music, thumb buttons over fighters at 320x180, the second half.
+
 ## Today's combined jam build (Dec 23, 2026, on #60)
 Duff: "I wanted wrr complete". On top of the match pass:
 - **The way to work** (`main.way_to_work`): closing the game on the bus keeps the commute's fight and Sonny's pads (`done_today` "to_gym", "trained"). Check: `SEGMENTS=resume`.
