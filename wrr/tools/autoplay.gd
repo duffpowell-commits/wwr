@@ -1169,7 +1169,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -2324,3 +2324,29 @@ func seg_day() -> void:
 	check(Game.load_game() and Game.day == 3 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100]
 		and Game.moves == snapshot.moves, "the save reloads day 3 with the fund, milestone and moves")
 
+
+## The $10,000 fridge moment (Duff, Dec 18): it plays like the others and hangs its photo.
+func seg_big_jar() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.fund = 9990.0
+	Game.milestones = [100, 500, 1000, 2500, 5000]
+	Game.debug_jump(40)
+	Game.set_slot("evening")
+	Game.event_day = 40
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.jar.at, 10.0)
+	home.use()
+	await wait(.5)
+	await press("+$25")
+	var ms: Node = await wait_scene("Milestone")
+	check(ms.name == "Milestone" and Game.milestones.has(10000), "the jar crossing $10,000 plays its fridge moment")
+	await wait(5.0)
+	await shot("big_jar_10000")
+	for j in 4:
+		if not Ui.press(main, "NEXT"):
+			break
+		await wait(.4)
+	await wait_scene("Home")
+	check(Game.photos.has("10000"), "the $10,000 photo hangs on the fridge")
