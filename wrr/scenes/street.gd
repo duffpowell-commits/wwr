@@ -180,6 +180,10 @@ func _mark_pickup(node: Node3D) -> void:
 	var r := Look.mesh(node, torus, Vector3(0, -.02, 0), Color(1, .93, .62), false, false)
 	r.name = "Pickup"
 
+const PAUSED_IN := "this fight"
+func can_pause() -> bool:
+	return started and not over
+
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
 	ui = Ui.layer(self)
@@ -575,6 +579,7 @@ func _keep_off() -> Array:
 	var s := bars.size
 	var out := [FightWords.DUFFS_BARS, FightWords.room(s.x), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000), Rect2(-500, s.y, s.x + 1000, 500)]
 	out.append(stick.get_rect().grow(-30))
+	out.append(PauseMenu.spot(s.x))
 	for id in btn:
 		out.append(btn[id].get_rect())
 	return out

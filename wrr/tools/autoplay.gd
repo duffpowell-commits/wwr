@@ -1169,7 +1169,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -2017,7 +2017,7 @@ func seg_endgame() -> void:
 	var kitchen: Node = await wait_scene("Kitchen", 10.0)
 	check(kitchen.name == "Kitchen" and kitchen.data.get("mode", "") == "cookoff", "The Rival: the cook-off is a real kitchen round")
 	await shot("m5_cookoff_intro")
-	await press("START SHIFT")
+	await press("START COOKING")
 	await run_shift(kitchen)
 	await wait(1.2)
 	await shot("m5_cookoff_judges")
@@ -2437,3 +2437,98 @@ func seg_big_jar() -> void:
 		await wait(.4)
 	await wait_scene("Home")
 	check(Game.photos.has("10000"), "the $10,000 photo hangs on the fridge")
+
+
+## The pause button: there while something runs, clear of everything else, and the thing really stands still behind it.
+func seg_pause() -> void:
+	var menu: PauseMenu = main.pause_menu
+	Game.new_game()
+	Game.cash = 40.0
+	Game.debug_jump(3)
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	check(not menu.btn.visible, "no pause button at home: SAVE & QUIT is right there")
+	Game.set_slot("shift")
+	Game.save_game()
+	main.goto("kitchen")
+	var kitchen: Node = await wait_scene("Kitchen")
+	check(not menu.btn.visible, "no pause button before the shift starts")
+	await press("START SHIFT")
+	await wait(1.0)
+	var at := menu.btn.get_global_rect()
+	check(menu.btn.visible and Rect2(Vector2.ZERO, kitchen.ui.size).encloses(at) and _in_the_way(at, [kitchen.clock, kitchen.score_lbl, kitchen.rail, kitchen.stick, kitchen.use_btn]).is_empty(), "the shift's pause button is clear of its clock, tickets and thumbs %s" % at)
+	await shot("pause_button_shift")
+	touch(Vector2(150, kitchen.ui.size.y - 150), true, 0)  # one thumb on the stick, the other taps pause
+	drag(Vector2(230, kitchen.ui.size.y - 150))
+	await wait(.3)
+	touch(at.get_center(), true, 1)
+	touch(at.get_center(), false, 1)
+	await wait(.3)
+	var clock: float = kitchen.k.time
+	var stood: Vector3 = kitchen.duff.position
+	touch(Vector2(230, kitchen.ui.size.y - 150), false, 0)
+	await wait(1.0)
+	check(menu.open and has_button("RESUME") and is_equal_approx(kitchen.k.time, clock) and kitchen.duff.position == stood, "a second finger pauses it: the clock and Duff stand still")
+	await shot("pause_menu_shift")
+	var sound := bool(Game.meta.sfx)
+	await press("SOUND: ON" if sound else "SOUND: OFF")
+	check(bool(Game.meta.sfx) != sound and menu.open and has_button("RESUME"), "sound can be switched from here, and the menu stays up")
+	await press("SOUND: OFF" if sound else "SOUND: ON")
+	var tune := Game._music_name
+	var music := bool(Game.meta.music)
+	await press("MUSIC: ON" if music else "MUSIC: OFF")
+	await press("MUSIC: OFF" if music else "MUSIC: ON")
+	check(bool(Game.meta.music) == music and Game._music_name == tune, "music off and on again plays the shift's own song (%s)" % tune)
+	await press("RESUME")
+	await wait(.6)
+	check(not menu.open and kitchen.k.time > clock and kitchen.stick._touch < 0 and menu.btn.visible, "RESUME carries on, and the thumb that lifted meanwhile isn't still steering")
+	menu.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await wait(.3)
+	check(menu.open, "a phone's back button pauses the shift")
+	menu.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await wait(.3)
+	check(not menu.open and not has_button("RESUME") and not get_tree().paused, "and a second one carries on")
+	await tap_at(menu.btn.get_global_rect().get_center())
+	await wait(.2)
+	await press("QUIT")
+	await wait_scene("Title")
+	check(not get_tree().paused and not menu.btn.visible, "QUIT goes to the title, and the title isn't frozen")
+	await press("CONTINUE")
+	await wait(1.2)
+	check(Game.day == 3 and Game.slot == "shift" and is_equal_approx(Game.cash, 40.0), "CONTINUE is back before that shift (day %d %s, $%.2f)" % [Game.day, Game.slot, Game.cash])
+	for enc in ["dine_dash", "coupon_lot"]:
+		Game.bond = 10  # Madison tags in: her button is up too
+		main.goto("street", {"enc": enc})
+		var street: Node = await wait_scene("Street")
+		check(not menu.btn.visible, "%s: no pause button before the bell" % enc)
+		await press("PUT 'EM UP")
+		await wait(.8)
+		at = menu.btn.get_global_rect()
+		check(menu.btn.visible and _in_the_way(at, street.btn.values() + [street.stick]).is_empty() and not at.intersects(FightWords.room(street.ui.size.x)) and not at.intersects(FightWords.DUFFS_BARS), "%s: the pause button is clear of the words and every thumb button" % enc)
+		if enc == "dine_dash":
+			await shot("pause_button_fight")
+		await tap_at(at.get_center())
+		await wait(.3)
+		var t: float = street.f.time
+		var hp: float = street.f.duff.hp
+		await wait(1.2)
+		check(menu.open and is_equal_approx(street.f.time, t) and street.f.duff.hp == hp, "%s: nobody swings while it's paused" % enc)
+		if enc == "dine_dash":
+			await shot("pause_menu_fight")
+		await press("RESUME")
+		await wait(.5)
+		check(street.f.time > t, "%s: the fight carries on" % enc)
+	main.goto("training")
+	var gym: Node = await wait_scene("Training")
+	await press("GLOVES ON")
+	await wait(.5)
+	at = menu.btn.get_global_rect()
+	check(menu.btn.visible and _in_the_way(at, gym.btn.values() + [gym.score]).is_empty(), "Sonny's round has one too, clear of the pads")
+	await tap_at(at.get_center())
+	await wait(.3)
+	check(menu.open, "and it pauses")
+	await press("QUIT")
+	await wait_scene("Title")
+
+func _in_the_way(at: Rect2, things: Array) -> Array:
+	return things.filter(func(c): return (c as Control).get_global_rect().intersects(at)).map(func(c): return c.name)

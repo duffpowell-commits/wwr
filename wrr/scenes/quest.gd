@@ -84,15 +84,15 @@ func _outcome(out: Dictionary, reward: Dictionary) -> void:
 	_picture(out)
 	_pages(_clean(out.get("pages", [])), func():
 		if out.has("fight"):
-			_fight(out.fight, reward)  # a choice's fight ends the step win or lose
+			_fight(out.fight, reward, out)  # a choice's fight ends the step win or lose
 		else:
 			_finish(reward, []))
 
-func _fight(enc_id: String, choice_reward: Dictionary) -> void:
+func _fight(enc_id: String, choice_reward: Dictionary, out := {}) -> void:
 	main.run([
 		{"scene": "street", "data": {"enc": enc_id}},
 		{"scene": "quest", "data": {"id": data.id, "phase": "after_fight", "choice_reward": choice_reward, "enc": enc_id,
-			"from_choice": step.has("choice")}},
+			"from_choice": step.has("choice"), "out": out}},
 	])
 
 func _after_cook() -> void:
@@ -105,7 +105,7 @@ func _after_cook() -> void:
 
 func _after_fight() -> void:
 	if data.get("from_choice", false):
-		_finish(data.get("choice_reward", {}), [])
+		_pages(_clean(Quests.fight_pages(data.get("out", {}), Game.last_fight_won)), func(): _finish(data.get("choice_reward", {}), []))
 		return
 	if Game.last_fight_won:
 		var w: Dictionary = step.get("win", {})

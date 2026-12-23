@@ -69,6 +69,10 @@ static func outcome(option: Dictionary, seed_value: int) -> Dictionary:
 			return o
 	return option.outcomes[0]
 
+## How a fight that a choice walked into went, in its own pages.
+static func fight_pages(out: Dictionary, won: bool) -> Array:
+	return out.get("won" if won else "lost", [])
+
 static func done(g, id: String) -> bool:
 	var q := get_quest(id)
 	return not q.is_empty() and int(g.quest_state.get(id, {"step": 0}).step) >= q.steps.size()

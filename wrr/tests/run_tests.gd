@@ -89,6 +89,7 @@ func _init() -> void:
 	test_octavia_scenes()
 	test_m3_family()
 	test_m4_quests()
+	test_small_breaks()
 	test_m5()
 	test_m6()
 	test_save_boundaries()
@@ -600,6 +601,38 @@ func _fresh(path: String):
 	g.save_path = path
 	g.new_game()
 	return g
+
+## The small breaks counted on Dec 23 (wrr/next-version.md): a landlord who keeps writing after he's beaten, and
+## fights a choice walks into that never said how they went.
+func test_small_breaks() -> void:
+	var g = _fresh("user://test_save_breaks.json")
+	g.day = 3
+	while Family.today(g.day, g.run_seed).id != "rent_hike":
+		g.day += 1
+	check(g.today().id == "rent_hike", "the landlord writes on day %d" % g.day)
+	g.quest_state["the_landlord"] = {"step": 2, "next_day": 0}
+	check(g.today().id == "rent_hike", "he still writes while he's up on his roof")
+	var with_note: float = g.bills_total()
+	g.quest_state["the_landlord"] = {"step": 3, "next_day": 0}
+	var without: float = g.bills_total()
+	check(g.today().id == "normal" and is_equal_approx(with_note - without, roundf(8.0 * g.price_mult())), "no more landlord notes, or their extra bill, once he's beaten (%s, %.2f)" % [g.today().id, with_note - without])
+	g.quest_state["the_landlord"] = {"step": 4, "next_day": 0}
+	check(g.today().id == "normal", "nor after the deed")
+	g.free()
+	var silent := []
+	var told := 0
+	for q in Quests.data().quests:
+		for st in q.steps:
+			for o in st.get("choice", {}).get("options", []):
+				for out in o.get("outcomes", [o]):
+					if not out.has("fight"):
+						continue
+					for how in ["won", "lost"]:
+						var pages: Array = Quests.fight_pages(out, how == "won")
+						told += 1
+						if pages.is_empty() or str(pages[0].get("body", "")).length() < 20 or str(pages[0].body).length() > 130:
+							silent.append("%s, %s: %s" % [q.name, st.title, how])
+	check(told == 8 and silent.is_empty(), "every fight a choice walks into says how it went, won or lost (%d) %s" % [told, silent])
 
 func test_m4_quests() -> void:
 	var g = _fresh("user://test_save4.json")
