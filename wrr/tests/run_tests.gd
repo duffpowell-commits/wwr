@@ -1347,7 +1347,7 @@ func test_cast_bodies() -> void:
 			files[_body_file(x)] = true
 		shared += _shared_bodies(id, ids)
 	check(shared.is_empty(), "no two foes in a fight wear the same body file, the named twins aside %s" % [shared])
-	check(files.size() >= 75, "the crowd has %d different body files" % files.size())
+	check(files.size() >= 76, "the crowd has %d different body files" % files.size())
 	var slot := []; var rig := []; var fat := []; var loose := []; var still := []
 	for id in seen:
 		if not Art.data().characters.has(id) or not ResourceLoader.exists(_body_file(id)):
@@ -2029,7 +2029,7 @@ func test_octavia_ink() -> void:
 		if behind.is_empty() or behind.any(func(x): return x < .05):
 			inky.append("%s %s" % [id, behind])
 		a.free()
-	check(ids.size() == 79 and inky.is_empty(), "each of the %d people has an outline, and it stays off their face (%d don't: %s)" % [ids.size(), inky.size(), inky.slice(0, 3)])
+	check(ids.size() == 80 and inky.is_empty(), "each of the %d people has an outline, and it stays off their face (%d don't: %s)" % [ids.size(), inky.size(), inky.slice(0, 3)])
 	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "props keep their full outline")
 	holder.free()
 

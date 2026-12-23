@@ -5,6 +5,13 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Falcor's Fleas (#33) and Bus Pass Math (#34), on the live build (Dec 23, 2026, on #61)
+- **Falcor's Fleas** is fought in its own pet store (`scripts/places_pets.gd`, set `pet_store`), not in Price Pharaoh's with another sign. Its third foe is
+  **A Very Large Cat** (`models/cast/large_cat.glb`, `large_cat()` in `tools/cast/people_quests.py`), the 76th body. Look: `set_audit.tscn -- --only=pets`.
+- **Bus Pass Math** (#34) is fought on the 7:10 itself (set `bus`). It opens with the bus pass, not on a date.
+- Their loss cards have their own lines. The autoplay map and picture checks count quests and steps from the data now.
+- **Backdrops** weigh 2.99 of the 3.0 MB the test allows: the next picture needs a smaller one somewhere, or a new limit.
+
 ## Today's combined jam build (Dec 23, 2026, on #60)
 Duff: "I wanted wrr complete". On top of the match pass:
 - **The way to work** (`main.way_to_work`): closing the game on the bus keeps the commute's fight and Sonny's pads (`done_today` "to_gym", "trained"). Check: `SEGMENTS=resume`.
