@@ -22,7 +22,7 @@ const STRAY := 30.0  ## a moved bar further out than this keeps looking for a ne
 const ON_BODY := 250.0  ## or to stay off another man: a bar across somebody's chest reads as his, line or no line
 const ON_KNOT := 200.0 ## or to keep its line from crossing another man's: then nobody can say whose is whose
 const KNOTTED := .1   ## seconds of that, or of two bars touching, before a bar looks for another spot out of turn
-const BETWEEN := 4.0  ## air between two bars, or their black edges run together and read as one
+const BETWEEN := 6.0  ## air between two bars, or their black edges run together and read as one
 const BRUSH := 2.5    ## with nowhere clear at all, a line may run this far over the edge of somebody's hair: better than no bar
 const LINE := 5.0     ## how wide a line is drawn, ink included
 const BARE := .4     ## seconds a sliding bar may go without its line while a face is in the line's way. Only while no other head is
@@ -49,6 +49,14 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 	slow = dt > SLOW
 	_make_spots()
 	var faces: Array = foes.map(func(f): return f.face) + others
+	var hair := []  # everybody's head again, up to the top of his hair: a line through that reads as his
+	for f in foes:
+		if f.has("body"):
+			hair.append({"face": f.face, "box": _hair(f.face, f.body)})
+	for b in other_bodies:
+		for q in others:
+			if b.encloses(q):
+				hair.append({"face": q, "box": _hair(q, b)})
 	var out := {}
 	var laid := []
 	var lines := []  # of the bars laid so far
@@ -57,6 +65,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 		var f: Dictionary = foe.duplicate()
 		f.behind = in_front(f, foes, others)
 		f.tight = false
+		f.hair = hair.filter(func(h): return h.face != f.face and h.face not in f.behind).map(func(h): return h.box)
 		var bodies: Array = foes.filter(func(o): return o.id != f.id and o.has("body")).map(func(o): return o.body) + other_bodies
 		var full: Vector2 = f.size + Vector2.ONE * EDGE * 2
 		var usual := Rect2(f.top - Vector2(full.x / 2, full.y), full)
@@ -92,7 +101,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 			looked = true
 			to = _find(usual, s.off, f, hard, hud, faces, bodies, laid, lines, 2.0, 60.0 if on_hud or on_body or on_knot else DETOUR)  # under a button it can't be read anyway: take the short way
 			s.boxed = to == Vector2.INF or hud.any(func(q): return _at(usual, to).intersects(q))  # no room off the HUD
-			if safe and (to == Vector2.INF or (s.boxed and on_hud) or (on_body and not on_hud and not _off_faces(_at(usual, to), bodies) and _fits(_at(usual, s.off), f, hard)) or (on_knot and not on_hud and not on_body and _knots(_at(usual, to), f, faces, laid, lines))):
+			if safe and (to == Vector2.INF or (s.boxed and on_hud) or (on_body and not on_hud and not _off_faces(_at(usual, to), bodies) and _fits(_at(usual, s.off), f, hard)) or (on_knot and not on_hud and not on_body and not _touches(_at(usual, s.off), laid) and _knots(_at(usual, to), f, faces, laid, lines))):
 				to = s.off
 				s.wait = .25  # nothing better: look again in a moment, not every frame
 			elif to == Vector2.INF:  # hemmed in on every side, or right behind a man his own size
@@ -161,14 +170,28 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 		lines.append(out[f.id].line)
 	return out
 
-## Would his bar make a knot from here?
+## Too close to another bar to tell the two apart?
+static func _touches(r: Rect2, laid: Array) -> bool:
+	return laid.any(func(q): return r.grow(BETWEEN - .1).intersects(q))
+
+## Would his bar make a knot from here, or his line run through somebody's hair?
 static func _knots(r: Rect2, f: Dictionary, faces: Array, laid: Array, lines: Array) -> bool:
-	return tangled(r, line(r, f.face) if tied(r, f, faces) else [], laid, lines)
+	var own := line(r, f.face) if tied(r, f, faces) else []
+	if not own.is_empty():
+		for q in f.get("hair", []):
+			if crosses(own[0], own[1], q):
+				return true
+	return tangled(r, own, laid, lines)
+
+static func _hair(face: Rect2, body: Rect2) -> Rect2:
+	return Rect2(face.position.x, body.position.y, face.size.x, face.end.y - body.position.y)
 
 ## Do these make a knot: a bar over another man's bar or over his line, or their lines across each other?
 static func tangled(r: Rect2, own_line: Array, laid: Array, lines: Array) -> bool:
+	if _touches(r, laid):
+		return true
 	for q in laid:
-		if r.grow(BETWEEN - .1).intersects(q) or (not own_line.is_empty() and crosses(own_line[0], own_line[1], q.grow(LINE / 2))):
+		if not own_line.is_empty() and crosses(own_line[0], own_line[1], q.grow(LINE / 2)):
 			return true
 	for l in lines:
 		if l.is_empty():
