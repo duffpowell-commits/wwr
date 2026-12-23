@@ -103,8 +103,8 @@ static func lobby(k: SetKit, parent: Node) -> void:
 	_chandelier(k, Vector3(-3.15, 3.25, -3.75), 0)
 	_chandelier(k, Vector3(3.65, 3.25, -3.75), 1)
 	_palm(k, Vector3(-8.15, 0, -4.15), 2.2, 1)
-	_palm(k, Vector3(-3.35, 0, -4.05), 2.0, 2)
-	_palm(k, Vector3(3.55, 0, -4.10), 2.0, 4)
+	_palm(k, Vector3(-3.35, 0, -4.62), 2.0, 2)
+	_palm(k, Vector3(3.55, 0, -4.66), 2.0, 4)
 	# the poor end: house rules, the radiator with a padlock on it, and the leak you pay for
 	Places.sign_(k, parent, "HOUSE RULES", Vector3(9.95, 3.15, BACK + .10), Vector2(1.7, .34), PLUM, P.MUSTARD, P.BRASS)
 	k.box(Vector3(1.84, 1.20, .06), Vector3(9.95, 2.32, BACK + .06), "paint", P.BRASS)
@@ -116,7 +116,7 @@ static func lobby(k: SetKit, parent: Node) -> void:
 	_owned(k, Vector3(-13.6, 2.6, BACK + .04))
 
 static func _lobby_floor(k: SetKit) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "lino", Color(1.32, 1.20, 1.04))
+	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "lino", Color(1.12, 1.02, .90))
 	for i in 38:  # black diamonds where the slabs meet
 		for j in 11:
 			var x := -W + .0 + i
@@ -178,14 +178,14 @@ static func _lobby_wall(k: SetKit) -> void:
 ## Round, fluted, gold on top, and held together with tape where it matters.
 static func _column(k: SetKit, p: Vector3, wear := 0) -> void:
 	k.box(Vector3(.96, .22, .80), p + Vector3(0, .11, 0), "stucco", VERDE * .8)
-	k.lathe([Vector2(.44, .22), Vector2(.46, .30), Vector2(.36, .42), Vector2(.33, .60), Vector2(.29, 3.72), Vector2(.36, 3.80)], p, "stucco", MARBLE * 1.04, Vector3.ZERO, 14)
+	k.lathe([Vector2(.44, .22), Vector2(.46, .30), Vector2(.36, .42), Vector2(.33, .60), Vector2(.29, 3.72), Vector2(.36, 3.80)], p, "stucco", MARBLE * 1.04, Vector3.ZERO, 11)
 	for i in 5:
 		var a := (i - 2) * .52
 		k.box(Vector3(.035, 2.9, .02), p + Vector3(sin(a) * .315, 2.12, cos(a) * .315), "stucco", MARBLE * .62, Vector3(0, rad_to_deg(a), 0), .002, "flat")
 	k.lathe([Vector2(.33, 3.70), Vector2(.36, 3.78), Vector2(.34, 3.86), Vector2(.48, 4.12)], p, "paint", P.BRASS, Vector3.ZERO, 14)
 	k.box(Vector3(1.04, .16, .84), p + Vector3(0, 4.20, 0), "stucco", MARBLE)
 	for s in [-1, 1]:
-		k.lathe([Vector2(.001, -.06), Vector2(.13, -.06), Vector2(.15, 0), Vector2(.13, .06), Vector2(.001, .06)], p + Vector3(s * .42, 4.04, .28), "paint", P.BRASS, Vector3(90, 0, 0), 10)
+		k.lathe([Vector2(.001, -.06), Vector2(.13, -.06), Vector2(.15, 0), Vector2(.13, .06), Vector2(.001, .06)], p + Vector3(s * .42, 4.04, .28), "paint", P.BRASS, Vector3(90, 0, 0), 8)
 	if wear == 1:  # a crack, taped
 		k.cut(PackedVector2Array([Vector2(-.02, .62), Vector2(.05, .30), Vector2(-.05, .02), Vector2(.06, -.30), Vector2(.0, -.66), Vector2(-.03, -.28), Vector2(-.10, .04), Vector2(.01, .30)]), .01, p + Vector3(.05, 2.2, .322), "paint", P.INKY, Vector3.ZERO, "flat")
 		for y in [1.95, 2.42]:
@@ -327,12 +327,12 @@ static func _portrait(k: SetKit, parent: Node, p: Vector3) -> void:
 	k.box(Vector3(2.20, 2.78, .21), p, "paint", Color(.36, .30, .30), Vector3.ZERO, .01)
 	for sx in [-1, 1]:
 		for sy in [-1, 1]:
-			k.ball(.16, p + Vector3(sx * 1.27, sy * 1.55, .06), "paint", P.BRASS * 1.1, Vector3(1.1, 1.1, .6), "", 10)
+			k.ball(.16, p + Vector3(sx * 1.27, sy * 1.55, .06), "paint", P.BRASS * 1.1, Vector3(1.1, 1.1, .6), "", 7)
 		for i in 5:
-			k.ball(.07, p + Vector3(sx * 1.26, -1.0 + i * .5, .09), "paint", P.BRASS * 1.12, Vector3(1, 1.6, .5), "", 8)
+			k.box(Vector3(.12, .20, .06), p + Vector3(sx * 1.26, -1.0 + i * .5, .09), "paint", P.BRASS * 1.12, Vector3.ZERO, .02)
 	for i in 4:
 		for sy in [-1, 1]:
-			k.ball(.07, p + Vector3(-.75 + i * .5, sy * 1.54, .09), "paint", P.BRASS * 1.12, Vector3(1.6, 1, .5), "", 8)
+			k.box(Vector3(.20, .12, .06), p + Vector3(-.75 + i * .5, sy * 1.54, .09), "paint", P.BRASS * 1.12, Vector3.ZERO, .02)
 	var q := p + Vector3(0, 0, .112)
 	var f := func(o: Array, z: float, col: Color, at := Vector2.ZERO, rot := 0.0) -> void:
 		k.cut(PackedVector2Array(o), .006, q + Vector3(at.x, at.y, z), "paint", col, Vector3(0, 0, rot), "flat")
@@ -400,13 +400,13 @@ static func _chandelier(k: SetKit, p: Vector3, sick := 0) -> void:
 		if sick and i == 2:  # this one left
 			k.tube([Vector3(0, -.62, 0), d * .26 + Vector3(0, -.74, 0)], .022, "paint", P.BRASS, 5)
 			continue
-		k.tube([Vector3(0, -.62, 0), d * .34 + Vector3(0, -.78, 0), d * .62 + Vector3(0, -.66, 0), d * .68 + Vector3(0, -.52, 0)], .022, "paint", P.BRASS, 5)
-		k.lathe([Vector2(.001, -.02), Vector2(.09, 0), Vector2(.08, .02), Vector2(.025, .03), Vector2(.025, .16), Vector2(.001, .16)], d * .68 + Vector3(0, -.50, 0), "paint", P.CREAM * 1.3, Vector3.ZERO, 7)
+		k.tube([Vector3(0, -.62, 0), d * .34 + Vector3(0, -.78, 0), d * .62 + Vector3(0, -.66, 0), d * .68 + Vector3(0, -.52, 0)], .022, "paint", P.BRASS, 4)
+		k.lathe([Vector2(.001, -.02), Vector2(.09, 0), Vector2(.08, .02), Vector2(.025, .03), Vector2(.025, .16), Vector2(.001, .16)], d * .68 + Vector3(0, -.50, 0), "paint", P.CREAM * 1.3, Vector3.ZERO, 5)
 		if not (sick and i in [5, 7]) and i != 4:
-			k.ball(.055, d * .68 + Vector3(0, -.27, 0), "paint", Color(2.0, 1.6, .85), Vector3(.8, 1.5, .8), "glow", 6)
-		k.ball(.035, d * .68 + Vector3(0, -.60, 0), "steel", Color(1.7, 1.9, 2.0), Vector3(.8, 1.6, .8), "", 5)
+			k.ball(.055, d * .68 + Vector3(0, -.27, 0), "paint", Color(2.0, 1.6, .85), Vector3(.8, 1.5, .8), "glow", 5)
+		k.box(Vector3(.045, .10, .045), d * .68 + Vector3(0, -.60, 0), "steel", Color(1.7, 1.9, 2.0), Vector3(0, 45, 0), .001)
 		for j in 2:  # beads from the crown to the arms
-			k.ball(.026, d * (.26 + j * .22) + Vector3(0, -.30 - j * .12, 0), "steel", Color(1.7, 1.9, 2.0), Vector3.ONE, "", 5)
+			k.box(Vector3.ONE * .042, d * (.26 + j * .22) + Vector3(0, -.30 - j * .12, 0), "steel", Color(1.7, 1.9, 2.0), Vector3(35, 45, 0), .001)
 	k.xf = keep
 
 static func _radiator(k: SetKit, p: Vector3) -> void:
@@ -611,7 +611,7 @@ static func _chair(k: SetKit, p: Vector3, yaw: float) -> void:
 	var o := PackedVector2Array([Vector2(-.27, 0), Vector2(.27, 0), Vector2(.31, .50), Vector2(.27, .82), Vector2(.14, .92), Vector2(-.14, .92), Vector2(-.27, .82), Vector2(-.31, .50)])
 	k.cut(o, .14, Vector3(0, .50, -.20), "leather", OXBLOOD, Vector3(-6, 0, 0))
 	for q in [[-.13, .52], [.13, .52], [0, .70], [-.13, .34], [.13, .34]]:  # buttons
-		k.ball(.024, Vector3(q[0], .52 + q[1], -.115 - q[1] * .10), "paint", P.BRASS, Vector3(1, 1, .5), "", 6)
+		k.box(Vector3(.045, .045, .02), Vector3(q[0], .52 + q[1], -.115 - q[1] * .10), "paint", P.BRASS, Vector3(0, 0, 45), .001)
 	k.box(Vector3(.56, .14, .50), Vector3(0, .47, .04), "leather", OXBLOOD * 1.12, Vector3.ZERO, .05)
 	for s in [-1, 1]:
 		k.box(Vector3(.09, .10, .46), Vector3(s * .30, .70, .04), "leather", OXBLOOD * 1.12, Vector3.ZERO, .035)
@@ -638,7 +638,7 @@ static func _case(k: SetKit, p: Vector3, w: float, kind: int) -> void:
 	k.box(Vector3(w, .74, .46), p + Vector3(0, .37, .08), "wood", MAHOGANY * .95)
 	for s in [-1, 1]:  # cupboards below
 		k.box(Vector3(w * .42, .50, .03), p + Vector3(s * w * .23, .42, .32), "wood", MAHOGANY * 1.3, Vector3.ZERO, .014)
-		k.ball(.03, p + Vector3(s * .07, .46, .35), "paint", P.BRASS, Vector3.ONE, "", 6)
+		k.box(Vector3.ONE * .05, p + Vector3(s * .07, .46, .35), "paint", P.BRASS, Vector3(0, 0, 45), .001)
 	var rows := 6
 	var step := (h - .92) / rows
 	for j in rows:
@@ -656,7 +656,7 @@ static func _case(k: SetKit, p: Vector3, w: float, kind: int) -> void:
 			var col: Color = [OXBLOOD * 1.1, Color(.82, .62, .38), Color(.34, .50, .42), Color(.88, .76, .56), Color(.34, .36, .52), OXBLOOD * 1.35, Color(.66, .46, .30)][n % 7]
 			var bh := .36 + .07 * ((n + j) % 3)
 			var len_ := minf(run * .088, w / 2 - .07 - x)
-			k.box(Vector3(len_, bh, .22), p + Vector3(x + len_ / 2, y + .025 + bh / 2, .14), "leather", col, Vector3.ZERO, .012)
+			k.box(Vector3(len_, bh, .22), p + Vector3(x + len_ / 2, y + .025 + bh / 2, .14), "leather", col, Vector3.ZERO, .004)
 			for b in int(len_ / .088):  # the gaps between spines, and the gold on them
 				if b > 0:
 					k.box(Vector3(.012, bh, .004), p + Vector3(x + b * .088, y + .025 + bh / 2, .252), "leather", col * .38, Vector3.ZERO, .001, "flat")

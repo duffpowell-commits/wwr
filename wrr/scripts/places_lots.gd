@@ -191,9 +191,9 @@ static func car(k: SetKit, pos: Vector3, yaw: float, color: Color, kind := "seda
 		k.box(Vector3((wx - r) * 2 - .16, .06, .03), Vector3(0, .50, s * (w / 2 + .004)), "paint", P.INKY if kind != "coupe" else color.darkened(.3), Vector3.ZERO, .01)  # rub strip
 		k.box(Vector3(.12, .12, .16), Vector3(front.call(belt + .10) - .14, belt + .10, s * (gw / 2 + .08)), "paint", color, Vector3.ZERO, .03)
 		for x in [-wx, wx]:
-			k.lathe([Vector2(.001, -.11), Vector2(r - .05, -.11), Vector2(r, -.06), Vector2(r, .06), Vector2(r - .05, .11), Vector2(.20, .11), Vector2(.18, .07), Vector2(.001, .07)], Vector3(x, r, s * (w / 2 - .10)), "paint", P.INKY, Vector3(90 * s, 0, 0), 18)
+			k.lathe([Vector2(.001, -.11), Vector2(r - .05, -.11), Vector2(r, -.06), Vector2(r, .06), Vector2(r - .05, .11), Vector2(.20, .11), Vector2(.18, .07), Vector2(.001, .07)], Vector3(x, r, s * (w / 2 - .10)), "paint", P.INKY, Vector3(90 * s, 0, 0), 11)
 			var bare: bool = wear > 1 and x > 0 and s > 0  # one hubcap went its own way
-			k.lathe([Vector2(.17, .075), Vector2(.17, .10), Vector2(.10, .125), Vector2(.05, .12), Vector2(.001, .13)], Vector3(x, r, s * (w / 2 - .10)), "steel", Color(.42, .34, .32) if bare else CHROME * (1.1 if kind == "coupe" else .92), Vector3(90 * s, 0, 0), 14)
+			k.lathe([Vector2(.17, .075), Vector2(.17, .10), Vector2(.10, .125), Vector2(.05, .12), Vector2(.001, .13)], Vector3(x, r, s * (w / 2 - .10)), "steel", Color(.42, .34, .32) if bare else CHROME * (1.1 if kind == "coupe" else .92), Vector3(90 * s, 0, 0), 8)
 	# --- both ends: bumper, lamps, grille, plate
 	for e in [1.0, -1.0]:
 		var bx: float = (nose if e > 0 else -nose) + e * .02
@@ -204,8 +204,8 @@ static func car(k: SetKit, pos: Vector3, yaw: float, color: Color, kind := "seda
 		var ly: float = .68 if kind != "coupe" else .60
 		for s in [-1.0, 1.0]:
 			if e > 0:
-				k.lathe([Vector2(.001, 0), Vector2(.135, 0), Vector2(.135, .05), Vector2(.115, .06), Vector2(.10, .075), Vector2(.001, .10)], Vector3(bx - .08, ly, s * (w / 2 - .26)), "steel", CHROME, Vector3(0, 0, -90), 14)
-				k.cyl(.095, .02, Vector3(bx + .012, ly, s * (w / 2 - .26)), "paint", Color(1.25, 1.18, .92), Vector3(0, 0, -90), -1, 12, "flat")
+				k.lathe([Vector2(.001, 0), Vector2(.135, 0), Vector2(.135, .05), Vector2(.115, .06), Vector2(.10, .075), Vector2(.001, .10)], Vector3(bx - .08, ly, s * (w / 2 - .26)), "steel", CHROME, Vector3(0, 0, -90), 8)
+				k.cyl(.095, .02, Vector3(bx + .012, ly, s * (w / 2 - .26)), "paint", Color(1.25, 1.18, .92), Vector3(0, 0, -90), -1, 8, "flat")
 				k.box(Vector3(.05, .08, .13), Vector3(bx - .05, ly - .02, s * (w / 2 - .08)), "paint", Color(1.1, .56, .20), Vector3.ZERO, .015)
 			else:
 				var tall := .52 if kind == "minivan" else .20
@@ -279,7 +279,7 @@ static func cart(k: SetKit, p: Vector3, yaw: float, rot := Vector3.ZERO, grip :=
 		_bar(k, Vector3(-.42, .17, z * .24), Vector3(.44, .20, z * .19), .040, "steel", c)
 		_bar(k, Vector3(.10, .48, z * .21), Vector3(-.36, .18, z * .24), .032, "steel", c)
 		for x in [-.42, .42]:
-			k.cyl(.075, .045, Vector3(x, .075, z * .22), "paint", P.INKY, Vector3(90, 0, 0), -1, 10)
+			k.cyl(.075, .045, Vector3(x, .075, z * .22), "paint", P.INKY, Vector3(90, 0, 0), -1, 6)
 	for t in [0.0, 1.0]:
 		for u in [0.0, 1.0]:
 			_bar(k, b.call(t, u, -1.0), b.call(t, u, 1.0), .036, "steel", c)
@@ -298,7 +298,7 @@ static func cart(k: SetKit, p: Vector3, yaw: float, rot := Vector3.ZERO, grip :=
 			if i % 2 == 0:
 				k.box(Vector3(.23, .30, .30), Vector3(x, y + .06, .02), "cardboard", [P.MUSTARD, P.CREAM, P.RED][i % 3] * 1.35, Vector3(0, 9 * i, 5 - i * 3), .03)
 			else:
-				k.ball(.16, Vector3(x, y + .06, .04), "cloth", [P.CREAM, P.TEAL, P.CREAM][i % 3] * 1.4, Vector3(1, .85, 1), "", 9)
+				k.ball(.16, Vector3(x, y + .06, .04), "cloth", [P.CREAM, P.TEAL, P.CREAM][i % 3] * 1.4, Vector3(1, .85, 1), "", 6)
 	k.xf = keep
 
 ## Somebody brought a shopping cart with spikes on it.
@@ -306,7 +306,7 @@ static func war_cart(k: SetKit, parent: Node, p: Vector3, yaw: float, s := 1.0) 
 	cart(k, p, yaw, Vector3.ZERO, P.INKY, s, 6)
 	var keep := _step(k, p, Vector3(0, yaw, 0), s)
 	var spike := func(at_: Vector3, rot: Vector3, l: float, r := .055) -> void:
-		k.lathe([Vector2(r * 1.5, 0), Vector2(r * 1.5, .03), Vector2(r, .035), Vector2(.004, l)], at_, "steel", Color(1.25, 1.27, 1.35), rot, 8)
+		k.lathe([Vector2(r * 1.5, 0), Vector2(r * 1.5, .03), Vector2(r, .035), Vector2(.004, l)], at_, "steel", Color(1.25, 1.27, 1.35), rot, 6)
 	for z in [-1.0, 1.0]:  # roof tin bolted down both flanks
 		k.box(Vector3(.98, .40, .035), Vector3(.05, .66, z * .315), "corrugated", Color(.98, .52, .40), Vector3(-4 * z, 0, 2), .01)
 		for i in 4:
@@ -352,7 +352,7 @@ static func _far(k: SetKit, z: float, cols: Array, cloud: Color, seed_: int) -> 
 		i += 1
 	for q in [[-21, 4.5, 1.1], [-9.5, 4.65, .9], [4, 4.6, 1.0], [13.5, 4.45, 1.2], [24, 4.6, 1.0]]:
 		for b in [[0, 0, .5], [.62, -.08, .36], [-.62, -.10, .34], [.20, .24, .34], [1.0, -.16, .22]]:
-			k.cyl(b[2] * q[2], .02, Vector3(q[0] + b[0] * q[2] * 1.6, q[1] + b[1] * q[2], z - 1.0), "plaster", cloud, Vector3(90, 0, 0), -1, 14, "flat")
+			k.cyl(b[2] * q[2], .02, Vector3(q[0] + b[0] * q[2] * 1.6, q[1] + b[1] * q[2], z - 1.0), "plaster", cloud, Vector3(90, 0, 0), -1, 7, "flat")
 
 ## String of little flags from a to b.
 static func _pennants(k: SetKit, a: Vector3, b: Vector3, sag: float, cols: Array, n := 12) -> void:
@@ -387,7 +387,7 @@ static func store_lot(k: SetKit, parent: Node) -> void:
 	car(k, Vector3(15.0, 0, -5.8), 180 + 36, Color(.52, .48, .62), "sedan", 1)
 	# the cart corral, half empty
 	_corral(k, parent, Vector3(3.9, 0, -5.0))
-	war_cart(k, parent, Vector3(-1.1, 0, -4.35), -14, 1.32)
+	war_cart(k, parent, Vector3(-1.1, 0, -4.48), -14, 1.32)
 	k.mark("cart", Vector3(-1.1, .9, -4.35))
 	# carts that didn't make it
 	cart(k, Vector3(-3.35, .30, -4.75), 60, Vector3(94, 0, 0), P.TEAL)
@@ -405,7 +405,6 @@ static func store_lot(k: SetKit, parent: Node) -> void:
 	_lot_lamp(k, Vector3(6.35, 0, -6.6))
 	_pennants(k, Vector3(-9.35, 4.3, -4.05), Vector3(-5.0, 4.35, FACE + .5), .5, [P.RED, P.MUSTARD, P.CREAM, P.TEAL], 12)
 	_pennants(k, Vector3(6.35, 4.2, -6.6), Vector3(16.0, 4.5, FACE + .3), .7, [P.RED, P.MUSTARD, P.CREAM, P.TEAL], 18)
-	P.bags(k, Vector3(11.9, 0, -3.6), 3)
 
 static func _corral(k: SetKit, parent: Node, p: Vector3) -> void:
 	var c := NILE * 1.25
@@ -490,9 +489,9 @@ static func _store_front(k: SetKit, parent: Node) -> void:
 	# columns, painted like the ones inside
 	for x in [-10.0, -5.15, 3.95, 8.6, 13.4, -14.9]:
 		var z := FACE + .55
-		k.lathe([Vector2(.001, 0), Vector2(.36, 0), Vector2(.36, .20), Vector2(.25, .28), Vector2(.22, 2.75), Vector2(.36, 3.20), Vector2(.42, 3.34), Vector2(.001, 3.36)], Vector3(x, .13, z), "plaster", Color(1.18, .94, .62), Vector3.ZERO, 14)
+		k.lathe([Vector2(.001, 0), Vector2(.36, 0), Vector2(.36, .20), Vector2(.25, .28), Vector2(.22, 2.75), Vector2(.36, 3.20), Vector2(.42, 3.34), Vector2(.001, 3.36)], Vector3(x, .13, z), "plaster", Color(1.18, .94, .62), Vector3.ZERO, 10)
 		for j in 5:
-			k.cyl(.245, .12, Vector3(x, .75 + j * .46, z), "paint", [BRICKY, NILE, P.MUSTARD][j % 3], Vector3.ZERO, -1, 14)
+			k.cyl(.245, .12, Vector3(x, .75 + j * .46, z), "paint", [BRICKY, NILE, P.MUSTARD][j % 3], Vector3.ZERO, -1, 10)
 	# the temple front
 	for s in [-1.0, 1.0]:
 		var x: float = -.6 + s * 2.75
@@ -522,7 +521,7 @@ static func _store_front(k: SetKit, parent: Node) -> void:
 	k.box(Vector3(4.9, .74, .03), Vector3(10.4, 2.72, FACE + 1.05), "cloth", Color(1.22, .32, .26), Vector3(0, 0, -1.5), .012)
 	for s in [-1.0, 1.0]:
 		_bar(k, Vector3(10.4 + s * 2.4, 2.72 - s * .06 + .3, FACE + 1.05), Vector3(10.4 + s * 2.9, 3.45, FACE + .3), .025, "paint", P.INKY, "flat")
-	var bl := _write(parent, "DOUBLE COUPONS TODAY", Vector3(10.4, 2.72, FACE + 1.09), 78, P.CREAM * 1.05, Vector3(0, 0, -1.5), 8)
+	var bl := _write(parent, "DOUBLE COUPONS TODAY", Vector3(10.4, 2.72, FACE + 1.09), 64, P.CREAM * 1.05, Vector3(0, 0, -1.5), 8)
 	bl.outline_modulate = Color(.42, .08, .08)
 	for x in [-2.35, 1.15]:
 		Places.sphinx(k, Vector3(x, .13, FACE + 1.15), 0)
@@ -584,14 +583,14 @@ static func _school(k: SetKit, parent: Node) -> void:
 		for i in 3:
 			var c := Vector3(q[0] - .66 + i * .66, 1.80 + .10 * (i % 2), FACE + .16)
 			if (i + q[1]) % 2 == 0:
-				Places.lamb(k, c + Vector3(-.05, .05, 0), .52)
+				_paper_lamb(k, c + Vector3(-.05, .05, 0), .52)
 			else:
 				for a in 5:
-					k.cyl(.075, .01, c + Vector3(cos(a * TAU / 5) * .11, sin(a * TAU / 5) * .11 + .1, 0), "paint", [P.RED, P.TEAL, P.MUSTARD][(i + a * 0 + q[1]) % 3] * 1.2, Vector3(90, 0, 0), -1, 8, "flat")
+					k.cyl(.075, .01, c + Vector3(cos(a * TAU / 5) * .11, sin(a * TAU / 5) * .11 + .1, 0), "paint", [P.RED, P.TEAL, P.MUSTARD][(i + a * 0 + q[1]) % 3] * 1.2, Vector3(90, 0, 0), -1, 6, "flat")
 				k.cyl(.06, .02, c + Vector3(0, .1, .004), "paint", P.CREAM, Vector3(90, 0, 0), -1, 8, "flat")
 		k.box(Vector3(2.0, .20, .30), Vector3(q[0], 1.18, FACE + .28), "paint", PLUM * 1.25)
-		for i in 7:
-			k.ball(.12, Vector3(q[0] - .84 + i * .28, 1.33, FACE + .30), "grass", [Color(3.0, .9, 1.4), Color(1.2, 1.2, 1), Color(3.0, 2.1, .9)][i % 3], Vector3.ONE, "", 6)
+		for i in 6:
+			k.ball(.12, Vector3(q[0] - .84 + i * .28, 1.33, FACE + .30), "grass", [Color(3.0, .9, 1.4), Color(1.2, 1.2, 1), Color(3.0, 2.1, .9)][i % 3], Vector3.ONE, "", 5)
 	# the porch
 	k.box(Vector3(4.4, .16, 1.5), Vector3(cx + .6, .16, FACE + .75), "concrete", Color(1.22, 1.14, 1.10))
 	for s in [-1.0, 1.0]:
@@ -604,15 +603,25 @@ static func _school(k: SetKit, parent: Node) -> void:
 	k.mark("little_lambs", Vector3(cx + .6, 3.60, FACE + 1.62))
 	Places.sign_(k, parent, "WAITLIST: 2 YEARS", Vector3(cx + .6, 2.90, FACE + 1.66), Vector2(3.0, .40), P.CREAM, Color(.62, .16, .14), PLUM)
 	for s in [-1.0, 1.0]:
-		Places.lamb(k, Vector3(cx + .6 + s * 3.75, 3.18, FACE + .80), .9)
-	P.tree(k, Vector3(14.8, 0, -8.6), 4.2, Color(1.35, 1.10, .85), 7)
-	for i in 10:
-		P.bush(k, Vector3(14.4 + i * 1.3 - (1.0 if i % 2 else 0.0), 0, -10.4), 1.9, Color(1.1, 1.1, .9), i) if i < 4 else null
+		_paper_lamb(k, Vector3(cx + .6 + s * 3.75, 3.18, FACE + .80), .9)
+
+## A lamb cut out of paper for a classroom window: the wall's lamb (Places.lamb) with half the corners.
+static func _paper_lamb(k: SetKit, p: Vector3, s := 1.0) -> void:
+	for b in [[0, 0, .30], [.22, .10, .20], [-.22, .10, .20], [.24, -.08, .19], [-.24, -.08, .19], [0, .18, .20]]:
+		k.cyl(b[2] * s, .02, p + Vector3(b[0], b[1], 0) * s, "plaster", Color(1.22, 1.20, 1.16), Vector3(90, 0, 0), -1, 7, "flat")
+	k.cyl(.14 * s, .03, p + Vector3(.42, .16, .01) * s, "paint", Color(.36, .30, .34), Vector3(90, 0, 0), -1, 7, "flat")
+	for x in [-.18, .18]:
+		k.box(Vector3(.06, .24, .02) * s, p + Vector3(x, -.36, 0) * s, "paint", Color(.36, .30, .34), Vector3.ZERO, .004, "flat")
+
+## One clump of a far hedge.
+static func _hedge(k: SetKit, p: Vector3, col: Color, seed_: int) -> void:
+	for i in 2:
+		k.ball(.72 + .05 * sin(seed_ * 1.7 + i), p + Vector3((i - .5) * .92, .42 + .06 * sin(seed_ * 2.3 + i), 0), "grass", col * (.94 + .06 * i), Vector3(1.05, .9, .8), "", 8)
 
 ## Left of the school, behind the picket fence.
 static func _playground(k: SetKit) -> void:
 	for i in 11:  # hedge
-		P.bush(k, Vector3(-19.5 + i * 1.75, 0, -11.2), 2.5, Color(1.02, 1.05, .90) * (1.0 + .08 * (i % 2)), i + 20)
+		_hedge(k, Vector3(-19.5 + i * 1.75, 0, -11.2), Color(1.02, 1.05, .90) * (1.0 + .08 * (i % 2)), i + 20)
 	P.tree(k, Vector3(-13.6, 0, -9.6), 4.4, Color(1.35, 1.15, .82), 3)
 	P.tree(k, Vector3(-3.0, 0, -10.2), 3.8, Color(1.45, 1.00, .78), 12)
 	# the slide: a ladder, a little house on legs, a long yellow chute
@@ -685,9 +694,9 @@ static func statue(k: SetKit, p: Vector3, yaw: float, s := 1.0, wool := Color(1.
 	for q in [[-.26, -.15], [-.26, .15], [.24, -.15], [.24, .15]]:
 		k.cyl(.065, .40, Vector3(q[0], .20, q[1]), "paint", face, Vector3.ZERO, .055, 8)
 	for q in [[0, .62, 0, .36], [-.32, .66, .06, .24], [.30, .72, 0, .26], [-.10, .82, .12, .22], [.12, .60, .22, .22], [-.18, .56, .20, .20], [.10, .84, -.12, .22], [-.44, .74, 0, .12]]:
-		k.ball(q[3], Vector3(q[0], q[1], q[2]), "plaster", wool, Vector3.ONE, "", 10)
-	k.ball(.19, Vector3(.58, .92, 0), "paint", face, Vector3(1.15, 1.0, .85), "", 11)
-	k.ball(.15, Vector3(.48, 1.08, 0), "plaster", wool, Vector3(1, .8, 1.1), "", 9)
+		k.ball(q[3], Vector3(q[0], q[1], q[2]), "plaster", wool, Vector3.ONE, "", 7)
+	k.ball(.19, Vector3(.58, .92, 0), "paint", face, Vector3(1.15, 1.0, .85), "", 8)
+	k.ball(.15, Vector3(.48, 1.08, 0), "plaster", wool, Vector3(1, .8, 1.1), "", 7)
 	for z in [-1.0, 1.0]:
 		k.ball(.09, Vector3(.48, .98, z * .20), "paint", face, Vector3(.7, .5, 1.5), "", 7)
 		k.ball(.035, Vector3(.70, .98, z * .10), "paint", P.CREAM * 1.1, Vector3.ONE, "", 7)
