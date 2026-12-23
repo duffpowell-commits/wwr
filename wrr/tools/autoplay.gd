@@ -669,9 +669,9 @@ func seg_bars() -> void:
 		var card := ""
 		for k in 400:  # the card takes a moment, and longer where frames are slow
 			card = "\n".join(street.find_children("*", "Label", true, false).map(func(l): return l.text))
-			if "Somebody claps" in card: break
+			if "You count your teeth" in card: break
 			await get_tree().process_frame
-		check("%s down. Somebody claps" % FightWords.COUNT[many] in card, "%s: the win card counts the %d he put down" % [enc, many])
+		check("%s down. You count your teeth" % FightWords.COUNT[many] in card, "%s: the win card counts the %d he put down" % [enc, many])
 		his_words += n["his words"]
 		hair += n["secs hair"]
 		in_front_of += n["secs in front"]
@@ -716,7 +716,7 @@ func seg_film() -> void:
 			await wait(4.0)  # the card
 			if won:
 				var card := "\n".join(street.find_children("*", "Label", true, false).map(func(l): return l.text))
-				check("%s down. Somebody claps" % FightWords.COUNT[at[1]] in card, "%s, played fair and won: the card counts %d" % [at[0], at[1]])
+				check("%s down. You count your teeth" % FightWords.COUNT[at[1]] in card, "%s, played fair and won: the card counts %d" % [at[0], at[1]])
 				break
 		check(won, "%s: a good player wins it inside six takes" % at[0])
 	Game.stop_try()
