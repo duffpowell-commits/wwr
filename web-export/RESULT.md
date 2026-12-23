@@ -1,12 +1,12 @@
 # WRR web builds for itch, Dec 23, 2026
 
-**`wrr-e37721b-web.zip` is today's complete build. It isn't cleared yet:** it goes up only after Vig passes it and Duff says yes to it by name. `wrr-b5821ab-web.zip` is the fallback, which Vig passed at 12:27 PM CT.
+**`wrr-242697e-web.zip` is today's complete build. It isn't cleared yet:** it goes up only after Vig passes it and Duff says yes to it by name. `wrr-b5821ab-web.zip` is the fallback, which Vig passed at 12:27 PM CT.
 
-## The complete build: `e37721be69c95973f7c10e7469632bec09dad9a6`, PR #60
+## The complete build: `242697e7767cfcc9d629048464a62f240de10baa`, PR #60
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `wrr-e37721b-web.zip` | 103,951,562 | `868c486a32b7e2987e87f69c2172d512d5580995c1aab2d2b50b214de77cf39b` |
-| `index.pck` (inside) | 94,529,888 | `aeddfca8da50560b9f9741ca0cce0e8aa3f8819a362186ae113b499c2a0209e7` |
+| `wrr-242697e-web.zip` | 104,009,900 | `b6f324c1be77cbc3fabfc99f7f4bdc71b17d5eb04e37cdb7efc6f007ba9f6949` |
+| `index.pck` (inside) | 94,588,676 | `b3df57107cc167cab9702e8b486974c087d4b9e93c6c4224cb11a395e36a3069` |
 | `index.wasm` (inside) | 32,012,415 | `ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0` |
 
 Same recipe as below. What it adds for players, on top of `b5821ab`:
