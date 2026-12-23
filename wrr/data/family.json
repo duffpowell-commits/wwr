@@ -1,8 +1,9 @@
 {
-  "_note": "Family events (M3). 'when': age = Octavia's age in months; birthday = every 12 months from 12; month = calendar month every year; bond = Madison bond needed. Placeholder writing by Claude; lines marked [needs Duff's OK] involve Madison.",
+  "_note": "Family events (M3). 'when': age = Octavia's age in months; birthday = every 12 months from 12; month = calendar month every year; bond = Madison bond needed. Placeholder writing by Claude; Madison's lines were OK'd by Duff on Dec 21, 2026; any new Madison line still needs his OK.",
   "events": [
     {
       "id": "birthday",
+      "who": "octavia",
       "when": {
         "birthday": true
       },
@@ -30,6 +31,7 @@
     },
     {
       "id": "first_steps",
+      "who": "octavia",
       "when": {
         "age": 12
       },
@@ -49,13 +51,14 @@
             "family": 1,
             "bond": 1
           },
-          "line": "You get it on video. Madison watches it nine times. [needs Duff's OK]"
+          "line": "You get it on video. Madison watches it nine times. \"Okay, ten. That's the LAST one.\""
         }
       ],
       "photo": "Three steps. One shin. Zero regrets."
     },
     {
       "id": "first_word",
+      "who": "octavia",
       "when": {
         "age": 14
       },
@@ -67,7 +70,7 @@
           "effects": {
             "family": 1
           },
-          "line": "It was 'POW'. Madison says that's on you. [needs Duff's OK]"
+          "line": "It was 'POW'. Madison: \"That one's ALL you, hun.\""
         },
         {
           "label": "\"DADA\"!",
@@ -136,7 +139,7 @@
         "bond": 3
       },
       "title": "DATE NIGHT",
-      "body": "Your anniversary with Madison. A sitter, if Brittany counts as a sitter. [needs Duff's OK]",
+      "body": "Your anniversary with Madison. A sitter, if Brittany counts as a sitter. \"Surprise me. You're good at picking.\"",
       "choices": [
         {
           "label": "FANCY DINNER",
@@ -144,19 +147,20 @@
             "bond": 2,
             "cash": -30
           },
-          "line": "Somewhere with cloth napkins. You only fight one waiter. [needs Duff's OK]"
+          "line": "Somewhere with cloth napkins. You only fight one waiter."
         },
         {
           "label": "ROOFTOP PICNIC",
           "effects": {
             "bond": 2
           },
-          "line": "Gas-station sandwiches on the roof. Best date in years. [needs Duff's OK]"
+          "line": "Gas-station sandwiches on the roof. Best date in years."
         }
       ]
     },
     {
       "id": "kindergarten",
+      "who": "octavia",
       "when": {
         "age": 60
       },
@@ -175,6 +179,7 @@
     },
     {
       "id": "lost_tooth",
+      "who": "octavia",
       "when": {
         "age": 74
       },
@@ -201,6 +206,7 @@
     },
     {
       "id": "science_fair",
+      "who": "octavia",
       "when": {
         "age": 120
       },
@@ -219,6 +225,7 @@
     },
     {
       "id": "permit",
+      "who": "octavia",
       "when": {
         "age": 192
       },
@@ -237,6 +244,7 @@
     },
     {
       "id": "prom",
+      "who": "octavia",
       "when": {
         "age": 204
       },
@@ -248,7 +256,7 @@
           "effects": {
             "family": 2
           },
-          "line": "You are extremely cool. Madison says you cried in the car. [needs Duff's OK]"
+          "line": "You are extremely cool. Then Madison tells the other parents, \"He cried in the car btw.\""
         }
       ],
       "photo": "Prom. Dad was cool. Dad was not cool."

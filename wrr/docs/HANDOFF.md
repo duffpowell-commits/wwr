@@ -5,10 +5,194 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Portraits and small breaks (Dec 23, 2026, on #59 after its review)
+- **Portraits** (Duff: "Yes, use them"): Sonny, Madison, Brittany, and Octavia at four ages, beside the words on every card where they talk
+  (`Ui.card`'s `who`, or worked out by `Art.speaker`). Rebuild: `tools/portraits.tscn`, then `tools/portrait_tiles.py`. Checks: `test_portraits`, `SEGMENTS=faces`.
+- **NEW GAME and NEW GAME+ ask first** when there's a save (`title.gd` `_start_over`). Check: `SEGMENTS=title`.
+- **`bonk.wav` was never copied in**, so a burnt patty, a missed pad, a blocked punch and a breaking weapon were silent. `test_sounds_exist`
+  fails if a scene asks for a sound or song that isn't in `audio/`.
+
+## Duffphone (Dec 22, 2026, branch `duff/project-thread-81vhw4-duffphone`, draft, on top of #58)
+Duff: "Yes, add Duffphone" (Messages and Glitch only), "Use the fox" (Glitch's face).
+- **PHONE** at home, under the top bar, from the first evening on. It spends no slot and no money, and the room holds still while it's out.
+- **Messages** (`scripts/texts.gd`): Brittany's text, the reply and her answer. `Game.texts` keeps the day and the reply's number.
+- **Glitch** (`scripts/glitch.gd`): only lines that are true in the save, never the same twice running, no quest named. Words are in
+  `data/lines.json` "glitch" (Duff, Dec 22: "Keep Glitch's lines"). Pay is what the shift paid (`Game.last_pay`), not today's wage.
+- A text that comes while the phone is out lands in it, is saved at once, and pops up after if he didn't look.
+- While the phone, a card or the jar is up, the stick and USE take no fingers (`blocked`), held ones included.
+- Screen: `scripts/duffphone.gd`, drawn in code. Face: `models/phone/glitch.png` (see PROVENANCE.md). Look: panel C of the approved board.
+- Not in: Banking, Calendar, Maps and the rest of the old design.
+- Checks: `test_duffphone`, `SEGMENTS=phone,text`.
+
+## The town gets harder (Dec 22, 2026, branch `duff/project-thread-81vhw4-harder`, draft, on top of #57)
+Duff: "Wrr is too easy all around", "All equally", "Dont over do it, no dark souls".
+- **The climb:** `Tune.ramp(day)`, 0 for the first three days (fights and shifts now start higher, see below), half by about day 30, 1 at day 113. Every number is in `tune.gd`.
+- **Fights** (`fight_rules.gd`, `help.ramp`): foes block after a jab (HEAVY, a counter, a weapon or FINISH breaks it), swing twice,
+  step in as they swing, keep their feet after getting up, and come three at a time from a crowd. Strength climbs slowly
+  instead of peaking by day 10, a weapon multiplies the swing but not Strength, and one swing hits a crowd for less.
+- **Shifts** (`kitchen_rules.gd`, `ramp`): tickets closer together, less patient, more Main Events.
+- **Money** (`economy.gd`, `Game.bill_lines`): rent climbs, groceries arrive, Octavia costs more, and the building has upkeep.
+- **Falling behind:** `Game.losses` and `bad_shifts` ease the next one, up to three steps, until the first good one: softer hits, less health,
+  two at a time and then one. An F every single day still covers the bills to day 211 (`test_town_gets_harder`).
+- Look: a blue ring and raised fists = blocking. `rig_actor.hold()` freezes a clip for it. Stills: `tools/guard_stills.tscn`.
+- **Whose bar is whose** (`foe_bars.gd`): a bar keeps off faces, and off other men's bodies when there's room (`ON_BODY`). A moved one has a line with a pin on his head.
+- **City map**: the top bar gets its own row when it's too long for the title's (late in the game on 16:9).
+- **Tests never touch the player's files**: `tools/own_files.gd` lists them before and after. `Game.try_path` is TRY DAY 30's save.
+- Balance: `tools/difficulty.gd` (days across the calendar, with and without home buffs), `tools/whole_run.sh`.
+
+### After Duff played it ("Still too easy", on day 1 to 3)
+- **Fights start part way up the climb:** `Tune.fight_ramp(day)` is 0.25 on day 1, `Tune.shift_ramp(day)` 0.3. Money still starts at 0.
+- **Foes keep up with him:** Duff's punches double in two weeks, so `Tune.tough(day)` adds health early (up to 60%), and `FOE_TOUGH` 20% to all.
+- **Crowds take turns:** `gate` in `fight_rules.gd` spaces the swings out (`TURN_GAP`, `RAMP_GAP`), and a hit gives Duff `HURT_SAFE` seconds.
+- **Rings say everything:** growing red = a swing, still blue = blocking, wide yellow = he missed, hit him now (`OPEN_DMG`), shrinking
+  white = he pulled it and the real one is coming (from about day 15, `FAKE_FROM`). Stills: `tools/guard_stills.tscn`.
+- **No one-button wins:** a second HEAVY running gets ducked, and hitting a man on the floor doesn't keep him there.
+- **Shifts:** one rush a shift (`SQUEEZE`), two tickets at once.
+- **TRY DAY 30** on the title, only in app files exported with the `test_build` feature. Its own save (`Game.start_try`), segment `try`.
+- **Brittany's text** waits for a reply (`home.gd _phone_buzz`, `lines.json` "brittany_replies", `Game.texts`), segment `text`.
+- Made-up players: `masher`, `kicker`, `sloppy`, `average`, `good` (`tools/bots.gd`). `tools/difficulty.gd -- --only=fights --bare`.
+
+## Every time slot gives a buff, home's the strongest (Dec 22, 2026, branch `duff/project-thread-81vhw4-madison`, draft, on top of #56)
+Duff: "there should be a bonus for spending time with Madison", "every time slot taken provides a buff, madison doesnt, home
+buffs should be the strongest".
+- **Rules:** `scripts/buffs.gd`, numbers in `tune.gd`. A morning's pick helps that day, an evening's or night's helps the next.
+  The same buff twice for one day is one buff. `Game.buffs` holds buff id -> days; older saves have none and open fine.
+- **Madison's hearts** come from `bond`, which every save already had. Each heart starts her TAG fuller and adds to her hits.
+  `Encounters.HEARTS_TO_JOIN` says which fights she joins at how many.
+- **Screens:** `scripts/picker.gd` in the apartment (chips, hearts, what's on), the DAY card, the shift card, the fight card.
+- **Placeholder text:** labels only, no new lines for Madison or anyone else.
+- `family` (time with Octavia) is still not read by anything else. Her buff is the first thing it does.
+- Checks: `test_slot_buffs`, `test_madison_hearts`, `SEGMENTS=picks`. Balance: `tools/slot_value.gd`, and
+  `tools/whole_run.sh log sloppy bag|mix|madison|octavia`. Stills: `tools/home_stills.tscn`.
+
+## Fewer names, clearer people (Dec 22, 2026, branch `duff/project-thread-81vhw4-vig`, draft, on top of #55 and #54)
+From Vig's look review: "Muddy character details at distance and too many kitchen labels."
+- **Station names.** The first shift ever shows all eleven. After that `KitchenCoach.names(k)` picks the ones to show: the
+  one he can use, the next step's, and a pan about to burn. About one at a time, four at most. Names fade in and leave at
+  once, and none shows before a later shift starts. "Next step" = a finished plate first, whoever ordered it, then the oldest ticket.
+- **Foes' health bars.** `FoeBars.step()` lays them out every frame. A bar hangs over its man at standing height. When a face,
+  another bar or the HUD is in the way it moves to the nearest clear spot, with a line to his head so nobody has to guess whose
+  it is. It slides there, or fades over if a face is in between, and stays put for a second. No clear spot = no bar that frame.
+  Checks: `test_foe_bars`, `test_foe_bars_moving` (60 steps a second), and `HEADLESS=1 FPS=60 SEGMENTS=bars tools/autoplay.sh`.
+- **Ink by screen share.** `ink_outline.gdshader` widths are pixels of a 1080-high screen and scale with it. In plain
+  pixels a small screen had ink nearly three times as heavy, which filled in faces. On a 1080-high phone nothing changed.
+- **Sharper skins.** `Look.SKIN_SHARP` reads people's textures sharper. Their scraps are packed edge to edge, so the blurred
+  copies used far away bled hair colour onto Duff's shirt as scratches.
+  `tools/shimmer.tscn` (`-- --ink` for outlines on) measures shimmer in motion: 1.5 shimmers less than none. Not checked on a phone.
+- **Clearer faces for everyone** (Duff, Dec 22: "Yeah clear up the faces"). `Look.INK_BEHIND` is `.06`: ink stays on the
+  silhouette, out of eyes, noses and hair. Props keep their full outline. Check: `test_octavia_ink`.
+- Stills: `tools/distance_stills.tscn`, at 2340x1080. **Judge people at that size: 844x390 stills made them look worse than a
+  phone does.** Checks: `test_station_names`, `SEGMENTS=names`.
+
+## Stations face the cook (Dec 22, 2026, branch `duff/project-thread-81vhw4-stations`, draft, on top of #54)
+Duff, after playing build 65 on his phone: "twist the kitchen props to face Duff when he's using them".
+- `KitchenRules.front(id)` is the way a station looks: at the spot he works from. `kitchen.gd` turns each station's
+  `Body` (model, toppings, food) by it. The name and the cook bar hang on the unturned parent, so they still face us.
+- Off the stick he turns to the station he could use. After USE he steps the last bit over, square in front of it. Any
+  push on the stick wins. Reach and use spots are unchanged.
+- Drawers now face the room, so `Rooms.counter_panels` colours the counters' backs and sides.
+- Checks: `test_square_to_stations`, `SEGMENTS=stations`. Stills: `tools/station_stills.tscn`.
+
+## Ending and late game (Dec 22, 2026, branch `duff/project-thread-81vhw4-ending`, draft, on top of #53)
+- **Ending cards.** `credits.gd` keeps Duff, Octavia and Madison in the left of the screen and every word in the right,
+  on any sideways shape. Check: `SEGMENTS=ending` (six shapes).
+- **Octavia's face.** The ink outline filled the creases of small faces (a black moustache at the ending).
+  `ink_outline.gdshader` `behind` sets the ink back behind the skin so only the silhouette is drawn. On for Octavia only;
+  using it for everyone is Duff's call.
+- **Players.** `tools/whole_run.sh <log> machine|average|sloppy` plays the whole game as each. `tools/late_game.gd`
+  measures the same three in the kitchen and the everyday fights. No balance has been changed.
+
+## First-time player fixes (Dec 22, 2026, branch `duff/project-thread-81vhw4`, draft, on top of #51)
+From Blitzo's playtest of main 38dd32f (sideways PASS, upright FAIL, days 1 and 2 only).
+- **Sideways only.** The app is locked by `window/handheld/orientation=4`. A browser page usually can't lock an iPhone,
+  so `scripts/turn_phone.gd` covers an upright page with TURN YOUR PHONE SIDEWAYS and pauses the game until it's turned.
+  It uses #51's upright title picture, so #51 merges first.
+- **Sonny first.** On day 1 of a first game Duff starts by the gym bag: arrow, glowing button, hint. Heading for work
+  untrained asks once (TRAIN FIRST / SKIP IT). `home.gd` `first_morning()`.
+- **Kitchen pointer.** `scripts/kitchen_coach.gd` (pure rules) says which station is next for the oldest ticket. First
+  shift only; each kind of step goes quiet after the player has done it a few times. `scripts/coach_mark.gd` draws it.
+- **Easier to see.** Pickups in fights get a pale floor ring and the pan is bright steel. The nightmare foes get a
+  moonlit edge (`Look.back_light`), and Closet Shadow is lifted by `"gain"` on its row in `data/art.json`.
+- **Cost.** `tools/fight_cost.tscn` prints what each part of a fight costs. Ink outlines were drawn again in the shadow
+  pass; `depth_draw_never` in `ink_outline.gdshader` stops that. Shadows are still the dearest thing left.
+- Checks: `SEGMENTS=first_time` and `SEGMENTS=week` (days 3 to 5 with no jumps), `test_kitchen_coach`, `test_sideways`.
+- **Whole game, no jumps:** `tools/whole_run.sh` plays day 1 to the credits headless (about ten minutes, no pictures) and
+  prints money, strength and quests each morning. The bot is a near-perfect player, so read its totals as a ceiling.
+- Stills: `docs/renders/playtest_fixes/`.
+- The autoplay kitchen bot now decides 60 times a game second (`kitchen.gd` `bot`), so a slow test machine plays the
+  same shift as a fast one. The old "run `day` alone" trap is gone.
+
+## Full art pass (Dec 21, 2026, merged in #50)
+Duff asked for a full art pass based on his own model, with a new body for every NPC that doesn't match it. Built by
+hand in code, no Meshy. 75 bodies cover 110 named foes: some roles share a body across fights (Stage Mom is Cousin
+Dale's wife), never inside one fight except the league twins. The CC0 gym, burger and fries pieces from #42 stay. Stacked on #42, #48 (fryer), #49 (Sonny) and #47 (Madison's lines).
+- **Kept:** Duff, Sonny, Madison, Brittany and Octavia are untouched.
+- **Cast:** `tools/cast/` (signed-distance bodies, painted skins, Duff's proportions and ink weight, 24 shared bones).
+  `python3 tools/cast/build.py [name ...]` writes `models/cast/<name>.glb`, then run `tools/cast/imports.sh`. A new
+  person is one function in `people_day.py`, `people_quests.py` or `people_bosses.py`, a row in `data/art.json` and
+  their id as `model` in `scripts/encounters.gd`. All use `models/cast_clips.res`, fitted to each hip height.
+- **Places:** `scripts/places.gd` (12 fight places), `scripts/rooms.gd` (kitchen, home, gym, photo wall, college),
+  built with `scripts/set_kit.gd` and `scripts/prop_shapes.gd` from tiles painted by `tools/places/surfaces.py`.
+  Set dressing only: FightRules and KitchenRules read none of it. The Kenney street and furniture packs are removed.
+- **Rules that guard it** (`test_cast_bodies`): no two foes in one fight resolve to the same GLB (`TWINS` names the one
+  exception), 24 bones, fight clips, 15,500 triangles at most over all surfaces, every joint and weight on every surface
+  real, and nothing standing in `Tune.ARENA`. `_cast_checks_catch_breaks` feeds the checks broken data on purpose.
+- **Look tools:** `tools/cast_audit`, `cast_close`, `cast_lab`, `cast_lineup`, `cast_motion` (people; the last plays whole clips at the fight camera) and `set_audit` (every place at the game camera).
+- **Title:** two pictures from `tools/title_art.tscn` (`--shot=wide` and `--shot=tall`), which also saves where Duff and
+  the signs landed to `data/title_marks.json`. `scenes/title.gd` lays the words out round those marks. Re-render both
+  shots after changing either. Check: `SEGMENTS=title tools/autoplay.sh` (nine screen shapes).
+- `docs/` is out of the game build now (`docs/.gdignore`). Stills: `docs/renders/full_art_pass/`.
+- Not checked on a phone: frame rate, memory and how dark the night fights read outdoors.
+
+## Street buildings (Dec 21, 2026, merged in #45; replaced by the full art pass above)
+Duff asked for the street pieces loaded into WRR. The bus stop street (day and night), the alley behind
+The Ninth Round and the apartment doorstep are dressed with Kenney City Kit pieces (Commercial 2.1,
+Suburban 2.0, Roads 2.2; CC0, from Duff's Drive; `models/street/SOURCES.md`). `scripts/street_sets.gd`
+places them, `scripts/city_kit.gd` loads a piece, centres its footprint and puts it on the toon + ink look
+with the pack's WRR-recoloured atlas (`tools/recolor_city.py` writes `Textures/colormap_wrr.png`) times a
+per-shop tint. Street: five shopfronts replace the painted boxes, two lamps, dumpster, stop sign, traffic
+light. Alley: two dumpsters at the ends, two wall lamps, cones. Doorstep: picket fence with a gap at the
+steps, three trees, two planters, two lamps. The Ninth Round's door, signs, bus shelter, crates, stroller
+and the night lights are still the old blocks. Set dressing only: nothing is read by FightRules and
+`test_city_kit_sets` fails if a piece stands in `Tune.ARENA`; the old dumpsters that poked into the arena
+moved out to the set ends. Stills: `tools/street_stills.tscn` (see its header), landscape only like the game: `docs/renders/street_kit/compare_play_844x390.png` is the fight with the HUD on. Night shop windows no
+longer glow (the old painted panes did): a follow-up if Duff wants it. Stays clear of PR #42 (it adds
+`Look.model`; CityKit keeps its own loader so the two PRs don't touch the same lines; fold them later).
+
+## Octavia's models (Dec 20, 2026, branch `claude/octavia-wire`, draft)
+Duff approved the four Meshy ages and said "wire her into the game". `models/octavia/octavia_<age>.glb`
+(10k tris each; masters, renders and RESULT.md on branch `claude/octavia-ladder`, not for main).
+`data/art.json` `characters.octavia` maps the six calendar stages onto the four models and sets each
+stage's height; `Look.octavia_model` scales, grounds (or lays the baby on her back), turns her to face -Z
+like the cast and skins her with the cast's toon + ink. `Look.baby` / `Look.kid` use it, so home,
+milestone and credits all show her; the primitives stay as the fallback if a model is missing.
+Home turns her 200 degrees to face the room. Stills: `tools/octavia_stills.tscn` (see its header).
+Tests: `test_octavia_models` (13 checks); autoplay `Octavia's baby model lies in the crib on day 1`.
+Placement fix (Codex fix list, PR #43): crib and $100 bouncer built by `scripts/nursery.gd`. Crib: baby on the mattress top (.58, was .55). Bouncer: backrest reclined 35 degrees, head end up, face to camera, whole back on the slab, rear post. `test_octavia_placement` (10 checks: crib parent, contact, containment, face up; bouncer support, head raised, facing, no dip into base); autoplay day-1 crib-parent check. Tint is still Duff's call.
+
+## Sonny's own body (Dec 21, 2026, branch `claude/wrr-sonny-3d-e7ht8c`, draft)
+Duff asked for Sonny modelled and rigged without Meshy, and OK'd the look and this PR. `models/sonny.glb`
+(14,260 triangles, one 2048 texture) replaces the repainted Marketplace Mike in `data/art.json`; nothing in
+the scenes changed. `tools/build_sonny.py` + `tools/sonny_paint.py` rebuild it from `models/sendback.glb`'s
+skeleton (Blender's Python module; command in the file's header). `tools/sonny_clips.gd` copies sendback's
+clips: same 24 bones and same rest rotations, so nothing is retargeted. Loose coat rule: the coat's skirt and
+the trousers must share the same hip weights, or a thigh comes through the hem. A GLB needs at least one clip
+or Godot makes no AnimationPlayer and `rig_actor.gd` fails, hence the one-pose `rest` clip. Test:
+`test_sonny_model`. Views: `tools/sonny_view.tscn` (turnaround, bends, bones, clips), `tools/sonny_stills.tscn`
+(kitchen and gym, `--old` for the repaint). `models/sonny_skin.jpg` is now only used by `--old`. Stills:
+`docs/renders/sonny/`. Not checked on a phone.
+
+## Early round end (Dec 18, 2026, branch `claude/wrr-early-round-end`, draft)
+Duff's Round 9 playtest call: once every customer is served (none walked, none waiting, past the
+last-ticket time) the shift ends at once, the clock stops, and each whole second left pays
+`Tune.TIME_BONUS_PER_SECOND` ($0.50), capped at `Tune.TIME_BONUS_CAP` ($10). Duff's ruling, Dec 18:
+the bonus goes straight into Octavia's jar (`Game.deposit_gift`, milestones still fire), not cash;
+the grade card always shows the row `Wage + tips + time bonus = total`, $0 included. Cook-off rounds end early too but pay no money (they never did). Awaits Codex review and Torque.
+
 ## Next
 - Duff's phone check (S26) of the M6 APK, then the art pass (`docs/ART_PASS.md`): Meshy for 3D
   characters/props/places, Foxboard for 2D portraits, fridge photo frames, UI and the title card.
-- Writing pass: everything in `data/*.json` is placeholder; Madison lines are marked [needs Duff's OK].
+- Writing pass: everything in `data/*.json` is placeholder; Madison's lines were OK'd by Duff on Dec 21, 2026, and cleared for release on Dec 23 (written to her voice profile; `test_madison_lines_cleared` keeps the old marker off screen). Any new Madison line still needs his OK.
 - Real-device performance (LITE thresholds), and a real human difficulty check of the bosses.
 
 ## Gotchas

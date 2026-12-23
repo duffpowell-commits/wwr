@@ -3,6 +3,7 @@ extends SceneTree
 ## Last line is "ALL PASS (0 failed)" or "FAILED (n failed)".
 
 const Bots = preload("res://tools/bots.gd")
+const OwnFiles = preload("res://tools/own_files.gd")
 
 var failed := 0
 var passed := 0
@@ -16,11 +17,15 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL ", what)
 
 func _init() -> void:
+	var own := OwnFiles.list()
+	test_sounds_exist()
 	test_calendar()
 	test_economy()
 	test_kitchen_bot_shift()
 	test_kitchen_burn_and_wrong()
 	test_kitchen_expiry()
+	test_kitchen_all_served_ends_early()
+	test_time_bonus_owner_rules()
 	test_fight_bot_wins()
 	test_fight_dodge_iframes()
 	test_fight_weapon_breaks()
@@ -36,12 +41,53 @@ func _init() -> void:
 	test_m2_drill()
 	test_m2_moves_and_plan()
 	test_art_slots()
+	test_portraits()
+	test_octavia_models()
+	test_sonny_model()
+	test_octavia_placement()
+	test_places()
+	test_cast_bodies()
+	test_kitchen_coach()
+	test_coach_detours()
+	test_square_to_stations()
+	test_station_names()
+	test_pan_warning()
+	test_sideways()
+	test_next_with_mixed_tickets()
+	test_foe_bars()
+	test_foe_bars_off_bodies()
+	test_foe_bars_moving()
+	test_foe_bars_slow_moves()
+	test_foe_bars_no_knots()
+	test_foe_bars_off_hair()
+	test_foe_bars_say_behind()
+	test_fight_words_fit()
+	test_words_by_his_head()
+	test_jar_goal_line()
+	test_slot_buffs()
+	test_madison_hearts()
+	test_foe_bars_lines_and_thumbs()
+	test_town_gets_harder()
+	test_crowd_takes_turns()
+	test_fights_reward_reading()
+	test_opening_bites()
+	test_no_gain_in_losing()
+	test_try_day_30()
+	test_duffphone()
+	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
 	test_m5()
 	test_m6()
 	test_save_boundaries()
 	test_names_guard()
+	test_food_states_read()
+	test_kaykit_wrr_atlas()
+	test_fryer_model()
+	test_madison_lines_cleared()
+	test_kitchen_set_models()
+	test_milestone_quest_cards()
+	check(OwnFiles.list() == own, "no test made, changed or deleted the player's own save, settings, try-out save or photos (%d files)" % own.size())
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
 
@@ -129,6 +175,89 @@ func test_kitchen_expiry() -> void:
 	for i in int(Tune.TICKET_PATIENCE * 10) + 5:
 		k.step(0.1)
 	check(k.missed >= 1, "an ignored ticket walks out")
+
+## Duff's playtest (Dec 18): SERVED 10 / WALKED 0 with 0:03 left and the clock still running.
+## Once every customer is served and no more can come, the round ends and the time left pays a bonus.
+func _late_round(seed_value: int) -> KitchenRules:
+	var k := KitchenRules.new(seed_value)
+	k.step(0.1)  # the first ticket (a Knockout Burger) arrives
+	k.next_ticket_in = 9999.0
+	k.time = k.length - Tune.LAST_TICKET_BEFORE_END + 1.4  # past the last ticket: 23.6 s left
+	return k
+
+func _serve_knockout(k: KitchenRules) -> void:
+	k.held = "plate"
+	k.held_plate = ["bun", "patty"]
+	k.chef = k._reach_point(k.stations.pass.pos)
+	k.interact()
+
+func test_kitchen_all_served_ends_early() -> void:
+	var k := _late_round(3)
+	check(k.tickets.size() == 1 and not k.done(), "early end: a customer still waiting keeps the round going")
+	k.step(1.0)
+	check(not k.done() and not k.ended_early, "early end: nothing changes while an order is open")
+	_serve_knockout(k)
+	check(k.served == 1 and k.missed == 0 and k.tickets.is_empty(), "early end: the last customer is served")
+	var left := k.length - k.time
+	check(k.done() and k.ended_early, "early end: everyone served ends the round at once")
+	check(k.time_bonus_seconds() == int(floor(left)), "early end: the bonus counts the whole seconds left (%d)" % k.time_bonus_seconds())
+	var t := k.time
+	k.step(1.0)
+	check(k.time == t, "early end: the clock stops when the round ends")
+	# Last customer served with 0.4 s left: the round still ends early, but no whole second is left to pay.
+	var close := _late_round(3)
+	close.time = close.length - 0.4
+	_serve_knockout(close)
+	check(close.done() and close.ended_early and close.time_bonus_seconds() == 0
+		and Economy.pay("A", 1.0, 0.0, Economy.time_bonus(close.time_bonus_seconds())).bonus == 0.0,
+		"early end: 0.4 s left ends the round with a $0 bonus")
+	# Before the last ticket time, an empty rail is just a lull: more customers are coming.
+	var lull := KitchenRules.new(3)
+	lull.step(0.1)
+	_serve_knockout(lull)
+	lull.step(0.1)
+	check(not lull.done() and not lull.ended_early, "early end: an empty rail mid-shift is a lull, not the end")
+	# Someone walked out: not every customer was served, so the clock runs out as before.
+	var walked := _late_round(3)
+	walked.missed = 1
+	_serve_knockout(walked)
+	walked.step(0.1)
+	check(not walked.done() and walked.time_bonus_seconds() == 0, "early end: a walk-out means not everyone was served")
+	# The bonus is money, paid with the shift.
+	var p := Economy.pay("A", 1.0, 0.0, Economy.time_bonus(3))
+	check(is_equal_approx(p.bonus, 3 * Tune.TIME_BONUS_PER_SECOND)
+		and is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"] + 3 * Tune.TIME_BONUS_PER_SECOND),
+		"early end: pay = wage + tips + time bonus")
+	check(Economy.pay("A").bonus == 0.0, "early end: no early finish, no bonus")
+
+## Duff's ruling (Dec 18 ~10:30 CT, relayed by Torque on #39): cap the bonus at $10, pay it straight
+## into Octavia's jar (milestones still count, no double payment), and always show the row, even at $0.
+func test_time_bonus_owner_rules() -> void:
+	check(is_equal_approx(Economy.time_bonus(19), 9.5), "time bonus: 19 s pays $9.50 (under the cap)")
+	for secs in [20, 24, 25]:
+		check(is_equal_approx(Economy.time_bonus(secs), Tune.TIME_BONUS_CAP) and Tune.TIME_BONUS_CAP == 10.0,
+			"time bonus: %d s pays the $10 cap" % secs)
+	var g = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
+	g.save_path = "user://test_bonus_save.json"
+	g.new_game()
+	var cash: float = g.cash
+	var fund: float = g.fund
+	var p: Dictionary = g.get_paid("A", Economy.time_bonus(3))
+	check(is_equal_approx(g.cash - cash, p.wage + p.tips) and is_equal_approx(g.fund - fund, 1.5),
+		"time bonus: a 3.4 s finish puts $1.50 in the jar and only wage + tips in cash")
+	check(is_equal_approx(p.total, p.wage + p.tips + 1.5), "time bonus: the card total still adds all three")
+	# A bonus that crosses a milestone fires it once, through the jar's milestone path.
+	g.fund = 99.0
+	var p2: Dictionary = g.get_paid("A", 2.0)
+	check(g.milestones.count(100) == 1 and g.pending_moments.has(100) and p2.get("crossed", []) == [100],
+		"time bonus: crossing $100 in the jar fires that milestone once")
+	g.get_paid("A", 2.0)
+	check(g.milestones.count(100) == 1, "time bonus: a milestone already given is not given again")
+	check(Economy.pay_line(Economy.pay("A")) == "Wage %s + tips %s + time bonus $0 = %s" % [
+		Economy.money(Tune.WAGE * Tune.SHIFT_HOURS), Economy.money(Tune.TIPS["A"]),
+		Economy.money(Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"])],
+		"time bonus: the card row shows even at $0")
 
 func _fight(seed_value: int, use_bot: bool) -> FightRules:
 	var f := FightRules.new([
@@ -372,6 +501,7 @@ func test_fight_attacker_cap() -> void:
 
 func test_game_day_and_save() -> void:
 	var g = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
 	g.save_path = "user://test_save.json"
 	g.new_game()
 	g.set_slot("shift")
@@ -390,6 +520,7 @@ func test_game_day_and_save() -> void:
 	check(is_equal_approx(s.paid, due) and absf(due - Economy.bills_total()) <= Economy.bills_total() * Tune.PRICE_SWING + 3,
 		"bills paid at night (this run's prices)")
 	var h = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.save_path = "user://test_save.json"
 	check(h.load_game() and h.day == g.day and is_equal_approx(h.fund, g.fund) and h.perks == g.perks
 		and h.milestones == [100], "save/load keeps day, fund, perks and milestones")
@@ -430,6 +561,7 @@ func test_m3_family() -> void:
 	check(Economy.bills_total(5, {"mods": {"bills": 8}}) == Economy.bills_total(5) + 8, "a rent-hike day adds to tonight's bills")
 	check(Economy.pay("A", 1.5).tips == roundf(Tune.TIPS["A"] * 1.5), "big tippers multiply tips")
 	var g = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
 	g.save_path = "user://test_save3.json"
 	g.new_game()
 	g.debug_jump(7)
@@ -439,6 +571,7 @@ func test_m3_family() -> void:
 	check(g.fund == fund_before + 10 and g.family == 1, "a family choice has its effects (cupcake + $10 in the jar)")
 	check(g.family_event().is_empty(), "the same event doesn't come twice in a day")
 	var h = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.save_path = "user://test_save3.json"
 	check(h.load_game() and h.events_seen == g.events_seen and h.run_seed == g.run_seed, "the save keeps family events and the run seed")
 	g.delete_save()
@@ -447,6 +580,7 @@ func test_m3_family() -> void:
 
 func _fresh(path: String):
 	var g = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
 	g.save_path = path
 	g.new_game()
 	return g
@@ -481,19 +615,23 @@ func test_m4_quests() -> void:
 	check(title.blocked == "", "on her birthday the title fight is on")
 	g.debug_jump(60)
 	var dc: Dictionary = Quests.board(g).filter(func(e): return e.quest.id == "daycare_waitlist")[0]
-	check(dc.blocked.begins_with("too late"), "the daycare waitlist closes once she starts school")
+	check(dc.blocked == "", "the daycare waitlist stays open for late savers (Duff, Dec 18)")
+	g.districts.append("uptown")
+	g.quests.append("cutest_baby_pageant")
+	var pg: Dictionary = Quests.board(g).filter(func(e): return e.quest.id == "cutest_baby_pageant")[0]
+	check(pg.blocked == "", "the pageant stays open for late savers (Duff, Dec 18)")
 	var before: float = g.fund
 	var crossed: Array = g.deposit_gift(1000.0)
 	check(crossed.has(1000) and g.perks.has("good_shoes"), "a quest payout can cross a milestone too")
 	g.perks.append("daycare")
-	var cash: float = g.cash
+	var cash: float = g.cash  # some runs have a day 61 that pays or costs a little by itself
 	g.debug_jump(61)
 	g.start_day()
 	var without: float = g.bills_total()
 	g.perks.erase("daycare")
 	var diff: float = without - g.bills_total()
 	g.perks.append("daycare")
-	check(g.cash == cash + Tune.DAYCARE_INCOME and diff == Tune.DAYCARE_BILL,
+	check(is_equal_approx(g.cash, cash + Tune.DAYCARE_INCOME + Family.mod(g.today(), "cash", 0.0)) and diff == Tune.DAYCARE_BILL,
 		"daycare: Madison's pay each morning, a little more in the bills")
 	var plain := FightRules.new(_one(), [], 0, 1)
 	var wrapped := FightRules.new(_one(), [], 0, 1, [], false, 1.0, ["hand_wraps"])
@@ -503,6 +641,7 @@ func test_m4_quests() -> void:
 		_swing_once(f)
 	check(300.0 - wrapped.foes[0].hp > 300.0 - plain.foes[0].hp, "Sonny's wraps add damage")
 	var h = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.save_path = "user://test_save4.json"
 	check(h.load_game() and h.quest_state == g.quest_state and h.districts == g.districts and h.flags == g.flags,
 		"the save keeps quests, districts and flags")
@@ -550,7 +689,7 @@ func test_m5() -> void:
 		check(g.quests.has(qid), "%s is open by $5,000" % qid)
 	var bills: float = g.bills_total()
 	g.perks.append("no_rent")
-	check(g.bills_total() == bills - roundf(Tune.BILLS[0].amount * g.price_mult()), "owning your building ends rent")
+	check(g.bills_total() == bills - roundf(Economy.bills(g.day)[0].amount * g.price_mult()) + roundf(Tune.UPKEEP * g.price_mult()), "owning your building ends rent")
 	check(Endings.pick(["kept_block", "rival_partner", "league_champ"]).id == "ninth_round_ours", "keep the block + partner with Vic = The Ninth Round is ours")
 	check(Endings.pick(["league_champ"]).id == "champion_dad", "the belt alone = Champion Dad")
 	check(Endings.pick(["sold_out"]).id == "sold_out" and Endings.pick([]).id == "just_dad", "selling out and the default ending")
@@ -610,7 +749,7 @@ func test_m6() -> void:
 	check(mults.size() >= 6, "each run shuffles prices (%d different)" % mults.size())
 	var a := FightRules.new(_one(1000.0), [], 30, 1)
 	var b := FightRules.new(_one(1000.0), [], 300, 1)
-	check(a._strength_dmg() == b._strength_dmg(), "Strength's damage is capped (Strength still counts for moves)")
+	check(b._strength_dmg() > a._strength_dmg() and b._strength_dmg() < Tune.STRENGTH_QUICK * Tune.STRENGTH_DMG + Tune.STRENGTH_MORE, "Strength always adds something, slower and slower (%.1f at 30, %.1f at 300)" % [a._strength_dmg(), b._strength_dmg()])
 	# New Game+ keeps moves and Strength
 	var saved_meta: Dictionary = g.meta.duplicate(true)
 	g.moves = ["counter", "haymaker"]
@@ -628,19 +767,23 @@ func test_m6() -> void:
 	var late_w := 0
 	var late_hp := 0.0
 	var fresh_hp := 0.0
+	var late_t := 0.0
+	var fresh_t := 0.0
 	for sd in range(1, 9):
 		var e := Encounters.get_fight("dine_dash")
-		var f := FightRules.new(e.foes, e.weapons, 25, sd, ["counter", "haymaker", "sweep"], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes"])
+		var f := FightRules.new(e.foes, e.weapons, 25, sd, ["counter", "haymaker", "sweep"], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, ["hand_wraps", "good_shoes"], {"ramp": 1.0, "tough": Tune.tough(150)})
 		while f.result == "" and f.time < 240:
 			_act(f, Bots.fight(f, .4))
 		late_w += 1 if f.result == "win" else 0
 		late_hp += f.duff.hp / 8.0
-		var f2 := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER)
+		late_t += f.time / 8.0
+		var f2 := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 150.0 / Tune.CALENDAR_HARDER, [], {"ramp": 1.0, "tough": Tune.tough(150)})
 		while f2.result == "" and f2.time < 240:
 			_act(f2, Bots.fight(f2, .4))
 		fresh_hp += f2.duff.hp / 8.0
-	print("  day-150 dine-and-dash: built-up Duff wins %d/8 with %.0f HP left on average, a fresh Duff %.0f" % [late_w, late_hp, fresh_hp])
-	check(late_w >= 6 and late_hp > fresh_hp + 15, "late fights reward the moves and Strength you built")
+		fresh_t += f2.time / 8.0
+	print("  day-150 dine-and-dash: built-up Duff wins %d/8 with %.0f HP left in %.0f s, a fresh Duff %.0f in %.0f s" % [late_w, late_hp, late_t, fresh_hp, fresh_t])
+	check(late_w >= 6 and late_hp > fresh_hp and late_t < fresh_t * .9, "late fights reward the moves and Strength you built")
 	# money over a whole run: a B-grade cook saving what's spare lands in the 'most of it' range
 	var sim = _fresh("user://test_save6b.json")
 	for d in range(1, Cal.college_day()):
@@ -658,6 +801,7 @@ func test_m6() -> void:
 
 func _reload(g):
 	var h = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
 	h.save_path = g.save_path
 	h.load_game()
 	return h
@@ -705,6 +849,7 @@ func test_save_boundaries() -> void:
 	fl.store_string(JSON.stringify(old))
 	fl.close()
 	var o = load("res://scripts/game.gd").new()
+	o.meta_path = "user://test_meta.json"
 	o.save_path = "user://test_save9.json"
 	o.load_game()
 	check(o.milestones == [100] and o.perks.has("bus_pass") and o.pending_moments == [100], "an older save that passed $100 without the milestone gets it on load")
@@ -784,13 +929,60 @@ func test_art_slots() -> void:
 	for id in Art.data().characters:
 		var c: Dictionary = Art.data().characters[id]
 		if c.has("model"):
-			for f in ["res://models/%s.glb" % c.model, "res://models/%s_clips.res" % c.model]:
+			for f in ["res://models/%s.glb" % c.model, "res://models/%s_clips.res" % c.get("clips", c.model)]:
 				if not ResourceLoader.exists(f):
 					missing.append(f)
 		if c.has("skin") and not ResourceLoader.exists(c.skin):
 			missing.append(c.skin)
 	check(missing.is_empty(), "every art slot points at a file that exists %s" % [missing])
-	check(Art.placeholders().size() >= 5, "placeholder art is listed for the art pass (%d slots)" % Art.placeholders().size())
+	check(Art.placeholders().is_empty(), "no art slot is a placeholder any more %s" % [Art.placeholders()])
+
+## The four who talk have a portrait, Octavia's is the age she is, and every line shows the right person or nobody.
+## (On the cards themselves: autoplay, SEGMENTS=faces.)
+func test_portraits() -> void:
+	var small := []
+	for id in ["sonny", "madison", "brittany"]:
+		var t := Art.portrait(id)
+		if t == null or t.get_width() < 300 or t.get_width() != t.get_height():
+			small.append(id)
+	var ages := {}
+	for stage in Cal.STAGE_NAMES:
+		var t := Art.portrait("octavia", stage)
+		if t == null or t.get_width() < 300:
+			small.append(stage)
+		else:
+			ages[stage] = t.resource_path.get_file().get_basename()
+			var model: String = Art.character("octavia").ages[Art.character("octavia").stages[stage]]
+			if ages[stage] != model.get_file().get_basename():
+				small.append("%s is %s, her model is %s" % [stage, ages[stage], model])
+	check(small.is_empty() and ages.size() == 6 and ages.values().filter(func(a): return a == "octavia_teen").size() == 2,
+		"Sonny, Madison and Brittany have a portrait, and Octavia one for each of her %d stages, the same age as her model %s" % [ages.size(), small])
+	check(Art.portrait("vic") == null, "nobody else gets one by accident")
+	# who's talking, in every line the game has
+	var wrong := []
+	var said := {"sonny": 0, "madison": 0, "brittany": 0}
+	for text in _strings(JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))) + _strings(Quests.data()) + _strings(JSON.parse_string(FileAccess.get_file_as_string("res://data/family.json"))):
+		var who := Art.speaker(text)
+		if who != "":
+			said[who] += 1
+		for name_ in said:
+			if (name_.to_upper() + ":" in text or name_.to_upper() + " DUTTON:" in text or name_.to_upper() + " (text):" in text) and who != name_:
+				wrong.append([who, text])
+		if who == "madison" and not "MADISON:" in text and not "Madison" in text:
+			wrong.append([who, text])
+	check(wrong.is_empty() and said.sonny >= 20 and said.brittany >= 14 and said.madison >= 6, "every line of theirs shows the right one %s %s" % [said, wrong])
+	for quiet in ["VIC VARGAS: Same tickets, same clock.", "Coffee with Madison on the couch. Five minutes, no phones.", "2 of them. One of you.\nMADISON: +3 damage",
+			"MADISON: customers wait 20% longer", "SONNY'S GYM: +1", "Next up: BRITTANY'S BIG IDEA", "Sonny is watching."]:
+		check(Art.speaker(quiet) == "", "nobody's talking in \"%s\"" % quiet.replace("\n", " "))
+	check(Art.speaker("SONNY DUTTON: Get 'em out clean.\n\nMADISON: customers wait 20% longer") == "sonny", "Sonny's shift card stays his with Madison's buff on it")
+
+## Every string in a JSON value, notes left out.
+func _strings(v) -> Array:
+	match typeof(v):
+		TYPE_STRING: return [v]
+		TYPE_ARRAY: return v.reduce(func(a, x): return a + _strings(x), [])
+		TYPE_DICTIONARY: return v.keys().filter(func(k): return k != "_note").reduce(func(a, k): return a + _strings(v[k]), [])
+	return []
 
 ## Duff's rule: never the real restaurant's name or the real chef's name in this game.
 ## (This test file is skipped: it has to spell the patterns.)
@@ -819,3 +1011,1716 @@ func _files(dir: String, exts: Array) -> Array:
 			continue
 		out += _files(dir.path_join(sub), exts)
 	return out
+
+## Duff, Dec 20: Octavia's four Meshy models replace the placeholder primitives. Six calendar stages
+## fold onto four models (kid + big kid -> adolescent, college -> teen); each stage has its own height;
+## the baby lies down; every surface is in the cast's cel shading + ink.
+## Sonny Dutton has his own body (built by code, models/sonny.glb) on the cast's shared 24-bone rig, so the
+## clips he needs in the kitchen and the gym play on him, at the cast's size and triangle budget.
+func test_sonny_model() -> void:
+	var c: Dictionary = Art.character("sonny")
+	check(c.model == "sonny" and not c.has("skin") and not c.has("placeholder"), "Sonny has his own model, not a repainted Mike")
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var sonny: Node3D = Art.actor(holder, "sonny")
+	var duff: Node3D = Art.actor(holder, "duff")
+	var same: bool = sonny.skeleton.get_bone_count() == duff.skeleton.get_bone_count()
+	for i in duff.skeleton.get_bone_count():
+		var b: String = duff.skeleton.get_bone_name(i)
+		var at: int = sonny.skeleton.find_bone(b)
+		if at < 0:
+			same = false
+			continue
+		var up: int = duff.skeleton.get_bone_parent(i)
+		var mine: int = sonny.skeleton.get_bone_parent(at)
+		if (up < 0) != (mine < 0) or (up >= 0 and sonny.skeleton.get_bone_name(mine) != duff.skeleton.get_bone_name(up)):
+			same = false
+	check(same, "Sonny's skeleton has the cast's %d bones, joined the same way" % duff.skeleton.get_bone_count())
+	for clip in ["idle", "walking", "hit", "jab"]:
+		check(sonny.has_clip(clip), "Sonny can play %s" % clip)
+	var mi: MeshInstance3D = sonny.find_children("*", "MeshInstance3D", true, false)[0]
+	var tris := mi.mesh.get_faces().size() / 3
+	check(tris > 8000 and tris <= 15000 and mi.mesh.get_surface_count() == 1, "Sonny is one mesh of %d triangles (cast: 12,000 to 15,000)" % tris)
+	var height: float = mi.mesh.get_aabb().size.y * sonny.get_child(0).scale.y
+	check(height > 2.0 and height < 2.25, "Sonny stands %.2f m on screen (Duff is about 2.02)" % height)
+	holder.free()
+
+func test_octavia_models() -> void:
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var want := {"baby": "octavia_baby", "toddler": "octavia_toddler", "kid": "octavia_adolescent",
+		"big_kid": "octavia_adolescent", "teen": "octavia_teen", "college": "octavia_teen"}
+	var oc: Dictionary = Art.character("octavia")
+	check(not oc.has("placeholder"), "Octavia's art slot is no longer a placeholder")
+	for stage in want:
+		var n: Node3D = Look.baby(holder, Vector3.ZERO) if stage == "baby" else Look.kid(holder, stage, Vector3.ZERO)
+		var meshes := n.find_children("*", "MeshInstance3D", true, false)
+		var from_model := false
+		var toon_ok := not meshes.is_empty()
+		for mi in meshes:
+			var m := mi as MeshInstance3D
+			if m.mesh and want[stage] in str(m.get_parent().scene_file_path) + str(m.owner.scene_file_path if m.owner else ""):
+				from_model = true
+			for i in m.mesh.get_surface_count():
+				var mat := m.get_surface_override_material(i)
+				if not (mat is ShaderMaterial and (mat as ShaderMaterial).shader == Look.TOON and mat.next_pass is ShaderMaterial):
+					toon_ok = false
+		var box := _octavia_box(n)
+		var target: float = float(Look.octavia_height(stage))
+		if stage == "baby":
+			check(from_model and box.size.y < .4 and absf(maxf(box.size.x, box.size.z) - target) < target * .05,
+				"the baby is %s lying down: %.2f m long, %.2f m high" % [want[stage], maxf(box.size.x, box.size.z), box.size.y])
+		else:
+			check(from_model and absf(box.size.y - target) < target * .03,
+				"%s uses %s at %.2f m (wants %.2f)" % [stage, want[stage], box.size.y, target])
+		check(toon_ok, "%s is in the cast's cel shading with ink" % stage)
+		n.free()
+	holder.free()
+
+## Codex fix list (PR #43, Dec 20): baby Octavia must actually sit right, not just be the right model.
+## Crib: a child of the crib, inside the mattress footprint, back on the mattress top (no clipping), face up.
+## $100 bouncer: lying on the reclined backrest along its whole length, head end raised above her feet,
+## face up toward the camera, nothing below the base.
+## Every fight place is hand-built (scripts/places.gd). Nothing that stands up may stand where people fight,
+## and every surface is one of the painted ones.
+func test_places() -> void:
+	var kinds := {}
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		kinds[Encounters.get_fight(id).set] = true
+	check(kinds.size() >= 12, "the fights use %d places" % kinds.size())
+	SetKit.audit = []
+	for kind in kinds:
+		var st := Node3D.new()
+		get_root().add_child(st)
+		SetKit.audit.clear()
+		var place := Places.dress(st, kind)
+		var inside := []
+		for box: AABB in SetKit.audit:
+			# flat things (mats, tiles, a tape line) may lie in the arena; anything taller than a hand may not
+			if box.end.y > .2 and box.position.y < 2.4 and Tune.ARENA.grow(-.02).intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
+				inside.append(box)
+		check(inside.is_empty(), "%s: nothing stands in the fight area %s" % [kind, inside.slice(0, 3)])
+		var ok: bool = place != null and place.get_child_count() >= 6
+		for mi in (place.get_children() if place else []):
+			var m := (mi as MeshInstance3D).material_override as ShaderMaterial
+			ok = ok and m != null and m.get_shader_parameter("tex") is Texture2D
+		check(ok, "%s: built from painted surfaces (%d of them)" % [kind, place.get_child_count() if place else 0])
+		st.free()
+	SetKit.audit = null
+
+## Two foes in one fight never wear the same GLB, whatever their ids say. The only exception is named here, by fight.
+const TWINS := {"league_7": "the_twin"}
+
+func _body_file(id: String) -> String:
+	return "res://models/%s.glb" % Art.character(id).model
+
+func _shared_bodies(fight: String, ids: Array) -> Array:
+	var here := {}
+	var out := []
+	for id in ids:
+		var file := _body_file(id)
+		if here.has(file) and not (id == TWINS.get(fight, "") and here[file] == id):
+			out.append("%s: %s and %s are both %s" % [fight, here[file], id, file.get_file()])
+		here[file] = id
+	return out
+
+## What is wrong with a skinned mesh: every surface, every influence, against the skeleton it hangs on.
+func _skin_faults(mesh: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
+	var out := []
+	for i in skin.get_bind_count():
+		var bone := skin.get_bind_bone(i) if skin.get_bind_name(i) == &"" else skel.find_bone(skin.get_bind_name(i))
+		if bone < 0 or bone >= skel.get_bone_count():
+			out.append("bind %d has no bone" % i)
+	var binds := skin.get_bind_count()
+	for si in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(si)
+		var verts: int = arr[Mesh.ARRAY_VERTEX].size()
+		if arr[Mesh.ARRAY_WEIGHTS] == null or arr[Mesh.ARRAY_BONES] == null:
+			out.append("surface %d has no weights" % si)
+			continue
+		var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var per := w.size() / verts
+		for v in verts:
+			var sum := 0.0
+			var bad := ""
+			for k in per:
+				var x := w[v * per + k]
+				if not is_finite(x) or x < 0.0:
+					bad = "weight %f" % x
+				elif x > 0.0:
+					sum += x
+					if b[v * per + k] < 0 or b[v * per + k] >= binds:
+						bad = "joint %d in slot %d" % [b[v * per + k], k]
+			if bad == "" and absf(sum - 1.0) > .02:
+				bad = "weights add up to %f" % sum
+			if bad != "":
+				out.append("surface %d vertex %d: %s" % [si, v, bad])
+				break
+	return out
+
+## Every named foe stands on a hand-built body: on the cast's 24 bones, moving, inside the phone budget.
+func test_cast_bodies() -> void:
+	var hall := Node3D.new()
+	get_root().add_child(hall)
+	var duff: Node3D = Art.actor(hall, "duff")
+	var bones := range(duff.skeleton.get_bone_count()).map(func(i): return duff.skeleton.get_bone_name(i))
+	bones.sort()
+	var seen := {}
+	var files := {}
+	var shared := []
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		var ids: Array = Encounters.get_fight(id).foes.map(func(f): return f.model)
+		for x in ids:
+			seen[x] = true
+			files[_body_file(x)] = true
+		shared += _shared_bodies(id, ids)
+	check(shared.is_empty(), "no two foes in a fight wear the same body file, the named twins aside %s" % [shared])
+	check(files.size() >= 75, "the crowd has %d different body files" % files.size())
+	var slot := []; var rig := []; var fat := []; var loose := []; var still := []
+	for id in seen:
+		if not Art.data().characters.has(id) or not ResourceLoader.exists(_body_file(id)):
+			slot.append(id)
+			continue
+		var a: Node3D = Art.actor(hall, id)
+		var mine := range(a.skeleton.get_bone_count()).map(func(i): return a.skeleton.get_bone_name(i))
+		mine.sort()
+		if mine != bones:
+			rig.append(id)
+		for clip in ["idle", "walking", "running", "jab", "hit", "ko", "taunt", "flyup", "flail"]:
+			if not a.has_clip(clip):
+				still.append("%s/%s" % [id, clip])
+		var tris := 0
+		for mi in a.find_children("*", "MeshInstance3D", true, false):
+			for si in mi.mesh.get_surface_count():
+				tris += mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_INDEX].size() / 3
+			var f := _skin_faults(mi.mesh, mi.skin, a.skeleton) if mi.skin else ["no skin"]
+			if not f.is_empty():
+				loose.append("%s %s" % [id, f])
+		if tris > 15500:
+			fat.append("%s %d" % [id, tris])
+		a.free()
+	check(slot.is_empty(), "every foe's body is in data/art.json and on disk %s" % [slot])
+	check(rig.is_empty(), "every foe stands on the cast's 24 bones %s" % [rig])
+	check(still.is_empty(), "every foe has the fight clips %s" % [still])
+	check(fat.is_empty(), "no foe is over 15,500 triangles on all surfaces (Duff is 14,555) %s" % [fat])
+	check(loose.is_empty(), "every vertex on every surface is fully weighted to real bones %s" % [loose])
+	_cast_checks_catch_breaks(hall)
+	hall.free()
+
+## The two checks above, fed broken data on purpose.
+func _cast_checks_catch_breaks(hall: Node3D) -> void:
+	Art.data().characters["_twin_in_disguise"] = Art.character("the_champ").duplicate()
+	check(_shared_bodies("test", ["the_champ", "_twin_in_disguise"]).size() == 1, "two ids on one body file in a fight are caught")
+	check(_shared_bodies("test", ["the_twin", "the_twin"]).size() == 1, "twins outside their own fight are caught")
+	Art.data().characters.erase("_twin_in_disguise")
+	var a: Node3D = Art.actor(hall, "the_champ")
+	var mi: MeshInstance3D = a.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.skin != null)[0]
+	var good := mi.mesh.surface_get_arrays(0)
+	var breaks := {
+		"a bad joint in the second slot": func(x): x[Mesh.ARRAY_BONES][1] = 99; x[Mesh.ARRAY_WEIGHTS][0] = .5; x[Mesh.ARRAY_WEIGHTS][1] = .5; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = 0.0,
+		"a bad joint in the fourth slot": func(x): x[Mesh.ARRAY_BONES][3] = 99; x[Mesh.ARRAY_WEIGHTS][0] = .5; x[Mesh.ARRAY_WEIGHTS][1] = 0.0; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = .5,
+		"weights that don't add up": func(x): x[Mesh.ARRAY_WEIGHTS][0] = .2; x[Mesh.ARRAY_WEIGHTS][1] = .2; x[Mesh.ARRAY_WEIGHTS][2] = 0.0; x[Mesh.ARRAY_WEIGHTS][3] = 0.0,
+	}
+	for what in breaks:
+		var bad := good.duplicate(true)
+		breaks[what].call(bad)
+		var m := ArrayMesh.new()  # the break sits on the second surface, the first is sound
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, good)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bad)
+		var f := _skin_faults(m, mi.skin, a.skeleton)
+		check(f.size() == 1 and str(f[0]).begins_with("surface 1 vertex 0"), "%s on a second surface is caught %s" % [what, f])
+	var sound := ArrayMesh.new()
+	sound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, good)
+	check(_skin_faults(sound, mi.skin, a.skeleton).is_empty(), "a sound mesh passes the same check")
+	a.free()
+
+## The first shift's pointer: a player who does only what it says runs a real shift, and it goes quiet once they know how.
+func test_kitchen_coach() -> void:
+	for seed_value in [3, 11, 29]:
+		var k := KitchenRules.new(seed_value)
+		var c := KitchenCoach.new()
+		var lost := 0
+		var still := 0.0
+		var pointed := {}
+		var after_ten := 0
+		var cool := 0.0
+		while not k.done():
+			var n := KitchenCoach.next(k)
+			var p := c.point(k)
+			if not p.is_empty():
+				pointed[p.step] = int(pointed.get(p.step, 0)) + 1
+				if k.served >= 6: after_ten += 1
+			var move := Vector2.ZERO
+			cool -= 1.0 / 60
+			if not n.is_empty():
+				var to: Vector2 = k._reach_point(k.stations[n.station].pos) - k.chef
+				if to.length() > .12:
+					move = to.normalized()
+				elif cool <= 0 and n.text != "WAIT FOR IT":
+					cool = .2
+					if k.interact() == "": lost += 1
+			k.step(1.0 / 60, move)
+			for e in k.take_events(): c.saw(e)
+		check(k.served >= 6 and k.wrong == 0 and k.burnt <= 1, "seed %d: following only the pointer serves %d, wrong %d, burnt %d" % [seed_value, k.served, k.wrong, k.burnt])
+		check(lost <= 2, "seed %d: every station it sends you to has something to do (%d dead presses)" % [seed_value, lost])
+		check(["grab", "grill", "plate", "pickup", "pass"].all(func(s): return pointed.has(s)), "seed %d: it teaches grab, cook, plate, pick up and pass %s" % [seed_value, pointed.keys()])
+		check(c.knows("pass") and c.knows("plate") and c.knows("grab"), "seed %d: it has stopped pointing at what they've done enough" % seed_value)
+	var b := KitchenRules.new(3)
+	b.step(.1)
+	b.held = "patty_burnt"
+	check(KitchenCoach.next(b).station == "trash", "a burnt patty in hand points at the trash")
+	b.held = "fries_raw"
+	check(KitchenCoach.next(b).station == "fryer", "raw fries in hand point at the fryer")
+	b.held = "lettuce"
+	b.tickets = [{"id": 1, "dish": "knockout", "age": 0.0, "patience": 60.0}]
+	check(KitchenCoach.next(b).station == "trash", "food nobody ordered points at the trash")
+	b.held = "plate"
+	b.held_plate = ["bun", "patty"]
+	check(KitchenCoach.next(b).station == "pass", "a finished plate points at the pass")
+
+## Her face is small on screen: ink in its creases drew a black moustache on her at the ending (Dec 22).
+func _fresh_game() -> Node:
+	var g: Node = load("res://scripts/game.gd").new()
+	g.meta_path = "user://test_meta.json"
+	g.save_path = "user://test_buffs_save.json"
+	g.new_game()
+	return g
+
+## Duff, Dec 22: every time slot gives a buff, Madison's too, and home's are the strongest.
+func test_slot_buffs() -> void:
+	# every pick the apartment offers buys something, and says so
+	var empty := []
+	for slot in Buffs.PICKS:
+		for s in Buffs.PICKS[slot]:
+			var lines := Buffs.lines(s[1])
+			if lines.is_empty() or lines.size() > 2 or lines.any(func(l): return l == ""):
+				empty.append([slot, s[1], lines])
+	check(empty.is_empty(), "every pick in every slot buys something, in one or two short lines %s" % [empty])
+	# strongest at home: judged on the same scale, as a share of what each thing is worth without it
+	var worth := func(id: String) -> float:
+		var b := Buffs.day(id)
+		return b.get("dmg", 0.0) / Tune.LIGHT_DMG + b.get("hp", 0.0) / Tune.DUFF_HP + b.get("patience", 1.0) - 1 + b.get("tips", 1.0) - 1
+	var away := maxf(worth.call("gym"), worth.call("out"))
+	check(["madison", "octavia", "bag"].all(func(id): return worth.call(id) > away * 3) and worth.call("madison") > worth.call("bag") and worth.call("octavia") > worth.call("bag"),
+		"home beats going out: %s" % [Buffs.ORDER.map(func(id): return "%s %.2f" % [id, worth.call(id)])])
+
+	var g: Node = _fresh_game()
+	g.debug_jump(5)
+	g.do_activity("bond")  # coffee: helps today
+	check(Buffs.active(g.buffs, 5) == ["madison"] and Buffs.active(g.buffs, 6).is_empty(), "coffee with Madison helps today only")
+	g.set_slot("evening")
+	g.do_activity("bond", "night")
+	g.do_activity("bond")
+	check(Buffs.active(g.buffs, 6) == ["madison"] and Buffs.total(g.buffs, 6).dmg == Tune.MADISON_DMG, "couch time helps tomorrow, and twice for one day is still one buff")
+	check(g.bond == 3, "but every time with her counts toward her hearts")
+	var h: Node = _reload(g)
+	check(h.buffs == g.buffs and Buffs.active(h.buffs, 6) == ["madison"], "buffs survive a reload %s" % [h.buffs])
+	h.day = 7
+	h.slot = "morning"
+	h.do_activity("family")
+	check(Buffs.active(h.buffs, 7) == ["octavia"] and Buffs.total(h.buffs, 7).dmg == 0.0, "a day later Madison's is over and Octavia's is on")
+	h.free()
+	# picks a player can really repeat: Octavia in the evening and again at night, the bag morning after morning, and the
+	# turn of a week and of a year, reloaded on both sides of the night
+	for from in [6, 11, 23, 58]:
+		var w: Node = _fresh_game()
+		w.debug_jump(from)
+		var wrong := []
+		for d in 3:
+			var today: int = w.day
+			w.set_slot("morning")
+			w.do_activity("strength")
+			if Buffs.active(w.buffs, today) != (["bag"] if d == 0 else ["octavia", "bag"]): wrong.append("day %d %s" % [today, w.buffs])
+			w.set_slot("evening")
+			w.do_activity("family", "night")
+			w.do_activity("family")
+			var before_sleep: Node = _reload(w)
+			before_sleep.end_day()
+			var after_sleep: Node = _reload(before_sleep)
+			var t := Buffs.total(after_sleep.buffs, after_sleep.day)
+			if after_sleep.day != today + 1 or Buffs.active(after_sleep.buffs, today + 1) != ["octavia"] or t.hp != Tune.OCTAVIA_HP or t.dmg != 0.0: wrong.append("after day %d %s" % [today, after_sleep.buffs])
+			w.free()
+			before_sleep.free()
+			w = after_sleep
+		check(wrong.is_empty(), "from day %d (%s): Octavia twice and the bag each morning, three days running with reloads, each helps only its own day %s" % [from, Cal.label(from), wrong])
+		w.delete_save()
+		w.free()
+
+	# what they do where they count
+	var e := Encounters.get_fight("bus_stop")
+	var both := Buffs.total({"madison": [1], "octavia": [1]}, 1)
+	var plain := FightRules.new(_one(500.0), [], 0, 1)
+	var helped := FightRules.new(_one(500.0), [], 0, 1, [], false, 1.0, [], both)
+	for f in [plain, helped]:
+		f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+		f.light()
+		for i in 12: f.step(1 / 60.0)
+	check(is_equal_approx(plain.foes[0].hp - helped.foes[0].hp, Tune.MADISON_DMG), "Madison's day: every punch lands %s harder" % Tune.MADISON_DMG)
+	check(helped.max_hp == Tune.DUFF_HP + Tune.OCTAVIA_HP and plain.max_hp == Tune.DUFF_HP and e.foes.size() == 3, "Octavia's day: %d health instead of %d" % [helped.max_hp, plain.max_hp])
+	g.day = 9
+	g.run_seed = 1
+	g.buffs = {}
+	var before: float = g.get_paid("A").tips
+	g.buffs = {"octavia": [9]}
+	var after: float = g.get_paid("A").tips
+	check(after > before * 1.2 and after < before * 1.3, "Octavia's day: tips go from $%d to $%d" % [before, after])
+	g.buffs = {}
+	g.slot = "evening"
+	g.add_buff("out")
+	check(Buffs.active(g.buffs, 10) == ["out"], "an evening out counts for tomorrow too")
+	g.delete_save()
+	g.free()
+
+func test_madison_hearts() -> void:
+	check(Buffs.hearts(0) == 0 and Buffs.hearts(Tune.HEARTS[0]) == 1 and Buffs.hearts(999) == 5 and Buffs.to_next(0) == Tune.HEARTS[0] and Buffs.to_next(999) == 0, "hearts fill from time with Madison")
+	var g: Node = _fresh_game()
+	g.bond = 15
+	g.save_game()
+	var d: Dictionary = g.to_dict()
+	d.erase("buffs")
+	d.version = 6
+	var h: Node = load("res://scripts/game.gd").new()
+	h.meta_path = "user://test_meta.json"
+	h.from_dict(d)
+	check(h.hearts() == 3 and h.buffs == {}, "an older save opens with the hearts it had already earned (%d) and no buffs" % h.hearts())
+	h.free()
+	g.delete_save()
+	g.free()
+	var tags := range(6).map(func(n): return FightRules.new(_one(), [], 0, 1, [], true, 1.0, [], {"hearts": n}).duff.tag)
+	check(tags[0] == Tune.TAG_START and tags[5] == 100.0 and range(5).all(func(i): return tags[i + 1] > tags[i]), "each heart starts her TAG fuller, five have it ready %s" % [tags])
+	var hits := []
+	for n in [0, 5]:
+		var f := FightRules.new(_one(900.0), [], 0, 1, [], true, 1.0, [], {"hearts": n})
+		f.duff.tag = 100.0
+		f.tag_in()
+		for i in 60 * 6: f._tick_ally(1 / 60.0)
+		hits.append(900.0 - f.foes[0].hp)
+	check(hits[1] > hits[0] * 1.3, "and she hits harder: %d with none, %d with five" % hits)
+	var need := Encounters.HEARTS_TO_JOIN
+	check(need.keys().all(func(id): return Encounters.exists(id) and not Encounters.get_fight(id).madison), "the fights her hearts open are real ones she wasn't in")
+	check(not Buffs.joins("coupon_lot", false, 0) and Buffs.joins("coupon_lot", false, Tune.HEARTS[1]) and Buffs.joins("garage_1", true, 0) and not Buffs.joins("bus_stop", false, 999), "she joins when she has the hearts, and where the story has her anyway")
+
+## Duff, Dec 22: "too easy all around", "All equally", "Dont over do it, no dark souls".
+func test_town_gets_harder() -> void:
+	var climb := range(1, 212).map(func(d): return Tune.ramp(d))
+	check(climb[0] == 0.0 and climb[2] == 0.0 and climb[-1] == 1.0 and range(210).all(func(i): return climb[i + 1] >= climb[i]) and range(210).all(func(i): return climb[i + 1] - climb[i] < .07),
+		"the first three days are as they were, then it climbs a little a day, no spikes (day 15 %.2f, 30 %.2f, 60 %.2f)" % [climb[14], climb[29], climb[59]])
+	check(Economy.bills_total(1) == 35.0 and Tune.strength_dmg(5) == 3.0, "day 1's bills and punches haven't changed")
+
+	# fights ask for better play: a blocker, a one-two, a step in, a man who won't be floored twice in a row, a third man
+	var near := func(r: float, foes := 1) -> FightRules:
+		var list := range(foes).map(func(i): return {"name": "A", "model": "x", "pos": Vector2(-3.5 + i * .2, i * .5), "hp": 5000.0})
+		var f := FightRules.new(list, [], 0, 4, ["counter", "haymaker", "sweep"], false, 1.0, [], {"ramp": r})
+		return f
+	var tally := func(r: float) -> Dictionary:
+		var seen := {"guard": 0, "blocked": 0, "windup": 0}
+		var f: FightRules = near.call(r)
+		for i in 60 * 40:
+			f.duff.hp = 100.0
+			if not f.busy(): f.light()
+			f.step(1 / 60.0)
+			for e in f.take_events():
+				var k: String = e.get_slice(":", 0)
+				if seen.has(k): seen[k] += 1
+		return seen
+	var easy: Dictionary = tally.call(0.0)
+	var hard: Dictionary = tally.call(1.0)
+	check(easy.guard == 0 and easy.blocked == 0 and hard.guard > 3 and hard.blocked > 3, "mashing LIGHT: nobody blocks at the start, later they do %s %s" % [easy, hard])
+	var g: FightRules = near.call(1.0)
+	g.foes[0].state = "guard"
+	g.foes[0].t = 9.0
+	g.light()
+	for i in 20: g.step(1 / 60.0)
+	var jabbed: float = 5000.0 - g.foes[0].hp
+	check(jabbed > 0 and jabbed < Tune.LIGHT_DMG * .5 and g.foes[0].state == "guard", "a jab bounces off a block (%.1f damage)" % jabbed)
+	while g.busy(): g.step(1 / 60.0)
+	g.foes[0].pos = g.duff.pos + Vector2(1, 0)
+	g.heavy()
+	for i in 30: g.step(1 / 60.0)
+	check(g.foes[0].state == "down" and 5000.0 - g.foes[0].hp - jabbed >= Tune.HEAVY_DMG and g.events.has("guard_broken:0"), "HEAVY breaks it and floors him")
+	g.foes[0].state = "approach"
+	while g.busy(): g.step(1 / 60.0)
+	g.foes[0].state = "approach"
+	g.foes[0]["steady"] = 2.0
+	g.duff.same_t = 0.0
+	g.foes[0].pos = g.duff.pos + Vector2(1, 0)
+	g.heavy()
+	for i in 24: g.step(1 / 60.0)
+	check(g.foes[0].state != "down" and g.events.has("steady:0"), "just up again, he braces and keeps his feet")
+
+	var seconds := func(r: float) -> int:  # how many swings land right behind another
+		var f: FightRules = near.call(r)
+		var last := -9.0
+		var n := 0
+		for i in 60 * 60:
+			f.duff.hp = 100.0
+			f.step(1 / 60.0)
+			for e in f.take_events():
+				if e.begins_with("windup"):
+					n += int(f.time - last < 1.1)
+					last = f.time
+		return n
+	check(seconds.call(0.0) == 0 and seconds.call(1.0) > 3, "one-twos: none at the start, some later")
+	var back_off := func(r: float) -> bool:  # stepping straight back from a swing
+		var f: FightRules = near.call(r)
+		f.foes[0].pos = f.duff.pos + Vector2(1.1, 0)
+		f.foes[0].state = "windup"
+		f.foes[0].t = .55
+		f.foes[0]["wind"] = .55
+		for i in 34: f.step(1 / 60.0, Vector2(-.45, 0))
+		return f.duff.hp < 100.0
+	check(not back_off.call(0.0) and back_off.call(1.0), "backing off gets you clear at the start, later he steps in and you have to dodge")
+	check(near.call(1.0, 4).max_attackers() == 3 and near.call(1.0, 2).max_attackers() == 2 and near.call(0.0, 5).max_attackers() == 2, "three at once only later, and only from a crowd")
+
+	# losing in a row takes the edge off, and a win puts it back
+	var soft := FightRules.new(_one(), [], 0, 1, [], false, 1.0, [], {"ramp": 1.0, "ease": Tune.ease(5)})
+	var full := FightRules.new(_one(), [], 0, 1, [], false, 1.0, [], {"ramp": 1.0})
+	check(is_equal_approx(soft.foes[0].dmg, full.foes[0].dmg * .55) and soft.ramp < full.ramp and soft.ramp > 0.0, "three losses running: foes hit 45%% softer and are less sharp (%.2f)" % soft.ramp)
+	var gl: Node = _fresh_game()
+	for i in 2: gl.fight_over(false)
+	gl.get_paid("F")
+	var gr: Node = _reload(gl)
+	check(gr.losses == 2 and gr.bad_shifts == 1, "the run of bad luck is saved")
+	gr.fight_over(true)
+	gr.get_paid("B")
+	check(gr.losses == 0 and gr.bad_shifts == 0, "and one good night ends it")
+	gr.free()
+	gl.delete_save()
+	gl.free()
+
+	# shifts
+	var rush := func(r: float) -> Array:
+		var n := 0
+		var big := 0
+		var wait := 0.0
+		for sd in 20:
+			var k := KitchenRules.new(sd)
+			k.ramp = r
+			while not k.done():
+				k.step(.1)
+				for e in k.take_events():
+					if e.begins_with("ticket:"):
+						n += 1
+						big += int(e == "ticket:main_event")
+						wait = k.tickets[-1].patience
+		return [n / 20.0, big / float(n), wait]
+	var calm: Array = rush.call(0.0)
+	var busy: Array = rush.call(1.0)
+	check(busy[0] > calm[0] and busy[1] > calm[1] and busy[2] < calm[2] and busy[0] < calm[0] * 1.35 and busy[2] > calm[2] * .8, "shifts: %.1f tickets become %.1f, bigger orders %d%% to %d%%, patience %d s to %d s" % [calm[0], busy[0], calm[1] * 100, busy[1] * 100, calm[2], busy[2]])
+	check(Tune.RAMP_PATIENCE * Tune.MADISON_PATIENCE > 1.0, "a day of Madison more than makes up for the impatience")
+
+	# money: someone who fails every shift, never fights for a quest and never plans still gets by, to the last day
+	var worst := 0.0
+	for sd in [1, 2, 3, 4, 5, 6]:
+		var p: Node = _fresh_game()
+		p.run_seed = sd * 1000 + 7
+		while p.day < Cal.college_day():
+			p.start_day()
+			p.start_shift()
+			p.get_paid("F")
+			p.end_day()
+			worst = maxf(worst, p.owed)
+		check(p.owed == 0.0 or p.owed < 60, "run %d, an F every single day: reaches day %d owing %s" % [sd, p.day, Economy.money(p.owed)]) if p.owed >= 60 else null
+		p.delete_save()
+		p.free()
+	check(worst < 60.0, "an F every day for the whole game never owes more than %s, so there's always a way back" % Economy.money(worst))
+
+## Vig on #58: three men could all land in the same instant, for 33. Now each waits for the one before him.
+func test_crowd_takes_turns() -> void:
+	for r in [Tune.TOWN_STARTS, 1.0]:
+		var closest := 99.0
+		var most := 0.0
+		var landed := 0
+		var both := 0
+		for sd in 12:
+			var three := range(3).map(func(i): return {"name": "A", "model": "x", "pos": Vector2(-3.4, i - 1.0), "hp": 9999.0})
+			var f := FightRules.new(three, [], 0, sd, [], false, 1.0, [], {"ramp": r})
+			var hits := []
+			for i in 60 * 30:
+				var before: float = f.duff.hp
+				f.step(1 / 60.0)
+				if f.duff.hp < before:
+					hits.append([f.time, before - f.duff.hp])
+				f.duff.hp = 100.0
+				f.take_events()
+			for i in hits.size():
+				both += int(hits[i][1] > Tune.FOE_DMG * Tune.FOE_HITS + .01)
+				if i > 0: closest = minf(closest, hits[i][0] - hits[i - 1][0])
+				var sum := 0.0
+				for h in hits:
+					if h[0] >= hits[i][0] and h[0] < hits[i][0] + 1.0: sum += h[1]
+				most = maxf(most, sum)
+			landed += hits.size()
+		check(both == 0 and closest >= Tune.HURT_SAFE and most <= Tune.FOE_DMG * Tune.FOE_HITS * 3 + .01 and landed > 60,
+			"three men round a Duff who just stands there (climb %.2f): never two hits at once, %.2f s apart at the closest, %d health in the worst second (%d hits)" % [r, closest, most, landed])
+	# hit once, he can roll out before the next one
+	var out := 0
+	for sd in 20:
+		var three := range(3).map(func(i): return {"name": "A", "model": "x", "pos": Vector2(-3.4, i - 1.0), "hp": 9999.0})
+		var f := FightRules.new(three, [], 0, sd, [], false, 1.0, [], {"ramp": 1.0})
+		while f.duff.hp == f.max_hp: f.step(1 / 60.0)
+		var hp: float = f.duff.hp
+		for i in 9: f.step(1 / 60.0)  # .15 s to react
+		f.dodge(Vector2(-1, 0))
+		for i in int(Tune.DODGE_TIME * 60): f.step(1 / 60.0)
+		out += int(f.duff.hp == hp)
+	check(out == 20, "and after a hit there's always time to roll clear of the next man (%d of 20)" % out)
+
+## The tricks, one at a time: a pulled swing, a miss that leaves him open, no kicking a man who's down for ever, no HEAVY on repeat.
+func test_fights_reward_reading() -> void:
+	var one := func(hp := 5000.0) -> FightRules:
+		var f := FightRules.new([{"name": "A", "model": "x", "pos": Vector2(-3.5, 0), "hp": hp}], [], 0, 4, [], false, 1.0, [], {"ramp": 1.0})
+		f.foes[0].cool = 9.0
+		return f
+	var ev := func(f: FightRules, secs: float) -> Array:
+		var got := []
+		for i in int(secs * 60):
+			f.step(1 / 60.0)
+			got += f.take_events()
+		return got
+	# a pulled swing: nothing lands at the first twitch, the real one comes behind it
+	var f: FightRules = one.call()
+	f._wind_up(0, .56)
+	f.foes[0]["fakes"] = true
+	f.take_events()
+	var first: Array = ev.call(f, .5)
+	var after: Array = ev.call(f, .6)
+	check(first.has("fake:0") and f.duff.hp < 100.0 and not first.any(func(e): return e.begins_with("duff_hurt")) and after.has("windup:0") and after.has("duff_hurt:0"), "a pulled swing: no hit at the first twitch, then a new ring and the real one")
+	var early := FightRules.new([{"name": "A", "model": "x", "pos": Vector2(-3.5, 0), "hp": 50.0}], [], 0, 4, [], false, 1.0, [], {"ramp": Tune.TOWN_STARTS})
+	var fakes := 0
+	for i in 60 * 60:
+		early.duff.hp = 100.0
+		early.step(1 / 60.0)
+		fakes += early.take_events().filter(func(e): return e.begins_with("fake")).size()
+	check(fakes == 0, "nobody fakes in the first days")
+	# he misses: he's open, and it costs him
+	f = one.call()
+	f._wind_up(0, .56)
+	ev.call(f, .4)
+	f.dodge(Vector2(0, 1))
+	var missed: Array = ev.call(f, .45)
+	check(missed.has("open:0") and f.is_open(f.foes[0]), "dodge his swing and he's left open")
+	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	while f.busy(): f.step(1 / 60.0)
+	var was: float = f.foes[0].hp
+	f.foes[0].t = 1.0
+	f.light()
+	var struck: Array = ev.call(f, .2)
+	check(struck.has("open_hit:0") and is_equal_approx(was - f.foes[0].hp, Tune.LIGHT_DMG * Tune.OPEN_DMG), "hitting him then does %.1f times the damage" % Tune.OPEN_DMG)
+	# on the floor
+	f = one.call()
+	f.foes[0].state = "down"
+	f.foes[0].t = .9
+	was = f.foes[0].hp
+	f.heavy()
+	ev.call(f, .5)
+	check(was - f.foes[0].hp < Tune.HEAVY_DMG * .5 and f.foes[0].t < .5, "a man on the floor takes less, and still gets up when he was going to")
+	# the same big swing again
+	f = one.call()
+	f.heavy()
+	ev.call(f, .5)
+	f.foes[0].state = "circle"
+	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	while f.busy(): f.step(1 / 60.0)
+	f.foes[0].state = "circle"
+	f.foes[0].cool = 9.0
+	was = f.foes[0].hp
+	f.heavy()
+	check(ev.call(f, .5).has("ducked:0") and f.foes[0].hp == was, "a second HEAVY running gets ducked")
+	# the jab that makes him cover up still lands like a jab; only the ones after it bounce off
+	var seen := false
+	for sd in 40:
+		var g := FightRules.new([{"name": "A", "model": "x", "pos": Vector2(-3.5, 0), "hp": 5000.0}], [], 0, sd, [], false, 1.0, [], {"ramp": 1.0})
+		g.light()
+		var es: Array = ev.call(g, .15)
+		if es.has("guard:0"):
+			seen = true
+			g.foes[0].t = 9.0
+			while g.busy(): g.step(1 / 60.0)
+			g.take_events()
+			g.light()
+			var bounced: Array = ev.call(g, .15)
+			check(es.any(func(e): return e.begins_with("hit:0") and not e.ends_with("blocked")) and bounced.any(func(e): return e.begins_with("hit:0") and e.ends_with(":blocked")), "the jab that puts his hands up counts as a hit on screen, the next one as blocked")
+			break
+	check(seen, "a jab can put his hands up")
+
+## Duff, on day 1 to 3 of the harder build: "Still too easy". Made-up players, so this only holds the two apart.
+func test_opening_bites() -> void:
+	var wins := func(kind: String, day: int) -> int:
+		var n := 0
+		for sd in 40:
+			var e := Encounters.get_fight("bus_stop")
+			var f := FightRules.new(e.foes, e.weapons, (day - 1) * 3, sd, [], false, 1.0 + day / Tune.CALENDAR_HARDER, [], {"ramp": Tune.fight_ramp(day), "tough": Tune.tough(day)})
+			var who := Bots.Person.new(kind, sd)
+			while f.result == "" and f.time < 120:
+				_act(f, who.fight(f))
+			n += int(f.result == "win")
+		return n
+	for day in [1, 2, 3]:
+		var mash: int = wins.call("masher", day)
+		var good: int = wins.call("good", day)
+		check(mash <= 20 and good >= 36, "day %d at the bus stop: someone who only mashes wins %d of 40, someone who reads the rings %d" % [day, mash, good])
+	# nobody gets stuck on it: lose twice running and even the masher and the slow one win the third
+	for kind in ["masher", "sloppy"]:
+		var n := 0
+		for sd in 40:
+			var e := Encounters.get_fight("bus_stop")
+			var f := FightRules.new(e.foes, e.weapons, 0, sd, [], false, 1.0 + 1 / Tune.CALENDAR_HARDER, [], {"ramp": Tune.fight_ramp(1), "ease": Tune.ease(2)})
+			var who := Bots.Person.new(kind, sd)
+			while f.result == "" and f.time < 120:
+				_act(f, who.fight(f))
+			n += int(f.result == "win")
+		check(n >= 30, "day 1 again after two losses: the %s player wins %d of 40" % [kind, n])
+	var k := KitchenRules.new(5)
+	k.ramp = Tune.shift_ramp(1)
+	var at := -1.0
+	var most := 0
+	while not k.done():
+		k.step(.1)
+		if k.take_events().has("squeeze"): at = k.time
+		most = maxi(most, k.tickets.size())
+	check(at > 50 and at < 90 and most >= 3 and most <= Tune.RAIL_MAX, "the very first shift has its rush, %d s in, with %d tickets up" % [at, most])
+
+## Vig on #58: does it pay to lose on purpose, for the easier night after? A thrown fight or shift earns nothing.
+func test_no_gain_in_losing() -> void:
+	var lost: Node = _fresh_game()
+	lost.quests = ["the_league"]
+	var steps := JSON.stringify([lost.quest_state, lost.quests, lost.districts, lost.flags])
+	var before := [lost.strength, lost.fights_won, lost.cash, lost.fund]
+	for i in 3: lost.fight_over(false, "bus_stop")
+	check(JSON.stringify([lost.quest_state, lost.quests, lost.districts, lost.flags]) == steps, "and no quest, district or story choice moves")
+	check([lost.strength, lost.fights_won, lost.cash, lost.fund] == before, "three thrown fights: no Strength, no money, nothing toward a quest")
+	lost.fight_over(true, "bus_stop")
+	var thrown: int = lost.strength
+	lost.delete_save()
+	lost.free()
+	var fair: Node = _fresh_game()
+	for i in 2: fair.fight_over(true, "bus_stop")
+	check(fair.strength > thrown and Tune.ease(3) <= .45, "so winning even two of those four fights leaves him stronger than throwing three to win one easily")
+	fair.delete_save()
+	fair.free()
+	check(Tune.TIPS.F * 2 + Tune.TIPS.D + Tune.TIPS["A+"] < Tune.TIPS.C * 4, "and three bad shifts thrown for one great one pay less than four plain Cs")
+
+## Duffphone's rules: Glitch only says what's so, with the numbers right, and Messages remembers.
+func test_duffphone() -> void:
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	var g: Node = _fresh_game()
+	g.lines = words
+	g.debug_jump(5)
+	var ids := func() -> Array: return Glitch.true_lines(g).map(func(l): return l[0])
+	g.set_slot("evening")
+	g.cash = 500.0
+	check(ids.call() == ["quiet"], "nothing going on: one quiet line %s" % [ids.call()])
+	g.cash = g.bills_total() - 1.0
+	var short: Array = Glitch.true_lines(g)[0]
+	check(short[0] == "short" and Economy.money(g.bills_total()) in short[1] and Economy.money(g.cash) in short[1] and not ids.call().has("quiet"), "a dollar short: he says so, with both numbers (%s)" % short[1])
+	g.owed = 12.0
+	check(Economy.money(g.bills_total() + 12.0) in Glitch.true_lines(g)[0][1], "what's still owed counts too")
+	g.owed = 0.0
+	g.cash = g.bills_total()
+	check(ids.call() == ["quiet"], "exactly enough is enough")
+	g.set_slot("shift")
+	var had: float = g.cash
+	g.get_paid("A+")
+	g.set_slot("evening")
+	var paid: Array = Glitch.true_lines(g).filter(func(l): return l[0] == "paid")
+	check(ids.call().has("a_plus") and paid.size() == 1 and Economy.money(g.cash - had) in paid[0][1], "after an A+ shift: the grade, and exactly what came in (%s)" % paid[0][1])
+	g.wage_bonus += 1.5  # a raise from a quest that same evening
+	var later: Array = Glitch.true_lines(g).filter(func(l): return l[0] == "paid")
+	check(later[0][1] == paid[0][1], "a raise that evening doesn't change what today's shift paid (%s)" % later[0][1])
+	g.save_game()
+	var again: Node = _reload(g)
+	again.lines = words
+	check(paid[0] in Glitch.true_lines(again), "and he still has it right after a reload")
+	var old: Dictionary = again.to_dict()
+	old.erase("last_pay")
+	again.from_dict(old)
+	check(not Glitch.true_lines(again).any(func(l): return l[0] == "paid"), "a save from before the pay was kept: he leaves it out, no guessing")
+	again.free()
+	g.perks.append("no_rent")
+	check(not ids.call().has("paid"), "no rent joke once there's no rent")
+	g.fight_over(false)
+	check(ids.call().has("loss"), "a lost fight gets the tip")
+	g.fight_over(true)
+	check(not ids.call().has("loss"), "and a win ends it")
+	Texts.arrive(g)
+	check(ids.call()[0] == "text" and not ids.call().has("quiet"), "a waiting text comes first, and it isn't quiet then")
+	var last := ""
+	var twice := false
+	for i in 20:
+		var said := Glitch.next(g, last)
+		twice = twice or said[0] == last
+		last = said[0]
+	check(not twice and Glitch.true_lines(g).size() > 1, "twenty taps: never the same line twice running")
+	var gave_away := []
+	for q in Quests.data().quests:
+		for id in g.lines.glitch:
+			if g.lines.glitch[id].findn(q.name) >= 0: gave_away.append(id)
+	check(gave_away.is_empty(), "no line names a quest")
+
+	# Messages
+	var m: Node = _fresh_game()
+	m.lines = words
+	check(Texts.thread(m).is_empty() and not Texts.waiting(m), "no texts to begin with")
+	m.set_slot("evening")
+	check(Texts.due(m), "Brittany's text is due in the evening")
+	Texts.arrive(m)
+	check(Texts.thread(m).size() == 1 and Texts.waiting(m) and Texts.due(m), "it's there, unanswered")
+	var quit: Node = _reload(m)
+	check(Texts.waiting(quit), "it was saved the moment it came: quitting right then doesn't lose it")
+	quit.free()
+	m.cash = 500.0
+	var says := func() -> Array: return Glitch.true_lines(m).map(func(l): return l[0])
+	m.day += 3
+	Texts.reply(m, 0)
+	check(says.call() == ["text"], "right after a reply, and her answer, he doesn't say nobody texted %s" % [says.call()])
+	m.day += 1
+	check(says.call() == ["quiet"], "the day after, nobody did %s" % [says.call()])
+	var dumb := []
+	for cash in [0.0, 500.0]:
+		for t in [{}, {"day": m.day}, {"day": m.day, "on": m.day, "reply": 0}, {"day": 2, "reply": 0}, {"day": 2}]:
+			for open in [false, true]:
+				m.cash = cash
+				m.texts = {"brittany_idea": t} if not t.is_empty() else {}
+				m.quests = ["brittanys_big_idea"] if open else []
+				if Glitch.true_lines(m).is_empty(): dumb.append([cash, t, open])
+	check(dumb.is_empty(), "he always has something true to say %s" % [dumb])
+	m.quests = []
+	for i in m.lines.brittany_replies.size():
+		m.texts = {}
+		Texts.reply(m, i)
+		var r: Node = _reload(m)
+		r.lines = words
+		var talk := Texts.thread(r)
+		check(talk.size() == 3 and talk[1].me and talk[1].text == m.lines.brittany_replies[i].say and not Texts.due(r) and not Texts.waiting(r) and not r.quests.has("brittanys_big_idea"), "reply %d is still there after a reload, and opens nothing" % (i + 1))
+		r.free()
+	m.texts = {"brittany_idea": {"day": 2.0, "reply": 1.0}}  # as the last app file saved it
+	check(Texts.thread(m).size() == 3, "a reply sent from the older build shows up")
+	m.texts = {"brittany_idea": {"day": 2.0}}
+	m.quests.append("brittanys_big_idea")
+	check(Texts.thread(m).size() == 1 and not Texts.waiting(m), "once her quest is open the old text stays, with nothing left to answer")
+	for n in [g, m]:
+		n.delete_save()
+		n.free()
+
+## The test build's TRY DAY 30 has its own save, and the real one comes back untouched.
+func test_try_day_30() -> void:
+	var g: Node = _fresh_game()
+	g.real_save = "user://test_real_save.json"  # stand-ins: a test never opens the player's own files
+	g.try_path = "user://test_try.json"
+	g.meta_path = "user://test_real_meta.json"
+	g.save_path = g.real_save
+	g.day = 2
+	g.cash = 41.0
+	g.save_game()
+	g.save_meta()
+	var mine := FileAccess.get_file_as_string(g.real_save)
+	var meta := FileAccess.get_file_as_string(g.meta_path)
+	var before := OwnFiles.list()
+	g.start_try()
+	check(FileAccess.file_exists(g.try_path) and OwnFiles.list() == before, "TRY DAY 30 in a test saves to the test's file, never the player's try-out save")
+	check(g.day == 30 and g.trying and g.moves.size() == 3 and FileAccess.get_file_as_string(g.real_save) == mine, "TRY DAY 30: a day 30 Duff, with the real save left alone")
+	g.fight_over(true, "dine_dash")
+	g.start_shift()
+	g.get_paid("C")
+	g.save_game()
+	g.meta.finished = 9
+	g.save_meta()
+	check(mine != "" and meta != "" and FileAccess.get_file_as_string(g.real_save) == mine and FileAccess.get_file_as_string(g.meta_path) == meta, "after a fight and a shift there, still untouched")
+	g.stop_try()
+	check(g.load_game() and g.day == 2 and g.cash == 41.0 and not g.trying, "back at the title, CONTINUE is the real game")
+	check(FileAccess.file_exists(g.try_path), "the made-up game's file is left where it is: a browser still storing it would log an error if it went")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.try_path))
+	g.delete_save()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.meta_path))
+	g.free()
+
+func test_octavia_ink() -> void:
+	var holder := Node3D.new()
+	for stage in ["baby", "toddler", "kid", "big_kid", "teen", "college"]:
+		var o := Look.octavia_model(holder, stage, Vector3.ZERO)
+		var inks := []
+		for mi in o.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.get_surface_override_material_count():
+				inks.append(mi.get_surface_override_material(i).next_pass.get_shader_parameter("behind"))
+		check(not inks.is_empty() and inks.all(func(b): return b != null and b >= .05), "%s Octavia's outline stays off her face %s" % [stage, inks])
+	# Duff, Dec 22: "Yeah clear up the faces" = everybody's, not only hers. Props keep their full outline.
+	var ids: Array = Art.data().characters.keys().filter(func(c): return c != "octavia")
+	var inky := []
+	for id in ids:
+		var a := Art.actor(holder, id)
+		var behind := []
+		for mi in a.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.get_surface_override_material_count():
+				var m: Material = mi.get_surface_override_material(i)
+				behind.append(m.next_pass.get_shader_parameter("behind") if m and m.next_pass else -1.0)
+		if behind.is_empty() or behind.any(func(x): return x < .05):
+			inky.append("%s %s" % [id, behind])
+		a.free()
+	check(ids.size() == 79 and inky.is_empty(), "each of the %d people has an outline, and it stays off their face (%d don't: %s)" % [ids.size(), inky.size(), inky.slice(0, 3)])
+	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "props keep their full outline")
+	holder.free()
+
+## Codex on #53: off the happy path the pointer taught the wrong move. Its two cases, then thousands of messy kitchens:
+## whatever a new player has done so far, the pointer's next step has to work and must never spoil food someone ordered.
+func test_coach_detours() -> void:
+	var k := KitchenRules.new(3)
+	k.tickets = [{"id": 1, "dish": "knockout", "age": 5.0, "patience": 60.0}]
+	k.held = "plate"
+	k.held_plate = ["bun"]
+	k.stations.plate_a.plate = ["patty"]
+	var n := KitchenCoach.next(k)
+	check(n.get("station", "") == "plate_b" and n.text == "SET IT DOWN", "a half-built plate goes down on the empty spot, not in the trash %s" % n)
+	k = KitchenRules.new(3)
+	k.tickets = [{"id": 1, "dish": "ringside", "age": 9.0, "patience": 60.0}, {"id": 2, "dish": "knockout", "age": 2.0, "patience": 60.0}]
+	k.held = "patty"
+	k.stations.plate_a.plate = ["fries"]
+	n = KitchenCoach.next(k)
+	check(n.get("station", "") == "plate_b", "a patty for the later burger doesn't land on the finished fries %s" % n)
+
+	var fits := func(food: Array, kk: KitchenRules) -> bool:
+		return kk.tickets.any(func(t): return food.all(func(x): return x in KitchenRules.MENU[t.dish].needs))
+	var bad := {"silent": [], "dead press": [], "spoiled": [], "wasted": [], "not shown": []}
+	var asked := 0
+	var pointed := 0
+	for sd in 60:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd
+		k = KitchenRules.new(sd)
+		while not k.done():
+			k.step(rng.randf_range(.1, 1.2))
+			var id: String = k.stations.keys()[rng.randi() % k.stations.size()]
+			if rng.randf() < .6:  # the player's own idea
+				k.chef = k._reach_point(k.stations[id].pos)
+				k.interact()
+				continue
+			if k.tickets.is_empty() or k.done():
+				continue
+			asked += 1
+			n = KitchenCoach.next(k)
+			var was := "%s holding %s %s plates %s %s" % [k.tickets.map(func(t): return t.dish), k.held, k.held_plate, k.stations.plate_a.plate, k.stations.plate_b.plate]
+			var shown := KitchenCoach.new().point(k)  # what a brand new player sees
+			pointed += int(not shown.is_empty())
+			if shown != n:
+				bad["not shown"].append(was)
+			if n.is_empty():
+				bad.silent.append(was)
+				continue
+			if n.text == "WAIT FOR IT":
+				continue
+			var food: Array = k.held_plate.duplicate() if k.held == "plate" else [k.held]
+			var room: bool = ["plate_a", "plate_b"].any(func(p): return k.stations[p].plate.is_empty())
+			if n.step == "trash" and room and fits.call(food, k):
+				bad.wasted.append(was)
+			k.chef = k._reach_point(k.stations[n.station].pos)
+			var wrong_before := k.wrong
+			if k.interact() == "" or k.wrong > wrong_before:
+				bad["dead press"].append("%s -> %s" % [was, n])
+			elif n.step == "plate" and not fits.call(k.stations[n.station].plate, k):
+				bad.spoiled.append("%s -> %s" % [was, n])
+	for what in bad:
+		check(bad[what].is_empty(), "messy kitchens (%d asks): never %s (%d) %s" % [asked, what, bad[what].size(), bad[what].slice(0, 2)])
+	check(asked > 500 and pointed == asked, "messy kitchens: a new player's arrow was up every time (%d of %d)" % [pointed, asked])
+
+## Duff, Dec 22: "He uses all of them off to the side, which isn't really safe."
+func test_square_to_stations() -> void:
+	var item := {"grill": "patty_raw", "fryer": "fries_raw", "board": "lettuce_raw", "trash": "bun", "plate": "bun", "pass": "plate", "crate": ""}
+	var k := KitchenRules.new(3)
+	for id in k.stations:
+		var s: Dictionary = k.stations[id]
+		var spot: Vector2 = k._reach_point(s.pos)
+		check(k.front(id).dot((spot - s.pos).normalized()) > .999 and (k.front(id).abs().is_equal_approx(Vector2.RIGHT) or k.front(id).abs().is_equal_approx(Vector2.DOWN)),
+			"%s: its front looks straight at the spot he works from %s" % [id, k.front(id)])
+		var used := 0
+		var square := 0
+		var stayed := 0
+		for i in 16:  # walked up to from every side, facing the wrong way
+			k = KitchenRules.new(3)
+			k.step(.01)
+			k.held = item[s.kind]
+			k.held_plate = ["bun", "patty"] if s.kind == "pass" else []
+			var at: Vector2 = (spot + Vector2.from_angle(TAU * i / 16.0) * .6).clamp(KitchenRules.FLOOR.position, KitchenRules.FLOOR.end)
+			k.chef = at
+			k.facing = Vector2(0, -1).rotated(i)
+			if k.nearest_station() != id or k.interact() == "":
+				continue
+			used += 1
+			var other := KitchenRules.new(3)  # same moment, but the thumb keeps going
+			other.chef = at
+			other.working = id
+			other.step(.05, Vector2(0, 1))
+			stayed += int(other.working == "" and other.facing == Vector2(0, 1))
+			for f in 24:
+				k.step(1.0 / 60)
+			square += int(k.chef.distance_to(spot) < .02 and k.facing.dot(-k.front(id)) > .999)
+		check(used >= 8 and square == used, "%s: used from %d angles, he ends up square in front of it every time (%d)" % [id, used, square])
+		check(stayed == used, "%s: a push on the stick moves him on at once" % id)
+	k = KitchenRules.new(3)
+	k.step(.01)
+	k.chef = Vector2(0, .6)
+	k.facing = Vector2(1, 0)
+	k.step(.1)
+	check(k.facing == Vector2(1, 0) and k.chef == Vector2(0, .6), "in the middle of the floor nothing turns or pulls him")
+
+## Vig, Dec 22: too many kitchen labels. After the first shift only a few show, but never without the one that's needed.
+func test_station_names() -> void:
+	var frames := 0
+	var shown := 0
+	var most := 0
+	var bad := {"next step unnamed": 0, "usable station unnamed": 0, "burning pan unnamed": 0, "burnt pan unnamed": 0}
+	var seen := {}
+	for sd in 40:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd
+		var k := KitchenRules.new(sd)
+		var messy := sd % 2 == 1  # half play well (the pointer's own steps), half do as they like
+		while not k.done():
+			var names := KitchenCoach.names(k)
+			frames += 1
+			shown += names.size()
+			most = maxi(most, names.size())
+			for id in names:
+				seen[id] = true
+			var n := KitchenCoach.next(k)
+			bad["next step unnamed"] += int(not n.is_empty() and n.station not in names)
+			bad["usable station unnamed"] += int(k.hint() != "" and k.nearest_station() not in names)
+			for id in ["grill", "fryer"]:
+				var it: String = k.stations[id].item
+				var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
+				bad["burning pan unnamed"] += int(it in ["patty", "fries"] and k.stations[id].t > burn - 3.0 and id not in names)
+				bad["burnt pan unnamed"] += int(it.ends_with("_burnt") and id not in names)
+			var to: String = n.get("station", "") if not messy or rng.randf() < .3 else k.stations.keys()[rng.randi() % k.stations.size()]
+			if to != "":
+				k.chef = k._reach_point(k.stations[to].pos)
+				k.interact()
+			k.step(rng.randf_range(.2, 1.0))
+	for what in bad:
+		check(bad[what] == 0, "%d looks at a busy kitchen: %s, %d times" % [frames, what, bad[what]])
+	check(most <= 4 and float(shown) / frames < 2.2, "names on screen: %.1f on average, never more than %d (it was 11)" % [float(shown) / frames, most])
+	check(seen.size() == 11, "every station gets its name shown sooner or later (%d of 11)" % seen.size())
+
+## Codex on #56: a pan's name comes up for the warning alone. He's in the middle of the floor holding a bun for an open
+## burger, so nothing else would name a pan.
+func test_pan_warning() -> void:
+	for id in ["grill", "fryer"]:
+		var food: String = "patty" if id == "grill" else "fries"
+		var cook: float = Tune.GRILL_COOK if id == "grill" else Tune.FRYER_COOK
+		var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
+		var k := KitchenRules.new(3)
+		k.tickets = [{"id": 1, "dish": "knockout", "age": 5.0, "patience": 60.0}]
+		k.held = "bun"
+		k.chef = Vector2(0, .1)
+		var warn_at := cook + (burn - cook) * KitchenCoach.BURN_WARNING
+		var got := {}
+		for look in [["raw", food + "_raw", cook - .1], ["just cooked", food, cook + .1], ["a moment before", food, warn_at - .05],
+				["a moment after", food, warn_at + .05], ["about to burn", food, burn - .1], ["burnt", food + "_burnt", burn + 5.0], ["taken off", "", 0.0]]:
+			k.stations[id].item = look[1]
+			k.stations[id].t = look[2]
+			got[look[0]] = id in KitchenCoach.names(k)
+		check(k.hint() == "" and KitchenCoach.next(k).station in ["plate_a", "plate_b"], "%s: nothing but the warning could name it here" % id)
+		check(got == {"raw": false, "just cooked": false, "a moment before": false, "a moment after": true, "about to burn": true, "burnt": true, "taken off": false},
+			"%s: its name comes up when it's close to burning, and goes when it's empty %s" % [id, got])
+
+## Codex on #56: what "next" means with several tickets up. A plate that's ready to go comes first, whoever ordered it,
+## because it's one step from served and frees the plate. After that it's the oldest ticket.
+func test_next_with_mixed_tickets() -> void:
+	var k := KitchenRules.new(3)
+	k.tickets = [{"id": 1, "dish": "knockout", "age": 30.0, "patience": 60.0}, {"id": 2, "dish": "ringside", "age": 4.0, "patience": 60.0}]
+	k.chef = Vector2(0, .1)
+	check(KitchenCoach.next(k).station == "crate_patty" and KitchenCoach.names(k) == ["crate_patty"], "an old burger and new fries, nothing made: the burger comes first")
+	k.stations.plate_a.plate = ["fries"]
+	check(KitchenCoach.next(k).station == "plate_a" and KitchenCoach.next(k).step == "pickup" and KitchenCoach.names(k) == ["plate_a"], "the new fries are plated: they go out first")
+	k.held = "plate"
+	k.held_plate = ["fries"]
+	k.stations.plate_a.plate = []
+	check(KitchenCoach.next(k).station == "pass", "and straight to the pass")
+	k.tickets.remove_at(1)
+	k.held = ""
+	k.held_plate = []
+	check(KitchenCoach.next(k).station == "crate_patty", "then back to the old burger")
+	k.tickets.append({"id": 3, "dish": "corner", "age": 1.0, "patience": 60.0})
+	k.stations.plate_b.plate = ["patty"]
+	check(KitchenCoach.next(k).station == "crate_bun", "an unfinished plate doesn't jump the queue: the old burger's bun is next")
+
+func _bar_foe(id: int, face: Rect2, size := FoeBars.SIZE) -> Dictionary:
+	return {"id": id, "hp": 90 - id * 17, "top": Vector2(face.get_center().x, face.position.y - FoeBars.GAP), "face": face, "size": size, "deep": _deep(face)}
+
+## The camera looks down at the street: whoever is lower on the screen is nearer.
+func _deep(face: Rect2) -> float:
+	return 1000.0 - face.end.y
+
+## Is his own face in front of most of this one? Then a line that ends on his face can't help touching what's left of it.
+func _over(face: Rect2, other: Rect2) -> bool:
+	return _deep(face) < _deep(other) and FoeBars.lap(face, other) > FoeBars.HIDDEN
+
+## Whose bar would you say this is? Follow its line if it has one, else take the head right under it.
+func _reads_as(b: Dictionary, foes: Array) -> int:
+	var at: Vector2 = b.line[1] if not b.line.is_empty() else Vector2(b.rect.get_center().x, b.rect.end.y)
+	var best := -1
+	var near := INF
+	for f in foes:
+		var d: float = at.distance_to(at.clamp(f.face.position, f.face.end))
+		if d < near:
+			near = d
+			best = f.id
+	return best
+
+## Foes' health bars: small, plainly somebody's, and clear of every face and each other, however people crowd up.
+func test_foe_bars() -> void:
+	check(FoeBars.SIZE.x * FoeBars.SIZE.y < 100 * 12 * .45, "a foe's bar is well under half the size it was (%s, was 100x12)" % FoeBars.SIZE)
+	var one := FoeBars.new().step([_bar_foe(0, Rect2(400, 200, 24, 24))], [], [], .016)
+	check(absf(one[0].rect.get_center().x - 412) < .01 and one[0].rect.end.y < 200 and one[0].rect.end.y > 188 and one[0].line.is_empty(), "one foe: his bar sits just over his head, no line needed")
+
+	# a boss's long bar over half of a small one: that's a quarter of the boss's, but the small man's half is gone
+	var small := Rect2(400, 200, 52, 12)
+	var boss := Rect2(426, 200, 88, 14)
+	check(FoeBars._covers(boss, [small]) and FoeBars._covers(small, [boss]), "a boss's bar over half of a small one counts as covering it, whichever of the two was put down first")
+
+	# Vig on #56: one man right behind another. The bars used to stack the wrong way round, with nothing to say so.
+	var pair := [_bar_foe(0, Rect2(488, 188, 24, 24)), _bar_foe(1, Rect2(488, 214, 24, 24))]
+	var two := FoeBars.new().step(pair, [], [], .016)
+	check(_reads_as(two[0], pair) == 0 and _reads_as(two[1], pair) == 1 and not two[1].line.is_empty(), "one behind the other: each bar is plainly his own man's, the moved one by its line %s" % [two])
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var tight := 0
+	var bad := {"on a face": 0, "read as somebody else's": 0, "a line across a face": 0, "moved off with no line": 0, "far from him": 0}
+	var bars := 0
+	var missing := 0
+	var on_hud := 0
+	var touching := 0
+	var edges := [Rect2(0, 0, 330, 104), Rect2(-500, -500, 1960, 500)]
+	for crowd in 2000:
+		var n := rng.randi_range(1, 5)
+		var mid := Vector2(rng.randf_range(80, 880), rng.randf_range(150, 380))
+		var foes := []
+		var faces := []
+		for i in n + 2:
+			var w := rng.randf_range(18, 34)
+			faces.append(Rect2(mid + Vector2(rng.randf_range(-90, 90), rng.randf_range(-45, 45)), Vector2(w, w)))
+			if i < n:
+				foes.append(_bar_foe(i, faces[i], FoeBars.BOSS_SIZE if i == 0 and crowd % 3 == 0 else FoeBars.SIZE))
+		var got := FoeBars.new().step(foes, faces.slice(n), edges, .016)
+		missing += n - got.size()
+		for i in got:
+			var b: Dictionary = got[i]
+			bars += 1
+			bad["on a face"] += int(faces.any(func(q): return q.intersects(b.rect)))
+			bad["far from him"] += int(b.rect.get_center().distance_to(faces[i].get_center()) > 170)
+			on_hud += int(edges.any(func(q): return q.intersects(b.rect)))
+			bad["moved off with no line"] += int(b.line.is_empty() and Vector2(b.rect.get_center().x, b.rect.end.y).distance_to(foes[i].top) > 12)
+			tight += int(b.tight)  # hemmed in: his line may brush somebody's hair, or stop at the head right in front of his
+			if b.line.is_empty():
+				bad["read as somebody else's"] += int(_reads_as(b, foes) != i and not b.tight)
+			else:
+				for q in faces:
+					if q != faces[i] and not _over(faces[i], q):
+						bad["a line across a face"] += int(range(7).any(func(k): return q.grow(-FoeBars.BRUSH if b.tight else 0.0).has_point(b.line[0].lerp(b.line[1], k / 6.0))))
+			for j in got:
+				touching += int(j < i and got[j].rect.grow(3).intersects(b.rect))  # three px of air, or two black edges read as one bar
+	for what in bad:
+		check(bad[what] == 0, "%d bars in tight crowds: %s, %d times" % [bars, what, bad[what]])
+	check(missing < bars * .003 and on_hud < bars * .02 and touching < bars * .002, "tight crowds: a clear spot was found nearly every time (%d of %d not, %d on the HUD, %d touching another bar or as good as)" % [missing, bars + missing, on_hud, touching])
+	check(tight < bars * .03, "tight crowds: hardly any had to squeeze in (%d)" % tight)
+
+## Vig, playing d9875e8: whose bar is whose, when men bunch up? A bar lying across another man's chest reads as his.
+func test_foe_bars_off_bodies() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var bars := 0
+	var on_body := 0
+	for run in 400:
+		var foes := []
+		for i in 4:
+			var head := Rect2(Vector2(480 + rng.randf_range(-90, 90), 200 + rng.randf_range(-30, 30)), Vector2(24, 24))
+			var f := _bar_foe(i, head)
+			f.body = Rect2(head.get_center().x - 19, head.end.y, 38, 100)
+			foes.append(f)
+		var got := FoeBars.new().step(foes, [], [], .016)
+		for i in got:
+			bars += 1
+			on_body += int(foes.any(func(o): return o.id != i and o.body.intersects(got[i].rect)))
+	check(bars > 1500 and on_body < bars * .02, "four men bunched up, 400 times: hardly a bar lies across another man's body (%d of %d)" % [on_body, bars])
+
+	# and on a machine that only draws a few frames a second, every frame has to stand by itself
+	var bad := {"over another bar": 0, "half faded": 0, "left out": 0, "seen": 0}
+	for run in 8:
+		var layout := FoeBars.new()
+		var ways := range(4).map(func(_i): return [rng.randf_range(420, 540), rng.randf_range(20, 90), rng.randf_range(.8, 2.2), rng.randf_range(0, TAU), rng.randf_range(180, 240)])
+		for frame in 60:
+			var foes := []
+			for i in 4:
+				var w: Array = ways[i]
+				var head := Rect2(Vector2(w[0] + sin(frame * .2 * w[2] + w[3]) * w[1], w[4] + cos(frame * .2 * w[2]) * 15), Vector2(24, 24))
+				var f := _bar_foe(i, head)
+				f.body = Rect2(head.get_center().x - 19, head.end.y, 38, 100)
+				foes.append(f)
+			var got := layout.step(foes, [], [], .2)
+			bad.seen += 4
+			bad["left out"] += 4 - got.size()
+			for i in got:
+				bad["half faded"] += int(got[i].alpha < 1.0)
+				for j in got:
+					bad["over another bar"] += int(j < i and FoeBars.lap(got[i].rect, got[j].rect) > FoeBars.COVER)
+	check(bad["over another bar"] == 0 and bad["half faded"] == 0 and bad["left out"] < bad.seen * .02, "at five frames a second every bar is whole, in place and clear of the others %s" % [bad])
+
+## The same at 60 steps a second: people cross in front of each other, over and over. A bar may slide or fade, never pop.
+func test_foe_bars_moving() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var tight := 0
+	var bad := {"on a face": 0, "popped": 0, "read as somebody else's": 0}
+	var fades := 0
+	var seconds := 0.0
+	var spent := 0
+	var slowest := 0
+	var longest := 0
+	for run in 12:
+		var over := {}  # by pair of men
+		var layout := FoeBars.new()
+		var ways := range(4).map(func(_i): return [rng.randf_range(420, 540), rng.randf_range(20, 90), rng.randf_range(.8, 2.2), rng.randf_range(0, TAU), rng.randf_range(180, 240), rng.randf_range(4, 25)])
+		var was := {}
+		for frame in 600:
+			var t := frame / 60.0
+			seconds += 1 / 60.0
+			var foes := []
+			for i in 4:
+				var w: Array = ways[i]
+				var at := Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5])
+				foes.append(_bar_foe(i, Rect2(at - Vector2(12, 12), Vector2(24, 24))))
+			var tick := Time.get_ticks_usec()
+			var got := layout.step(foes, [], [], 1 / 60.0)
+			spent += Time.get_ticks_usec() - tick
+			slowest = maxi(slowest, Time.get_ticks_usec() - tick)
+			for i in got:
+				var b: Dictionary = got[i]
+				bad["on a face"] += int(foes.any(func(o): return o.face.intersects(b.rect)))
+				tight += int(b.tight)
+				bad["read as somebody else's"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp and not b.tight)  # what you'd think that man has left
+				for j in got:  # two bars lying over each other look like one man's
+					if j >= i:
+						continue
+					var pair := Vector2i(j, i)
+					over[pair] = over.get(pair, 0) + 1 if FoeBars.lap(got[j].rect, b.rect) > FoeBars.COVER else 0
+					longest = maxi(longest, over[pair])
+				var off: Vector2 = b.rect.position - foes[i].top
+				if was.has(i) and b.alpha > .12:
+					bad["popped"] += int(off.distance_to(was[i]) > FoeBars.GLIDE / 60 + .01)
+				was[i] = off
+			for pair in over:
+				if not (got.has(pair.x) and got.has(pair.y)):
+					over[pair] = 0
+			for i in was.keys():
+				if not got.has(i):
+					was.erase(i)
+		fades += layout.fades
+	for what in bad:
+		check(bad[what] == 0, "four men crossing for %d s at 60 steps a second: %s, %d times" % [seconds, what, bad[what]])
+	check(longest <= 15, "no two bars lie over each other for more than a quarter of a second (%d frames at worst)" % longest)
+	check(fades < seconds, "and a bar has to fade over less than once a second between them (%d in %d s)" % [fades, seconds])
+	check(tight < seconds * 60 * 4 * .03, "hardly any had to squeeze in (%d)" % tight)
+	print("LOG: bar layout costs %d us a frame on average, %d us at worst" % [spent / 7200, slowest])
+
+## Vig on #59: on a slow machine the bars jumped about. They still have to be whole and safe in every frame, so a bar may
+## jump when it has nowhere safe to stop on the way. It used to do it for every move.
+func test_foe_bars_slow_moves() -> void:
+	for rate in [4.0, 8.0, 15.0]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 59
+		var jumps := 0
+		var followed := 0.0
+		for run in 30:
+			var layout := FoeBars.new()
+			var ways := range(4).map(func(_i): return [rng.randf_range(420, 560), rng.randf_range(20, 90), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(190, 260), rng.randf_range(4, 25)])
+			var was := {}
+			for frame in int(15 * rate):
+				var t: float = frame / rate
+				var foes := []
+				for i in 4:
+					var w: Array = ways[i]
+					var at := Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5])
+					foes.append(_bar_foe(i, Rect2(at - Vector2(12, 12), Vector2(24, 24))))
+				var got := layout.step(foes, [], [], 1 / rate)
+				for i in 4:
+					if not got.has(i):
+						was.erase(i)
+						continue
+					var off: Vector2 = got[i].rect.position - foes[i].top
+					if was.has(i):
+						followed += 1 / rate
+						jumps += int(off.distance_to(was[i]) > 40)
+					was[i] = off
+		check(jumps < followed * .16, "at %d frames a second a bar jumps %.2f times a second (%d in %d s of bars)" % [rate, jumps / followed, jumps, followed])
+
+## Vig on #59: five men in a crowd, bars overlapping and their lines crossing. How much of the time is any two a knot?
+func test_foe_bars_no_knots() -> void:
+	for rate in [8.0, 60.0]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 94
+		var shown := 0
+		var knotted := 0
+		var longest := 0
+		for run in 20:
+			var layout := FoeBars.new()
+			var ways := range(6).map(func(_i): return [rng.randf_range(460, 580), rng.randf_range(10, 70), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(195, 250), rng.randf_range(4, 20)])
+			var lasting := 0
+			for frame in int(12 * rate):
+				var t: float = frame / rate
+				var faces := ways.map(func(w): return Rect2(Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5]) - Vector2(12, 12), Vector2(24, 24)))
+				var foes := range(5).map(func(i): return _bar_foe(i, faces[i]))
+				var got: Array = layout.step(foes, [faces[5]], [], 1 / rate, [], [_deep(faces[5])]).values().filter(func(b): return b.alpha > .3)
+				var knot := false
+				for i in got.size():
+					for j in i:
+						knot = knot or FoeBars.tangled(got[i].rect, got[i].line, [got[j].rect], [got[j].line])
+				shown += 1
+				knotted += int(knot)
+				lasting = lasting + 1 if knot else 0
+				longest = maxi(longest, lasting)
+		check(knotted < shown * (.07 if rate < 20 else .22), "five men and Duff in a knot, at %d frames a second: bars or lines cross %.1f%% of the time (%.2f s at the longest)" % [rate, 100.0 * knotted / shown, longest / rate])
+
+## Vig on build 98: a small man's bar ran through Duff's hair, so it read as Duff's. Hair goes well past the square a face fills.
+func test_foe_bars_off_hair() -> void:
+	for rate in [6.0, 60.0]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 98
+		var shown := 0
+		var hairy := 0
+		var inked := 0
+		var rings := 0
+		var ringed := 0
+		var longest := 0
+		for run in 20:
+			var layout := FoeBars.new()
+			var ways := range(4).map(func(_i): return [rng.randf_range(460, 580), rng.randf_range(10, 80), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(195, 250), rng.randf_range(4, 20)])
+			var squeezed := {}
+			for frame in int(12 * rate):
+				var t: float = frame / rate
+				var faces := ways.map(func(w): return Rect2(Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5]) - Vector2(12, 12), Vector2(24, 24)))
+				var bodies := faces.map(func(q): return Rect2(q.get_center().x - 19, q.position.y - 9, 38, 110))
+				var foes := range(3).map(func(i): return _bar_foe(i, faces[i]).merged({"body": bodies[i]}))
+				var got := layout.step(foes, [faces[3]], [], 1 / rate, [bodies[3]], [_deep(faces[3])])
+				var hair := FoeBars._hair(faces[3], bodies[3])
+				for i in 3:
+					squeezed[i] = int(squeezed.get(i, 0)) + 1 if got.has(i) and got[i].tight else 0
+					longest = maxi(longest, squeezed[i])
+				for i in got:
+					var b: Dictionary = got[i]
+					if b.alpha <= .3: continue
+					shown += 1
+					hairy += int(b.rect.intersects(hair) or (not b.line.is_empty() and FoeBars.lap(faces[3], faces[i]) <= FoeBars.HIDDEN and FoeBars.crosses(b.line[0], b.line[1], hair)))
+					inked += int(FoeBars.inks(b, hair) and not (not b.behind and FoeBars.lap(faces[3], faces[i]) > FoeBars.HIDDEN))  # a man in front of Duff has his own face there
+					var by_duff: bool = b.behind and FoeBars.lap(faces[3], faces[i]) > FoeBars.HIDDEN  # it's Duff who hides him, not one of the others
+					rings += int(by_duff)
+					ringed += int(by_duff and FoeBars.inks(b, hair))
+		check(hairy < shown * (.003 if rate < 20 else .0055), "three men round Duff, at %d frames a second: a bar or its line is over his hair %.2f%% of the time" % [rate, 100.0 * hairy / shown])
+		check(inked < shown * (.005 if rate < 20 else .01), "and with every line at its full width, and its ring or pin, %.2f%%" % (100.0 * inked / shown))
+		check(rings > 0 and ringed == 0, "a man behind Duff never has his ring or his dashes in Duff's hair (%d of %d)" % [ringed, rings])
+		check(longest / rate <= 1.2, "and nobody's bar has to squeeze in for more than a second at a time (%.2f s)" % (longest / rate))
+
+## Vig on build 100: the Landlord and the man right behind him both had a line to the same gray hair. The one behind is marked.
+func test_foe_bars_say_behind() -> void:
+	var boss := Rect2(480, 200, 30, 30)
+	var says := func(small: Rect2) -> Array:
+		var got := FoeBars.new().step([_bar_foe(0, boss, FoeBars.BOSS_SIZE), _bar_foe(1, small)], [], [], .016)
+		return [got[0].get("behind", false), got[1].get("behind", false), got[1].line.is_empty()]
+	check(says.call(Rect2(484, 198, 23, 23)) == [false, true, false], "a small man right behind the boss: his bar has a line, and it says he's the one behind")
+	check(says.call(Rect2(560, 200, 23, 23)).slice(0, 2) == [false, false], "side by side, neither is marked")
+	var duff := Rect2(400, 200, 28, 28)
+	var one := FoeBars.new().step([_bar_foe(0, Rect2(402, 197, 23, 23))], [duff], [], .016)
+	check(one[0].get("behind", false) and not one[0].line.is_empty(), "right behind Duff: marked too")
+	# Vig on build 104: a bar right by the head in front lay over its own ring.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 104
+	var rings := 0
+	var covered := 0
+	var wrong := 0
+	for crowd in 1500:
+		var heads := range(5).map(func(_i): return Rect2(rng.randf_range(440, 560), rng.randf_range(190, 250), 24, 24))
+		var stands: Array = heads.map(func(q): return Rect2(q.get_center().x - 19, q.position.y - 9, 38, 110))
+		var crowded := FoeBars.new().step(range(4).map(func(i): return _bar_foe(i, heads[i], FoeBars.BOSS_SIZE if i == 0 else FoeBars.SIZE).merged({"body": stands[i]})), [heads[4]], [], .016, [stands[4]], [_deep(heads[4])])
+		for i in crowded:
+			var b: Dictionary = crowded[i]
+			if not b.line.is_empty():
+				wrong += int(b.behind == (b.line[1].distance_to(b.line[1].clamp(heads[i].position, heads[i].end)) < .02))
+			if b.behind:
+				rings += 1
+				covered += int(b.line[1].distance_to(b.line[1].clamp(b.rect.position, b.rect.end)) < FoeBars.RING)
+	check(rings > 40 and covered == 0, "a dashed line's ring is never under its own bar (%d of %d)" % [covered, rings])
+	check(wrong == 0, "and a line is dashed exactly when it doesn't get to his face (%d wrong)" % wrong)
+	# Vig on build 102: two heads in one place on screen isn't enough. He has to be the one further away, and his line cut short.
+	var near := Rect2(484, 209, 23, 23)
+	var got := FoeBars.new().step([_bar_foe(0, boss, FoeBars.BOSS_SIZE), _bar_foe(1, near)], [], [], .016)
+	check(FoeBars.lap(boss, near) > FoeBars.HIDDEN and got.has(1) and not got[1].behind and got[1].line[1].distance_to(got[1].line[1].clamp(near.position, near.end)) < .01, "a small man in front of the boss, his head over the boss's: not marked, and his line goes to his own face %s" % [got])
+	near = Rect2(402, 207, 23, 23)
+	got = FoeBars.new().step([_bar_foe(0, near)], [duff], [], .016, [], [_deep(duff)])
+	check(got.has(0) and not got[0].behind and got[0].line[1].distance_to(got[0].line[1].clamp(near.position, near.end)) < .01, "and in front of Duff the same %s" % [got])
+	var half := Rect2(498, 204, 23, 23)
+	got = FoeBars.new().step([_bar_foe(0, boss, FoeBars.BOSS_SIZE), _bar_foe(1, half)], [], [Rect2(0, 0, 528, 540)], .016)
+	check(FoeBars.lap(boss, half) > FoeBars.HIDDEN and _deep(half) > _deep(boss) and got.has(1) and not got[1].behind and not got[1].line.is_empty(), "half behind the boss, with his bar on the side that shows: his line gets to his own face, so it isn't marked %s" % [got])
+
+## Everything a fight says goes on one line beside Duff's own bars, on the narrowest screen (960 wide), in letters you can read.
+func test_fight_words_fit() -> void:
+	var words := ["MADISON TAGS OUT", "SCREEEECH!", "IT BROKE"]
+	words.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json")).tag_in)
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		for foe in Encounters.get_fight(id).foes:
+			words.append("%s IS DOWN!" % foe.name)
+	var tells := RegEx.create_from_string("_tell\\(\"\\w+\", \"([^\"]+)\"\\)")
+	for m in tells.search_all(FileAccess.get_file_as_string("res://scenes/street.gd")):
+		words.append(m.get_string(1))
+	var room := FightWords.room(960).size.x
+	var small: Array = words.filter(func(w): return FightWords.line_size(w, room) < 24 or FightWords.wide(w, FightWords.line_size(w, room)) + FightWords.MARGIN * 2 > room)
+	check(words.size() > 40 and small.is_empty(), "%d lines a fight can say each fit on one line beside Duff's bars %s" % [words.size(), small])
+
+## Vig on build 102: bars covered the word BRACED, and the card said "Three down" after five men.
+func test_words_by_his_head() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 102
+	var hud := [FightWords.DUFFS_BARS, FightWords.room(960), Rect2(700, 300, 260, 240), Rect2(0, 300, 260, 240), Rect2(-500, -500, 500, 1540), Rect2(960, -500, 500, 1540), Rect2(-500, 540, 1960, 500), Rect2(-500, -500, 1960, 500)]
+	var bad := {"on a bar": 0, "on the HUD": 0, "far off": 0, "on a face": 0, "wandered": 0}
+	for crowd in 300:
+		var foes := range(5).map(func(i): return _bar_foe(i, Rect2(rng.randf_range(400, 600), rng.randf_range(190, 260), 24, 24)))
+		var got := FoeBars.new().step(foes, [], hud, .016)
+		var laid: Array = got.values().map(func(b): return b.rect)
+		var who := crowd % 5
+		var others: Array = foes.filter(func(f): return f.id != who).map(func(f): return f.face)
+		var size := FightWords.said_size(["BRACED", "BLOCKED", "WIDE OPEN!", "DUCKED IT", "BROKEN!"][crowd % 5])
+		var off := FightWords.said_spot(size, foes[who].face, Vector2.INF, hud + laid, others)
+		var r := FightWords.said_rect(size, foes[who].face, off)
+		bad["on a bar"] += int(laid.any(func(q): return q.intersects(r)))
+		bad["on the HUD"] += int(hud.any(func(q): return q.intersects(r)))
+		bad["far off"] += int(off.length() > 160)
+		bad["on a face"] += int(foes.any(func(q): return q.face.intersects(r)))
+		bad["wandered"] += int(FightWords.said_spot(size, foes[who].face, off, hud + laid, others) != off)
+	check(bad.values().all(func(n): return n == 0), "BRACED and the rest, 300 times in a crowd of five: never on a health bar, a button or somebody else's face, and it stays put %s" % [bad])
+	var line: String = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json")).fight_win
+	for many in [1, 2, 3, 5]:
+		check(FightWords.down(line, many).begins_with(["", "One", "Two", "Three", "", "Five"][many] + " down. "), "%d down: the card says so (%s)" % [many, FightWords.down(line, many).left(12)])
+	var most: int = (Encounters.LIST.keys() + Encounters.M5.keys()).map(func(id): return Encounters.get_fight(id).foes.size()).max()
+	check(most < FightWords.COUNT.size(), "and it has a word for the biggest fight (%d)" % most)
+
+func test_jar_goal_line() -> void:
+	check(Economy.goal_line(0) == "Next goal: $100 ($100 to go)" and Economy.goal_line(100) == "Next goal: $500 ($400 to go)", "the jar names the next goal and what's left to it (%s)" % Economy.goal_line(100))
+	var last: int = Tune.MILESTONES[-1]
+	check(Economy.goal_line(last - 1) == "Next goal: %s ($1 to go)" % Economy.money(last), "right up to the last one (%s)" % Economy.goal_line(last - 1))
+	for fund in [last, last + 12345.0]:
+		check("$0" not in Economy.goal_line(fund) and "Next" not in Economy.goal_line(fund), "with every goal met it doesn't make up another (%s)" % Economy.goal_line(fund))
+
+## Vig on #56: heads move on their own, apart from where the bars hang, so a line that was clear can end up across a face.
+## And a bar shouldn't sit under a thumb button when there's a clear spot beside it. Every frame, stroke width included.
+func test_foe_bars_lines_and_thumbs() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var tight := 0
+	var bad := {"a line across a face": 0, "a bar on a face": 0, "read as somebody else's health": 0}
+	var lines := 0
+	var shown := 0
+	var missing := 0
+	var no_line := 0
+	var dodge := Rect2(560, 150, 104, 104)
+	for run in 12:
+		var layout := FoeBars.new()
+		var ways := range(5).map(func(_i): return [rng.randf_range(430, 640), rng.randf_range(15, 70), rng.randf_range(.6, 1.8), rng.randf_range(0, TAU), rng.randf_range(170, 250), rng.randf_range(3, 9)])
+		var bare := {}
+		for frame in 480:
+			var t := frame / 60.0
+			var foes := []
+			for i in 5:
+				var w: Array = ways[i]
+				var at := Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * 14)
+				var nod := Vector2(sin(t * w[5]) * 14, absf(cos(t * w[5] * .8)) * 10)  # swinging, flinching: the head leaves its usual place
+				foes.append({"id": i, "hp": 90 - i * 17, "top": at - Vector2(0, 12 + FoeBars.GAP), "face": Rect2(at + nod - Vector2(12, 12), Vector2(24, 24)), "size": FoeBars.SIZE, "deep": _deep(Rect2(at + nod - Vector2(12, 12), Vector2(24, 24)))})
+			var got := layout.step(foes, [], [dodge], 1 / 60.0)
+			missing += 5 - got.size()
+			for i in got:
+				var b: Dictionary = got[i]
+				shown += 1
+				var others: Array = foes.filter(func(f): return f.id != i and not _over(foes[i].face, f.face)).map(func(f): return f.face)
+				bad["a bar on a face"] += int(foes.any(func(f): return f.face.intersects(b.rect)))
+				tight += int(b.tight)
+				bad["read as somebody else's health"] += int(foes[_reads_as(b, foes)].hp != foes[i].hp and not b.tight)
+				bare[i] = int(bare.get(i, 0)) + 1 if b.line.is_empty() and FoeBars.tied(b.rect, foes[i], foes.map(func(f): return f.face)) else 0
+				no_line = maxi(no_line, bare[i])
+				if not b.line.is_empty():
+					lines += 1
+					var hit := false
+					for k in 41:  # every point along it, as wide as it's drawn
+						var p: Vector2 = b.line[0].lerp(b.line[1], k / 40.0)
+						hit = hit or others.any(func(q): return Rect2(p - Vector2.ONE * 2.5, Vector2.ONE * 5).intersects(q.grow(-FoeBars.BRUSH * 2) if b.tight else q))
+					bad["a line across a face"] += int(hit)
+	for what in bad:
+		check(bad[what] == 0, "%d bars and %d lines among moving heads: %s, %d times" % [shown, lines, what, bad[what]])
+	check(missing < shown * .08, "and they're nearly always there to see (%d of %d weren't)" % [missing, shown + missing])
+	check(tight < shown * .03, "hardly any had to squeeze in (%d)" % tight)
+	check(no_line <= 10, "a sliding bar goes without its line for a moment at most, with nobody else near it (%d frames at worst)" % no_line)
+	_check_thumbs("a thumb button", Rect2(560, 150, 104, 104), Vector2(600, 215))
+	_check_thumbs("the stick", Rect2(60, 250, 180, 180), Vector2(150, 320))
+	_check_thumbs("the bottom edge", Rect2(-500, 440, 1960, 500), Vector2(480, 462))
+
+## Two men drift about round one control, so their bars keep ending up under it. Whether there was a clear spot to go to is
+## worked out here from scratch, every few pixels, not by asking the layout.
+func _check_thumbs(what: String, control: Rect2, at: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var under := 0
+	var had_room := 0
+	var worst := 0
+	for run in 8:
+		var layout := FoeBars.new()
+		var ways := range(2).map(func(i): return [at.x + (i * 2 - 1) * 45.0, rng.randf_range(30, 110), rng.randf_range(.5, 1.4), rng.randf_range(0, TAU), rng.randf_range(15, 70)])
+		var stuck := {}
+		for frame in 480:
+			var t := frame / 60.0
+			var foes := []
+			for i in 2:
+				var w: Array = ways[i]
+				foes.append(_bar_foe(i, Rect2(Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], at.y + cos(t * w[2] * .8 + w[3]) * w[4]) - Vector2(12, 12), Vector2(24, 24))))
+			var got := layout.step(foes, [], [control], 1 / 60.0)
+			for i in 2:
+				if not got.has(i) or not got[i].rect.intersects(control):
+					stuck[i] = 0
+					continue
+				under += 1
+				var size: Vector2 = got[i].rect.size
+				var other: Dictionary = foes[1 - i]
+				var room := false
+				for x in range(-80, 81, 8):
+					for y in range(-80, 81, 8):
+						if room: continue
+						var r := Rect2(foes[i].top - Vector2(size.x / 2, size.y) + Vector2(x, y), size)
+						var l := FoeBars.line(r, foes[i].face)
+						room = not (r.intersects(control) or r.intersects(foes[0].face) or r.intersects(foes[1].face) or (got.has(1 - i) and r.intersects(got[1 - i].rect))
+							or range(21).any(func(k): return other.face.grow(3).has_point(l[0].lerp(l[1], k / 20.0))))
+				had_room += int(room)
+				stuck[i] = int(stuck.get(i, 0)) + 1 if room else 0
+				worst = maxi(worst, stuck[i])
+	check(under > 60 and had_room > 30 and worst <= 30, "%s: a bar that drifts under it with a clear spot near by is out in half a second (%d frames at worst; under it %d times, %d with room)" % [what, worst, under, had_room])
+
+## Played sideways: the app is locked that way, and only an upright browser page is asked to turn.
+func test_sideways() -> void:
+	check(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == DisplayServer.SCREEN_SENSOR_LANDSCAPE, "the phone app is locked sideways (either way round)")
+	check(Tune.upright(Vector2(390, 844)) and Tune.upright(Vector2(768, 1024)), "an upright phone or tablet page is asked to turn")
+	check(not Tune.upright(Vector2(844, 390)) and not Tune.upright(Vector2(1024, 768)), "a sideways one never is")
+
+func test_octavia_placement() -> void:
+	var Nursery: GDScript = load("res://scripts/nursery.gd")
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var crib: Node3D = Nursery.crib(holder, Vector3.ZERO, true)
+	var oc := crib.get_node_or_null("Octavia") as Node3D
+	check(oc != null, "day 1: baby Octavia is a child of the crib")
+	if oc:
+		var box := _octavia_box(oc, crib)
+		var top: float = Nursery.CRIB_MATTRESS_Y + Nursery.CRIB_MATTRESS.y / 2
+		var half: Vector3 = Nursery.CRIB_MATTRESS / 2
+		check(absf(box.position.y - top) < .005,
+			"day 1: her back rests on the mattress top (lowest point %.3f m, mattress top %.3f m)" % [box.position.y, top])
+		check(box.position.x >= -half.x and box.end.x <= half.x and box.position.z >= -half.z and box.end.z <= half.z,
+			"day 1: she fits inside the mattress (x %.2f..%.2f, z %.2f..%.2f)" % [box.position.x, box.end.x, box.position.z, box.end.z])
+		var face := _octavia_basis(oc, crib) * Vector3(0, 0, 1)
+		check(face.normalized().dot(Vector3.UP) > .95, "day 1: she lies face up in the crib (face dir %s)" % face.normalized())
+	var b: Node3D = Nursery.bouncer(holder, Vector3.ZERO)
+	var recline := b.get_node_or_null("Recline") as Node3D
+	var baby := b.find_child("Octavia", true, false) as Node3D
+	check(recline != null and baby != null and baby.get_parent() == recline, "$100 bouncer: the baby lies on the reclined backrest")
+	if recline and baby:
+		var half_back: Vector3 = Nursery.BOUNCER_BACK / 2
+		var on := _octavia_box(baby, recline)
+		check(absf(on.position.y) < .005 and on.position.z >= -half_back.z and on.end.z <= half_back.z
+			and on.position.x >= -half_back.x and on.end.x <= half_back.x,
+			"$100 bouncer: her whole back, head included, rests on the backrest (gap %.3f m, z %.2f..%.2f)" % [on.position.y, on.position.z, on.end.z])
+		var basis := _octavia_basis(baby, b)
+		var head := (basis * Vector3(0, 1, 0)).normalized()  # glTF up = her head end
+		var face := (basis * Vector3(0, 0, 1)).normalized()
+		check(head.y > .4, "$100 bouncer: her head end is raised above her feet (head dir y %.2f)" % head.y)
+		check(face.y > .7 and face.z > 0, "$100 bouncer: she faces up and toward the camera (face dir %s)" % face)
+		var all := _octavia_box(baby, b)
+		check(all.position.y >= Nursery.BOUNCER_BASE - .005, "$100 bouncer: nothing of her dips into the base (lowest %.3f m)" % all.position.y)
+	holder.free()
+
+## Rotation from Octavia's model (the GLB root under her node) up to `space`: glTF +Y is her head, +Z her face.
+func _octavia_basis(n: Node3D, space: Node3D) -> Basis:
+	var body := n.get_child(0) as Node3D
+	var t := Transform3D.IDENTITY
+	var p: Node = body
+	while p != space and p is Node3D:
+		t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t.basis.orthonormalized()
+
+func _octavia_box(n: Node3D, space: Node3D = null) -> AABB:
+	if space == null:
+		space = n
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.material_override == Look.hull_mat():
+			continue
+		var t := Transform3D.IDENTITY  # walk up to n by hand: no running tree in _init, so no global_transform
+		var p: Node = m
+		while p != space and p is Node3D:
+			t = (p as Node3D).transform * t
+			p = p.get_parent()
+		var b: AABB = t * m.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+## PR #42 review: raw and cooked fries looked alike. Each cook state gets its own look, and raw fries
+## fade their texture toward white (the toon shader's `wash`), so the three read pale, gold and dark.
+const FoodLook = preload("res://scripts/food_look.gd")
+
+func _food_look(key: String) -> Dictionary:
+	var parent := Node3D.new()
+	var m: Array = FoodLook.MODEL[key]
+	Look.model(parent, m[0], Vector3.ZERO, 0, m[1], FoodLook.palette(key), 1.6, true)
+	var mat: ShaderMaterial = null
+	for mi in parent.find_children("*", "MeshInstance3D", true, false):
+		mat = (mi as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+		break
+	var look := {"tint": mat.get_shader_parameter("albedo") if mat else null, "wash": 0.0,
+		"tex": mat.get_shader_parameter("tex") if mat else null, "model": m[0]}
+	if mat and mat.get_shader_parameter("wash") != null:
+		look["wash"] = float(mat.get_shader_parameter("wash"))
+	parent.free()
+	return look
+
+func test_food_states_read() -> void:
+	var raw := _food_look("fries_raw")
+	var cooked := _food_look("fries")
+	var burnt := _food_look("fries_burnt")
+	check(raw["tint"] != null and cooked["tint"] != null, "food: the fries model gets the toon material")
+	check(raw["wash"] >= .4 and cooked["wash"] == 0.0 and burnt["wash"] == 0.0,
+		"food: raw fries fade toward white (wash %.2f), cooked and burnt keep the texture" % raw["wash"])
+	check(raw["tint"] != cooked["tint"] and cooked["tint"] != burnt["tint"] and raw["tint"] != burnt["tint"],
+		"food: raw, cooked and burnt fries each have their own tint")
+	# Dec 21 (Duff): the kitchen set is KayKit, which has its own model per patty state
+	var p_raw := _food_look("patty_raw")
+	var p_cooked := _food_look("patty")
+	var p_burnt := _food_look("patty_burnt")
+	check(p_raw["model"] != p_cooked["model"] and p_cooked["model"] != p_burnt["model"] and p_raw["model"] != p_burnt["model"]
+		and str(p_raw["model"]).contains("/kaykit/"), "food: raw, cooked and burnt patties are three KayKit models")
+	var flat: Texture2D = KayKitLook.atlas()
+	check(p_cooked["tex"] == flat and _food_look("burger")["tex"] == flat,
+		"food: KayKit food wears the flat WRR swatch atlas, not the pack's gradients")
+
+## Dec 21 (Duff): KayKit pieces are recoloured to WRR, one flat colour per swatch, and each station's
+## counter keeps its colour on the body swatch.
+const KayKitLook = preload("res://scripts/kaykit_look.gd")
+
+func _near(a: Color, b: Color) -> bool:  # 8-bit texture: within one step per channel
+	return absf(a.r - b.r) < .006 and absf(a.g - b.g) < .006 and absf(a.b - b.b) < .006
+
+func test_kaykit_wrr_atlas() -> void:
+	var img := KayKitLook.atlas().get_image()
+	var c := Vector2i(1, 1)  # the pack's red swatch -> WRR red
+	check(_near(img.get_pixel(c.x * 32 + 16, c.y * 32 + 16), Color(0.91, 0.25, 0.17)),
+		"kaykit: the red swatch is WRR red")
+	var top := img.get_pixel(c.x * 32 + 16, c.y * 32 + 2)
+	var bottom := img.get_pixel(c.x * 32 + 16, c.y * 32 + 29)
+	check(top.is_equal_approx(bottom), "kaykit: swatches are flat (no gradient for the toon bands to fight)")
+	var b := KayKitLook.BODY
+	var yellow := KayKitLook.atlas({b: Color(.95, .75, .2)}).get_image()
+	check(_near(yellow.get_pixel(b.x * 32 + 16, b.y * 32 + 16), Color(.95, .75, .2))
+		and not _near(img.get_pixel(b.x * 32 + 16, b.y * 32 + 16), Color(.95, .75, .2)),
+		"kaykit: a station's colour goes on its own counter's body swatch only")
+	check(KayKitLook.atlas({b: Color(.95, .75, .2)}) == KayKitLook.atlas({b: Color(.95, .75, .2)}),
+		"kaykit: each recolour is built once and shared")
+
+## The stove and counter made to match the fryer (tools/build_kitchen_set.py): station size at scale 1,
+## one surface each (two draws with ink), the working surface at 0.9 m, and one shared metal.
+func test_kitchen_set_models() -> void:
+	var steel := {}
+	for n in ["fryer", "stove", "counter"]:
+		var f: Node3D = (load("res://models/props/wrr/%s.glb" % n) as PackedScene).instantiate()
+		var body := f.find_child(n, true, false) as MeshInstance3D
+		var box := body.get_aabb()
+		check(absf(box.position.y) < .01 and box.size.x <= 1.02 and box.size.z <= 1.07 and box.end.y >= .9 and box.end.y <= 1.25,
+			"kitchen set: %s stands on the floor inside its station (%.2f x %.2f x %.2f)" % [n, box.size.x, box.size.y, box.size.z])
+		check(body.mesh.get_surface_count() == 1, "kitchen set: %s body is one surface" % n)
+		var img := (body.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		steel[n] = [img.get_pixel(4, 4), img.get_pixel(12, 4), img.get_pixel(28, 4)]
+		f.free()
+	check(steel.stove == steel.fryer and steel.counter == steel.fryer, "kitchen set: all three use the same steel, door and band colours")
+
+## The studio-made fryer (tools/build_fryer.py): fits the FRYER station at scale 1, baskets are separate
+## nodes inside their own tank, and its fry_spot marker (kitchen.gd puts the fries there) is in the lowered one.
+func test_fryer_model() -> void:
+	var f: Node3D = (load("res://models/props/wrr/fryer.glb") as PackedScene).instantiate()
+	var body := f.find_child("fryer", true, false) as MeshInstance3D
+	var box := body.get_aabb() if body else AABB()
+	check(body != null and is_zero_approx(box.position.y) and box.size.x <= 1.001 and box.position.z >= -.501,
+		"fryer: stands on the floor inside its 1 m station (%.2f wide, %.2f tall)" % [box.size.x, box.size.y])
+	var ok := true
+	for side in ["l", "r"]:
+		var b := f.find_child("basket_" + side, true, false) as MeshInstance3D
+		var o := f.find_child("oil_" + side, true, false) as MeshInstance3D
+		if b == null or o == null:
+			ok = false
+			continue
+		var bb := b.get_aabb()
+		var ob := o.get_aabb()
+		ok = ok and bb.position.x + b.position.x > ob.position.x + o.position.x and bb.end.x + b.position.x < ob.end.x + o.position.x
+	check(ok, "fryer: two separate baskets, each narrower than its own oil tank, so it can dip")
+	var spot := f.find_child("fry_spot", true, false) as Node3D
+	var dip := f.find_child("basket_l", true, false) as MeshInstance3D
+	check(spot != null and dip != null and (Transform3D(Basis(), dip.position) * dip.get_aabb()).has_point(spot.position),
+		"fryer: the spot where fries cook is inside the lowered basket")
+	f.free()
+## Duff OK'd Madison's lines (Dec 21, 2026), so no "needs Duff's OK" marker is left in the game, where
+## one used to reach the screen (the Porch Pirates fight card). Locked tag-in bark: "Down but never out."
+func test_madison_lines_cleared() -> void:
+	var bad := []
+	for path in _files("res://data", ["json"]) + _files("res://scenes", ["gd"]) + _files("res://scripts", ["gd"]):
+		if FileAccess.get_file_as_string(path).contains("needs Duff's OK"):
+			bad.append(path)
+	check(bad.is_empty(), "no Madison OK marker left in game text %s" % [bad])
+	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	check(str(lines.fights.porch_pirate.intro).contains("HERS"), "Porch Pirates card has Madison's line")
+	check(lines.get("tag_in", []) == ["MADISON: Down but never out."], "Madison's tag-in bark is Duff's lock")
+
+## Every milestone that opens quests says where to find them, and none says "later update":
+## all 14 quests are in the game (M4, M5).
+func test_milestone_quest_cards() -> void:
+	var stale := []
+	var no_where := []
+	for m in Tune.MILESTONES:
+		var r := Economy.reward(m)
+		if r.quest == "":
+			continue
+		var body: String = Economy.quest_card(r)
+		if body.findn("later update") != -1:
+			stale.append(m)
+		if body.find("GO OUT") == -1:
+			no_where.append(m)
+		for id in r.quest.split(","):  # where the quest itself says it is, not the district the milestone opens
+			var q := Quests.get_quest(id)
+			var where: String = Quests.district(q.district).name
+			var named: bool = Array(body.split("\n")).any(func(l): return l.begins_with(where + ": ") and l.contains(q.name))
+			var only: bool = body.contains("Find it in %s:" % where) or body.contains("Find them in %s:" % where)
+			if not named and not only or (only and Array(r.quest.split(",")).any(func(o): return Quests.get_quest(o).district != q.district)):
+				no_where.append([m, id, where])
+	check(stale.is_empty(), "no milestone quest card says the quest opens in a later update %s" % [stale])
+	check(no_where.is_empty(), "each milestone quest card sends you to the GO OUT door and to where each quest really is %s" % [no_where])
+
+## Every sound and song the scenes ask for is in the game: a missing one plays nothing and says nothing.
+func test_sounds_exist() -> void:
+	var call_re := RegEx.create_from_string("(sfx|music)\\(([^\n]*)")
+	var name_re := RegEx.create_from_string("\"([a-z][a-z0-9_]+)\"")
+	var missing := []
+	var seen := {}
+	for path in _files("res://scenes", ["gd"]) + _files("res://scripts", ["gd"]):
+		for m in call_re.search_all(FileAccess.get_file_as_string(path)):
+			var first := name_re.search(m.get_string(2))
+			if first == null or not m.get_string(2).strip_edges().begins_with("\""):
+				continue
+			var file := "res://audio/%s.%s" % [first.get_string(1), "wav" if m.get_string(1) == "sfx" else "ogg"]
+			seen[file] = true
+			if not ResourceLoader.exists(file) and not missing.has("%s in %s" % [file, path]):
+				missing.append("%s in %s" % [file, path])
+	check(seen.size() > 8 and missing.is_empty(), "all %d sounds and songs the scenes play are there %s" % [seen.size(), missing])

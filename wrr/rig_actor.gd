@@ -8,8 +8,8 @@ const TURN_RATE := 16.0  ## rad/s: a half turn takes about a fifth of a second (
 const RUN_FROM := 1.25   ## run once ground speed passes this x the walk clip's own speed (walk again under .85 of it)
 ## Crown-to-chin of each unit-scale model in metres (hair, hood and bun included), measured from
 ## front renders (tools/cast_shot.gd --heads). Duff's head is the yardstick for the whole cast.
-const HEAD := {"duff": .344, "mike": .402, "pirate": .452, "sendback": .322, "camper": .418,
-	"coupon": .512, "allergy": .312, "madison": .271, "brittany": .251}
+const HEAD := {"duff": .344, "madison": .271, "brittany": .251}
+const CLIP_HIPS := 89.614  ## hip height (cm) of the skeleton the shared clips were made on
 ## Duff's head in the game world (his model is fitted to DUFF height in porch.gd).
 const DUFF_HEAD := .365
 
@@ -24,19 +24,27 @@ var turn_hold := 0.0   ## > 0 while turn_to steers the body
 
 ## No class_name: the main project parse-checks every .gd from its own root, where this folder is
 ## .gdignored, so a global class here would not resolve. porch.gd preloads this script instead.
-static func make(parent: Node3D, who: String, height := 1.6) -> Node3D:
+## `clips` names the clip library (models/<clips>_clips.res) when it isn't the model's own: the hand-built
+## cast (tools/cast) shares one library, fitted to each body's hip height.
+static func make(parent: Node3D, who: String, height := 1.6, clips := "") -> Node3D:
 	var actor = (load("res://rig_actor.gd") as GDScript).new()
-	actor.name = who.capitalize()
+	actor.name = who.get_file().capitalize()
 	parent.add_child(actor)
 	var body: Node3D = (load("res://models/%s.glb" % who) as PackedScene).instantiate()
+	return actor.dress(body, who, height, clips)
+
+## Take a loaded body (a GLB scene on the cast's 24 bones), size it, give it its clips and stand it in idle.
+func dress(body: Node3D, name_: String, height: float, clips := "") -> Node3D:
+	var actor = self
+	who = name_
 	body.rotation.y = PI  # glTF faces +Z
 	actor.add_child(body)
 	actor.skeleton = body.find_child("Skeleton3D", true, false)
 	var top: float = actor.skeleton.get_bone_global_rest(actor.skeleton.find_bone("Head")).origin.y
 	body.scale = Vector3.ONE * (height / ((top + 14.0) * .01))  # head bone sits ~14 cm under the crown
-	actor.who = who
 	actor.player = body.find_child("AnimationPlayer", true, false)
-	actor.player.add_animation_library("rig", load("res://models/%s_clips.res" % who))
+	var lib: AnimationLibrary = load("res://models/%s_clips.res" % (clips if clips != "" else who))
+	actor.player.add_animation_library("rig", _fitted(lib, clips, actor.skeleton) if clips != "" else lib)
 	actor.player.playback_default_blend_time = BLEND
 	for mesh in body.find_children("*", "MeshInstance3D", true, false):
 		(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -45,6 +53,30 @@ static func make(parent: Node3D, who: String, height := 1.6) -> Node3D:
 	actor.play("idle")
 	actor.player.seek(0, true)  # pose him now: the title pauses the tree before the first frame (it showed a T-pose)
 	return actor
+
+## A shared library with its position tracks moved onto this skeleton: hips at this body's height, thigh
+## sockets where this body has them (the clips' own would pull every pelvis to one width). Cached per shape.
+static var _fits := {}
+static func _fitted(lib: AnimationLibrary, name_: String, sk: Skeleton3D) -> AnimationLibrary:
+	var hips := sk.get_bone_rest(sk.find_bone("Hips")).origin
+	var leg := sk.get_bone_rest(sk.find_bone("LeftUpLeg")).origin
+	var key := "%s|%.2f|%.2f" % [name_, hips.y, leg.x]
+	if _fits.has(key):
+		return _fits[key]
+	var out := AnimationLibrary.new()
+	for clip in lib.get_animation_list():
+		var a: Animation = lib.get_animation(clip).duplicate(true)
+		for t in range(a.get_track_count() - 1, -1, -1):
+			if a.track_get_type(t) != Animation.TYPE_POSITION_3D:
+				continue
+			if not str(a.track_get_path(t)).ends_with(":Hips"):
+				a.remove_track(t)
+				continue
+			for k in a.track_get_key_count(t):
+				a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Vector3) * (hips.y / CLIP_HIPS))
+		out.add_animation(clip, a)
+	_fits[key] = out
+	return out
 
 func _process(delta: float) -> void:
 	locked = maxf(0, locked - delta)
@@ -136,6 +168,13 @@ func strike(clip: String, seconds := 0.0) -> void:
 	player.speed_scale = length / seconds if seconds > 0 else 1.0
 	locked = seconds if seconds > 0 else length
 	play(clip, true)
+
+## Freeze on one moment of a clip (a guard: the jab's fists-up start) until the next play or move.
+func hold(clip: String, at: float) -> void:
+	player.play("rig/" + clip, 0.0)  # no blend: at speed 0 it would never finish
+	player.seek(at, true)
+	player.speed_scale = 0.0
+	current = "hold:" + clip
 
 func play(clip: String, restart := false) -> void:
 	if clip == current and not restart:

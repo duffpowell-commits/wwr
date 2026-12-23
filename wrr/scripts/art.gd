@@ -2,6 +2,10 @@ class_name Art
 ## Every character, prop and portrait the game draws comes through here, read from data/art.json,
 ## so the art pass can swap a placeholder for a real model or picture without touching code.
 
+## The hand-built cast is painted in natural skin tones; this lifts them to where Duff's texture sits, so a
+## crowd at the far kerb reads as clearly as he does.
+const CAST_GAIN := 1.22
+
 static var _data := {}
 
 static func data() -> Dictionary:
@@ -20,22 +24,38 @@ static func actor(parent: Node3D, id: String, outline_px := 2.6) -> Node3D:
 		a = (load(c.scene) as PackedScene).instantiate()
 		parent.add_child(a)
 	else:
-		a = load("res://rig_actor.gd").make(parent, c.get("model", id), float(c.get("height", 1.78)))
-		Look.skin(a, outline_px, load(c.skin) if c.has("skin") else null)
+		a = load("res://rig_actor.gd").make(parent, c.get("model", id), float(c.get("height", 1.78)), c.get("clips", ""))
+		Look.skin(a, outline_px, load(c.skin) if c.has("skin") else null, (CAST_GAIN if str(c.model).begins_with("cast/") else 1.0) * float(c.get("gain", 1.0)))
 	a.name = id.capitalize()
 	return a
 
 ## A prop: the art pass's scene if there is one, else the built-in placeholder.
 static func prop(id: String) -> Node3D:
-	var p: Dictionary = data().props.get(id, {})
+	var p = data().props.get(id, {})
 	if p.has("scene"):
 		return (load(p.scene) as PackedScene).instantiate()
 	return Look.weapon(id)
 
-## A 2D portrait texture, or null while it's still a placeholder.
-static func portrait(id: String) -> Texture2D:
+## A 2D portrait texture, or null while it's still a placeholder. Octavia has one per age: hers is the one for `stage`
+## (Cal.stage), folded onto her four ages the same way her models are.
+static func portrait(id: String, stage := "") -> Texture2D:
 	var p: Dictionary = data().portraits.get(id, {})
+	if p.has("ages"):
+		return load(p.ages[character(id).stages.get(stage, "baby")])
 	return load(p.texture) if p.has("texture") else null
+
+## Who's talking in a card or a line: "SONNY DUTTON: ...", "BRITTANY (text): ...", or Madison named and then quoted.
+## `other` if it's nobody with a portrait. A buff ("MADISON: +3 damage") isn't talk.
+static var _talk: RegEx
+static var _quote: RegEx
+static func speaker(text: String, other := "") -> String:
+	if _talk == null:
+		_talk = RegEx.create_from_string("\\b(SONNY|MADISON|BRITTANY)(?: DUTTON)?(?: \\(text\\))?: (?!\\+|customers)")
+		_quote = RegEx.create_from_string("Madison[^\"]*\"")
+	var m := _talk.search(text)
+	if m:
+		return m.get_string(1).to_lower()
+	return "madison" if _quote.search(text) else other
 
 ## Every slot still marked placeholder, for the art pass list.
 static func placeholders() -> Array:

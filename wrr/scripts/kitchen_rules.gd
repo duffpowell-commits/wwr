@@ -25,6 +25,7 @@ var stations := {}
 var chef := Vector2(0, 0.6)
 var facing := Vector2(0, -1)
 var held := ""
+var working := ""  ## the station he last used, until the stick moves him on: he squares up to it
 var held_plate: Array = []
 var tickets: Array = []
 var time := 0.0
@@ -39,7 +40,11 @@ var events: Array = []
 var rng := RandomNumberGenerator.new()
 var length: float = Tune.SHIFT_SECONDS
 var patience_mult := 1.0   ## today's twist (M3): critics wait less
+var ramp := 0.0            ## how far the dinner rush has got harder (Tune.ramp): closer, less patient, bigger orders
 var every_mult := 1.0      ## today's twist: a rush brings tickets faster
+var squeezed := false       ## the shift's rush has come
+var ended_early := false    ## everyone served before the clock ran out
+var time_left_at_end := 0.0 ## seconds on the clock when it ended early
 
 func _init(seed_value := 1) -> void:
 	rng.seed = seed_value
@@ -61,7 +66,19 @@ func _add(id: String, kind: String, pos: Vector2, gives: String) -> void:
 		"chop": 0.0, "plate": []}
 
 func done() -> bool:
-	return time >= length
+	return ended_early or time >= length
+
+## Every customer served, nobody walked, nobody waiting, and no more tickets can come (past the
+## last-ticket time). An empty rail earlier in the shift is only a lull.
+func all_served() -> bool:
+	return served > 0 and missed == 0 and tickets.is_empty() and time >= length - Tune.LAST_TICKET_BEFORE_END
+
+## Ends the round at once when everyone is served: the clock stops and the time left is kept for the bonus.
+func _check_all_served() -> void:
+	if not ended_early and time < length and all_served():
+		ended_early = true
+		time_left_at_end = length - time
+		events.append("all_served")
 
 ## Advance the shift. `move` is the stick (length 0..1).
 func step(dt: float, move := Vector2.ZERO) -> void:
@@ -70,10 +87,13 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 	time += dt
 	if move.length() > 0.05:
 		var m := move.limit_length(1.0)
+		working = ""
 		facing = m.normalized()
 		chef += m * Tune.CHEF_SPEED * dt
 		chef.x = clampf(chef.x, FLOOR.position.x, FLOOR.end.x)
 		chef.y = clampf(chef.y, FLOOR.position.y, FLOOR.end.y)
+	else:
+		_square_up(dt)
 	for id in ["grill", "fryer"]:
 		var s: Dictionary = stations[id]
 		if s.item == "":
@@ -96,25 +116,35 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 			missed += 1
 			events.append("missed:" + tk.dish)
 	next_ticket_in -= dt
+	if not squeezed and time >= length * Tune.SQUEEZE_AT and time < length - Tune.LAST_TICKET_BEFORE_END:
+		squeezed = true  # every shift has its squeeze: a table of them walks in at once
+		for i in Tune.SQUEEZE:
+			if tickets.size() < Tune.RAIL_MAX:
+				_new_ticket()
+		next_ticket_in = maxf(next_ticket_in, Tune.SQUEEZE_REST)
+		events.append("squeeze")
 	if next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END:
 		if tickets.size() < Tune.RAIL_MAX:
 			_new_ticket()
-		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * every_mult
+		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * every_mult * lerpf(1.0, Tune.RAMP_TICKET, ramp)
+	_check_all_served()
 
 func _new_ticket() -> void:
 	var dish := "knockout"
 	if ticket_serial > 0:
+		var weights := DISH_WEIGHTS.duplicate()
+		weights.main_event = roundi(lerpf(DISH_WEIGHTS.main_event, Tune.RAMP_MAIN_EVENT, ramp))
 		var total := 0
-		for k in DISH_WEIGHTS:
-			total += DISH_WEIGHTS[k]
+		for k in weights:
+			total += weights[k]
 		var roll := rng.randi_range(1, total)
-		for k in DISH_WEIGHTS:
-			roll -= DISH_WEIGHTS[k]
+		for k in weights:
+			roll -= weights[k]
 			if roll <= 0:
 				dish = k
 				break
 	ticket_serial += 1
-	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE * patience_mult})
+	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE * patience_mult * lerpf(1.0, Tune.RAMP_PATIENCE, ramp)})
 	events.append("ticket:" + dish)
 
 ## Station the chef can use right now ("" if none in reach). Nearest wins.
@@ -131,6 +161,28 @@ func nearest_station() -> String:
 ## Stations stand just outside the floor; reach is measured to the floor edge in front of them.
 func _reach_point(p: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, FLOOR.position.x, FLOOR.end.x), clampf(p.y, FLOOR.position.y, FLOOR.end.y))
+
+## Which way a station's front looks: straight at the spot where Duff stands to use it.
+func front(id: String) -> Vector2:
+	return (_reach_point(stations[id].pos) - stations[id].pos).normalized()
+
+## Off the stick, Duff turns to the station he could use. Once he's used it, he also steps the last bit over so he's
+## square in front of it. A nudge of the stick always wins.
+func _square_up(dt: float) -> void:
+	if working != "" and nearest_station() != working:
+		working = ""  # something moved him away
+	var id := working
+	if id == "" and hint() != "":
+		id = nearest_station()
+	if id == "":
+		return
+	if working != "":
+		chef = chef.move_toward(_reach_point(stations[id].pos), Tune.CHEF_SPEED * dt)
+	facing = (stations[id].pos - chef).normalized()
+
+## True while he's stepping over to the station he just used.
+func stepping_over() -> bool:
+	return working != "" and chef.distance_to(_reach_point(stations[working].pos)) > .02
 
 ## What USE would do now, for the button label.
 func hint() -> String:
@@ -234,6 +286,7 @@ func interact() -> String:
 				held = ""
 				held_plate = []
 	if r != "":
+		working = id
 		events.append(r)
 	return r
 
@@ -252,6 +305,7 @@ func _serve() -> String:
 	speed_bonus += clampf(1.0 - best.age / best.patience, 0.0, 1.0)
 	held = ""
 	held_plate = []
+	_check_all_served()
 	return "served:" + best.dish
 
 ## 0..1 share of the shift's work done well. Tickets still up at the end count half.
@@ -267,6 +321,10 @@ func grade() -> String:
 		if r >= cut[0]:
 			return cut[1]
 	return "F"
+
+## Whole seconds left when the round ended early (what the clock showed), 0 otherwise.
+func time_bonus_seconds() -> int:
+	return int(floor(time_left_at_end)) if ended_early else 0
 
 func take_events() -> Array:
 	var out := events

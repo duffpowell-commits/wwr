@@ -23,10 +23,11 @@ func _ready() -> void:
 	root = Ui.layer(self)
 	var title := Ui.label(root, "WHERE TONIGHT?", 40, Ui.RED, 10)
 	title.position = Vector2(20, 10)
-	var top := Ui.top_bar(root)
-	top.get_parent().position = Vector2(340, 14)
+	var bar: Control = Ui.top_bar(root).get_parent()
+	bar.name = "TopBar"
+	bar.position = Vector2(352, 14)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(20, 70)
+	scroll.position = Vector2(20, 76)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)
 	var cols := GridContainer.new()
@@ -62,12 +63,20 @@ func _ready() -> void:
 	var home := Ui.button(root, "STAY HOME", func(): main.goto("home", {"quiet": true}), Ui.PLUM, 24)
 	home.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	await get_tree().process_frame
-	scroll.size = Vector2(root.size.x - 40, root.size.y - 150)
+	if bar.position.x + bar.size.x > root.size.x - 12:  # late in the game the bar needs the whole width of a 16:9 phone
+		bar.position = Vector2(12, 10)
+		title.position.y = 66
+		scroll.position.y = 131
 	cols.columns = maxi(1, int((root.size.x - 40) / 356))
+	await get_tree().process_frame  # the list can only get as narrow as its columns, so let those settle first
+	if not is_inside_tree():
+		return
+	scroll.size = Vector2(root.size.x - 40, root.size.y - scroll.position.y - 80)
 	Game.music("mus_edm_neighborhood")
 
 func _go(id: String) -> void:
 	var q := Quests.get_quest(id)
+	Game.add_buff("out")
 	Game.set_slot("night")  # the evening is spent the moment you leave (saved), so a reload can't give it back
 	var fare := 0.0
 	if q.district != "downtown":

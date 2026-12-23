@@ -6,6 +6,9 @@ extends Node3D
 const RigActor = preload("res://rig_actor.gd")
 const Pad = preload("res://scripts/pad_button.gd")
 const CALL_COLORS := {"light": Ui.YELLOW, "heavy": Ui.RED, "dodge": Ui.TEAL}
+const PROPS := "res://models/props/dojo/"
+const GYM := {"chrome": Color(.42, .44, .48), "mirror": Color(.38, .47, .52), "paper": Color(.50, .46, .38), "leatherBlack": Color(.16, .14, .17), "leather": Color(.44, .13, .11), "timber": Color(.42, .27, .16), "gold": Color(.56, .42, .16)}  ## the dojo pack's bare whites and greys, brought down to Duff's palette
+const RING_SCALE := .82  ## the pack ring's canvas is 0.61 m up; this puts it at 0.5 m (the fighters' floor)
 
 var main: Node
 var data := {}
@@ -34,7 +37,10 @@ func _ready() -> void:
 	sonny.face(PI / 2)
 	for hand in ["LeftHand", "RightHand"]:
 		var pad := Node3D.new()
-		Look.box(pad, Vector3(.12, .2, .07), Vector3.ZERO, Ui.RED)
+		var pk := SetKit.new()
+		pk.box(Vector3(.16, .24, .08), Vector3.ZERO, "leather", Color(1.5, .46, .36), Vector3.ZERO, .035)
+		pk.cyl(.05, .012, Vector3(0, 0, .042), "cloth", PropShapes.CREAM * 1.6, Vector3(90, 0, 0), -1, 14, "flat")
+		pk.done(pad)
 		add_child(pad)
 		sonny.attach(hand, pad, Transform3D(Basis.IDENTITY, Vector3(0, .08, .02)))
 	var cam := Camera3D.new()
@@ -50,24 +56,19 @@ func _ready() -> void:
 			Game.sfx("tele"), Ui.RED]], Ui.RED)
 
 func _build_ring() -> void:
-	Look.box(self, Vector3(14, .2, 10), Vector3(0, -.1, 0), Color(.3, .22, .18), false)
-	Look.box(self, Vector3(14, 5, .3), Vector3(0, 2.5, -3.6), Color(.62, .18, .16))
-	var sign_lbl := Look.label(self, "THE NINTH ROUND · EST. BY A GUY WHO LOST THE EIGHTH", Vector3(0, 3.2, -3.4), 50, Ui.YELLOW)
-	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	Look.box(self, Vector3(5, .5, 4), Vector3(0, .25, 0), Color(.25, .45, .75))
-	Look.box(self, Vector3(4.8, .02, 3.8), Vector3(0, .51, 0), Color(.92, .9, .85), false)
-	for x in [-2.4, 2.4]:
-		for z in [-1.9, 1.9]:
-			Look.cyl(self, .07, 1.5, Vector3(x, 1.25, z), Color(.9, .9, .92))
-	for i in 3:
-		var col: Color = [Ui.RED, Color.WHITE, Ui.TEAL][i]
-		var r := Look.cyl(self, .025, 4.8, Vector3(0, .85 + i * .3, -1.9), col, false)
-		r.rotation_degrees.z = 90
-		var side := Look.cyl(self, .025, 3.8, Vector3(-2.4, .85 + i * .3, 0), col, false)
-		side.rotation_degrees.x = 90
-	# a dining table pushed against the wall: it's still a restaurant
-	Look.box(self, Vector3(1.4, .75, .9), Vector3(-5, .37, -2.5), Color(.5, .32, .2))
-	Look.cyl(self, .3, .05, Vector3(-5, .8, -2.5), Color(.98, .98, .98))
+	Rooms.gym(self)
+	# W12 boxing ring (CC0): scaled so its canvas is at 0.5 m, where Duff and Sonny stand
+	Look.model(self, PROPS + "boxing-ring.glb", Vector3(0, 0, -.3), 0, RING_SCALE,
+		{"ironDark": Color(.17, .22, .34), "canvas": Color(.50, .455, .40), "blue": Color(.13, .37, .40), "red": Color(.52, .12, .10), "rope": Color(.55, .17, .13), "steel": Color(.40, .42, .46)})
+	Look.model(self, PROPS + "corner-stool.glb", Vector3(2.15, .5, -2.45), -45, 1.0, GYM)
+	Look.model(self, PROPS + "ring-bell.glb", Vector3(-3.3, 0, -2.6), 30, 1.0, GYM)
+	# W13 heavy bag + W14 gym dressing around the ring
+	Look.model(self, PROPS + "heavy-bag.glb", Vector3(3.75, 0, -1.2), 0, 1.0, GYM)
+	Look.model(self, PROPS + "mirror-wall.glb", Vector3(5.6, 0, -3.38), 0, .8, GYM)
+	Look.model(self, PROPS + "weight-rack.glb", Vector3(4.6, 0, -2.7), 0, 1.0, GYM)
+	Look.model(self, PROPS + "flat-bench.glb", Vector3(4.3, 0, .6), 90, 1.0, GYM)
+	Look.model(self, PROPS + "dumbbell-set.glb", Vector3(-3.6, 0, -1.4), 90, 1.0, GYM)
+	Look.model(self, PROPS + "kettlebells.glb", Vector3(-3.5, 0, .3), 80, 1.0, GYM)
 
 func _build_ui() -> void:
 	ui = Ui.layer(self)
@@ -138,7 +139,7 @@ func _draw_prompt() -> void:
 
 func _finish() -> void:
 	finished = true
-	Game.do_activity("strength")
+	Game.do_activity("strength", "", "gym")
 	var title := "DRILL DONE"
 	var body := ""
 	if dr.passed():

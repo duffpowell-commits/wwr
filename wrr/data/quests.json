@@ -1,5 +1,5 @@
 {
-  "_note": "Quests (M4 batch 1, M5 batch 2). Placeholder writing by Claude; lines marked [needs Duff's OK] involve Madison. Step keys: title, pages [{title, body}], need {birthday, age_lt, age_ge, bond, flag, strength}, gap (days before the next step), fight (encounter id) + win/lose {pages, reward}, choice {prompt, options [{label, cost, flag, pages, reward, fight, outcomes [{weight, pages, reward, fight}]}]}, reward. Reward keys: cash, fund, strength, family, bond, perk, flag, district, wage.",
+  "_note": "Quests (M4 batch 1, M5 batch 2). Placeholder writing by Claude; Madison's lines were OK'd by Duff on Dec 21, 2026; any new Madison line still needs his OK. Step keys: title, pages [{title, body}], need {birthday, age_lt, age_ge, bond, flag, strength}, gap (days before the next step), fight (encounter id) + win/lose {pages, reward}, choice {prompt, options [{label, cost, flag, pages, reward, fight, outcomes [{weight, pages, reward, fight}]}]}, reward. Reward keys: cash, fund, strength, family, bond, perk, flag, district, wage.",
   "districts": {
     "downtown": {
       "name": "DOWNTOWN",
@@ -181,7 +181,7 @@
                     "pages": [
                       {
                         "title": "DOWNLINE",
-                        "body": "Your downline is Madison. She is not buying. [needs Duff's OK]"
+                        "body": "Your downline is Madison. \"I am NOT buying, hun.\""
                       }
                     ],
                     "fight": "scheme_brawl"
@@ -508,9 +508,6 @@
         {
           "title": "THE TOUR",
           "gap": 2,
-          "need": {
-            "age_lt": 60
-          },
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
@@ -552,9 +549,6 @@
         {
           "title": "THE OTHER PARENTS",
           "gap": 2,
-          "need": {
-            "age_lt": 60
-          },
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
@@ -585,9 +579,6 @@
         {
           "title": "THE INTERVIEW",
           "gap": 1,
-          "need": {
-            "age_lt": 60
-          },
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
@@ -599,7 +590,7 @@
             "pages": [
               {
                 "title": "ACCEPTED",
-                "body": "Octavia's in. Madison can pick up shifts now. More money every day, and a little more in the bills. [needs Duff's OK]"
+                "body": "Octavia's in. Madison can pick up shifts now. More money every day, and a little more in the bills."
               }
             ],
             "reward": {
@@ -673,7 +664,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The sheep goes down. Octavia giggles in her sleep. Madison finds you asleep standing up. [needs Duff's OK]"
+                "body": "The sheep goes down. Octavia giggles in her sleep. Madison finds you asleep standing up."
               }
             ],
             "reward": {
@@ -1319,9 +1310,6 @@
                 "body": "Not tonight. Try again tomorrow."
               }
             ]
-          },
-          "need": {
-            "age_lt": 48
           }
         },
         {
@@ -1354,9 +1342,6 @@
                 "body": "Not tonight. Try again tomorrow."
               }
             ]
-          },
-          "need": {
-            "age_lt": 48
           }
         }
       ]

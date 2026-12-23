@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the run's state (calendar, money, fund, stats, perks, quests), save/load,
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
-const SAVE_VERSION := 6
+const SAVE_VERSION := 7
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -22,11 +22,16 @@ var fights_won := 0
 var fights_lost := 0
 var last_grade := ""
 var last_tips := 0.0
+var last_pay := -1.0          ## the cash the last shift put in his pocket. -1 = a save from before it was kept
 var play_log: Array = []
 var moves: Array = []         ## learned moves (Sonny teaches them)
 var run_seed := 1             ## random days: each run draws its own days from this
 var events_seen: Array = []   ## family events already lived through (M3)
 var twist_day := 0            ## last day whose twist cash was paid out
+var losses := 0               ## street fights lost in a row (Tune.ease)
+var bad_shifts := 0           ## shifts graded D or F in a row
+var texts := {}               ## text id -> {"day", "reply"}: what he texted back, and when
+var buffs := {}               ## buff id -> the days it helps (Buffs)
 
 func new_game() -> void:
 	day = 1
@@ -38,6 +43,10 @@ func new_game() -> void:
 	strength = 0
 	family = 0
 	bond = 0
+	buffs = {}
+	texts = {}
+	losses = 0
+	bad_shifts = 0
 	perks = []
 	quests = []
 	milestones = []
@@ -46,6 +55,7 @@ func new_game() -> void:
 	fights_lost = 0
 	last_grade = ""
 	last_tips = 0.0
+	last_pay = -1.0
 	moves = []
 	events_seen = []
 	twist_day = 0
@@ -73,9 +83,30 @@ func set_slot(s: String) -> void:
 	activity_done = false
 	save_game()
 
+## A pick's day of help: this morning's is for today, tonight's is for tomorrow. Old days are dropped.
+func add_buff(id: String) -> void:
+	if Buffs.day(id).is_empty():
+		return
+	var on: Array = Array(buffs.get(id, [])).filter(func(d): return d >= day)
+	var when := buff_day()
+	if not on.has(when):
+		on.append(when)
+	buffs[id] = on
+	note("%s for day %d: %s." % [Buffs.NAMES[id], when, Buffs.short(Buffs.day(id))])
+
+## The day a pick made now would help.
+func buff_day() -> int:
+	return day if slot in ["morning", "shift"] else day + 1
+
+func hearts() -> int:
+	return Buffs.hearts(bond)
+
 ## One slot's activity. `next_slot` moves the day on in the same save (evening -> night), so a
 ## reload can never hand out the same slot twice.
-func do_activity(stat: String, next_slot := "") -> void:
+func do_activity(stat: String, next_slot := "", buff := "") -> void:
+	if buff == "":
+		buff = {"strength": "bag", "family": "octavia", "bond": "madison"}.get(stat, "")
+	add_buff(buff)
 	match stat:
 		"strength": strength += Tune.ACTIVITY_GAIN
 		"family": family += Tune.ACTIVITY_GAIN
@@ -132,13 +163,14 @@ func price_mult() -> float:
 	return 1.0 + rng.randf_range(-Tune.PRICE_SWING, Tune.PRICE_SWING)
 
 # ---------------------------------------------------------------- New Game+ and settings (M6)
-const META_PATH := "user://wrr_meta.json"
+var meta_path := "user://wrr_meta.json"
+var photo_path := "user://photo_"  ## fridge photos, then the milestone and .png
 var ng_level := 0
 var meta := {"finished": 0, "best_fund": 0.0, "endings": [], "lite": false, "music": true, "sfx": true}
 
 func load_meta() -> void:
-	if FileAccess.file_exists(META_PATH):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	if FileAccess.file_exists(meta_path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(meta_path))
 		if typeof(d) == TYPE_DICTIONARY:
 			for k in d:
 				meta[k] = d[k]
@@ -146,7 +178,9 @@ func load_meta() -> void:
 	muted = not bool(meta.music)
 
 func save_meta() -> void:
-	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	if trying:
+		return
+	var f := FileAccess.open(meta_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(meta, "\t"))
 
@@ -200,6 +234,7 @@ func bill_lines() -> Array:
 		var amt: float = b.amount
 		if b.name == Tune.BILLS[0].name:
 			if perks.has("no_rent"):
+				out.append({"name": "Building upkeep", "amount": roundf(Tune.UPKEEP * pm)})
 				continue
 			if perks.has("tenant_union"):
 				amt -= Tune.TENANT_UNION_RENT
@@ -383,16 +418,20 @@ func choose_family(e: Dictionary, i: int) -> Dictionary:
 	save_game()
 	return c
 
-func get_paid(grade: String) -> Dictionary:
-	var tips := Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
-		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0)
-	var p := Economy.pay(grade, tips, wage_bonus)
-	cash += p.total
+func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
+	var tips: float = Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
+		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0) * Buffs.total(buffs, day).tips
+	var p := Economy.pay(grade, tips, wage_bonus, time_bonus)
+	cash += p.wage + p.tips  # the time bonus is not spendable cash: it goes straight into Octavia's jar
+	p["crossed"] = deposit_gift(p.bonus) if p.bonus > 0 else []
 	last_grade = grade
+	bad_shifts = bad_shifts + 1 if grade in ["D", "F"] else 0
 	last_tips = p.tips
+	last_pay = p.wage + p.tips
 	if not done_today.has("paid"):
 		done_today.append("paid")
-	note("Shift grade %s: wage %s + tips %s." % [grade, Economy.money(p.wage), Economy.money(p.tips)])
+	note("Shift grade %s: wage %s + tips %s + time bonus %s (to the jar, fund %s)." % [grade,
+		Economy.money(p.wage), Economy.money(p.tips), Economy.money(p.bonus), Economy.money(fund)])
 	save_game()
 	return p
 
@@ -400,6 +439,7 @@ func fight_over(won: bool, key := "") -> void:
 	last_fight_won = won
 	if key != "" and not done_today.has("fight:" + key):
 		done_today.append("fight:" + key)
+	losses = 0 if won else losses + 1
 	if won:
 		fights_won += 1
 		strength += 1
@@ -457,8 +497,8 @@ func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
-		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
-		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "event_day": event_day,
+		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips, "last_pay": last_pay,
+		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "texts": texts, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
 		"credits_seen": credits_seen, "ng_level": ng_level, "done_today": done_today, "pending_moments": pending_moments}
 
@@ -482,10 +522,17 @@ func from_dict(d: Dictionary) -> void:
 	fights_lost = int(d.get("fights_lost", 0))
 	last_grade = str(d.get("last_grade", ""))
 	last_tips = float(d.get("last_tips", 0.0))
+	last_pay = float(d.get("last_pay", -1.0))
 	moves = Array(d.get("moves", []))
 	run_seed = int(d.get("run_seed", 1))
 	events_seen = Array(d.get("events_seen", []))
 	twist_day = int(d.get("twist_day", 0))
+	losses = int(d.get("losses", 0))
+	texts = Dictionary(d.get("texts", {}))
+	bad_shifts = int(d.get("bad_shifts", 0))
+	buffs = {}
+	for id in d.get("buffs", {}):  # none in saves from before Dec 22
+		buffs[id] = Array(d.buffs[id]).map(func(x): return int(x))
 	event_day = int(d.get("event_day", 0))
 	quest_state = {}
 	var qs: Dictionary = d.get("quest_state", {})
@@ -522,6 +569,29 @@ func load_game() -> bool:
 		save_game()
 	return true
 
+# ---------------------------------------------------------------- the test build's TRY DAY 30
+var show_try := OS.has_feature("test_build")  ## only app files made for trying things out, never a CI build
+var trying := false  ## playing a made-up later day. It has its own save file, so the real one is never touched
+var real_save := "user://wrr_save.json"  ## where the player's own game is. Tests point it somewhere else, so they can never touch it
+var try_path := "user://wrr_try.json"  ## and where the made-up one is, for the same reason
+
+func start_try(to_day := 30) -> void:
+	trying = true
+	save_path = try_path
+	new_game()
+	strength = 60  # about half of what a full run of fights and training has by then
+	moves = ["counter", "haymaker", "sweep"]
+	perks = ["hand_wraps", "good_shoes"]
+	bond = 8
+	cash = 300.0
+	fund = 99.0
+	debug_jump(to_day)
+
+func stop_try() -> void:
+	if trying:
+		trying = false  # its file stays, and the next one writes over it: a browser may still be storing it, and logs an error if it's gone
+		save_path = real_save
+
 ## Autoplay and tests only: jump the calendar to a day's morning (keeps money and progress).
 func debug_jump(to_day: int) -> void:
 	day = to_day
@@ -534,6 +604,16 @@ func debug_jump(to_day: int) -> void:
 func delete_save() -> void:
 	if has_save():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+## Seconds since the first call, by the engine's own frame clock: slow motion and pauses don't touch it.
+## (Dividing a delta by Engine.time_scale can't do this: when slow motion starts or stops between frames, that delta may or
+## may not have been scaled already.)
+var _clock: SceneTreeTimer
+const CLOCK := 1e7
+func real_time() -> float:
+	if _clock == null:
+		_clock = get_tree().create_timer(CLOCK, true, false, true)
+	return CLOCK - _clock.time_left
 
 # ---------------------------------------------------------------- sound, lines, input
 var lines := {}
