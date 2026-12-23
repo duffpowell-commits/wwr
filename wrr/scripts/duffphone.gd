@@ -14,6 +14,8 @@ var body: Control   ## the case, centred
 var page: Control   ## what's on the screen: the home page or Messages
 var last_said := "" ## Glitch doesn't say the same thing twice running
 var bubble: Label
+var more: Button      ## WHAT ELSE?, there when Glitch has more than one thing to say
+var msg: Button
 var in_messages := false
 var read := false  ## he's seen what was waiting in Messages
 
@@ -81,28 +83,29 @@ func show_home() -> void:
 	bubble.position = Vector2(238, 114)
 	bubble.custom_minimum_size = Vector2(196, 0)
 	bubble.size = Vector2(196, 176)
-	if Glitch.true_lines(Game).size() > 1:
-		var more := Ui.button(card, "WHAT ELSE?", ask_glitch, Ui.TEAL, 20)
-		more.custom_minimum_size = Vector2(150, 56)
-		more.position = Vector2(37, 254)
+	more = Ui.button(card, "WHAT ELSE?", ask_glitch, Ui.TEAL, 20)
+	more.custom_minimum_size = Vector2(150, 56)
+	more.position = Vector2(37, 254)
 	ask_glitch()
-	var msg := _button("MESSAGES", show_messages, Ui.TEAL, Rect2(540, 96, 230, 152))
+	msg = _button("MESSAGES", show_messages, Ui.TEAL, Rect2(540, 96, 230, 152))
 	msg.add_theme_font_size_override("font_size", 30)
 	if Texts.waiting(Game):
 		badge(msg, Vector2(212, 8))
 	_button("PUT AWAY", close, Ui.PLUM, Rect2(540, 266, 230, 152)).add_theme_font_size_override("font_size", 30)
 
-## A text came in while the phone was in his hand.
+## A text came in while the phone was in his hand. The page isn't built again: a finger may be on one of its buttons.
 func new_text() -> void:
 	if in_messages:
 		show_messages()
 	else:
-		show_home()
+		badge(msg, Vector2(212, 8))
+		ask_glitch()
 
 func ask_glitch() -> void:
 	var said := Glitch.next(Game, last_said)
 	last_said = said[0]
 	bubble.text = said[1]
+	more.visible = Glitch.true_lines(Game).size() > 1
 
 # ---------------------------------------------------------------- Messages
 func show_messages() -> void:

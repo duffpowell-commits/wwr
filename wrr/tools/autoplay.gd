@@ -723,8 +723,11 @@ func seg_text() -> void:
 		var home: Node = await wait_scene("Home")
 		await tap_at(home.phone_btn.get_global_rect().get_center())
 		check(is_instance_valid(home.duffphone) and not Texts.waiting(Game), "PHONE is open before her text comes")
+		var under: Vector2 = home.duffphone.page.find_children("*", "Button", true, false).filter(func(b): return b.text == "PUT AWAY")[0].get_global_rect().get_center()
 		if way == "MESSAGES":
 			await press("MESSAGES")
+		else:
+			touch(under, true)  # a finger already on a button when it comes
 		for i in 60:
 			await wait(.1)
 			if Texts.waiting(Game): break
@@ -736,9 +739,12 @@ func seg_text() -> void:
 			await press("BACK")
 		else:
 			check(home.duffphone.page.find_child("Badge", true, false) != null and home.duffphone.bubble.text == Game.line("glitch/text"), "a dot on MESSAGES, and Glitch says so: %s" % home.duffphone.bubble.text)
-		await press("PUT AWAY")
-		await wait(.3)
-		check(home.phone_btn.has_node("Badge") and has_button("TEXT BACK") == (way == "PUT AWAY") and not home.busy, "phone away: a dot on PHONE%s" % (", and her text is up, waiting" if way == "PUT AWAY" else ". He's read it, so it doesn't pop up too"))
+		if way == "MESSAGES":
+			await press("PUT AWAY")
+		else:
+			touch(under, false)
+		await wait(.4)
+		check(not is_instance_valid(home.duffphone) and home.phone_btn.has_node("Badge") and has_button("TEXT BACK") == (way == "PUT AWAY") and not home.busy, "phone away: a dot on PHONE%s" % (", and her text is up, waiting" if way == "PUT AWAY" else ". He's read it, so it doesn't pop up too"))
 	Texts.reply(Game, 1)
 	Game.end_day()
 	Game.set_slot("evening")

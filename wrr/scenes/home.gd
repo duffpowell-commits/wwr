@@ -364,11 +364,13 @@ func target_at(p: Vector2) -> String:
 func _phone_buzz() -> void:
 	if not Texts.due(Game):
 		return
+	var fresh := not Texts.waiting(Game)  # she tries again each evening: that one is in Messages already
 	Texts.arrive(Game)
 	_phone_dot()
 	Game.sfx("pickup", 1.4)
 	if is_instance_valid(duffphone):  # it's in his hand: it lands there, and waits outside if he puts the phone away without looking
-		duffphone.new_text()
+		if fresh:
+			duffphone.new_text()
 		_buzzed = true
 	else:
 		_show_text()
