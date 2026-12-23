@@ -19,6 +19,7 @@ func _ready() -> void:
 	back.add_child(bg)  # shows only if the picture is missing
 	Backdrops.show(back, Backdrops.for_step(data.id, int(Game.quest_state.get(data.id, {"step": 0}).step), step))
 	root = Ui.layer(self)
+	root.set_meta("dim", .20)
 	Game.music("mus_edm_neighborhood")
 	await get_tree().process_frame
 	if data.get("phase", "start") == "after_fight":

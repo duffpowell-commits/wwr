@@ -70,6 +70,16 @@ static func _dormer(k: SetKit) -> void:
 	k.box(Vector3(HALF * 2 + .3, 3.6, .12), Vector3(c, KNEE + 1.6, EAVE - .10), "planks", Color(1.05, 1.06, 1.08), Vector3.ZERO, .01)
 	for s in [-1, 1]:  # cheeks
 		k.cut(PackedVector2Array([Vector2(0, KNEE), Vector2(0, SPLIT), Vector2(-(SPLIT - KNEE) / RISE, SPLIT)]), .08, Vector3(c + s * (HALF + .04), 0, EAVE), "planks", Color(.80, .82, .88), Vector3(0, 90, 0))
+	# its own little roof, back to where the big one takes over
+	for s in [-1, 1]:
+		var a := Vector3(c + s * HALF, SPLIT, EAVE)
+		var top := Vector3(c, 4.62, EAVE)
+		var quad := PackedVector3Array([a, a + Vector3(0, 0, (SPLIT - KNEE) / RISE + .1), top + Vector3(0, 0, (4.62 - KNEE) / RISE + .1), top])
+		var n := Vector3(-s * (4.62 - SPLIT), -HALF, 0).normalized()
+		var uv := PackedVector2Array()
+		for q in quad:
+			uv.append(Vector2(q.z, (q.y - SPLIT) * 1.7) / SetKit.SURFACES["planks"])
+		k._add("planks", "flat", quad, PackedVector3Array([n, n, n, n]), uv, PackedInt32Array([0, 1, 2, 0, 2, 3] if s < 0 else [0, 2, 1, 0, 3, 2]), Transform3D.IDENTITY, Color(.60, .62, .70))
 	# the round window
 	var y := 2.72
 	var o := Vector3(c, y, EAVE + .02)
@@ -285,7 +295,7 @@ static func _tree_in_a_bag(k: SetKit, p: Vector3) -> void:  # up since January
 static func attic(k: SetKit, parent: Node) -> void:
 	k.tint = Color(.98, .99, 1.02)
 	# floor
-	k.floor_(Vector2(W * 2, 12), Vector3(0, 0, .2), "floorboards", Color(.86, .92, 1.04))
+	k.floor_(Vector2(W * 2, 14.8), Vector3(0, 0, 1.6), "floorboards", Color(.86, .92, 1.04))
 	k.box(Vector3(W * 2, KNEE + .1, .14), Vector3(0, KNEE / 2, EAVE - .08), "planks", Color(.76, .82, .92), Vector3.ZERO, .01)
 	k.box(Vector3(W * 2, .16, .22), Vector3(0, KNEE, EAVE + .05), "wood", TIMBER, Vector3.ZERO, .02)
 	k.box(Vector3(W * 2, .12, .10), Vector3(0, .06, EAVE + .04), "wood", TIMBER * .8, Vector3.ZERO, .02)

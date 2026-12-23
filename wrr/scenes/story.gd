@@ -18,6 +18,7 @@ func _ready() -> void:
 	_dots(bg)
 	Backdrops.show(back, _picture())
 	root = Ui.layer(self)
+	root.set_meta("dim", .20)
 	if data.has("music"):
 		Game.music(data.music)
 	await get_tree().process_frame

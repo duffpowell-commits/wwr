@@ -109,14 +109,14 @@ static func lobby(k: SetKit, parent: Node) -> void:
 	Places.sign_(k, parent, "HOUSE RULES", Vector3(9.95, 3.15, BACK + .10), Vector2(1.7, .34), PLUM, P.MUSTARD, P.BRASS)
 	k.box(Vector3(1.84, 1.20, .06), Vector3(9.95, 2.32, BACK + .06), "paint", P.BRASS)
 	k.box(Vector3(1.70, 1.06, .08), Vector3(9.95, 2.32, BACK + .07), "paint", Color(1.50, 1.42, 1.24), Vector3.ZERO, .01)
-	_letters(parent, "NO PETS\nNO HEAT\nNO", Vector3(9.95, 2.30, BACK + .13), 52, Color(.40, .14, .14), Color(.96, .90, .78))
+	_letters(parent, "NO PETS\nNO HEAT\nNO", Vector3(9.95, 2.32, BACK + .13), 42, Color(.40, .14, .14), Color(.96, .90, .78))
 	_radiator(k, Vector3(9.95, 0, BACK + .32))
 	_water_feature(k, parent, Vector3(8.35, 0, -3.95))
 	_tenant_door(k, parent, Vector3(12.5, 0, BACK))
 	_owned(k, Vector3(-13.6, 2.6, BACK + .04))
 
 static func _lobby_floor(k: SetKit) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "lino", Color(1.12, 1.02, .90))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "lino", Color(1.12, 1.02, .90))
 	for i in 38:  # black diamonds where the slabs meet
 		for j in 11:
 			var x := -W + .0 + i
@@ -284,7 +284,7 @@ static func _front_desk(k: SetKit, parent: Node, p: Vector3) -> void:
 	k.box(Vector3(w + .44, .16, .46), p + Vector3(0, y1 + .12, BACK + .20), "wood", Color(1.15, .92, .80))
 	for s in [-1, 1]:
 		k.box(Vector3(.20, y1 - y0 + .24, .40), p + Vector3(s * (w / 2 + .12), (y0 + y1) / 2, BACK + .18), "wood", Color(1.15, .92, .80))
-	Places.sign_(k, parent, "FINAL NOTICES", p + Vector3(-1.45, y0 - .06, BACK + .36), Vector2(1.25, .22), P.BRASS * 1.1, P.INKY, P.BRASS * .6)
+	Places.sign_(k, parent, "FINAL NOTICES", p + Vector3(-.75, y0 - .06, BACK + .36), Vector2(1.25, .22), P.BRASS * 1.1, P.INKY, P.BRASS * .6)
 	# whose tower it is
 	k.box(Vector3(4.9, 1.10, .16), p + Vector3(0, 3.86, BACK + .16), "paint", P.BRASS)
 	k.box(Vector3(4.72, .94, .18), p + Vector3(0, 3.86, BACK + .18), "paint", PLUM)
@@ -426,7 +426,7 @@ static func _water_feature(k: SetKit, parent: Node, p: Vector3) -> void:
 		k.ball(.035, p + Vector3(0, .62 + i * .70, 0), "steel", Color(.85, 1.35, 1.60), Vector3(.8, 1.7, .8), "glow", 6)
 	k.cyl(.02, .78, p + Vector3(.78, .39, .0), "paint", P.BRASS, Vector3.ZERO, -1, 7)
 	k.cyl(.14, .03, p + Vector3(.78, .02, .0), "paint", P.BRASS, Vector3.ZERO, -1, 10)
-	Places.sign_(k, parent, "WATER FEATURE\n+$40 A MONTH", p + Vector3(.78, .98, .02), Vector2(1.12, .42), Color(1.50, 1.42, 1.24), Color(.26, .16, .30), P.BRASS, 26).outline_size = 0
+	Places.sign_(k, parent, "WATER FEATURE\n+$40 A MONTH", p + Vector3(.78, .98, .02), Vector2(1.12, .42), Color(1.50, 1.42, 1.24), Color(.26, .16, .30), P.BRASS, 21).outline_size = 0
 
 ## The door the people who pay for all this use.
 static func _tenant_door(k: SetKit, parent: Node, p: Vector3) -> void:
@@ -463,7 +463,7 @@ static func lawoffice(k: SetKit, parent: Node) -> void:
 	k.mark("law_books", Vector3(-7.6, 2.2, BACK + .35))
 	_ladder(k, Vector3(-9.0, 0, BACK + .40))
 	_scales(k, Vector3(5.15, 0, -4.35))
-	_rates(k, parent, Vector3(-5.15, 2.62, BACK + .10))
+	_rates(k, parent, Vector3(-4.93, 2.62, BACK + .10))
 	for q in [[5.15, 3.55, 0], [4.62, 2.75, 1], [5.72, 2.78, 2]]:
 		_diploma(k, Vector3(q[0], q[1], BACK + .06), q[2])
 	P.plant(k, Vector3(-5.15, 0, -4.55), 1.5, P.BRASS)
@@ -475,7 +475,7 @@ static func lawoffice(k: SetKit, parent: Node) -> void:
 	_clock(k, Vector3(-14.6, 0, BACK + .30))
 
 static func _law_floor(k: SetKit) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "stageboards", Color(.92, .82, .80))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "stageboards", Color(.92, .82, .80))
 	var g := BOTTLE * 1.12
 	k.floor_(Vector2(16.4, 6.3), Vector3(0, .005, .15), "cloth", P.BRASS * .92)
 	k.floor_(Vector2(16.1, 6.0), Vector3(0, .007, .15), "cloth", g * .72)

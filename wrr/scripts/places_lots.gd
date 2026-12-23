@@ -485,7 +485,7 @@ static func _store_front(k: SetKit, parent: Node) -> void:
 	var offers := [["SUGAR", -8.7, P.MUSTARD, Color(.45, .12, .10), -4], ["MORE\nSUGAR", -6.55, P.RED, P.CREAM, 3], ["LIMIT 1\nPER MUMMY", 6.2, P.CREAM, Color(.60, .14, .12), -3]]
 	for q in offers:
 		k.box(Vector3(.98 if q[1] < 0 else 1.30, .92, .02), Vector3(q[1], 1.95, FACE + .15), "cardboard", q[2] * 1.25, Vector3(0, 0, q[4]), .004)
-		_write(parent, q[0], Vector3(q[1], 1.95, FACE + .18), 62 if q[1] < 0 else 58, q[3], Vector3(0, 0, q[4]))
+		_write(parent, q[0], Vector3(q[1], 1.95, FACE + .18), 44 if q[1] < 0 else 38, q[3], Vector3(0, 0, q[4]))
 	# columns, painted like the ones inside
 	for x in [-10.0, -5.15, 3.95, 8.6, 13.4, -14.9]:
 		var z := FACE + .55
@@ -564,8 +564,8 @@ static func daycare_lot(k: SetKit, parent: Node) -> void:
 
 static func _school(k: SetKit, parent: Node) -> void:
 	_far(k, -24.0, [Color(1.12, .92, .92), Color(1.02, .88, .96), Color(1.16, .98, .90)], Color(1.26, 1.18, 1.14), 9)
-	k.floor_(Vector2(50, 9.5), Vector3(0, .0, -8.35), "grass", Color(1.30, 1.22, 1.02))
-	k.floor_(Vector2(23, 5.2), Vector3(8.0, .02, -6.2), "asphalt", Color(1.36, 1.28, 1.30))
+	k.floor_(Vector2(76, 21.4), Vector3(0, .0, -14.3), "grass", Color(1.30, 1.22, 1.02))
+	k.floor_(Vector2(23, 5.5), Vector3(8.0, .02, -6.05), "asphalt", Color(1.36, 1.28, 1.30))
 	k.floor_(Vector2(20, 1.6), Vector3(7.0, .13, -9.0), "sidewalk", Color(1.16, 1.08, 1.06))
 	k.box(Vector3(20, .16, .2), Vector3(7.0, .06, -8.18), "concrete", Color(1.60, 1.30, .60), Vector3.ZERO, .03)
 	var cx := 3.4

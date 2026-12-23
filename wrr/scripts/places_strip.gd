@@ -349,7 +349,7 @@ static func _club(k: SetKit, parent: Node) -> void:
 	k.mark("club_door", Vector3(c, 1.3, FACE + .3))
 	# red carpet, rope, the man's stand, the queue
 	k.floor_(Vector2(2.1, 3.05), Vector3(c, .165, FACE + 1.52), "curtain", Color(1.35, .50, .50))
-	k.box(Vector3(2.1, .02, .10), Vector3(c, .10, KERB + .13), "curtain", Color(1.1, .42, .42), Vector3(80, 0, 0), .003, "flat")
+	k.box(Vector3(2.1, .19, .34), Vector3(c, .09, KERB + .10), "curtain", Color(1.2, .44, .44), Vector3.ZERO, .02, "flat")
 	k.floor_(Vector2(2.1, 1.1), Vector3(c, .014, KERB + .74), "curtain", Color(1.25, .46, .46))
 	for s in [-1, 1]:
 		k.floor_(Vector2(.09, 3.05), Vector3(c + s * .98, .170, FACE + 1.52), "curtain", P.BRASS * 1.5)
@@ -428,7 +428,7 @@ static func strip(k: SetKit, parent: Node) -> void:
 	k.tint = Color(.92, .86, 1.08)
 	_sky(k)
 	# the road, soaked
-	k.floor_(Vector2(W * 2, 11.4), Vector3(0, 0, .45), "asphalt", Color(.56, .46, .66))
+	k.floor_(Vector2(W * 2, 14.25), Vector3(0, 0, 1.875), "asphalt", Color(.68, .57, .78))
 	k.floor_(Vector2(W * 2, FACE * -1 + KERB + .1), Vector3(0, .15, (FACE + KERB) / 2), "sidewalk", Color(.86, .74, .98))
 	var x := -W
 	while x < W:

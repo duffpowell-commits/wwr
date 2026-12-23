@@ -4,7 +4,7 @@ class_name Places
 ## Set dressing only: the rules never read any of it.
 
 const P := preload("res://scripts/prop_shapes.gd")
-const W := 19.0   ## half the width of a place: far enough that the camera never sees past its ends
+const W := 22.0   ## half the width of a place: far enough that the camera never sees past its ends
 const BACK := -5.2
 
 static func dress(parent: Node3D, kind: String) -> Node3D:
@@ -72,7 +72,9 @@ static func sign_(k: SetKit, parent: Node, text: String, p: Vector3, size: Vecto
 
 static func _curb(k: SetKit) -> void:
 	k.floor_(Vector2(W * 2, 7.2), Vector3(0, 0, .2), "asphalt")
-	k.floor_(Vector2(W * 2, 2.4), Vector3(0, 0, 5.0), "asphalt")
+	k.floor_(Vector2(W * 2, 5.2), Vector3(0, 0, 6.4), "asphalt")
+	for e in [-1, 1]:  # the block goes on past the last shop
+		k.box(Vector3(7.0, 7.4, .6), Vector3(e * 22.3, 3.7, BACK - .15), "brick_dark", Color(1.05, .98, 1.05), Vector3.ZERO, .02)
 	var x := -W
 	while x < W:  # kerbstones, each a little different
 		k.box(Vector3(1.55, .20, .22), Vector3(x + .8, .08, -3.42), "concrete", Color(1.12, 1.10, 1.06) * (.94 + .10 * absf(sin(x * 3.1))), Vector3.ZERO, .03)
@@ -184,7 +186,7 @@ static func street(k: SetKit, parent: Node, night: bool) -> void:
 ## Behind The Ninth Round: loading door, dumpsters, grease, crates, a string of bulbs.
 static func alley(k: SetKit, parent: Node) -> void:
 	k.tint = Color(.92, .88, .98)
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "asphalt", Color(.92, .88, .92))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "asphalt", Color(.92, .88, .92))
 	for q in [[-3.6, -2.0, 1.3, .5, 3], [3.0, .6, 1.6, .6, 8], [6.4, -2.2, 1.0, .5, 5], [-6.2, 2.0, 1.1, .5, 9]]:
 		k.blot(q[2], q[3], Vector3(q[0], .005, q[1]), Color(.46, .50, .72) if q[4] != 3 else Color(.76, .68, .72), "steel" if q[4] != 3 else "asphalt", q[4], .32)
 	k.box(Vector3(.5, .05, 9.0), Vector3(-9.4, .0, 0), "steel", Color(.5, .5, .56))  # drain
@@ -242,7 +244,7 @@ static func alley(k: SetKit, parent: Node) -> void:
 
 ## In front of the apartment building at dusk.
 static func doorstep(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 7.6), Vector3(0, 0, 2.2), "asphalt")
+	k.floor_(Vector2(W * 2, 10.6), Vector3(0, 0, 3.7), "asphalt")
 	k.floor_(Vector2(W * 2, 2.4), Vector3(0, .06, -2.65), "sidewalk", Color(1.06, 1.03, 1.0))
 	k.box(Vector3(W * 2, .14, .18), Vector3(0, .02, -1.42), "concrete", Color(1.1, 1.06, 1.02))
 	k.floor_(Vector2(W * 2, 2.7), Vector3(0, .05, -4.05), "grass", Color(1.1, 1.05, 1.0))
@@ -320,7 +322,7 @@ static func stroller(k: SetKit, p: Vector3, yaw := 0.0, col := Color(.92, .46, .
 	k.xf = keep
 ## The Pit: level B2 of a parking garage with a rope line, one hard lamp and a crowd that paid cash.
 static func pit(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "concrete", Color(.74, .72, .78))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "concrete", Color(.74, .72, .78))
 	for x in range(-18, 19, 3):
 		k.box(Vector3(.12, .01, 2.4), Vector3(x, .006, -2.1), "concrete", Color(1.45, 1.15, .50), Vector3.ZERO, .002, "flat")
 	k.blot(3.4, 2.3, Vector3(0, .004, .3), Color(.58, .55, .62), "concrete", 5, .08, 34)      # where people have been standing for years
@@ -368,7 +370,7 @@ static func pit(k: SetKit, parent: Node) -> void:
 
 ## Price Pharaoh: gold trim, painted columns, a sphinx with a price tag, aisles that actually hold groceries.
 static func grocery(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "lino", Color(1.0, .98, .92))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "lino", Color(1.0, .98, .92))
 	k.blot(1.0, .5, Vector3(3.4, .004, 1.6), Color(.82, .52, .30), "lino", 4, .4)            # clean-up on this one
 	k.box(Vector3(W * 2, 7, .5), Vector3(0, 3.5, BACK - .5), "plaster", Color(1.05, .92, .70), Vector3.ZERO, .02)
 	k.box(Vector3(W * 2, .34, .10), Vector3(0, 2.92, BACK - .20), "paint", Color(.24, .46, .50))
@@ -423,7 +425,7 @@ static func sphinx(k: SetKit, p: Vector3, yaw := 0.0) -> void:
 
 ## Little Lambs Academy: a good school with a bad waitlist.
 static func daycare(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "floorboards", Color(1.12, 1.06, .96))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "floorboards", Color(1.12, 1.06, .96))
 	for i in 5:
 		for j in 3:  # foam mat
 			k.box(Vector3(1.18, .03, 1.18), Vector3(-2.4 + i * 1.2, .015, -1.9 + j * 1.2), "playmat", Color(1.05, 1.02, 1.0), Vector3.ZERO, .004, "flat")
@@ -500,7 +502,7 @@ static func teddy(k: SetKit, p: Vector3, s := 1.0, yaw := 0.0, col := Color(.98,
 
 ## No Sleep: Octavia's room at 3 AM, the way four days awake draws it. Everything leans.
 static func nightmare(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "floorboards", Color(.70, .52, 1.15))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "floorboards", Color(.70, .52, 1.15))
 	k.box(Vector3(W * 2, 9, .5), Vector3(0, 4.5, BACK - 1.6), "night", Color(1.7, 1.5, 1.9), Vector3.ZERO, .02, "glow")
 	k.tint = Color(.86, .74, 1.10)
 	k.blot(4.6, 2.2, Vector3(0, .01, -.6), Color(.72, .62, 1.05), "rug", 3, .10, 34)
@@ -566,7 +568,7 @@ static func crib(k: SetKit, p: Vector3, s := 1.0, yaw := 0.0, wood := Color(1.35
 
 ## The walk-in: frost, hanging sides of beef, steel racks, a strip curtain.
 static func walkin(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "steel", Color(.86, .98, 1.06))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "steel", Color(.86, .98, 1.06))
 	for q in [[-3.8, .8, 1.6, .7, 3], [4.2, 1.8, 1.9, .6, 8], [1.0, -2.4, 2.2, .4, 5]]:
 		k.blot(q[2], q[3], Vector3(q[0], .005, q[1]), Color(1.25, 1.35, 1.42), "frost", q[4], .35)
 	k.box(Vector3(W * 2, 7, .5), Vector3(0, 3.5, BACK - .5), "frost", Color(.95, 1.0, 1.04), Vector3.ZERO, .02)
@@ -635,7 +637,7 @@ static func side_of_beef(k: SetKit, p: Vector3, s := 1.0, yaw := 0.0) -> void:
 
 ## Glass and carpet: Flambe Nation HQ, the Landlord's tower.
 static func office(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "carpet", Color(1.0, 1.0, 1.05))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "carpet", Color(1.0, 1.0, 1.05))
 	k.box(Vector3(W * 2, 1.3, .5), Vector3(0, .65, BACK - .5), "wood", Color(.95, .84, .78), Vector3.ZERO, .02)
 	k.box(Vector3(W * 2, 2.6, .5), Vector3(0, 5.6, BACK - .5), "plaster", Color(1.0, .99, .98), Vector3.ZERO, .02)
 	k.box(Vector3(W * 2, 4, .2), Vector3(0, 2.9, BACK - 2.4), "paint", Color(1.05, 1.35, 1.65), Vector3.ZERO, .01, "glow")   # the sky, and the town below it
@@ -687,7 +689,7 @@ static func copier(k: SetKit, p: Vector3) -> void:
 
 ## The civic center: velvet, footlights, a glitter backdrop and rows of parents.
 static func stage(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "stageboards", Color(1.15, 1.05, .95))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "stageboards", Color(1.15, 1.05, .95))
 	k.blot(3.2, 1.9, Vector3(-3, .005, .2), Color(1.55, 1.35, 1.05), "stageboards", 3, .02, 40)
 	k.blot(3.2, 1.9, Vector3(3, .005, .2), Color(1.55, 1.20, 1.20), "stageboards", 4, .02, 40)
 	k.box(Vector3(W * 2, 8, .3), Vector3(0, 4, BACK - .5), "curtain", Color(1.0, 1.0, 1.0), Vector3.ZERO, .02)
@@ -731,7 +733,7 @@ static func trophy(k: SetKit, p: Vector3, s := 1.0) -> void:
 
 ## The Landlord's roof at sunset, with the whole town that owes him below.
 static func roof(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "gravel", Color(1.05, .92, .92))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "gravel", Color(1.05, .92, .92))
 	for q in [[-2.4, .6, 2.0, 1.0, 3], [4.6, 2.0, 1.6, .7, 8]]:
 		k.blot(q[2], q[3], Vector3(q[0], .005, q[1]), Color(.86, .78, .82), "gravel", q[4], .25)
 	for i in 5:  # sunset bands
@@ -796,7 +798,7 @@ static func hvac(k: SetKit, p: Vector3, fans := 2) -> void:
 
 ## Brittany's garage: door rolled up, the food truck, tool wall, string lights.
 static func garage(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "concrete", Color(.92, .88, .90))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "concrete", Color(.92, .88, .90))
 	for q in [[4.0, -1.6, 1.5, .8, 3], [-3.6, 1.6, 1.0, .5, 8]]:
 		k.blot(q[2], q[3], Vector3(q[0], .004, q[1]), Color(.52, .48, .54), "concrete", q[4], .3)
 	k.box(Vector3(W * 2, 7, .5), Vector3(0, 3.5, BACK - .5), "siding", Color(1.05, .92, .84), Vector3.ZERO, .02)

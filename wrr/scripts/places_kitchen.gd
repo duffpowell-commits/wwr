@@ -29,7 +29,7 @@ static func kitchen_rush(k: SetKit, parent: Node) -> void:
 	_floor_mess(k)
 
 static func _shell(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 11), Vector3(0, 0, .3), "tile_check", Color(.94, .92, .92))
+	k.floor_(Vector2(W * 2, 14.2), Vector3(0, 0, 1.9), "tile_check", Color(.94, .92, .92))
 	# brick round the pass, so the hole is a real hole
 	var l := PASS.position.x
 	var r := PASS.end.x
@@ -44,7 +44,7 @@ static func _shell(k: SetKit, parent: Node) -> void:
 		var y := 2.86 + i * .24
 		k.tube([Vector3(-W, y, FACE + .16), Vector3(-10.0, y - .02, FACE + .16), Vector3(0, y - .04, FACE + .16), Vector3(10.0, y - .02, FACE + .16), Vector3(W, y, FACE + .16)], .034, "cloth", [Color(1.5, .46, .36), P.CREAM * 1.6, Color(.50, 1.1, 1.1)][i], 6)
 	for x in [-10.0, 10.0]:
-		k.box(Vector3(.30, 1.05, .30), Vector3(x, 3.10, FACE + .16), "leather", Color(1.5, .46, .36) if x < 0 else Color(.46, .74, 1.3), Vector3.ZERO, .05)
+		k.box(Vector3(.34, 3.75, .34), Vector3(x, 1.88, FACE + .16), "leather", Color(1.5, .46, .36) if x < 0 else Color(.46, .74, 1.3), Vector3.ZERO, .05)
 	Places.sign_(k, parent, "THE NINTH ROUND", Vector3(-.5, 3.78, FACE + .24), Vector2(4.6, .70), Color(.42, .11, .10), P.MUSTARD, P.BRASS)
 	k.mark("ninth_round", Vector3(-.5, 3.78, FACE + .24))
 	for q in [[-8.6, P.MUSTARD, P.RED, 0], [-6.9, P.CREAM, P.INKY, 1], [8.2, P.TEAL, P.CREAM, 2], [12.0, P.CREAM, P.RED, 0], [-12.6, P.TEAL, P.CREAM, 1]]:
@@ -173,7 +173,7 @@ static func _flame(k: SetKit, p: Vector3, h: float) -> void:
 static func _violation(k: SetKit, parent: Node, p: Vector3, tilt: float) -> void:
 	k.box(Vector3(.62, .40, .015), p, "paint", P.RED * 1.12, Vector3(0, 0, tilt), .004)
 	k.box(Vector3(.54, .20, .012), p + Vector3(0, -.05, .010), "paint", P.CREAM * 1.1, Vector3(0, 0, tilt), .003, "flat")
-	var l := Look.label(parent, "VIOLATION", p + Vector3(0, -.05, .03), 21, Color(.62, .14, .12))
+	var l := Look.label(parent, "VIOLATION", p + Vector3(0, -.05, .03), 15, Color(.62, .14, .12))
 	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	l.rotation_degrees.z = tilt
 	l.outline_size = 0
@@ -218,7 +218,7 @@ static func _ends(k: SetKit, parent: Node) -> void:
 		k.cyl(.20, .026, Vector3(9.75 + .03 * sin(i * 5.0), .92 + i * .045, FACE + .52), "paint", Color(1.02, 1.0, .95), Vector3(5 * sin(i * 3.0), 0, 5 * cos(i * 2.0)), -1, 10)
 	for i in 6:
 		k.ball(.09 + .03 * (i % 3), Vector3(10.95 + (i % 3) * .17, .90, FACE + .48 + .16 * (i / 3)), "plaster", Color(1.35, 1.4, 1.45), Vector3.ONE, "flat", 7)
-	Places.sign_(k, parent, "EMPLOYEES MUST WASH HANDS OF THIS", Vector3(10.6, 2.30, FACE + .06), Vector2(2.5, .36), P.CREAM, Color(.24, .40, .44), P.TEAL, 24).outline_size = 0
+	Places.sign_(k, parent, "EMPLOYEES MUST WASH HANDS OF THIS", Vector3(10.6, 2.30, FACE + .06), Vector2(2.9, .36), P.CREAM, Color(.24, .40, .44), P.TEAL, 20).outline_size = 0
 	P.door(k, Vector3(13.6, .02, FACE), Vector2(1.10, 2.2), Color(.42, .46, .52), true, true, Color(.32, .30, .33))
 	P.barrel(k, Vector3(15.6, 0, -4.2), Color(.62, .72, .80))
 

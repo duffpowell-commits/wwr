@@ -213,7 +213,7 @@ static func _bus_wall(k: SetKit, parent: Node) -> void:
 		k.tube([Vector3(-8.5 + s * 1.05, .95, f + .42), Vector3(-8.5, .90, f + .50)], .035, "steel", P.MUSTARD * 1.35, 8)
 	k.box(Vector3(2.3, .5, .5), Vector3(-8.5, 4.55, f + .4), "leather", Color(.34, .34, .42))
 	# the cove: ad cards all the way down, tubes above them
-	var ads := [["", 0], ["", 1], ["", 2], ["", 3], ["", 4], ["", 0], ["TEETH · CASH ONLY\nNOW WITH CHAIRS", 5], ["RIDE THE 7\nYOU LIVE HERE NOW", 1], ["SUED? SAME.\nHUFF, PUFF & EVICT", 2], ["", 3], ["", 5], ["", 0], ["", 4], ["", 2]]
+	var ads := [["", 0], ["", 1], ["", 2], ["", 3], ["", 4], ["", 0], ["TEETH · CASH ONLY\nNOW WITH CHAIRS", 2], ["RIDE THE 7\nYOU LIVE HERE NOW", 1], ["SUED? SAME.\nHUFF, PUFF & EVICT", 1], ["", 3], ["", 5], ["", 0], ["", 4], ["", 2]]
 	for i in range(-8, 5):
 		var x := -1.5 + i * BUS_STEP
 		if i == -3 or x > 6.0:
@@ -331,9 +331,9 @@ static func _bus_window_seat(k: SetKit, parent: Node, p: Vector3) -> void:
 	k.at()
 	k.mark("window_seat", p + Vector3(0, 1.05, 0))
 	# the sticker, on the wheel arch and the glass
-	k.box(Vector3(1.86, .62, .02), Vector3(p.x, 2.62, BUS_FACE + .03), "paint", P.CREAM, Vector3(0, 0, 2), .006)
-	k.box(Vector3(1.76, .52, .02), Vector3(p.x, 2.62, BUS_FACE + .036), "paint", HOT, Vector3(0, 0, 2), .006)
-	_word(parent, "RESERVED\nFOR NOBODY", Vector3(p.x, 2.62, BUS_FACE + .055), 40, P.CREAM, Color(.35, .05, .05), Vector3(0, 0, 2), 4)
+	k.box(Vector3(1.86, .62, .02), Vector3(p.x, 2.40, BUS_FACE + .03), "paint", P.CREAM, Vector3(0, 0, 2), .006)
+	k.box(Vector3(1.76, .52, .02), Vector3(p.x, 2.40, BUS_FACE + .036), "paint", HOT, Vector3(0, 0, 2), .006)
+	_word(parent, "RESERVED\nFOR NOBODY", Vector3(p.x, 2.40, BUS_FACE + .055), 40, P.CREAM, Color(.35, .05, .05), Vector3(0, 0, 2), 4)
 
 static func _bus_driver(k: SetKit, parent: Node) -> void:
 	var x := 7.75
@@ -410,6 +410,7 @@ static func vic_street(k: SetKit, parent: Node, judges: bool) -> void:
 	Places._curb(k)
 	Places._road_marks(k)
 	Places.shop(k, parent, -18.9, 6.3, "MATTRESS FUNERAL", "brick_pale", Color(.98, .96, 1.0), Color(.46, .40, .36), Color(.30, .36, .50), P.CREAM, false, [false, false], true, .18, 0)
+	k.box(Vector3(.8, 7.2, .5), Vector3(-6.4, 3.6, BACK - .12), "brick_dark", Color(.7, .62, .66), Vector3.ZERO, .01, "flat")  # no daylight between the buildings
 	Places.shop(k, parent, -12.6, 6.1, "MADAME ODDS · PSYCHIC", "stucco", Color(1.06, .86, 1.12), P.CREAM, PLUM, P.MUSTARD, false, [false, false], true, .18, 3)
 	Places.shop(k, parent, 2.9, 6.3, "LOST LUGGAGE, FOUND", "block", Color(1.06, 1.02, .88), Color(.66, .62, .54), Color(.24, .46, .44), P.CREAM, false, [false, false], true, .82, 0)
 	Places.shop(k, parent, 9.2, 5.2, "SOFT LOANS", "brick", Color(.86, .90, 1.0), Color(.44, .46, .50), Color(.28, .30, .36), P.MUSTARD, false, [false, false], false, .18, 0)
@@ -794,7 +795,7 @@ static func garage_sale(k: SetKit, parent: Node, crib: bool) -> void:
 
 ## 214 by daylight: Places.doorstep's building, stoop and fence, with a deeper lawn.
 static func _home(k: SetKit, parent: Node) -> void:
-	k.floor_(Vector2(W * 2, 7.6), Vector3(0, 0, 2.5), "asphalt", Color(1.12, 1.08, 1.06))
+	k.floor_(Vector2(W * 2, 10.3), Vector3(0, 0, 3.85), "asphalt", Color(1.12, 1.08, 1.06))
 	k.floor_(Vector2(W * 2, 1.45), Vector3(0, .06, -2.02), "sidewalk", Color(1.22, 1.18, 1.10))
 	k.box(Vector3(W * 2, .14, .18), Vector3(0, .02, -1.22), "concrete", Color(1.2, 1.16, 1.1), Vector3.ZERO, .02)
 	k.floor_(Vector2(W * 2, 2.7), Vector3(0, .05, -4.05), "grass", Color(1.45, 1.35, 1.15))
