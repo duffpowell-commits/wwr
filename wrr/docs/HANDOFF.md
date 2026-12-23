@@ -5,6 +5,14 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Today's combined jam build (Dec 23, 2026, on #60)
+Duff: "I wanted wrr complete". On top of the match pass:
+- **The way to work** (`main.way_to_work`): closing the game on the bus keeps the commute's fight and Sonny's pads (`done_today` "to_gym", "trained"). Check: `SEGMENTS=resume`.
+- **Big money has commas** (`Economy.money`).
+- **#52** (the truck's name, the carts' noses) and **#36** ($10,000 and $25,000 fridge photos, `SEGMENTS=big_jar`). `backdrops` with the truck were rendered again.
+- **The script:** the 214 lines Vig passed on Dec 23 (`/mnt/project-files/wrr/script/`). 40 more wait for Vig's pass. Script notes that need code (landlord notes after he's beaten, one fare line) aren't in yet.
+- Not in: #33, #34, boss music.
+
 ## Match pass: fights where the story says, screens in the game's look, Octavia moves (Dec 23, 2026, draft)
 Duff asked for "the wrong places" fixed and "everything matched". Set dressing and pictures only: no fight, kitchen, money or quest rule changed.
 - **Places:** `places_tower.gd` (lobby, lawyers), `places_lots.gd` (store lot, daycare lot, a reusable `car()` and `cart()`), `places_strip.gd`,
