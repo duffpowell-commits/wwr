@@ -33,7 +33,7 @@ The page plays the old 2D game today, so this is a different game:
 In a frame like itch's, by touch, in headless Chrome: title, new game, first morning, gym bag, a full shift, a fight to the end (lost), save and Continue after closing the browser, upright and sideways, and a browser that held a 2D-game save. 0 page errors. Details: https://github.com/duffpowell-commits/wwr/pull/59#issuecomment-7999966181
 
 ## Pictures for the page
-`page-pictures/`: six 1280x720 screens of this same code (`3d6f22b`, the head before a one-line `.uid` file), played by the test bot, and a 630x500 cover cropped from the title. They replace the 2D game's pictures.
+`page-pictures/`: six 1280x720 screens of this same code (`3d6f22b`, the head before a one-line `.uid` file), played by the test bot, and a 630x500 cover made from the title picture. They replace the 2D game's pictures.
 
 ## Known gaps
 - Nobody has won a fight or served a dish by hand in a browser yet. A bot wins two in the film in `wrr/docs/renders/fight_film/`.
