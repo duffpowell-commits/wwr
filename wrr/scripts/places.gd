@@ -400,8 +400,10 @@ static func grocery(k: SetKit, parent: Node) -> void:
 	for x in [-7.0, -2.0, 3.0, 8.0]:
 		k.box(Vector3(1.5, .05, .30), Vector3(x, 5.0, -3.6), "paint", Color(1.55, 1.55, 1.5), Vector3.ZERO, .01, "glow")
 	# carts, off the fight's right shoulder
-	for q in [[8.2, 1.7, 62, "shopping_cart"], [8.9, .7, 78, "shopping_cart"]]:
-		Look.model(parent, "res://models/props/wrr/%s.glb" % q[3], Vector3(q[0], 0, q[1]), q[2], 1.0, {}, 1.4)
+	# nose to the camera: from behind a cart is a plain steel box. The second one is empty.
+	for q in [[7.95, 1.5, -62, true], [8.95, 1.1, -70, false]]:
+		var cart := Look.model(parent, "res://models/props/wrr/shopping_cart.glb", Vector3(q[0], 0, q[1]), q[2], 1.0, {}, 1.4)
+		(cart.find_child("groceries", true, false) as Node3D).visible = q[3]
 
 static func sphinx(k: SetKit, p: Vector3, yaw := 0.0) -> void:
 	var keep := k.xf
@@ -842,7 +844,9 @@ static func garage(k: SetKit, parent: Node) -> void:
 	sign_(k, parent, "BAD IDEAS WELCOME", Vector3(-9.0, 3.45, BACK - .16), Vector2(3.0, .42), Color(.26, .48, .50), P.CREAM, P.MUSTARD)
 	P.poster(k, Vector3(.7, 2.35, BACK - .20), Vector2(.62, .86), P.MUSTARD, P.INKY, -4, 1)
 	P.poster(k, Vector3(9.6, 2.30, BACK - .20), Vector2(.62, .86), P.CREAM, P.RED, 5, 0)
-	Look.model(parent, "res://models/props/wrr/food_truck.glb", Vector3(5.0, 0, -4.1), 0, 1.0, {}, 1.6)
+	var truck := Look.model(parent, "res://models/props/wrr/food_truck.glb", Vector3(5.0, 0, -4.1), 0, 1.0, {}, 1.6)
+	var truck_name := Look.label(truck, "BRITT'S BITES", (truck.find_child("sign_spot", true, false) as Node3D).position, 52, Color.WHITE)
+	truck_name.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	P.trash_can(k, Vector3(9.0, 0, -3.9))
 	P.cone_(k, Vector3(8.0, 0, -3.0))
 	P.bulbs(k, -9.4, 9.4, 4.15, -4.0, 30, .24)
