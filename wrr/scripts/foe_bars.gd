@@ -26,6 +26,7 @@ const BARE := .4     ## seconds a sliding bar may go without its line while a fa
 const CHASE := .4    ## seconds a bar may slide about under a thumb button. He may be walking the same way: then it fades over instead
 const SHARED := .2   ## seconds two bars may lie over each other while one slides out: after that it fades over to its new spot
 const COVER := .3    ## how much of a bar, the smaller of the two, may lie over another man's while one slides past
+const SLOW := .05    ## at fewer frames a second than this nothing can be followed sliding: every bar goes straight to its place, whole
 const BLINK := .12   ## seconds
 const TIED := 10.0   ## a bar this far from its usual spot gets a line
 
@@ -34,17 +35,18 @@ var state := {}   ## foe id -> {"off", "alpha", "dwell", "hid" (not drawn last f
 var fades := 0    ## how many times a bar has had to fade over to a new spot (for the tests)
 
 ## `foes`: [{"id", "top" (the point just over his head where the bar usually hangs), "face", "size", "body" (neck to feet, if known)}]. `others` = everybody
-## else's face. `hud` = Duff's own bars, the thumb controls and the screen's edges: kept off whenever there's room.
+## else's face, and `other_bodies` what else there is of Duff and Madison. `hud` = Duff's own bars, the thumb controls and the screen's edges: kept off whenever there's room.
 ## Returns id -> {"rect" (ink included), "alpha", "line" ([from, to] or [])}. What comes back is safe to draw as it is: no
 ## bar on a face and no line across somebody else's. With nowhere safe, that bar and its line are left out this frame.
-func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
+func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := []) -> Dictionary:
+	var slow := dt > SLOW
 	_make_spots()
 	var faces: Array = foes.map(func(f): return f.face) + others
 	var out := {}
 	var laid := []
 	var looked := false  # looking for a new spot is the slow part: one bar a frame, unless it isn't safe where it is
 	for f in foes:
-		var bodies: Array = foes.filter(func(o): return o.id != f.id and o.has("body")).map(func(o): return o.body)
+		var bodies: Array = foes.filter(func(o): return o.id != f.id and o.has("body")).map(func(o): return o.body) + other_bodies
 		var full: Vector2 = f.size + Vector2.ONE * EDGE * 2
 		var usual := Rect2(f.top - Vector2(full.x / 2, full.y), full)
 		var s: Dictionary = state.get(f.id, {})
@@ -52,6 +54,9 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		if fresh:
 			s = {"off": Vector2.ZERO, "alpha": 1.0, "dwell": 0.0, "boxed": false, "wait": 0.0, "bare": 0.0, "under": 0.0, "over": 0.0, "across": 0.0, "hid": false, "gone": 0.0, "at": Vector2.ZERO}
 			state[f.id] = s
+		if slow:
+			looked = false
+			s.wait = 0.0
 		s.dwell = maxf(0, s.dwell - dt)
 		s.wait = maxf(0, s.wait - dt)
 		s.alpha = minf(1, s.alpha + dt / FADE)
@@ -87,8 +92,9 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 			s.dwell = .25
 		if to != s.off:
 			var part: Vector2 = s.off.move_toward(to, GLIDE * dt)
-			if fresh or s.hid:  # nobody can see it move, so it comes up where it's going
+			if fresh or s.hid or slow:  # nobody can see it move, so it comes up where it's going
 				s.off = to
+				s.alpha = maxf(s.alpha, .35)  # and it has been missed long enough
 			elif (s.under > CHASE and not s.boxed) or s.over > SHARED:
 				s.off = to
 				s.alpha = 0.0
@@ -108,7 +114,9 @@ func step(foes: Array, others: Array, hud: Array, dt: float) -> Dictionary:
 		var bare := needs and not _line_clear(r, f, faces)
 		s.bare = s.bare + dt if bare else 0.0
 		s.over = s.over + dt if _covers(r, laid) else 0.0
-		s.hid = not _off_faces(r, faces) or s.over > SHARED + dt * 2 or (bare and (fresh or s.bare > BARE or _claimed(r, f, faces)))
+		if slow:
+			s.alpha = 1.0
+		s.hid = not _off_faces(r, faces) or s.over > SHARED + dt * 2 or (bare and (fresh or slow or s.bare > BARE or _claimed(r, f, faces)))
 		if s.hid:
 			s.alpha = 0.0  # nowhere safe: neither the bar nor its line
 			continue

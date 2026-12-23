@@ -69,7 +69,7 @@ func _lay_out(full: Vector2) -> void:
 	words.position = Vector2(full.x * .05, full.y * .185)
 	small.custom_minimum_size = Vector2(w, 0)
 	small.size = Vector2(w, 0)
-	small.position = Vector2(full.x * .05, full.y * .325)
+	small.position = Vector2(full.x * .05, maxf(full.y * .325, words.position.y + words.size.y))  # a wider page has less height for the big words
 
 func _process(dt: float) -> void:
 	if visible:

@@ -498,10 +498,13 @@ func lay_out_foe_bars(dt: float) -> Dictionary:
 		var top := cam.unproject_position(a.position + Vector3(0, _crown(a), 0)) - Vector2(0, FoeBars.GAP)
 		var head := face_on_screen(a)
 		foes.append({"id": i, "top": top, "face": head, "body": body_on_screen(a, head), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
+	var ours := []
 	for other in [duff, madison]:
 		if is_instance_valid(other) and other.visible:
-			others.append(face_on_screen(other))
-	return bar_layout.step(foes, others, _keep_off(), dt)
+			var head := face_on_screen(other)
+			others.append(head)
+			ours.append(body_on_screen(other, head))
+	return bar_layout.step(foes, others, _keep_off(), dt, ours)
 
 var _crowns := {}
 func _crown(a: Node3D) -> float:

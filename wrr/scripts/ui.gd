@@ -129,7 +129,9 @@ static func toast(root: Control, text: String, color := YELLOW, seconds := 2.2, 
 	var l := label(root, text, 30, color, 10)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.size = Vector2(root.size.x * .8, 0)
+	var fit := func(): l.size = Vector2(root.size.x * .8, 0)
+	fit.call()
+	fit.call_deferred()  # a new label is still as wide as its text on one line: it wraps from the next moment on
 	l.position = Vector2(root.size.x * .1, root.size.y * y)
 	var tw := l.create_tween()
 	l.scale = Vector2(.8, .8)
