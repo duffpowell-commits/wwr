@@ -409,11 +409,11 @@ const VIC_FACE := BACK + .30
 static func vic_street(k: SetKit, parent: Node, judges: bool) -> void:
 	Places._curb(k)
 	Places._road_marks(k)
-	Places.shop(k, parent, -18.9, 6.3, "" if judges else "MATTRESS FUNERAL", "brick_pale", Color(.98, .96, 1.0), Color(.46, .40, .36), Color(.30, .36, .50), P.CREAM, false, [false, false], true, .18, 0)
+	Places.shop(k, parent, -18.9, 6.3, "MATTRESS FUNERAL", "brick_pale", Color(.98, .96, 1.0), Color(.46, .40, .36), Color(.30, .36, .50), P.CREAM, false, [false, false], true, .18, 0)
 	Places.shop(k, parent, -12.6, 6.1, "MADAME ODDS · PSYCHIC", "stucco", Color(1.06, .86, 1.12), P.CREAM, PLUM, P.MUSTARD, false, [false, false], true, .18, 3)
 	Places.shop(k, parent, 2.9, 6.3, "LOST LUGGAGE, FOUND", "block", Color(1.06, 1.02, .88), Color(.66, .62, .54), Color(.24, .46, .44), P.CREAM, false, [false, false], true, .82, 0)
-	Places.shop(k, parent, 9.2, 5.2, "" if judges else "SOFT LOANS", "brick", Color(.86, .90, 1.0), Color(.44, .46, .50), Color(.28, .30, .36), P.MUSTARD, false, [false, false], false, .18, 0)
-	Places.shop(k, parent, 14.4, 4.9, "", "stucco", Color(.80, .96, .88), P.CREAM, Color(.58, .30, .24), P.CREAM, false, [false, false], true, .82, 3)
+	Places.shop(k, parent, 9.2, 5.2, "SOFT LOANS", "brick", Color(.86, .90, 1.0), Color(.44, .46, .50), Color(.28, .30, .36), P.MUSTARD, false, [false, false], false, .18, 0)
+	Places.shop(k, parent, 14.4, 4.9, "KEYS CUT, NO ASKING", "stucco", Color(.80, .96, .88), P.CREAM, Color(.58, .30, .24), P.CREAM, false, [false, false], true, .82, 3)
 	_vargas(k, parent, judges)
 	for x in [-12.9, 9.1]:
 		P.lamp_post(k, Vector3(x, .15, -3.85), false)
@@ -736,7 +736,7 @@ static func garage_sale(k: SetKit, parent: Node, crib: bool) -> void:
 		k.box(Vector3(.09, 2.9, .07), Vector3(sx + s * 1.05, 1.45, -4.62), "wood", Color(1.25, 1.1, .95), Vector3(0, 0, s * 2), .01)
 	k.box(Vector3(3.0, 1.12, .07), Vector3(sx, 2.50, -4.54), "planks", Color(1.5, 1.35, 1.15), Vector3(0, 0, -2.5), .02)
 	k.box(Vector3(2.84, .98, .03), Vector3(sx, 2.50, -4.50), "cloth", P.CREAM * 1.5, Vector3(0, 0, -2.5), .006)
-	_word(parent, "GARAGE SALE", Vector3(sx, 2.62, -4.47), 78, Color(.88, .20, .16), P.CREAM, Vector3(0, 0, -2.5), 3)
+	_word(parent, "GARAGE SALE", Vector3(sx, 2.62, -4.47), 72, Color(.88, .20, .16), P.CREAM, Vector3(0, 0, -2.5), 3)
 	_word(parent, "(NO GARAGE)", Vector3(sx + .30, 2.24, -4.47), 36, P.INKY, P.CREAM, Vector3(0, 0, -2.5), 2)
 	k.cut(PackedVector2Array([Vector2(-.30, .05), Vector2(.02, .05), Vector2(.02, .14), Vector2(.24, 0), Vector2(.02, -.14), Vector2(.02, -.05), Vector2(-.30, -.05)]), .01, Vector3(sx - .85, 2.22, -4.47), "paint", P.TEAL, Vector3(0, 0, -30), "flat")
 	for s in [-1, 1]:
@@ -842,11 +842,11 @@ static func _home(k: SetKit, parent: Node) -> void:
 		k.box(Vector3(.14, 2.5, .14), Vector3(2.0 + s * 1.05, 1.86, BACK + 1.05), "paint", P.CREAM)
 		k.tube([Vector3(2.0 + s * 1.18, 1.42, BACK + .5), Vector3(2.0 + s * 1.18, .95, -3.65)], .03, "paint", P.INKY, 5)
 	Places.sign_(k, parent, "214", Vector3(3.55, 2.35, BACK + .26), Vector2(.52, .30), Color(.24, .27, .32), P.BRASS, P.CREAM)
-	var x := -15.0
-	while x < 15.0:  # the fence, behind the merchandise
+	var x := -W
+	while x < W:  # the fence, behind the merchandise
 		if x < .55 or x > 3.4:
 			k.cut(PackedVector2Array([Vector2(-.055, 0), Vector2(.055, 0), Vector2(.055, .72), Vector2(0, .82), Vector2(-.055, .72)]), .03, Vector3(x, .06, -4.80), "paint", P.CREAM * (.98 + .10 * absf(sin(x * 7.0))), Vector3(0, 0, 2.5 * sin(x * 11.0)))
-		x += .27
+		x += .335
 	for seg in [[-W, .55], [3.4, W]]:
 		for y in [.26, .56]:
 			k.box(Vector3(seg[1] - seg[0], .06, .035), Vector3((seg[0] + seg[1]) / 2, y + .06, -4.83), "paint", P.CREAM, Vector3.ZERO, .006)
@@ -1004,7 +1004,7 @@ static func _blanket(k: SetKit) -> void:
 		k.at(Vector3(q[0], .010, q[1]), 90 - q[2])
 		k.box(Vector3(1.05, .004, .12), Vector3(-.25, 0, 0), "paint", chalk, Vector3.ZERO, .001, "flat")
 		for s in [-1, 1]:
-			k.box(Vector3(.55, .004, .12), Vector3(.12, .002, s * .17), "paint", chalk, Vector3(0, s * -40, 0), .001, "flat")
+			k.box(Vector3(.55, .004, .12), Vector3(.12, .002, s * .17), "paint", chalk, Vector3(0, s * 40, 0), .001, "flat")
 	k.at(Vector3(-1.6, .010, 2.45), 7)
 	k.box(Vector3(3.0, .012, 1.35), Vector3.ZERO, "cloth", P.CREAM * 1.45, Vector3.ZERO, .002, "flat")
 	for i in 6:
