@@ -6,6 +6,8 @@ extends Node
 ## picture somebody's middle is (0 left, 1 right), `d` how many metres from the camera. A 16:9 phone sees .09 to .91.
 
 const P := preload("res://scripts/prop_shapes.gd")
+const Town := preload("res://tools/town_model.gd")
+const MAP := Vector2i(1408, 896)  ## the city map's picture: the five districts on its left, the country under the list of quests
 const SIZE := Vector2i(1152, 532)
 const FOV := 40.0
 const L := .165
@@ -90,14 +92,58 @@ func _ready() -> void:
 		_save(view.get_texture().get_image(), out.path_join(id + "." + kind))
 		view.remove_child(s)
 		s.free()
+	if only.is_empty() or "city_map" in only: await _city_map(view, out)
 	get_tree().quit()
 
-static func _save(img: Image, path: String) -> void:
+## The town from up high, and where its districts are in the picture (data/city_marks.json): scenes/city.gd hangs the live
+## signs on those spots.
+func _city_map(view: SubViewport, out: String) -> void:
+	view.size = MAP
+	var s := Node3D.new()
+	Look.world(s, Color(.62, .50, .66), Color(.70, .62, .80), .62)
+	var sun := Look.sun(s, -38, -48, Color(1, .74, .50), .95)
+	sun.directional_shadow_max_distance = 110
+	for q in [[-12.4, 11.2, Color(1, .3, .8), 6.0], [-17.4, 11.0, Color(1, .5, .7), 4.5], [-7.4, 11.0, Color(.4, .8, 1), 4.5], [-11.4, 4.0, Color(1, .7, .4), 4.0]]:
+		Look.lamp(s, Vector3(q[0], 2.2, q[1]), q[2], 1.6, q[3])
+	SetKit.forget()
+	var k := SetKit.new()
+	Town.build(k, s)
+	k.done(s, 1.5)
+	cam = Camera3D.new()
+	s.add_child(cam)
+	cam.fov = 27
+	cam.rotation_degrees.x = -41
+	cam.position = Vector3(1.5, 0, -7) + cam.basis.z * 78
+	cam.current = true
+	view.add_child(s)
+	for i in 5: await RenderingServer.frame_post_draw
+	_save(view.get_texture().get_image(), out.path_join("city_map.webp"), 215000)
+	var marks := {}
+	for id in Town.SIGNS:
+		var g: Rect2 = Town.GROUND[id]
+		var pts := PackedVector2Array()
+		for c in [g.position, g.position + Vector2(g.size.x, 0), g.end, g.position + Vector2(0, g.size.y)]:
+			for y in [0.0, Town.TALL[id]]: pts.append(_spot(Vector3(c.x, y, c.y)))
+		var hull := Geometry2D.convex_hull(pts)
+		hull.remove_at(hull.size() - 1)
+		marks[id] = {"sign": _pair(_spot(Town.SIGNS[id])), "ground": Array(hull).map(_pair)}
+	if out.begins_with("res://"):
+		FileAccess.open("res://data/city_marks.json", FileAccess.WRITE).store_string(JSON.stringify(marks, "  ", true) + "\n")
+	print("MARKS ", marks)
+
+## A place in the town -> how far across and down the picture it is, 0 to 1.
+func _spot(p: Vector3) -> Vector2:
+	return cam.unproject_position(p) / Vector2(MAP)
+
+static func _pair(v: Vector2) -> Array:
+	return [snappedf(v.x, .001), snappedf(v.y, .001)]
+
+static func _save(img: Image, path: String, budget := 58000) -> void:
 	img.convert(Image.FORMAT_RGB8)
 	var full := ProjectSettings.globalize_path(path)
 	for q in [.82, .74, .66, .58, .50, .42, .36, .30]:  # as good as it can be under the budget
 		img.save_webp(full, true, q)
-		if FileAccess.get_file_as_bytes(full).size() <= 58000: break
+		if FileAccess.get_file_as_bytes(full).size() <= budget: break
 	print("SHOT %s %.0f KB" % [path.get_file(), FileAccess.get_file_as_bytes(full).size() / 1024.0])
 
 ## The place, lit as the game lights it.

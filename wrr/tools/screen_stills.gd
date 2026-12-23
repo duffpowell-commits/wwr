@@ -38,12 +38,14 @@ func _ready() -> void:
 			["map_mid", 33, 197.5, 1562.0, ["downtown", "eastside", "uptown"], ["the_league", "coupon_wars", "daycare_waitlist", "the_rival", "grandmas_recipe", "the_inspector", "no_sleep", "gentrified"], "eastside"],
 			["map_late", 197, 1234.0, 31287.0, Quests.data().districts.keys(), Quests.data().quests.map(func(q): return q.id), ""],
 			["map_strip", 197, 1234.0, 31287.0, Quests.data().districts.keys(), Quests.data().quests.map(func(q): return q.id), "strip"],
+			["map_wait", 197, 1234.0, 31287.0, Quests.data().districts.keys(), Quests.data().quests.map(func(q): return q.id), "eastside"],
 			["map_shut", 33, 197.5, 1562.0, ["downtown", "eastside"], ["the_league", "no_sleep"], "uptown"]]:
 		Game.day = m[1]
 		Game.cash = m[2]
 		Game.fund = m[3]
 		Game.districts = m[4]
 		Game.quests = m[5]
+		Game.quest_state = {"the_league": {"step": 3, "next_day": 0}, "coupon_wars": {"step": 1, "next_day": Game.day + 2}} if m[0] == "map_wait" else {}
 		await _up(m[0], "city", {}, 0, m[6])
 	DirAccess.remove_absolute(Game.save_path)
 	get_tree().quit()

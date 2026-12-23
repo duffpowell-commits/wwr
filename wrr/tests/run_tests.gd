@@ -3045,8 +3045,8 @@ func test_icon_and_boot() -> void:
 	var sizes := []
 	for key in [["main_192x192", 192], ["adaptive_foreground_432x432", 432], ["adaptive_background_432x432", 432]]:
 		var f: String = ex.get_value("preset.1.options", "launcher_icons/" + key[0], "")
-		var t := load(f) as Texture2D if f != "" and ResourceLoader.exists(f) else null
-		if t == null or t.get_size() != Vector2.ONE * key[1]:
+		var t := Image.load_from_file(ProjectSettings.globalize_path(f)) if f != "" and FileAccess.file_exists(f) else null
+		if t == null or t.get_size() != Vector2i.ONE * key[1]:
 			sizes.append(key[0])
 	check(sizes.is_empty(), "icon: Android gets its launcher icon and both adaptive layers at their sizes %s" % [sizes])
 	var boot: String = ProjectSettings.get_setting("application/boot_splash/image", "")
