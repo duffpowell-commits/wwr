@@ -71,7 +71,8 @@
       "intro": "A guy sent his burger back three times today. Now he's at the bus stop with two friends, and he'd like to send back the cook."
     },
     "bus_seat": {
-      "intro": "The window seat guys have fought each other every morning for a year. Today they stop, look at each other, and then look at you."
+      "intro": "The window seat guys have fought each other every morning for a year. Today they stop, look at each other, and then look at you.",
+      "walk_intro": "Two guys are arguing on the sidewalk. They stop when you try to walk past. Both turn to face you."
     },
     "dine_dash": {
       "intro": "Table nine walked on the check, all five of them. Sonny hands you a frying pan. \"Go ask nice.\" (The check never comes out of your pay.)"

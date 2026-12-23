@@ -2129,6 +2129,64 @@ func seg_resume() -> void:
 	main.leave_for_work(false)
 	reopen.call()
 	check(main.current.name == "Kitchen", "no gym picked: CONTINUE opens the kitchen (%s)" % main.current.name)
+	await check_walk_to_work(false)
+	await check_walk_to_work(true)
+	for pass_holder in [false, true]:
+		Game.new_game()
+		Game.day = 2
+		Game.cash = 1.0 if pass_holder else Tune.BUS_FARE + 1.0
+		if pass_holder:
+			Game.perks = ["bus_pass"]
+		main.leave_for_work()
+		var route := "bus pass" if pass_holder else "paid fare"
+		check(showing("bus_ride") and is_equal_approx(Game.cash, 1.0), "%s: boards the bus and spends the correct fare" % route)
+		await continue_from_disk()
+		check(showing("bus_seat") and is_equal_approx(Game.cash, 1.0), "%s: CONTINUE keeps the bus fight and charges nothing again" % route)
+		await press("FIGHT")
+		check(main.current.name == "Street" and main.current.enc.set == "bus", "%s: the fight stays inside the bus" % route)
+
+## Discard the live state and use the same title button that loads a save after reopening the game.
+func continue_from_disk() -> void:
+	Game.new_game()
+	main.flow.clear()
+	main.goto("title")
+	await press("CONTINUE")
+
+func check_walk_to_work(reload: bool) -> void:
+	var route := "CONTINUE on foot" if reload else "uninterrupted on foot"
+	Game.new_game()
+	Game.day = 2
+	Game.cash = 1.0
+	Game.run_seed = 1
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.gym.at)
+	check(home.near == "gym", "%s: Sonny's gym is offered at home" % route)
+	await tap_at(centre(home.use_btn))
+	await wait_scene("Story")
+	check(showing("walk_to_work") and is_equal_approx(Game.cash, 1.0) and Game.owes_training(), "%s: walks out to train without paying fare" % route)
+	if reload:
+		await continue_from_disk()
+	else:
+		await press("NEXT")
+	var words := " ".join(main.current.find_children("*", "Label", true, false).map(func(l): return l.text)).to_lower()
+	check(showing("walk_to_work") and "sidewalk" in words and "window seat" not in words, "%s: the fight intro stays on the sidewalk (%s)" % [route, words])
+	await press("FIGHT")
+	var street: Node = await wait_scene("Street")
+	if street.name != "Street":
+		check(false, "%s: opens the fight" % route)
+		return
+	var original := Encounters.get_fight("bus_seat")
+	check(street.data.enc == "bus_seat" and street.enc.foes == original.foes and street.enc.weapons == original.weapons, "%s: same encounter, foes and weapon" % route)
+	check(street.enc.set == "street_day" and not street.get_node("Place").get_meta("marks").has("window_seat"), "%s: the fight is on the daytime street instead of inside the bus" % route)
+	var result := await play_fight_here("d2_walk")
+	check(result.won and main.current.name == "Training" and Game.owes_training() and is_equal_approx(Game.cash, 1.0), "%s: the fight leads to the pending training and cash stays at $1" % route)
+	await continue_from_disk()
+	check(main.current.name == "Training" and Game.done_today.count("fight:bus_seat") == 1 and Game.fights_won == 1 and is_equal_approx(Game.cash, 1.0), "%s: the completed fight is counted once and CONTINUE opens training" % route)
+	if main.current.name == "Training":
+		main.current._finish()
+	await continue_from_disk()
+	check(main.current.name == "Kitchen" and not Game.owes_training() and is_equal_approx(Game.cash, 1.0), "%s: once trained, CONTINUE opens the kitchen with no fare charged" % route)
 
 func seg_day() -> void:
 	await wait(1.0)

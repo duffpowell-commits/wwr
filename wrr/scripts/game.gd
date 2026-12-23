@@ -118,7 +118,7 @@ func do_activity(stat: String, next_slot := "", buff := "") -> void:
 		activity_done = false
 	save_game()
 
-var done_today: Array = []    ## things that happen once a day ("paid", "fight:<id>", "to_gym", "trained"), saved
+var done_today: Array = []    ## saved day markers: "paid", "fight:<id>", "walked_to_work", "to_gym", "trained"
 
 ## Where a loaded save picks up: the kitchen, the walk home after payroll, or home.
 func resume_target() -> String:
@@ -134,6 +134,8 @@ func start_shift(train := false) -> float:
 	var paid := fare
 	if cash < fare:
 		paid = -1.0
+		if not done_today.has("walked_to_work"):
+			done_today.append("walked_to_work")
 		note("No bus fare. Walked to work.")
 	else:
 		cash -= fare
