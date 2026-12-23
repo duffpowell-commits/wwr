@@ -4,6 +4,7 @@ class_name Look
 const TOON := preload("res://shaders/toon.gdshader")
 const KayKitLook = preload("res://scripts/kaykit_look.gd")
 const StudioLook = preload("res://scripts/studio_look.gd")
+const OctaviaMoves = preload("res://scripts/octavia_moves.gd")
 const INK := preload("res://shaders/ink_outline.gdshader")
 const INK_COLOR := Color(0.05, 0.035, 0.06)
 const FONT := preload("res://fonts/Baloo2-ExtraBold.ttf")
@@ -287,6 +288,7 @@ static func octavia_height(stage: String) -> float:
 ## Octavia's Meshy model for a calendar stage (data/art.json characters.octavia folds six stages onto
 ## four ages), scaled to the stage's height, feet on the ground (or lying on her back, head to -Z, when
 ## `lying`), facing -Z like the rig actors, in the cast's cel shading + ink. null if there's no model.
+## Sizes and places are measured on the model at rest (a skinned mesh's box doesn't follow its bones).
 static func octavia_model(parent: Node, stage: String, pos: Vector3, lying := false) -> Node3D:
 	var oc: Dictionary = Art.character("octavia")
 	var path: String = oc.get("ages", {}).get(oc.get("stages", {}).get(stage, ""), "")
@@ -306,6 +308,7 @@ static func octavia_model(parent: Node, stage: String, pos: Vector3, lying := fa
 	var b := _box_in(body, n)
 	body.position -= Vector3(b.get_center().x, b.position.y, b.get_center().z)
 	skin(body, 2.2, null, 1.0, .06)  # her features are finer than the ink is wide
+	OctaviaMoves.give(n)  # she idles from here on; scenes ask for more through OctaviaMoves.on(kid)
 	return n
 
 ## Bounding box of every mesh under `node`, in the space of its ancestor `space` (no scene tree needed).

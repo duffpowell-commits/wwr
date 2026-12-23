@@ -13,7 +13,7 @@ const LIST := {
 		"weapons": [{"kind": "lid", "pos": Vector2(-2.6, -1.4)}],
 	},
 	"bus_seat": {
-		"set": "street_day", "title": "WINDOW SEAT WAR", "when": "morning", "madison": false,
+		"set": "bus", "title": "WINDOW SEAT WAR", "when": "morning", "madison": false,
 		"foes": [
 			{"name": "WINDOW SEAT WARRIOR", "model": "window_warrior", "pos": Vector2(2.8, 0.6), "hp": 40.0},
 			{"name": "THE MANSPREADER", "model": "manspreader", "pos": Vector2(3.8, -1.2), "hp": 50.0},
@@ -95,7 +95,7 @@ const LIST := {
 		"weapons": [{"kind": "pan", "pos": Vector2(-2.4, -1.6)}],
 	},
 	"coupon_lot": {
-		"set": "grocery", "title": "DOUBLE COUPON DAY", "when": "quest", "madison": false,
+		"set": "store_lot", "title": "DOUBLE COUPON DAY", "when": "quest", "madison": false,
 		"foes": [
 			{"name": "BINDER BARB", "model": "binder_barb", "pos": Vector2(2.6, 0.4), "hp": 50.0},
 			{"name": "CART KNIGHT", "model": "cart_knight", "pos": Vector2(3.6, -1.6), "hp": 55.0, "dmg": 11.0},
@@ -114,7 +114,7 @@ const LIST := {
 		"weapons": [{"kind": "pan", "pos": Vector2(-2.4, -1.6)}],
 	},
 	"daycare_parents": {
-		"set": "daycare", "title": "THE OTHER PARENTS", "when": "quest", "madison": false,
+		"set": "daycare_lot", "title": "THE OTHER PARENTS", "when": "quest", "madison": false,
 		"foes": [
 			{"name": "SOCCER MOM", "model": "soccer_mom", "pos": Vector2(2.8, 0.4), "hp": 50.0},
 			{"name": "CROSSFIT DAD", "model": "crossfit_dad", "pos": Vector2(4.0, -1.4), "hp": 60.0, "dmg": 10.0},
@@ -130,17 +130,17 @@ const LIST := {
 		"weapons": [{"kind": "monitor", "pos": Vector2(-2.4, -1.6)}, {"kind": "chair", "pos": Vector2(0.4, 2.2)}],
 	},
 }
-## M5 quest fights, written short: [title, set, foes [[name, model, hp, dmg, boss]], weapons [[kind, x, y]], madison, sign (optional: the store banner on the grocery set)]
+## M5 quest fights, written short: [title, set, foes [[name, model, hp, dmg, boss]], weapons [[kind, x, y]], madison]
 const M5 := {
 	"nosleep_1": ["NIGHT ONE", "nightmare", [["HALLWAY SHADOW", "the_shadow", 50], ["CLOSET SHADOW", "closet_shadow", 50]], [["monitor", -2.4, -1.6]], true],
 	"nosleep_2": ["NIGHT NINE", "nightmare", [["THE CEILING FAN", "ceiling_fan", 60, 11], ["GIANT MOBILE SHEEP", "mobile_sheep", 60], ["SLEEP DEBT", "sleep_debt", 50]], [["monitor", -2.4, -1.6]], true],
 	"nosleep_boss": ["THE SANDMAN", "nightmare", [["THE SANDMAN", "the_sandman", 170, 14, true], ["A YAWN", "sleep_debt", 45]], [["monitor", -2.4, -1.6], ["chair", 0.4, 2.2]], true],
-	"rival_crew": ["GRAND OPENING", "street_day", [["THE POACHED DISHWASHER", "dishwasher", 55], ["THE POACHED SERVER", "server_f", 50], ["THE OTHER POACHED SERVER", "server_m", 50]], [["pan", -2.4, -1.6]], false],
-	"rival_cookoff": ["THE COOK-OFF BRAWL", "street_day", [["VIC VARGAS", "vic_vargas", 150, 13, true], ["HIS SOUS CHEF", "sous_chef", 55]], [["pan", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
-	"cousins": ["THE ATTIC", "doorstep", [["COUSIN DALE", "cousin_dale", 55], ["COUSIN DALE'S WIFE", "dales_wife", 50], ["THE OTHER COUSIN DALE", "other_dale", 55]], [["chair", -2.4, -1.6]], false],
+	"rival_crew": ["GRAND OPENING", "vic_street", [["THE POACHED DISHWASHER", "dishwasher", 55], ["THE POACHED SERVER", "server_f", 50], ["THE OTHER POACHED SERVER", "server_m", 50]], [["pan", -2.4, -1.6]], false],
+	"rival_cookoff": ["THE COOK-OFF BRAWL", "cookoff", [["VIC VARGAS", "vic_vargas", 150, 13, true], ["HIS SOUS CHEF", "sous_chef", 55]], [["pan", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
+	"cousins": ["THE ATTIC", "attic", [["COUSIN DALE", "cousin_dale", 55], ["COUSIN DALE'S WIFE", "dales_wife", 50], ["THE OTHER COUSIN DALE", "other_dale", 55]], [["chair", -2.4, -1.6]], false],
 	"inspector_goons": ["BY THE DUMPSTER", "alley", [["GOON IN A HAIRNET", "goon_hairnet", 55], ["GOON WITH A CLIPBOARD", "goon_clipboard", 50]], [["lid", -2.4, -1.6]], false],
 	"inspector_enforcers": ["THE ENFORCERS", "alley", [["THE HAIRNET", "goon_hairnet", 70, 12], ["THE THERMOMETER", "goon_clipboard", 55], ["THE SANITIZER", "goon_sanitizer", 55], ["THE FINE PRINT", "the_notary", 55]], [["pan", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
-	"inspector_boss": ["MID-INSPECTION", "walkin", [["INSPECTOR GRIMES", "inspector_grimes", 175, 14, true], ["HIS NOTARY", "the_notary", 50]], [["pan", -2.4, -1.6]], false],
+	"inspector_boss": ["MID-INSPECTION", "kitchen_rush", [["INSPECTOR GRIMES", "inspector_grimes", 175, 14, true], ["HIS NOTARY", "the_notary", 50]], [["pan", -2.4, -1.6]], false],
 	"debt_1": ["COLLECTOR #1", "doorstep", [["THE VELVET TRACKSUIT", "velvet_tracksuit", 60, 11], ["HIS DRIVER", "the_driver", 50]], [["monitor", -2.4, -1.6]], true],
 	"debt_2": ["COLLECTOR #2", "doorstep", [["BOFFO THE CLOWN", "boffo", 70, 12], ["BOFFO'S BALLOON GUY", "balloon_guy", 50], ["BOFFO'S MOM", "binder_barb", 50]], [["chair", -2.4, -1.6]], true],
 	"debt_boss": ["MR. SILK", "doorstep", [["MR. SILK", "mr_silk", 180, 15, true], ["SILK'S ACCOUNTANT", "the_bookie", 55]], [["chair", -2.4, -1.6], ["monitor", 0.4, 2.2]], true],
@@ -149,15 +149,15 @@ const M5 := {
 	"gent_ceo": ["THE WALK-IN", "walkin", [["BLAZE BELLAMY", "blaze_bellamy", 200, 15, true], ["HIS PUBLICIST", "lawyer_f", 55]], [["pan", -2.4, -1.6]], false],
 	"pageant_prelims": ["THE PRELIMS", "stage", [["STAGE MOM", "dales_wife", 55], ["STAGE DAD", "split_steve", 55], ["THE CHOREOGRAPHER", "choreographer", 50]], [["chair", -2.4, -1.6]], true],
 	"pageant_finals": ["THE FINALS", "stage", [["STAGE GRANDPA", "stage_grandpa", 70, 12], ["REIGNING CHAMP'S MOM", "soccer_mom", 60], ["SPRAY TAN GUY", "spray_tan", 55], ["THE MC", "the_mc", 55]], [["chair", -2.4, -1.6], ["monitor", 0.4, 2.2]], true],
-	"landlord_lobby": ["THE LOBBY", "office", [["THE DOORMAN", "the_doorman", 70, 12], ["THE CONCIERGE", "server_m", 55]], [["lid", -2.4, -1.6]], false],
-	"landlord_lawyers": ["FLOOR 20", "office", [["SENIOR PARTNER", "lawyer_m", 65, 12], ["JUNIOR PARTNER", "angry_investor", 55], ["PARALEGAL", "lawyer_f", 50], ["NOTARY", "the_notary", 50]], [["chair", -2.4, -1.6]], false],
+	"landlord_lobby": ["THE LOBBY", "lobby", [["THE DOORMAN", "the_doorman", 70, 12], ["THE CONCIERGE", "server_m", 55]], [["lid", -2.4, -1.6]], false],
+	"landlord_lawyers": ["FLOOR 20", "lawoffice", [["SENIOR PARTNER", "lawyer_m", 65, 12], ["JUNIOR PARTNER", "angry_investor", 55], ["PARALEGAL", "lawyer_f", 50], ["NOTARY", "the_notary", 50]], [["chair", -2.4, -1.6]], false],
 	"landlord_boss": ["THE ROOF", "roof", [["THE LANDLORD", "the_landlord", 210, 15, true], ["HIS SUPER", "the_super", 60]], [["chair", -2.4, -1.6], ["lid", 0.4, 2.2]], false],
-	"garage_1": ["THE BABY CLOTHES", "doorstep", [["HAGGLER HANK", "other_dale", 50], ["HAGGLER HELEN", "window_warrior", 50], ["HAGGLER HANK JR.", "the_bagger", 45]], [["chair", -2.4, -1.6]], true],
-	"garage_2": ["THE OLD CRIB", "doorstep", [["THE COLLECTOR", "sir_sendsback", 65, 12], ["THE RESELLER", "tab_dodger", 60], ["THE FLIPPER", "lot_pete", 55], ["THE NEIGHBOR", "the_super", 50]], [["chair", -2.4, -1.6], ["lid", 0.4, 2.2]], true],
-	"gig_1": ["FIRST DELIVERY", "street_night", [["THE GROOM", "the_groom", 55], ["BEST MAN", "best_man", 55], ["THE OTHER BEST MAN", "birthday_guy", 50]], [["lid", -2.4, -1.6]], false],
-	"gig_2": ["SURGE PRICING", "street_night", [["ONE-STAR RIDER", "the_critic", 55], ["BACKSEAT DRIVER", "coupon_clipper", 55], ["THE CHATTY ONE", "synergy", 55], ["THE QUIET ONE", "lookout_larry", 60, 12]], [["lid", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
-	"gig_boss": ["THE BIG TIPPER", "street_night", [["BODYGUARD ONE", "the_bouncer", 120, 14, true], ["BODYGUARD TWO", "the_driver", 90, 13], ["THE GOLD SUIT", "gold_suit", 50]], [["chair", -2.4, -1.6]], false],
-	"falcor_aisle": ["AISLE 9", "grocery", [["THE COLLAR GUY", "the_bagger", 60, 11], ["THE FREE SAMPLE KID", "the_intern", 40], ["A VERY LARGE CAT", "clipper_carl", 45]], [["chair", -2.4, -1.6]], false, "PAWS & CLAWS · PET SUPPLY"],
+	"garage_1": ["THE BABY CLOTHES", "garage_sale", [["HAGGLER HANK", "other_dale", 50], ["HAGGLER HELEN", "window_warrior", 50], ["HAGGLER HANK JR.", "the_bagger", 45]], [["chair", -2.4, -1.6]], true],
+	"garage_2": ["THE OLD CRIB", "garage_sale_crib", [["THE COLLECTOR", "sir_sendsback", 65, 12], ["THE RESELLER", "tab_dodger", 60], ["THE FLIPPER", "lot_pete", 55], ["THE NEIGHBOR", "the_super", 50]], [["chair", -2.4, -1.6], ["lid", 0.4, 2.2]], true],
+	"gig_1": ["FIRST DELIVERY", "strip", [["THE GROOM", "the_groom", 55], ["BEST MAN", "best_man", 55], ["THE OTHER BEST MAN", "birthday_guy", 50]], [["lid", -2.4, -1.6]], false],
+	"gig_2": ["SURGE PRICING", "strip", [["ONE-STAR RIDER", "the_critic", 55], ["BACKSEAT DRIVER", "coupon_clipper", 55], ["THE CHATTY ONE", "synergy", 55], ["THE QUIET ONE", "lookout_larry", 60, 12]], [["lid", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
+	"gig_boss": ["THE BIG TIPPER", "strip", [["BODYGUARD ONE", "the_bouncer", 120, 14, true], ["BODYGUARD TWO", "the_driver", 90, 13], ["THE GOLD SUIT", "gold_suit", 50]], [["chair", -2.4, -1.6]], false],
+	"falcor_aisle": ["AISLE 9", "pet_store", [["THE COLLAR GUY", "the_bagger", 60, 11], ["THE FREE SAMPLE KID", "the_intern", 40], ["A VERY LARGE CAT", "clipper_carl", 45]], [["chair", -2.4, -1.6]], false],
 }
 ## Fights Madison joins once she has this many hearts: things she'd turn up for. The ones with `madison` true need none.
 const HEARTS_TO_JOIN := {"daycare_parents": 1, "daycare_director": 1, "coupon_aisle": 2, "coupon_lot": 2, "coupon_queen": 2,
@@ -168,7 +168,11 @@ const SLOTS_XY := [Vector2(2.8, 0.2), Vector2(4.0, -1.6), Vector2(4.4, 1.6), Vec
 
 static var _built := {}
 
-static func get_fight(id: String) -> Dictionary:
+static func get_fight(id: String, on_foot := false) -> Dictionary:
+	if id == "bus_seat" and on_foot:
+		# Change the presentation only. The roster, weapon and encounter ID are the same.
+		return get_fight(id).merged({"set": "street_day", "title": "SIDEWALK SHOWDOWN",
+			"foe_display_names": {"window_warrior": "THE SIDEWALK BULLY"}}, true)
 	if LIST.has(id):
 		if not _built.has(id):
 			_built[id] = LIST[id].duplicate(true)
@@ -191,8 +195,6 @@ static func get_fight(id: String) -> Dictionary:
 			for w in e[3]:
 				weapons.append({"kind": w[0], "pos": Vector2(w[1], w[2])})
 			_built[id] = {"set": e[1], "title": e[0], "when": "quest", "madison": e[4], "foes": foes, "weapons": weapons}
-			if e.size() > 5:
-				_built[id]["sign"] = e[5]
 		return _built[id]
 	return get_fight("bus_stop")
 

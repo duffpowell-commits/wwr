@@ -669,9 +669,9 @@ func seg_bars() -> void:
 		var card := ""
 		for k in 400:  # the card takes a moment, and longer where frames are slow
 			card = "\n".join(street.find_children("*", "Label", true, false).map(func(l): return l.text))
-			if "Somebody claps" in card: break
+			if "You count your teeth" in card: break
 			await get_tree().process_frame
-		check("%s down. Somebody claps" % FightWords.COUNT[many] in card, "%s: the win card counts the %d he put down" % [enc, many])
+		check("%s down. You count your teeth" % FightWords.COUNT[many] in card, "%s: the win card counts the %d he put down" % [enc, many])
 		his_words += n["his words"]
 		hair += n["secs hair"]
 		in_front_of += n["secs in front"]
@@ -716,7 +716,7 @@ func seg_film() -> void:
 			await wait(4.0)  # the card
 			if won:
 				var card := "\n".join(street.find_children("*", "Label", true, false).map(func(l): return l.text))
-				check("%s down. Somebody claps" % FightWords.COUNT[at[1]] in card, "%s, played fair and won: the card counts %d" % [at[0], at[1]])
+				check("%s down. You count your teeth" % FightWords.COUNT[at[1]] in card, "%s, played fair and won: the card counts %d" % [at[0], at[1]])
 				break
 		check(won, "%s: a good player wins it inside six takes" % at[0])
 	Game.stop_try()
@@ -1169,7 +1169,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "falcors_fleas"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "falcors_fleas"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -1396,7 +1396,7 @@ func seg_life() -> void:
 					if e.blocked == "" and not went and not tried.has("%d %s" % [Game.day, e.quest.id]):
 						tried["%d %s" % [Game.day, e.quest.id]] = true
 						tally.quests += 1
-						went = await press_prefix(e.quest.name)
+						went = await pick_quest(e.quest.id)
 				if not went:
 					Ui.press(main, "STAY HOME")
 			"Home":
@@ -1504,7 +1504,7 @@ func press_any(first: Array) -> void:
 		if Ui.press(main, t):
 			return
 	for t in visible_buttons():
-		if t not in ["SAVE & QUIT", "SETTINGS", "+$10", "+$25", "ALL", "SPARE", "DONE"]:
+		if t not in ["SAVE & QUIT", "SETTINGS", "PHONE", "+$10", "+$25", "ALL", "SPARE", "DONE"]:
 			Ui.press(main, t)
 			return
 
@@ -1677,6 +1677,164 @@ func settle_moments() -> void:
 			await wait(.5)  # home is about to hand over to the moment
 		await wait(.5)
 
+## On the city map: tap the sign of the quest's district, then the quest in the list it opens.
+func pick_quest(qid: String) -> bool:
+	var q := Quests.get_quest(qid)
+	await press_prefix(Quests.district(q.district).name)
+	return await press_prefix(q.name + "\n")
+
+## The city map, early (one district) and late (all of them, every quest, big numbers), on every shape of screen: every
+## district has its sign, every open quest is in its district's list and scrolls fully into view, nothing is cut off and
+## nothing sits on anything else.
+func check_city() -> void:
+	var kept := [Game.day, Game.cash, Game.fund, Game.districts, Game.quests, Game.quest_state]
+	for late in [true, false]:
+		Game.day = 197 if late else 3
+		Game.cash = 1234.0 if late else 40.0
+		Game.fund = 31287.0 if late else 62.0
+		Game.districts = Quests.data().districts.keys() if late else ["downtown"]
+		Game.quests = Quests.data().quests.map(func(q): return q.id) if late else ["no_sleep", "brittanys_big_idea"]
+		Game.quest_state = {"garage_sale_gauntlet": {"step": 1, "next_day": 0}} if late else {}
+		for shape in [Vector2i(844, 390), Vector2i(915, 412), Vector2i(960, 540), Vector2i(1180, 820), Vector2i(480, 270), Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(1040, 480)]:
+			var tag := "%s, %s" % [shape, "late in the game" if late else "early on"]
+			var v := SubViewport.new()
+			v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+			add_child(v)
+			var c: Control = load("res://scenes/city.gd").new()
+			c.main = main
+			c.set_anchors_preset(Control.PRESET_FULL_RECT)
+			v.add_child(c)
+			await frames(5)
+			var full := Rect2(Vector2.ZERO, v.size)
+			var signs: Dictionary = c.get("signs") if c.get("signs") else {}
+			var lists: Array = c.root.find_children("*", "ScrollContainer", true, false).filter(func(n): return n.is_visible_in_tree())
+			var on := {"the bar": c.root.get_node("TopBar"), "the question": c.root.get_children().filter(func(n): return n is Label)[0],
+				"STAY HOME": c.root.find_children("*", "Button", true, false).filter(func(b): return b.text == "STAY HOME")[0], "the list": lists[0]}
+			for d in signs: on[d] = signs[d]
+			var bad := []
+			for a in on:
+				if not full.encloses(on[a].get_global_rect()): bad.append("%s is cut off" % a)
+				for b in on:
+					if a < b and on[a].get_global_rect().intersects(on[b].get_global_rect()): bad.append("%s is on %s" % [a, b])
+			check(bad.is_empty(), "%s: the city map shows the whole jar total, the list and every sign, clear of each other %s" % [tag, bad])
+			check(signs.size() == 5 and signs.keys().all(func(d): return signs[d].text == Quests.district(d).name and signs[d].size.y >= 40)
+				and signs.keys().all(func(d): return (signs[d].find_child("Closed", true, false) != null) == not Game.districts.has(d)),
+				"%s: all five districts have a sign, and the shut ones a CLOSED board" % tag)
+			var got := []
+			var hard := []
+			for d in signs:
+				signs[d].pressed.emit()
+				await frames(3)
+				var list: ScrollContainer = c.root.find_children("*", "ScrollContainer", true, false).filter(func(n): return n.is_visible_in_tree())[0]
+				for b in list.find_children("*", "Button", true, false):
+					if not b.is_visible_in_tree(): continue
+					list.ensure_control_visible(b)
+					await frames(2)
+					var name_: String = b.text.get_slice("\n", 0)
+					got.append(name_)
+					var wide: float = Array(b.text.split("\n")).map(func(t): return Ui.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x).max()
+					if not list.get_global_rect().grow(1).encloses(b.get_global_rect()) or b.size.y < 64 or wide > b.size.x - 16: hard.append([name_, b.get_global_rect(), wide])
+			var want: Array = Quests.board(Game).map(func(e): return e.quest.name)
+			got.sort()
+			want.sort()
+			check(want.size() == (14 if late else 2) and got == want and hard.is_empty(), "%s: all %d open quests are under their districts' signs, big, whole and in reach %s" % [tag, want.size(), hard if got == want else [got, want]])
+			v.free()
+	Game.day = kept[0]
+	Game.cash = kept[1]
+	Game.fund = kept[2]
+	Game.districts = kept[3]
+	Game.quests = kept[4]
+	Game.quest_state = kept[5]
+
+## The screens round the fights and the shift: the city map, and the picture behind every quest page and story card.
+func seg_screens() -> void:
+	Game.new_game()
+	await check_city()
+	Game.districts = ["downtown", "eastside", "strip"]
+	Game.quests = ["no_sleep", "gig_night"]
+	Game.set_slot("evening")
+	main.goto("city")
+	var city: Node = await wait_scene("City")
+	await frames(4)
+	await tap_at(city.signs.strip.get_global_rect().get_center())
+	check(city.open == "strip", "a finger on THE STRIP's sign opens its quests")
+	await frames(3)
+	await tap_at(city.rows.get_child(0).get_global_rect().get_center())
+	await wait(.3)
+	check(main.current.name == "Quest" and main.current.q.id == "gig_night" and Game.slot == "night", "and a finger on GIG NIGHT goes there, for the evening")
+	Game.new_game()
+	var bad := []
+	var seen := 0
+	for q in Quests.data().quests:
+		for i in q.steps.size():
+			Game.quest_state = {q.id: {"step": i, "next_day": 0}}
+			main.goto("quest", {"id": q.id})
+			await frames(2)
+			seen += 1
+			if not showing(Backdrops.for_step(q.id, i, q.steps[i])): bad.append("%s %d" % [q.id, i])
+	check(seen == 43 and bad.is_empty(), "all %d quest steps play in front of their own picture %s" % [seen, bad])
+	Game.quest_state = {}
+	bad = []
+	for enc in ["bus_stop", "bus_seat", "dine_dash", "porch_pirate"]:
+		main.run(main.fight_steps(enc))
+		await frames(2)
+		if not showing(Backdrops.for_fight(enc)): bad.append(enc)
+	check(bad.is_empty(), "each everyday fight is introduced in front of its own place %s" % [bad])
+	Game.new_game()
+	main.leave_for_work()
+	await frames(2)
+	check(showing("bus_ride"), "THE BUS is a card on the bus")
+	Game.new_game()
+	Game.cash = 1.0  # not enough for the fare
+	main.leave_for_work()
+	await frames(2)
+	var words := " ".join(main.current.find_children("*", "Label", true, false).map(func(l): return l.text))
+	check(showing("walk_to_work") and "ON FOOT" in words and "you walk" in words and not "7:10" in words and not "THE BUS" in words, "short on fare: he's on foot in the picture and in the words (%s)" % words)
+	var turns := []
+	var turned := 0
+	for q in Quests.data().quests:
+		for i in q.steps.size():
+			for o in q.steps[i].get("choice", {}).get("options", []):
+				for out in o.get("outcomes", [o]):
+					if not out.has("fight"): continue
+					turned += 1
+					Game.new_game()
+					Game.quests = [q.id]
+					Game.quest_state = {q.id: {"step": i, "next_day": 0}}
+					main.goto("quest", {"id": q.id})
+					await frames(2)
+					var before := showing(Backdrops.for_step(q.id, i, q.steps[i]))
+					for c in main.current.root.get_children(): c.queue_free()
+					main.current._outcome(out, {})
+					await frames(2)
+					var during := showing(Backdrops.for_fight(out.fight))
+					Game.last_fight_won = true
+					main.goto("quest", {"id": q.id, "phase": "after_fight", "from_choice": true, "choice_reward": {}, "enc": out.fight})
+					await frames(2)
+					if not (before and during and showing(Backdrops.for_fight(out.fight))): turns.append("%s %s" % [q.id, o.label])
+	check(turned == 4 and turns.is_empty(), "the %d choices that turn into a fight: the page before it and the way home show where it is %s" % [turned, turns])
+	Game.new_game()
+	Game.set_slot("night")
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	home._sleep()
+	await frames(2)
+	check(showing("home_bills"), "the bills come at the kitchen table")
+	await press("NEXT")
+	await frames(2)
+	check(showing("home_morning"), "and the next day starts in the morning")
+	Look.lite = true
+	main.goto("quest", {"id": "the_league"})
+	await wait(1.0)
+	check(main.current.find_child("Picture", true, false) != null and main.current.find_child("Picture", true, false).scale == Vector2.ONE, "LITE: the picture stays put")
+	Look.lite = false
+	main.goto("title")
+
+## Is this the picture up now, over the whole screen?
+func showing(id: String) -> bool:
+	var b: Control = main.current.find_child("Backdrop", true, false)
+	return id != "" and b != null and b.get_meta("id") == id and b.get_node("Picture").texture != null and b.size.is_equal_approx(b.get_viewport_rect().size) and b.get_node("Picture").size.is_equal_approx(b.size)
+
 ## Evening out: from home, through the door to the city map, into a quest.
 func quest_evening(to_day: int, qid: String, tag: String, choice := "") -> Dictionary:
 	await settle_moments()
@@ -1691,7 +1849,7 @@ func quest_evening(to_day: int, qid: String, tag: String, choice := "") -> Dicti
 	await wait_scene("City")
 	await shot(tag + "_map")
 	var q := Quests.get_quest(qid)
-	var ok: bool = await press_prefix(q.name)
+	var ok: bool = await pick_quest(qid)
 	check(ok, "%s: %s is on the map" % [tag, q.name])
 	var r := await drive_until_home(tag, choice)
 	return r
@@ -1779,37 +1937,13 @@ func seg_quests() -> void:
 			if line.get_rect().intersects(amount) or not Rect2(Vector2.ZERO, v.size).encloses(line.get_rect()): bad.append([what, line.get_rect(), amount])
 			v.free()
 		check(bad.is_empty(), "%s: every fridge moment's opening line is clear of the amount %s" % [shape, bad])
-	# the city map with late-game numbers, on every shape: nothing cut off, nothing on top of anything
+	await check_city()
 	var kept := [Game.day, Game.cash, Game.fund, Game.pending_moments, Game.districts, Game.quests]
 	Game.pending_moments = []  # with no picture to save (headless) they stay in line, and home would go there first
 	Game.day = 197
 	Game.cash = 1234.0
 	Game.fund = 31287.0
-	Game.districts = Quests.data().districts.keys()
-	Game.quests = Quests.data().quests.map(func(q): return q.id)
 	for shape in [Vector2i(480, 270), Vector2i(1280, 720), Vector2i(844, 390), Vector2i(1024, 768)]:
-		var v := SubViewport.new()
-		v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
-		add_child(v)
-		var c: Control = load("res://scenes/city.gd").new()
-		c.main = main
-		c.set_anchors_preset(Control.PRESET_FULL_RECT)
-		v.add_child(c)
-		await frames(4)
-		var full := Rect2(Vector2.ZERO, v.size)
-		var bar: Rect2 = c.root.get_node("TopBar").get_global_rect()
-		var words: Rect2 = c.root.get_children().filter(func(n): return n is Label)[0].get_global_rect()
-		var list: Rect2 = c.root.get_children().filter(func(n): return n is ScrollContainer)[0].get_global_rect()
-		var stay: Rect2 = c.root.get_children().filter(func(n): return n is Button)[0].get_global_rect()
-		check(full.encloses(bar) and full.encloses(list) and not bar.intersects(words) and not list.intersects(bar) and not list.intersects(words) and not list.intersects(stay), "%s: the city map shows the whole jar total, late in the game too %s" % [shape, [bar, words, list, stay]])
-		var places: Array = c.root.find_children("*", "ScrollContainer", true, false)[0].find_children("*", "Button", true, false)
-		var hidden := []
-		for b in places:
-			b.get_parent().get_parent().get_parent().ensure_control_visible(b)
-			await frames(2)
-			if not list.grow(1).encloses(b.get_global_rect()): hidden.append(b.text)
-		check(places.size() == 14 and hidden.is_empty(), "%s: all %d places on it scroll fully into view %s" % [shape, places.size(), hidden])
-		v.free()
 		var h: Node = load("res://scenes/home.gd").new()
 		var u := SubViewport.new()
 		u.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
@@ -1876,7 +2010,7 @@ func seg_endgame() -> void:
 	await walk_to(home, home.SPOTS.door.at)
 	home.use()
 	await wait_scene("City")
-	await press_prefix("THE RIVAL")
+	await pick_quest("the_rival")
 	for i in 3:
 		await wait(.3)
 		Ui.press(main, "NEXT")
@@ -1965,6 +2099,94 @@ func seg_replay() -> void:
 	Game.meta.lite = false
 	Look.lite = false
 	Game.save_meta()
+
+## Closing the game between the bus and the kitchen: CONTINUE picks up what was still to come, and nothing twice.
+func seg_resume() -> void:
+	var reopen := func() -> void:
+		Game.load_game()
+		main.flow = []
+		main.resume()
+	Game.new_game()
+	Game.set_slot("morning")
+	main.leave_for_work(true)
+	var cash: float = Game.cash
+	reopen.call()
+	check(main.current.name == "Training" and is_equal_approx(Game.cash, cash), "closed on the bus to the gym: CONTINUE opens Sonny's gym, and the fare isn't charged again (%s)" % main.current.name)
+	main.current._finish()
+	reopen.call()
+	check(main.current.name == "Kitchen", "closed after the pads: straight to the kitchen, no second training (%s)" % main.current.name)
+	Game.new_game()
+	Game.day = 2  # the window seat fight is on the way to work
+	Game.set_slot("morning")
+	main.leave_for_work(false)
+	reopen.call()
+	check(main.current.name == "Story" and main.flow.map(func(x): return x.scene) == ["street", "kitchen"], "closed on the bus with a fight ahead: the fight is still there (%s, then %s)" % [main.current.name, main.flow])
+	Game.fight_over(false, "bus_seat")
+	reopen.call()
+	check(main.current.name == "Kitchen", "a fight he's had isn't fought again (%s)" % main.current.name)
+	Game.new_game()
+	Game.set_slot("morning")
+	main.leave_for_work(false)
+	reopen.call()
+	check(main.current.name == "Kitchen", "no gym picked: CONTINUE opens the kitchen (%s)" % main.current.name)
+	await check_walk_to_work(false)
+	await check_walk_to_work(true)
+	for pass_holder in [false, true]:
+		Game.new_game()
+		Game.day = 2
+		Game.cash = 1.0 if pass_holder else Tune.BUS_FARE + 1.0
+		if pass_holder:
+			Game.perks = ["bus_pass"]
+		main.leave_for_work()
+		var route := "bus pass" if pass_holder else "paid fare"
+		check(showing("bus_ride") and is_equal_approx(Game.cash, 1.0), "%s: boards the bus and spends the correct fare" % route)
+		await continue_from_disk()
+		check(showing("bus_seat") and is_equal_approx(Game.cash, 1.0), "%s: CONTINUE keeps the bus fight and charges nothing again" % route)
+		await press("FIGHT")
+		check(main.current.name == "Street" and main.current.enc.set == "bus", "%s: the fight stays inside the bus" % route)
+
+## Discard the live state and use the same title button that loads a save after reopening the game.
+func continue_from_disk() -> void:
+	Game.new_game()
+	main.flow.clear()
+	main.goto("title")
+	await press("CONTINUE")
+
+func check_walk_to_work(reload: bool) -> void:
+	var route := "CONTINUE on foot" if reload else "uninterrupted on foot"
+	Game.new_game()
+	Game.day = 2
+	Game.cash = 1.0
+	Game.run_seed = 1
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.gym.at)
+	check(home.near == "gym", "%s: Sonny's gym is offered at home" % route)
+	await tap_at(centre(home.use_btn))
+	await wait_scene("Story")
+	check(showing("walk_to_work") and is_equal_approx(Game.cash, 1.0) and Game.owes_training(), "%s: walks out to train without paying fare" % route)
+	if reload:
+		await continue_from_disk()
+	else:
+		await press("NEXT")
+	var words := " ".join(main.current.find_children("*", "Label", true, false).map(func(l): return l.text)).to_lower()
+	check(showing("walk_to_work") and "sidewalk" in words and "window seat" not in words, "%s: the fight intro stays on the sidewalk (%s)" % [route, words])
+	await press("FIGHT")
+	var street: Node = await wait_scene("Street")
+	if street.name != "Street":
+		check(false, "%s: opens the fight" % route)
+		return
+	var original := Encounters.get_fight("bus_seat")
+	check(street.data.enc == "bus_seat" and street.enc.foes == original.foes and street.enc.weapons == original.weapons, "%s: same encounter, foes and weapon" % route)
+	check(street.enc.set == "street_day" and not street.get_node("Place").get_meta("marks").has("window_seat"), "%s: the fight is on the daytime street instead of inside the bus" % route)
+	var result := await play_fight_here("d2_walk")
+	check(result.won and main.current.name == "Training" and Game.owes_training() and is_equal_approx(Game.cash, 1.0), "%s: the fight leads to the pending training and cash stays at $1" % route)
+	await continue_from_disk()
+	check(main.current.name == "Training" and Game.done_today.count("fight:bus_seat") == 1 and Game.fights_won == 1 and is_equal_approx(Game.cash, 1.0), "%s: the completed fight is counted once and CONTINUE opens training" % route)
+	if main.current.name == "Training":
+		main.current._finish()
+	await continue_from_disk()
+	check(main.current.name == "Kitchen" and not Game.owes_training() and is_equal_approx(Game.cash, 1.0), "%s: once trained, CONTINUE opens the kitchen with no fare charged" % route)
 
 func seg_day() -> void:
 	await wait(1.0)
@@ -2205,3 +2427,30 @@ func seg_falcors_fleas() -> void:
 	r = await quest_evening(4, "falcors_fleas", "falcors_fleas_2", "")
 	check(Quests.done(Game, "falcors_fleas") and Game.flags.has("falcor_safe"), "Falcor's Fleas: complete (falcor_safe)")
 	await shot("falcors_fleas_home_after")
+
+
+## The $10,000 fridge moment (Duff, Dec 18): it plays like the others and hangs its photo.
+func seg_big_jar() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.fund = 9990.0
+	Game.milestones = [100, 500, 1000, 2500, 5000]
+	Game.debug_jump(40)
+	Game.set_slot("evening")
+	Game.event_day = 40
+	main.goto("home", {"quiet": true})
+	var home: Node = await wait_scene("Home")
+	await walk_to(home, home.SPOTS.jar.at, 10.0)
+	home.use()
+	await wait(.5)
+	await press("+$25")
+	var ms: Node = await wait_scene("Milestone")
+	check(ms.name == "Milestone" and Game.milestones.has(10000), "the jar crossing $10,000 plays its fridge moment")
+	await wait(5.0)
+	await shot("big_jar_10000")
+	for j in 4:
+		if not Ui.press(main, "NEXT"):
+			break
+		await wait(.4)
+	await wait_scene("Home")
+	check(Game.photos.has("10000"), "the $10,000 photo hangs on the fridge")

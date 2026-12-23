@@ -82,7 +82,11 @@ func _ready() -> void:
 	_relight()
 	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
 	if not data.get("quiet", false):
-		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .13 if first_morning() else .25)  # under PHONE and Madison's hearts; before those exist, over START HERE
+		var line := Game.line(open.get(Game.slot, "morning_open"))
+		if first_morning():  # one row, however long the line is: START HERE is right under it
+			Ui.toast_in(ui, line, Color.WHITE, 2.6, Rect2(20, ui.size.y * .13, ui.size.x - 40, 46))
+		else:
+			Ui.toast(ui, line, Color.WHITE, 2.6, .25)  # under PHONE and Madison's hearts
 		if Texts.due(Game):
 			get_tree().create_timer(3.2).timeout.connect(func():
 				if is_instance_valid(ui):
@@ -134,6 +138,8 @@ func _build_room() -> void:
 		if stage != "college":  # in college she's away; the play corner stays as she left it
 			var kid := Look.kid(self, stage, Vector3(-3.6, 0, -2.6))
 			kid.rotation_degrees.y = 200  # her model faces -Z like the cast; turn her to the room
+			if Look.OctaviaMoves.on(kid):
+				Look.OctaviaMoves.on(kid).at_home(func(): return duff)  # she waves or bounces now and then, and when he comes over
 	# the college fund jar on the kitchenette, where everything in this apartment points
 	var jk := SetKit.new()
 	Rooms.jar(jk, Vector3.ZERO, clampf(.18 + Game.fund / 6000.0, .18, .95))
@@ -583,9 +589,9 @@ func _sleep() -> void:
 		body += " Still owed: %s." % Economy.money(s.owed)
 	body += "\nOctavia's fund: %s." % Economy.money(Game.fund)
 	main.goto("story", {"pages": [
-		{"title": "BILLS", "body": body, "color": Ui.PLUM},
+		{"title": "BILLS", "body": body, "color": Ui.PLUM, "backdrop": "home_bills"},
 		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
-			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia"},
+			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia", "backdrop": "home_morning"},
 	], "next": "home", "bg": Color(.08, .08, .16)})
 
 ## Last night's picks, on the morning card.

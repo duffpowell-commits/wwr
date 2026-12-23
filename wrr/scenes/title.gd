@@ -38,7 +38,7 @@ func _ready() -> void:
 	root.add_child(words)
 	_word("WASH, RINSE,", 70, Color.WHITE, 18)
 	_word("REGRET", 110, Ui.RED, 22).rotation_degrees = -3
-	_word("Work the line. Raise the kid. Fight the whole town.", 22, Color.WHITE, 8)
+	_word("Raise a kid on burger money. Fight whoever sends one back.", 22, Color.WHITE, 8)
 	row = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(row)

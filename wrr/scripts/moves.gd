@@ -2,9 +2,9 @@ class_name Moves
 ## Moves Duff can learn. Fights raise Strength; Sonny teaches the next move once Strength is enough.
 const LIST := [
 	{"id": "counter", "name": "COUNTER PUNCH", "req": 0,
-		"how": "Dodge a swing, then tap LIGHT right away. Hits like a truck."},
+		"how": "Dodge a swing, then tap LIGHT right away. He's still leaning into it when yours lands."},
 	{"id": "haymaker", "name": "HAYMAKER", "req": 1,
-		"how": "LIGHT, LIGHT, then HEAVY. Sends them into next week."},
+		"how": "LIGHT, LIGHT, then HEAVY. He'll see the first two coming."},
 	{"id": "sweep", "name": "STREET SWEEPER", "req": 2,
 		"how": "HEAVY with two or more around you hits all of them."},
 ]
