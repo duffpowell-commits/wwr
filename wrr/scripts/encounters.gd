@@ -158,20 +158,29 @@ const M5 := {
 	"gig_2": ["SURGE PRICING", "street_night", [["ONE-STAR RIDER", "the_critic", 55], ["BACKSEAT DRIVER", "coupon_clipper", 55], ["THE CHATTY ONE", "synergy", 55], ["THE QUIET ONE", "lookout_larry", 60, 12]], [["lid", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
 	"gig_boss": ["THE BIG TIPPER", "street_night", [["BODYGUARD ONE", "the_bouncer", 120, 14, true], ["BODYGUARD TWO", "the_driver", 90, 13], ["THE GOLD SUIT", "gold_suit", 50]], [["chair", -2.4, -1.6]], false],
 }
+## Fights Madison joins once she has this many hearts: things she'd turn up for. The ones with `madison` true need none.
+const HEARTS_TO_JOIN := {"daycare_parents": 1, "daycare_director": 1, "coupon_aisle": 2, "coupon_lot": 2, "coupon_queen": 2,
+	"landlord_lobby": 3, "landlord_lawyers": 3, "landlord_boss": 4}
+const HEART_NEWS := {1: "She can tag in at the daycare fights now.", 2: "She can tag in at the Coupon Wars now.",
+	3: "She can tag in at the Landlord's tower now.", 4: "She can tag in on the Landlord's roof now."}
 const SLOTS_XY := [Vector2(2.8, 0.2), Vector2(4.0, -1.6), Vector2(4.4, 1.6), Vector2(5.4, -0.4), Vector2(5.8, 1.0)]
 
 static var _built := {}
 
 static func get_fight(id: String) -> Dictionary:
 	if LIST.has(id):
-		return LIST[id]
+		if not _built.has(id):
+			_built[id] = LIST[id].duplicate(true)
+			for f in _built[id].foes:
+				f.hp = roundf(f.hp * Tune.FOE_TOUGH)
+		return _built[id]
 	if M5.has(id):
 		if not _built.has(id):
 			var e: Array = M5[id]
 			var foes := []
 			for i in e[2].size():
 				var f: Array = e[2][i]
-				var d := {"name": f[0], "model": f[1], "pos": SLOTS_XY[i], "hp": float(f[2])}
+				var d := {"name": f[0], "model": f[1], "pos": SLOTS_XY[i], "hp": roundf(float(f[2]) * Tune.FOE_TOUGH)}
 				if f.size() > 3:
 					d["dmg"] = float(f[3])
 				if f.size() > 4:
@@ -182,7 +191,7 @@ static func get_fight(id: String) -> Dictionary:
 				weapons.append({"kind": w[0], "pos": Vector2(w[1], w[2])})
 			_built[id] = {"set": e[1], "title": e[0], "when": "quest", "madison": e[4], "foes": foes, "weapons": weapons}
 		return _built[id]
-	return LIST.bus_stop
+	return get_fight("bus_stop")
 
 static func exists(id: String) -> bool:
 	return LIST.has(id) or M5.has(id)

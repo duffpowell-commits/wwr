@@ -329,8 +329,8 @@ static func weapon(kind: String) -> Node3D:
 	var k := SetKit.new()
 	match kind:
 		"pan":
-			k.lathe([Vector2(.001, -.025), Vector2(.19, -.025), Vector2(.235, .035), Vector2(.215, .035), Vector2(.18, -.008), Vector2(.001, -.010)], Vector3.ZERO, "steel", Color(.62, .62, .70), Vector3.ZERO, 20)
-			k.box(Vector3(.055, .030, .30), Vector3(0, .022, .36), "wood", Color(1.3, .95, .75), Vector3(-4, 0, 0), .012)
+			k.lathe([Vector2(.001, -.025), Vector2(.19, -.025), Vector2(.235, .035), Vector2(.215, .035), Vector2(.18, -.008), Vector2(.001, -.010)], Vector3.ZERO, "steel", Color(1.12, 1.16, 1.26), Vector3.ZERO, 20)
+			k.box(Vector3(.055, .030, .30), Vector3(0, .022, .36), "wood", Color(1.9, 1.15, .62), Vector3(-4, 0, 0), .012)
 			k.box(Vector3(.045, .022, .12), Vector3(0, .018, .24), "steel", Color(.72, .72, .80), Vector3.ZERO, .008)
 		"chair":
 			for x in [-.23, .23]:

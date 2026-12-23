@@ -9,6 +9,7 @@ var color := Ui.YELLOW
 var radius := 64.0
 var enabled := true
 var glow := false
+var blocked := Callable()  ## optional: true while something is open on top of it, so the finger belongs to that
 var dock := Vector2.ZERO  ## centre offset from the bottom-right corner (0 = place by hand)
 var _down := false
 var _t := 0.0
@@ -28,7 +29,7 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or (blocked.is_valid() and blocked.call()):
 		return
 	if event is InputEventScreenTouch and event.pressed:
 		var c := global_position + size / 2
