@@ -1,0 +1,39 @@
+# WRR web build for itch, Dec 23, 2026
+
+For Torque's upload to 3-eyedfox.itch.io/duff-quest. **It goes up only on Duff's own yes to this exact build.** Nothing here has been uploaded or published. `web-export/` must never reach `main`: this branch only carries the file.
+
+## Source
+- Repo `duffpowell-commits/wwr`, commit `7c39110c2c061bae4e52bf8a5c8f3eec604d8785`: PR #59, which holds PR #58 (`4c9a9e8`) and `main` (`383429a`).
+- Reviews of the exact heads, Dec 23: #58 https://github.com/duffpowell-commits/wwr/pull/58#issuecomment-7999988958 and #59 https://github.com/duffpowell-commits/wwr/pull/59#issuecomment-7999989371 (source PASS, browser smoke PASS, overall play PARTIAL). That smoke ran on CI's own export of the same commit, not on this file.
+
+## Build
+- Godot `4.8.stable.official.6b1d9928d`, `web_nothreads_release` template.
+- `godot --headless --path wrr --export-release "Web" <out>/index.html`, preset unchanged. Same recipe as Dec 19.
+
+## File
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `wrr-7c39110-web.zip` | 97,626,389 | `9c205c472d2d88cba66f4ff4b88d11d9320aa544f57962173ea2d20b9815f748` |
+| `index.pck` (inside) | 89,284,068 | `320404e002fa07ce649e282ab3f70ebd73ceebc166f664536fde2f5d2fbe68a2` |
+| `index.wasm` (inside) | 32,012,415 | `ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0` |
+
+`index.html` is at the zip root. The biggest file is under itch's 200 MB limit.
+
+## What's new for players
+The page plays the old 2D game today, so this is a different game:
+- Fork Around and Find Out's street is gone. This is Wash, Rinse, Regret, in 3D from the first screen.
+- Each day has a morning, a shift, an evening and a night, and what you pick at home helps you the next day.
+- Cooking shifts at The Ninth Round, with tickets, a grill, a fryer and a pass.
+- Street fights with clear health bars, and new moves that Sonny teaches.
+- Fourteen quests around the city, a college fund, and an ending on Octavia's first day of college.
+- A phone in the game with messages.
+- It saves in the browser. Saves from the 2D game don't carry over and don't get in the way.
+
+## Checked on these exact files
+In a frame like itch's, by touch, in headless Chrome: title, new game, first morning, gym bag, a full shift, a fight to the end (lost), save and Continue after closing the browser, upright and sideways, and a browser that held a 2D-game save. 0 page errors. Details: https://github.com/duffpowell-commits/wwr/pull/59#issuecomment-7999966181
+
+## Known gaps
+- Nobody has won a fight or served a dish by hand in a browser yet. A bot wins two in the film in `wrr/docs/renders/fight_film/`.
+- Not tried: itch's own page, a real phone, Safari, sound, or anything past day 1 in a browser.
+- NEW GAME wipes a save with one tap. A burnt patty, a missed pad, a blocked punch and a breaking weapon are silent. Both fixes are ready for the next version.
+- Sonny, Madison, Brittany and Octavia have no portraits, and most lines are first drafts.
