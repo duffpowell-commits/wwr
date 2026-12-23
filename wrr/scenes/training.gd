@@ -91,6 +91,10 @@ func _build_ui() -> void:
 		b.pressed.connect(press.bind(s[0]))
 		btn[s[0]] = b
 
+const PAUSED_IN := "this round with Sonny"
+func can_pause() -> bool:
+	return started and not finished
+
 func press(action: String) -> void:
 	if not started or finished:
 		return

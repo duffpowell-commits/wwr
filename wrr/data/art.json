@@ -12,6 +12,7 @@
     "cart_knight": {"model": "cast/cart_knight", "clips": "cast", "height": 1.765},
     "ceiling_fan": {"model": "cast/ceiling_fan", "clips": "cast", "height": 1.784},
     "choreographer": {"model": "cast/choreographer", "clips": "cast", "height": 1.834},
+    "large_cat": {"model": "cast/large_cat", "clips": "cast", "height": 1.636},
     "clipper_carl": {"model": "cast/clipper_carl", "clips": "cast", "height": 1.829},
     "cousin_dale": {"model": "cast/cousin_dale", "clips": "cast", "height": 1.76},
     "crossfit_dad": {"model": "cast/crossfit_dad", "clips": "cast", "height": 1.76},

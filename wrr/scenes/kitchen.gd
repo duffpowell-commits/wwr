@@ -89,7 +89,7 @@ func _ready() -> void:
 	if data.get("mode", "") == "cookoff":
 		Ui.card(ui, "THE COOK-OFF", "VIC VARGAS: Same tickets, same clock. Just like the old days, except now everybody's watching me win.%s" % (
 			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
-			[["START SHIFT", _start, Ui.RED]], Ui.RED)
+			[["START COOKING", _start, Ui.RED]], Ui.RED)
 	else:
 		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on),
 			[["START SHIFT", _start, Ui.RED]], Ui.RED)
@@ -205,6 +205,10 @@ func _item(key: String, plate: Array = []) -> Node3D:
 						y += .07
 					n.add_child(sub)
 	return n
+
+const PAUSED_IN := "this shift"
+func can_pause() -> bool:
+	return started and not finished
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
@@ -453,7 +457,7 @@ func _finish() -> void:
 				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
 		return
 	var p := Game.get_paid(g, Economy.time_bonus(secs))
-	var body := "%s\n\nServed %d · Walked out %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
+	var body := "%s\n\nServed %d · Walked %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
 		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
 		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
 	await get_tree().create_timer(.8).timeout

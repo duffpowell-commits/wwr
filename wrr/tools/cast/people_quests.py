@@ -541,3 +541,59 @@ def gold_suit():
     P = Person("gold_suit", bones=dict(Arm=.94, UpLeg=1.02, Leg=1.02), skin="olive", body=dict(slim=.2, belly=.2), head=dict(w=.96, nose=(1.2, .95, .4, .1), chin=1.05, cheek=1.2), seed=99)
     P.head(eyes=dict(open=.75, look=.5), brows=dict(col=(.09, .07, .06), thick=1.1, angle=-.1, arch=1.4), mouth="grin", beard=beardpaint("goatee", (.10, .08, .07))); P.hair(lambda H: H.swept(length=.12, r=.010, lift=.012, up=.4, n=120, jitter=.02), (.10, .08, .075), light=(.30, .26, .25)); glasses(P, (.58, .46, .14), "aviator", lens=(.42, .24, .08))
     suit(P, (.55, .41, .115), shirt=(.13, .11, .13), tie_=(.60, .47, .17), lining=(.40, .10, .10), sq=(.12, .11, .13), lapel="wide", shoe=(.52, .40, .13), belt=(.13, .10, .08)); return P
+
+# ---------------------------------------------------------------- Aisle 9
+def _tabby(P, base, dark, light):
+    """Tabby fur: bent bands round the trunk and limbs, cream down the front."""
+    base, dark, light = (np.array(x, float) for x in (base, dark, light))
+    def f(s, p, n, a, y, c):
+        w = np.sin(p[:, 1] * 74 + 2.6 * noise(p, 9, 3) + 5 * np.abs(p[:, 0])); c = np.tile(base, (len(p), 1)) * (1 + .10 * grain(p, 21, 140))[:, None]
+        c = mixc(c, dark, ss(.34, .62, w) * .95)
+        belly = ss(.115, .085, np.abs(p[:, 0]) + .018 * noise(p, 40, 9)) * ss(.15, .45, n[:, 2]) * ss(P.crotch - .02, P.crotch + .05, p[:, 1])
+        return mixc(c, light, belly)
+    return f
+
+@cast
+def large_cat():
+    """A Very Large Cat. Nobody at Paws & Claws remembers it coming in. It has a bell so you can hear it lose interest in you."""
+    from props import _head_part
+    G, D, L = (.375, .395, .450), (.165, .170, .225), (.625, .585, .520)
+    P = Person("large_cat", bones=dict(Arm=1.02, ForeArm=.96, neck=.55, UpLeg=.86, Leg=.80, Hand=1.12), skin=G, body=dict(fat=1.0, belly=1.0, hand=1.22, neck=1.25), head=dict(size=1.36, w=1.20, jaw=1.05, jawlen=-.012, fat=.9, chin=.4, nose=(.25, .25, 0, 0), ear=.15, brow=.3), seed=90)
+    fur = _tabby(P, G, D, L)
+    def face(V, P):
+        for x, y0, y1, w in ((0, .050, .100, .0052), (.018, .046, .096, .0044), (.036, .040, .086, .0040)):
+            for s in ((1,) if x == 0 else (1, -1)): V.line([(s * x, y0), (s * (x + .004), y1)], w, D)
+        for s in (1, -1):
+            for y in (-.006, -.022, -.038): V.line([(s * .058, y), (s * .078, y + .004), (s * .098, y - .004)], .0042, D)
+        for s in (1, -1):  # big round eyes with slits, a little bored
+            V.oval((s * .035, .006), .0235, .0205, INK); V.oval((s * .035, .006), .0208, .0178, (.50, .60, .17)); V.oval((s * .035, .003), .0190, .0130, (.60, .68, .24)); V.oval((s * .036, .005), .0052, .0165, INK); V.dot((s * .036 - .007, .012), .0034, (.72, .72, .70))
+            V.poly([(s * .008, .022), (s * .034, .030), (s * .062, .025), (s * .060, .016), (s * .034, .0185), (s * .010, .012)], G); V.line([(s * .011, .013), (s * .034, .0185), (s * .060, .016)], .0042, INK)
+    P.head(eyes=dict(style="closed"), brows=dict(thick=0), mouth="flat", lip=(.375, .395, .450), blush=0, extra=face)
+    A = lambda q: np.stack([np.abs(q[:, 0]), q[:, 1], q[:, 2]], 1)
+    def ear(q):
+        q = A(q); d = cap(q, v(.056, .066, -.012), v(.086, .150, -.014), .042, .006); return np.maximum(d, .006 - (q[:, 2] + .022) - .0)
+    def earpaint(q, n): c = np.tile(np.array(G), (len(q), 1)); q = A(q); return mixc(mixc(c, (.56, .33, .33), ss(.024, .016, np.linalg.norm((q - v(.066, .108, 0))[:, :2] / v(.8, 1.7), axis=1)) * (n[:, 2] > .3)), D, ss(.142, .152, q[:, 1]))
+    _head_part(P, "ears", ear, (-.13, .03, -.06), (.13, .18, .05), earpaint, 420)
+    def muzzle(q):
+        a = A(q); d = smin(ell(a, v(.019, -.046, .098), (.026, .020, .024)), ell(a, v(0, -.066, .088), (.020, .015, .020)), .008); return smin(d, ell(a, v(0, -.030, .108), (.0125, .0085, .011)), .003)
+    def muzpaint(q, n):
+        a = A(q); c = np.tile(np.array(L), (len(q), 1)); c = mixc(c, (.50, .26, .28), ss(.0145, .0125, np.linalg.norm((a - v(0, -.029, .114)) / v(1, .72, 1), axis=1)))
+        c = mixc(c, INK, ss(.0020, .0008, a[:, 0]) * (q[:, 1] < -.036) * (q[:, 1] > -.056) * .95); c = mixc(c, INK, ss(.0024, .0010, np.abs(q[:, 1] + .057 - .22 * a[:, 0])) * (a[:, 0] < .032) * .95)
+        return mixc(c, D, ss(.0022, .0014, np.min([np.hypot(a[:, 0] - x, q[:, 1] - y) for x, y in ((.022, -.043), (.030, -.049), (.021, -.052))], axis=0)) * .9)
+    _head_part(P, "muzzle", muzzle, (-.055, -.090, .060), (.055, -.012, .130), muzpaint, 520, vox=.0030, texel=1.8)
+    _head_part(P, "cheeks", lambda q: np.minimum.reduce([cap(A(q), v(.066 - .010 * i, -.030 - .022 * i, .022), v(.128 - .016 * i, -.056 - .028 * i, .006), .030, .003) for i in range(3)]), (-.15, -.16, -.05), (.15, .02, .07), lambda q, n: mixc(np.tile(np.array(G), (len(q), 1)), D, ss(.35, .6, np.sin(q[:, 1] * 150 + 1.)) * ss(.070, .085, np.abs(q[:, 0])) * .95), 420)
+    _head_part(P, "whiskers", lambda q: np.minimum.reduce([cap(A(q), v(.030, -.046 - .006 * i, .112), v(.128, -.030 - .020 * i, .085), .0021, .0014) for i in range(3)]), (-.14, -.09, .06), (.14, -.01, .13), (.66, .64, .60), 260, vox=.0024)
+    P.top(G, sleeve=1.84, tuck=True, hem=P.crotch + .02, ease=.012, sease=.016, neck="turtle", folds=0, sfold=0, tris=2600, pattern=fur, hem_ink=False, seam=False)
+    P.hands(tris=760, glove=L, thick=1.18); P.pants(G, length=1.9, ease=.016, thigh=.012, hemw=.002, folds=0, pockets=False, fly=False, pattern=fur); P.shoes("boot", L, L, lace=L)
+    ny = P.neck_y + .030; cz = float(P.b.axis_z(P.neck_y)); R = .128
+    ring = lambda p: torus(p, v(0, ny, cz + .012), unit(v(0, 1, .28)), R, .0150)
+    P.prop("collar", ring, (v(-.16, ny - .08, cz - .16), v(.16, ny + .08, cz + .18)), "neck" if "neck" in P.J else "Neck", (.56, .12, .11), 420)
+    bell = v(0, ny - .050, cz + .012 + R + .004)
+    P.prop("bell", lambda p: np.linalg.norm(p - bell, axis=1) - .025, (bell - .035, bell + .035), "neck" if "neck" in P.J else "Neck", lambda p, n: mixc(np.tile(np.array([.62, .47, .13]), (len(p), 1)), INK, np.maximum(ss(.0030, .0016, np.abs(p[:, 1] - bell[1] + .003)), (p[:, 1] < bell[1] - .003) * ss(.0032, .0018, np.abs(p[:, 0] - bell[0]))) * (n[:, 2] > 0)), 160)
+    ty = P.crotch + .075; bz = float(P.b.axis_z(ty)) - .13; T = [v(0, ty, bz), v(.05, ty - .16, bz - .15), v(.17, ty - .20, bz - .27), v(.29, ty - .06, bz - .31), v(.31, ty + .12, bz - .27), v(.25, ty + .22, bz - .22)]
+    def tail(p):
+        d = np.full(len(p), 9.)
+        for i in range(len(T) - 1): d = smin(d, cap(p, T[i], T[i + 1], .036 - .001 * i, .035 - .001 * i), .012)
+        return d
+    P.prop("tail", tail, (v(-.06, ty - .27, bz - .37), v(.38, ty + .28, bz + .06)), "Hips", lambda p, n: mixc(np.tile(np.array(G), (len(p), 1)), D, np.maximum(ss(.25, .55, np.sin((p[:, 0] * 1.4 + p[:, 1] * .5 - p[:, 2]) * 46)), ss(ty + .15, ty + .18, p[:, 1]) * (p[:, 0] > .2)) * .95), 520, vox=.0052)
+    return P

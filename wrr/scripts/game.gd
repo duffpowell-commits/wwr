@@ -233,7 +233,12 @@ func pay_bus() -> float:
 	return fare
 
 func today() -> Dictionary:
-	return Family.today(day, run_seed)
+	var t := Family.today(day, run_seed)
+	if t.id == "rent_hike" and int(quest_state.get("the_landlord", {}).get("step", 0)) >= LANDLORD_BEATEN:
+		return Family.day_types()[0]  # nobody's left to push a note under the door
+	return t
+
+const LANDLORD_BEATEN := 3  ## the_landlord's step once the fight on his roof is won
 
 ## Tonight's bills as lines (name, amount): this run's prices, Octavia's age, today's twist, perks.
 func bill_lines() -> Array:
