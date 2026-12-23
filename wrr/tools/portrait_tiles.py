@@ -53,6 +53,7 @@ for who in ["sonny", "madison", "brittany", "octavia_baby", "octavia_toddler", "
             x, y = i * step + (step // 2 if j % 2 else 0), j * step
             r = step * .62 * max(0.0, 1 - (x * .55 + y * .8) / N)
             if r > 1: d.ellipse([x - r, y - r, x + r, y + r], fill=light)
+    if not os.path.exists(f"{src}/{who}.png"): continue  # only the ones just shot
     cut = Image.open(f"{src}/{who}.png").convert("RGBA").resize((N, N), Image.LANCZOS)
     cut = mend(cut, who)
     a = cut.getchannel("A")
