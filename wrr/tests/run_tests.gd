@@ -56,6 +56,7 @@ func _init() -> void:
 	test_foe_bars_off_bodies()
 	test_foe_bars_moving()
 	test_foe_bars_slow_moves()
+	test_foe_bars_no_knots()
 	test_fight_words_fit()
 	test_jar_goal_line()
 	test_slot_buffs()
@@ -2176,6 +2177,33 @@ func test_foe_bars_slow_moves() -> void:
 						jumps += int(off.distance_to(was[i]) > 40)
 					was[i] = off
 		check(jumps < followed * .16, "at %d frames a second a bar jumps %.2f times a second (%d in %d s of bars)" % [rate, jumps / followed, jumps, followed])
+
+## Vig on #59: five men in a crowd, bars overlapping and their lines crossing. How much of the time is any two a knot?
+func test_foe_bars_no_knots() -> void:
+	for rate in [8.0, 60.0]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 94
+		var shown := 0
+		var knotted := 0
+		var longest := 0
+		for run in 20:
+			var layout := FoeBars.new()
+			var ways := range(6).map(func(_i): return [rng.randf_range(460, 580), rng.randf_range(10, 70), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(195, 250), rng.randf_range(4, 20)])
+			var lasting := 0
+			for frame in int(12 * rate):
+				var t: float = frame / rate
+				var faces := ways.map(func(w): return Rect2(Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5]) - Vector2(12, 12), Vector2(24, 24)))
+				var foes := range(5).map(func(i): return _bar_foe(i, faces[i]))
+				var got: Array = layout.step(foes, [faces[5]], [], 1 / rate).values().filter(func(b): return b.alpha > .3)
+				var knot := false
+				for i in got.size():
+					for j in i:
+						knot = knot or FoeBars.tangled(got[i].rect, got[i].line, [got[j].rect], [got[j].line])
+				shown += 1
+				knotted += int(knot)
+				lasting = lasting + 1 if knot else 0
+				longest = maxi(longest, lasting)
+		check(knotted < shown * (.07 if rate < 20 else .22), "five men and Duff in a knot, at %d frames a second: bars or lines cross %.1f%% of the time (%.2f s at the longest)" % [rate, 100.0 * knotted / shown, longest / rate])
 
 ## Everything a fight says goes on one line beside Duff's own bars, on the narrowest screen (960 wide), in letters you can read.
 func test_fight_words_fit() -> void:
