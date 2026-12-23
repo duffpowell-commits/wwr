@@ -82,7 +82,11 @@ func _ready() -> void:
 	_relight()
 	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
 	if not data.get("quiet", false):
-		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .13 if first_morning() else .25)  # under PHONE and Madison's hearts; before those exist, over START HERE
+		var line := Game.line(open.get(Game.slot, "morning_open"))
+		if first_morning():  # one row, however long the line is: START HERE is right under it
+			Ui.toast_in(ui, line, Color.WHITE, 2.6, Rect2(20, ui.size.y * .13, ui.size.x - 40, 46))
+		else:
+			Ui.toast(ui, line, Color.WHITE, 2.6, .25)  # under PHONE and Madison's hearts
 		if Texts.due(Game):
 			get_tree().create_timer(3.2).timeout.connect(func():
 				if is_instance_valid(ui):
