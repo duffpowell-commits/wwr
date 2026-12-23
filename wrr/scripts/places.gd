@@ -24,7 +24,31 @@ static func dress(parent: Node3D, kind: String) -> Node3D:
 		"stage": stage(k, parent)
 		"roof": roof(k, parent)
 		"garage": garage(k, parent)
+		"lobby": PlacesTower.lobby(k, parent)
+		"lawoffice": PlacesTower.lawoffice(k, parent)
+		"store_lot": PlacesLots.store_lot(k, parent)
+		"daycare_lot": PlacesLots.daycare_lot(k, parent)
+		"strip": PlacesStrip.strip(k, parent)
+		"attic": PlacesAttic.attic(k, parent)
+		"kitchen_rush": PlacesKitchen.kitchen_rush(k, parent)
+		"bus": PlacesEvents.bus(k, parent)
+		"vic_street": PlacesEvents.vic_street(k, parent, false)
+		"cookoff": PlacesEvents.vic_street(k, parent, true)
+		"garage_sale": PlacesEvents.garage_sale(k, parent, false)
+		"garage_sale_crib": PlacesEvents.garage_sale(k, parent, true)
 	return k.done(parent)
+
+## Sky and lamps for the places that carry their own (the older ones are lit in scenes/street.gd). False: not one of them.
+static func light(parent: Node3D, kind: String) -> bool:
+	match kind:
+		"lobby", "lawoffice": PlacesTower.light(parent, kind)
+		"store_lot", "daycare_lot": PlacesLots.light(parent, kind)
+		"strip": PlacesStrip.light(parent, kind)
+		"attic": PlacesAttic.light(parent, kind)
+		"kitchen_rush": PlacesKitchen.light(parent, kind)
+		"bus", "vic_street", "cookoff", "garage_sale", "garage_sale_crib": PlacesEvents.light(parent, kind)
+		_: return false
+	return true
 
 ## A painted sign: board, trim and lettering that sits flat on it.
 static var leave_out := []  ## shop names the title picture hangs no sign for, because the logo sits there

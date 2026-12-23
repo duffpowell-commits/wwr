@@ -17,6 +17,13 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL ", what)
 
 func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):  # a quick look while building: -- --only=test_places,test_story_places. Never the whole answer
+			for t in a.get_slice("=", 1).split(","):
+				call(t)
+			print("ONLY %d passed, %d failed" % [passed, failed])
+			quit(1 if failed else 0)
+			return
 	var own := OwnFiles.list()
 	test_calendar()
 	test_economy()
@@ -44,6 +51,7 @@ func _init() -> void:
 	test_sonny_model()
 	test_octavia_placement()
 	test_places()
+	test_story_places()
 	test_cast_bodies()
 	test_kitchen_coach()
 	test_coach_detours()
@@ -1055,6 +1063,52 @@ func test_places() -> void:
 		check(ok, "%s: built from painted surfaces (%d of them)" % [kind, place.get_child_count() if place else 0])
 		st.free()
 	SetKit.audit = null
+
+## Every fight happens where its story says, and the thing the story talks about is there and in the picture.
+## fight -> [place, the things to see]. A mark is named by the builder (SetKit.mark) where the thing stands.
+const STORY := {
+	"cousins": ["attic", ["rafters", "trunk", "boxes"]],
+	"coupon_lot": ["store_lot", ["price_pharaoh", "parked_car", "cart"]],
+	"daycare_parents": ["daycare_lot", ["little_lambs", "minivan", "playground"]],
+	"inspector_boss": ["kitchen_rush", ["ninth_round", "tickets", "grill", "customers"]],
+	"landlord_lobby": ["lobby", ["front_desk", "elevator", "landlord_name"]],
+	"landlord_lawyers": ["lawoffice", ["law_sign", "law_books", "conference_table"]],
+	"gig_1": ["strip", ["neon", "delivery_bike", "club_door"]], "gig_2": ["strip", ["neon"]], "gig_boss": ["strip", ["neon"]],
+	"bus_seat": ["bus", ["window_seat", "driver", "grab_poles"]],
+	"rival_crew": ["vic_street", ["vargas_voracious"]],
+	"rival_cookoff": ["cookoff", ["vargas_voracious", "judges_table", "judges", "flipped_table"]],
+	"garage_1": ["garage_sale", ["sale_sign", "sale_table", "onesies"]],
+	"garage_2": ["garage_sale_crib", ["sale_sign", "sale_table", "crib"]],
+	"daycare_director": ["daycare", []], "gent_hr": ["office", []], "gent_managers": ["office", []], "gent_ceo": ["walkin", []],
+	"porch_pirate": ["doorstep", []], "bus_stop": ["street_night", []], "inspector_goons": ["alley", []]}
+
+func test_story_places() -> void:
+	for id in STORY:
+		var want: Array = STORY[id]
+		var kind: String = Encounters.get_fight(id).set
+		check(kind == want[0], "%s is fought in %s (%s)" % [id, want[0], kind])
+		var st := Node3D.new()
+		get_root().add_child(st)
+		var place := Places.dress(st, kind)
+		var marks: Dictionary = place.get_meta("marks", {})
+		for what in want[1]:
+			var seen: bool = marks.has(what) and _in_first_shot(id, marks[what])
+			check(seen, "%s: the %s is there and in the opening shot %s" % [id, what.replace("_", " "), marks.get(what, "(missing)")])
+		st.free()
+
+## True if the fight's opening camera (scenes/street.gd: fov 50, 4.6 up, 8.2 back) shows this spot on a 16:9 phone,
+## clear of the frame's edge.
+func _in_first_shot(id: String, p: Vector3) -> bool:
+	var duff: Vector2 = FightRules.new(Encounters.get_fight(id).foes, []).duff.pos
+	var c := duff
+	var foes: Array = Encounters.get_fight(id).foes
+	for f in foes:
+		c += f.pos
+	c = (c / (foes.size() + 1)).lerp(duff, .4)
+	var eye := Vector3(c.x, 4.6, c.y + 8.2)
+	var at := Transform3D(Basis.IDENTITY, eye).looking_at(Vector3(c.x, .9, c.y)).affine_inverse() * p
+	var half := tan(deg_to_rad(25.0))
+	return at.z < 0 and absf(at.y / -at.z) < half * .97 and absf(at.x / -at.z) < half * 16.0 / 9.0 * .95
 
 ## Two foes in one fight never wear the same GLB, whatever their ids say. The only exception is named here, by fight.
 const TWINS := {"league_7": "the_twin"}
