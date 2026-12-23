@@ -18,6 +18,7 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	var own := OwnFiles.list()
+	test_sounds_exist()
 	test_calendar()
 	test_economy()
 	test_kitchen_bot_shift()
@@ -2655,3 +2656,20 @@ func test_milestone_quest_cards() -> void:
 				no_where.append([m, id, where])
 	check(stale.is_empty(), "no milestone quest card says the quest opens in a later update %s" % [stale])
 	check(no_where.is_empty(), "each milestone quest card sends you to the GO OUT door and to where each quest really is %s" % [no_where])
+
+## Every sound and song the scenes ask for is in the game: a missing one plays nothing and says nothing.
+func test_sounds_exist() -> void:
+	var call_re := RegEx.create_from_string("(sfx|music)\\(([^\n]*)")
+	var name_re := RegEx.create_from_string("\"([a-z][a-z0-9_]+)\"")
+	var missing := []
+	var seen := {}
+	for path in _files("res://scenes", ["gd"]) + _files("res://scripts", ["gd"]):
+		for m in call_re.search_all(FileAccess.get_file_as_string(path)):
+			var first := name_re.search(m.get_string(2))
+			if first == null or not m.get_string(2).strip_edges().begins_with("\""):
+				continue
+			var file := "res://audio/%s.%s" % [first.get_string(1), "wav" if m.get_string(1) == "sfx" else "ogg"]
+			seen[file] = true
+			if not ResourceLoader.exists(file) and not missing.has("%s in %s" % [file, path]):
+				missing.append("%s in %s" % [file, path])
+	check(seen.size() > 8 and missing.is_empty(), "all %d sounds and songs the scenes play are there %s" % [seen.size(), missing])

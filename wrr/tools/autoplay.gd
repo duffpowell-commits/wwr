@@ -239,8 +239,37 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
+## NEW GAME from the title. Over a save it asks first.
+func start_over() -> void:
+	await press("NEW GAME")
+	if has_button("START OVER"):
+		await press("START OVER")
+
+## NEW GAME and NEW GAME+ never wipe a save on one tap.
+func ask_before_wiping() -> void:
+	Game.new_game()
+	Game.cash = 77.0
+	Game.save_game()
+	var mine := FileAccess.get_file_as_string(Game.save_path)
+	main.goto("title")
+	await wait(.5)
+	await press("NEW GAME")
+	check(main.current.name == "Title" and has_button("START OVER") and FileAccess.get_file_as_string(Game.save_path) == mine, "NEW GAME over a save asks first, and the save is untouched")
+	await shot("title_start_over")
+	if has_button("BACK"):
+		await press("BACK")
+	check(has_button("CONTINUE") and FileAccess.get_file_as_string(Game.save_path) == mine, "BACK leaves the save alone")
+	await press("CONTINUE")
+	check(is_equal_approx(Game.cash, 77.0), "CONTINUE is still the old game")
+	main.goto("title")
+	await wait(.5)
+	await start_over()
+	await wait(.5)
+	check(main.current.name == "Home" and Game.day == 1 and not is_equal_approx(Game.cash, 77.0), "START OVER starts a new game")
+
 ## The title on real screen shapes: Duff whole and in frame, the words clear of him, of the shop signs and of each other.
 func seg_title() -> void:
+	await ask_before_wiping()
 	for shape in [[844, 390], [2340, 1080], [1920, 1080], [2520, 1080], [390, 844], [1080, 2340], [1080, 1920], [1024, 768], [768, 1024]]:
 		var v := SubViewport.new()  # the game's canvas: 960 x 540, stretched to the screen's shape ("expand")
 		var k := minf(shape[0] / 960.0, shape[1] / 540.0)
@@ -1435,7 +1464,7 @@ func _run() -> void:
 		await seg_day()
 	else:
 		await wait(1.0)
-		await press("NEW GAME")
+		await start_over()
 		await wait(1.0)
 	for seg in segments:
 		if seg != "day":
@@ -1860,6 +1889,8 @@ func seg_replay() -> void:
 	await press("DONE")
 	var kept_moves := Array(Game.meta.get("ng_moves", []))
 	await press("NEW GAME+")
+	check(has_button("START OVER"), "NEW GAME+ asks before it wipes the calendar and the jar")
+	await press("START OVER")
 	await wait_scene("Home")
 	check(Game.day == 1 and Game.ng_level >= 1 and Game.moves == kept_moves and Game.fund == Tune.START_FUND,
 		"New Game+ starts day 1 with a fresh jar and the moves kept (%d moves, Strength %d)" % [Game.moves.size(), Game.strength])
@@ -1876,7 +1907,7 @@ func seg_replay() -> void:
 func seg_day() -> void:
 	await wait(1.0)
 	await shot("title")
-	await press("NEW GAME")
+	await start_over()
 	await wait(1.0)
 	var home: Node = main.current
 	check(home.name == "Home" and Game.slot == "morning" and Game.day == 1, "new game opens the apartment on day 1 morning")
