@@ -58,7 +58,7 @@ static func _mirror(k: SetKit, lines: Array, o: Vector3, col: Color, w := .06, s
 			var b: Vector2 = (l[i + 1] * s).rotated(deg_to_rad(tilt)) + Vector2(o.x, o.y)
 			var steps := maxi(1, int(a.distance_to(b) / .16))
 			for j in steps:
-				var e := [a.lerp(b, (j + .08) / steps), a.lerp(b, (j + .80) / steps)]
+				var e := [a.lerp(b, (j + .02) / steps), a.lerp(b, (j + .90) / steps)]
 				var g := []
 				for p: Vector2 in e:
 					var t := 4.6 / (4.6 + p.y)
@@ -70,14 +70,27 @@ static func _mirror(k: SetKit, lines: Array, o: Vector3, col: Color, w := .06, s
 					v.append(Vector3(q.x, 0, q.y)); n.append(Vector3.UP); uv.append(q / 6.5)
 				var up: bool = (g[1] - g[0]).y > 0
 				idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3] if up else [base, base + 2, base + 1, base, base + 3, base + 2])
-	k._add("asphalt", "glow", v, n, uv, idx, Transform3D(Basis(), Vector3(0, .012, 0)), col)
+	k._add("paint", "glow", v, n, uv, idx, Transform3D(Basis(), Vector3(0, .014, 0)), col)
 
 ## Light smeared toward you down the wet road: a stack of ripples, thinner as they come.
 static func _smear(k: SetKit, x: float, col: Color, w := .9, z0 := -5.0, z1 := -.4, seed_ := 1) -> void:
-	var n := int((z1 - z0) / .34)
+	var n := int((z1 - z0) / .25)
 	for i in n:
 		var t := float(i) / n
-		k.blot(w * (1.0 - .62 * t) * (.72 + .34 * absf(sin(i * 2.4 + seed_))), .10 + .05 * t, Vector3(x + .16 * sin(i * 1.9 + seed_), .009, lerpf(z0, z1, t)), Color(col.r * .36 + .06, col.g * .36 + .05, col.b * .36 + .09) * (1.0 - .45 * t), "asphalt", i + seed_ * 7, .16, 12)
+		var rx := w * (1.0 - .55 * t) * (.66 + .40 * absf(sin(i * 2.4 + seed_)))
+		_ripple(k, rx, .115 + .05 * t, Vector3(x + .18 * sin(i * 1.9 + seed_), .009, lerpf(z0, z1, t)), Color(.17, .11, .27).lerp(col * .74, .92 - .74 * t), i + seed_ * 7)
+		if i % 3 == 1:
+			_ripple(k, rx * .42, .05, Vector3(x + .18 * sin(i * 1.9 + seed_), .012, lerpf(z0, z1, t)), col.lerp(Color(1.7, 1.6, 1.6), .45) * (.95 - .55 * t), i + seed_)
+
+## One wet lick of light, pointed at both ends.
+static func _ripple(k: SetKit, rx: float, rz: float, p: Vector3, col: Color, seed_: int) -> void:
+	var v := PackedVector3Array([Vector3.ZERO]); var n := PackedVector3Array([Vector3.UP]); var uv := PackedVector2Array([Vector2.ZERO]); var idx := PackedInt32Array()
+	for i in 10:
+		var a := TAU * i / 10
+		var r := 1.0 + .22 * sin(i * 2.7 + seed_)
+		v.append(Vector3(cos(a) * rx * r, 0, sin(a) * rz * r * absf(sin(a)))); n.append(Vector3.UP); uv.append(Vector2(v[-1].x, v[-1].z) / 1.6)
+		idx.append_array([0, 1 + i, 1 + (i + 1) % 10])
+	k._add("paint", "glow", v, n, uv, idx, Transform3D(Basis(), p), col)
 
 static func _bulb(k: SetKit, p: Vector3, r := .06, col := Color(1.9, 1.62, .92)) -> void:
 	var v := PackedVector3Array([Vector3.ZERO]); var n := PackedVector3Array([Vector3(0, 0, 1)]); var uv := PackedVector2Array([Vector2.ZERO]); var idx := PackedInt32Array()
@@ -210,14 +223,16 @@ static func ride(k: SetKit, p: Vector3, yaw: float, col: Color) -> void:
 	k.cut(PackedVector2Array([Vector2(-.42, .99), Vector2(-.36, 1.14), Vector2(-.46, 1.18), Vector2(-.46, 1.28), Vector2(-.60, 1.28), Vector2(-.62, 1.16), Vector2(-.74, 1.12), Vector2(-.80, .99)]), .01, Vector3(0, 0, .716), "paint", Color(.16, .12, .20), Vector3.ZERO, "flat")  # a fare
 	for x in [-.16, .92, -1.26]:
 		k.box(Vector3(.018, .52, .01), Vector3(x, .68, .812), "paint", col.darkened(.5), Vector3.ZERO, .002, "flat")
-	k.box(Vector3(3.5, .07, .02), Vector3(0, .56, .815), "paint", Color(1.3, 1.3, 1.3), Vector3.ZERO, .004, "flat")
+	for q in [[-1.84, .30], [0, 1.5], [1.84, .30]]:
+		k.box(Vector3(q[1], .07, .02), Vector3(q[0], .60, .815), "paint", Color(1.3, 1.3, 1.3), Vector3.ZERO, .004, "flat")
 	for x in [-.30, .66]:
 		k.box(Vector3(.16, .04, .03), Vector3(x - .24, .84, .82), "steel", Color(1.2, 1.2, 1.3), Vector3.ZERO, .004)
 	for x in [-1.22, 1.22]:
 		for s in [-1, 1]:
 			k.lathe([Vector2(.001, -.10), Vector2(.33, -.10), Vector2(.34, .06), Vector2(.28, .10), Vector2(.001, .10)], Vector3(x, .34, s * .70), "leather", Color(.32, .30, .36), Vector3(90, 0, 0), 16)
 			if s > 0:
-				k.lathe([Vector2(.001, .035), Vector2(.10, .03), Vector2(.20, .0)], Vector3(x, .34, .80), "steel", Color(1.1, 1.1, 1.2), Vector3(90, 0, 0), 12, "flat")
+				k.cyl(.19, .03, Vector3(x, .34, .815), "steel", Color(1.1, 1.1, 1.25), Vector3(90, 0, 0), .16, 12, "flat")
+				k.cyl(.06, .04, Vector3(x, .34, .825), "steel", Color(.5, .5, .6), Vector3(90, 0, 0), -1, 8, "flat")
 	k.box(Vector3(.10, .15, 1.5), Vector3(2.0, .38, 0), "steel", Color(.9, .9, 1.0))
 	k.box(Vector3(.10, .15, 1.5), Vector3(-2.0, .38, 0), "steel", Color(.9, .9, 1.0))
 	k.box(Vector3(.14, .13, .30), Vector3(1.94, .68, .62), "paint", Color(1.9, 1.75, 1.3), Vector3.ZERO, .02, "glow")
@@ -251,7 +266,7 @@ static func _chapel(k: SetKit, parent: Node) -> void:
 	k.cut(PackedVector2Array(_heart(.66).slice(0, 20)), .08, Vector3(c - .22, 3.62, FACE + .08), "paint", Color(.30, .12, .26))
 	_tubes(k, [h], Vector3(c - .22, 3.62, FACE + .16), PINK, .05)
 	_tubes(k, [_v([.10, .40, -.08, .12, .12, -.02, -.02, -.46])], Vector3(c - .22, 3.62, FACE + .20), CYAN, .035)  # it has a crack in it
-	_mirror(k, [h], Vector3(c - .22, 3.62, FACE), PINK * .42)
+	_mirror(k, [h], Vector3(c - .22, 3.62, FACE), PINK * .63)
 	Places.sign_(k, parent, "QUICK VOWS · NO REFUNDS", Vector3(c, 2.68, FACE + .46), Vector2(3.5, .40), Color(.40, .14, .34), Color(1.0, .86, .92), P.BRASS, 0, true)
 	for i in 9:  # a picket fence with ambitions
 		if absf(i - 4.0) > 1.0:
@@ -288,10 +303,11 @@ static func _tacos(k: SetKit, parent: Node) -> void:
 	_tubes(k, [shell], o + Vector3(0, 0, .08), AMBER, .065)
 	for q in [[-.55, .32], [.05, .55], [.50, .26], [-.12, .20]]:
 		_tubes(k, [_arc(Vector2(q[0], q[1]), .055, .055, 0, 360, 6)], o + Vector3(0, 0, .09), HOT, .035)
-	_mirror(k, [shell], Vector3(o.x, o.y, FACE), AMBER * .40, .07)
-	_mirror(k, [fill], Vector3(o.x, o.y, FACE), LIME * .32, .05)
+	_mirror(k, [shell], Vector3(o.x, o.y, FACE), AMBER * .60, .07)
+	_mirror(k, [fill], Vector3(o.x, o.y, FACE), LIME * .48, .05)
 	k.mark("neon", o + Vector3(0, .6, 0))
-	Places.sign_(k, parent, "TACOS\nTILL SORRY", Vector3(c - 2.02, 1.72, FACE + .10), Vector2(.66, .84), P.INKY, P.MUSTARD, P.TEAL, 26, true)
+	k.box(Vector3(.80, .98, .05), Vector3(-5.35, .62, -5.85), "paint", P.RED, Vector3(14, 0, 0))
+	Places.sign_(k, parent, "3 TACOS\n1 REGRET", Vector3(-5.35, .66, -5.60), Vector2(.72, .80), P.INKY, P.MUSTARD * 1.2, P.RED, 32, true)
 
 static func _club(k: SetKit, parent: Node) -> void:
 	var c := -.7
@@ -311,7 +327,7 @@ static func _club(k: SetKit, parent: Node) -> void:
 	k.box(Vector3(4.7, .08, 1.56), Vector3(c, 3.31, FACE + .80), "paint", P.BRASS)
 	k.box(Vector3(4.7, .08, 1.56), Vector3(c, 2.66, FACE + .80), "paint", P.BRASS)
 	k.box(Vector3(4.16, .40, .03), Vector3(c, 2.985, FACE + 1.55), "paint", Color(1.62, 1.50, 1.20), Vector3.ZERO, .004, "glow")
-	var m := Look.label(parent, "TONIGHT: SOMEBODY'S GROOM", Vector3(c, 2.975, FACE + 1.59), 54, Color(.30, .06, .16))
+	var m := Look.label(parent, "TONIGHT: SOMEBODY'S GROOM", Vector3(c, 2.975, FACE + 1.59), 46, Color(.30, .06, .16))
 	m.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	m.outline_size = 0
 	m.shaded = false
@@ -319,17 +335,17 @@ static func _club(k: SetKit, parent: Node) -> void:
 		_chase(k, [Vector2(-2.3, y), Vector2(2.3, y)], Vector3(c, 0, FACE + 1.62), .23, .05, false)
 	# K.O., a fist and an arrow
 	_tubes(k, _word("K.O.", 1.02), Vector3(c - 1.28, 3.52, FACE + .62), PINK, .085)
-	_mirror(k, _word("K.O.", 1.02), Vector3(c - 1.28, 3.52, FACE), PINK * .42, .10)
+	_mirror(k, _word("K.O.", 1.02), Vector3(c - 1.28, 3.52, FACE), PINK * .63, .10)
 	var f := Vector3(-3.72, 3.62, FACE + .20)
 	k.cut(PackedVector2Array([Vector2(-1.0, .62), Vector2(-.62, .98), Vector2(.56, .98), Vector2(.92, .62), Vector2(.88, -.70), Vector2(.56, -1.18), Vector2(-.58, -1.18), Vector2(-.98, -.60)]), .12, f + Vector3(0, 0, -.09), "paint", Color(.22, .12, .30))
 	_tubes(k, _fist(), f + Vector3(.03, -.05, 0), HOT, .05, .92, -8)
 	for i in 5:
 		var a := deg_to_rad(38 + i * 26)
 		_tubes(k, [[Vector2(cos(a), sin(a)) * .82, Vector2(cos(a), sin(a)) * (1.02 if i % 2 else 1.12)]], f + Vector3(0, .02, .03), AMBER, .04)
-	_mirror(k, _fist(), Vector3(f.x, f.y, FACE), HOT * .42, .07, .92, -8)
-	var arrow := _v([1.20, .52, -.10, .52, -.42, .20, -.42, -.42, -.78, -.42, -.14, -1.10, .48, -.42, .12, -.42, .12, .0, 1.20, .0])
-	k.cut(PackedVector2Array(arrow), .16, Vector3(1.66, 3.92, FACE + .34), "paint", Color(.92, .30, .22))
-	_chase(k, arrow, Vector3(1.66, 3.92, FACE + .45), .235, .055)
+	_mirror(k, _fist(), Vector3(f.x, f.y, FACE), HOT * .63, .07, .92, -8)
+	var arrow := _v([-1.35, .56, .05, .56, .40, .22, .40, -.36, .80, -.36, .10, -1.12, -.60, -.36, -.18, -.36, -.18, .04, -1.35, .04])
+	k.cut(PackedVector2Array(arrow), .16, Vector3(2.42, 3.98, FACE + .34), "paint", Color(.92, .30, .22))
+	_chase(k, arrow, Vector3(2.42, 3.98, FACE + .45), .235, .055)
 	k.mark("club_door", Vector3(c, 1.3, FACE + .3))
 	# red carpet, rope, the man's stand, the queue
 	k.floor_(Vector2(2.1, 3.05), Vector3(c, .165, FACE + 1.52), "curtain", Color(1.35, .50, .50))
@@ -345,6 +361,10 @@ static func _club(k: SetKit, parent: Node) -> void:
 		k.tube([a, a.lerp(b, .25) - Vector3(0, .20, 0), a.lerp(b, .5) - Vector3(0, .27, 0), a.lerp(b, .75) - Vector3(0, .20, 0), b], .045, "curtain", Color(1.6, .55, .75), 6)
 	for q in [[2.05, -6.05, 1.72, 0, 1], [2.62, -6.20, 1.60, 1, 0], [3.16, -6.02, 1.80, 2, 0], [3.74, -6.18, 1.66, 0, 0], [4.30, -6.05, 1.75, 1, 1], [4.86, -6.22, 1.62, 2, 0]]:
 		P.watcher(k, Vector3(q[0], .15, q[1]), q[2], [Color(.52, .26, .56), Color(.26, .36, .58), Color(.58, .28, .34)][q[3]], q[0] > 3.0 and q[0] < 3.3, q[4])
+	for q in [[2.05, 1.18, CYAN], [2.62, 1.08, CYAN], [4.30, 1.20, CYAN], [4.86, 1.10, PINK]]:  # everybody's phone; nobody's in yet
+		k.box(Vector3(.16, .11, .02), Vector3(q[0] + .05, .15 + q[1], -5.92), "paint", q[2], Vector3(0, 0, 8), .003, "glow")
+	for q in [[2.05, 1.30, -5.97, P.CREAM], [3.16, 1.35, -5.93, P.MUSTARD], [3.74, 1.24, -6.09, PINK * .7]]:  # a bow tie, a sash, a boa
+		k.box(Vector3(.40 if q[3] == P.MUSTARD else .20, .08, .02), Vector3(q[0], .15 + q[1] - .02, q[2] + .01), "paint", q[3], Vector3(0, 0, -38 if q[3] == P.MUSTARD else 0), .003, "flat")
 	k.box(Vector3(.50, .98, .36), Vector3(c - 1.72, .64, -5.72), "leather", Color(.30, .24, .36))
 	k.box(Vector3(.60, .06, .46), Vector3(c - 1.72, 1.16, -5.72), "paint", P.BRASS, Vector3(14, 0, 0))
 	Places.sign_(k, parent, "THE LIST:\nNO", Vector3(c - 1.72, .72, -5.50), Vector2(.40, .44), P.CREAM, P.RED.darkened(.3), P.BRASS, 22)
@@ -372,11 +392,11 @@ static func _bar(k: SetKit, parent: Node) -> void:
 	_tubes(k, [_v([-.56, .60, .56, .60])], o, VIOLET, .045)
 	_tubes(k, [_v([-.30, .36, .62, 1.18])], o + Vector3(0, 0, .04), AMBER, .035)
 	_tubes(k, [_arc(Vector2(.02, .64), .15, .15, 0, 360, 9)], o + Vector3(0, 0, .06), LIME, .045)
-	_mirror(k, glass, Vector3(o.x, o.y, FACE), CYAN * .40, .08)
+	_mirror(k, glass, Vector3(o.x, o.y, FACE), CYAN * .60, .08)
 	_tubes(k, _word("BAR", .72), Vector3(c - 2.0, 3.54, FACE + .12), VIOLET, .06)
 	for i in 3:
 		k.box(Vector3(.05, 1.0, .05), Vector3(c - 1.9 + i * .7, 3.7, FACE - .05), "steel", Color(.46, .46, .56))
-	_mirror(k, _word("BAR", .72), Vector3(c - 2.0, 3.54, FACE), VIOLET * .38, .07)
+	_mirror(k, _word("BAR", .72), Vector3(c - 2.0, 3.54, FACE), VIOLET * .57, .07)
 
 static func _bail(k: SetKit, parent: Node) -> void:
 	var c := 11.4
@@ -392,14 +412,14 @@ static func _bail(k: SetKit, parent: Node) -> void:
 	var o := Vector3(c + 1.9, 3.72, FACE + .16)
 	k.cyl(.62, .10, o + Vector3(0, .12, -.09), "paint", Color(.16, .26, .16), Vector3(90, 0, 0), -1, 18)
 	_tubes(k, [_v([.30, .32, .18, .44, -.18, .44, -.32, .30, -.28, .14, .28, -.02, .32, -.20, .18, -.34, -.18, -.34, -.32, -.20]), _v([0, .58, 0, -.48])], o + Vector3(0, .07, 0), LIME, .05)
-	_mirror(k, [_arc(Vector2(0, .1), .4, .5, 0, 360, 10)], Vector3(o.x, o.y, FACE), LIME * .34, .07)
+	_mirror(k, [_arc(Vector2(0, .1), .4, .5, 0, 360, 10)], Vector3(o.x, o.y, FACE), LIME * .51, .07)
 
 static func _sky(k: SetKit) -> void:
 	k.box(Vector3(W * 2 + 10, 7, .2), Vector3(0, 3.5, FACE - 7.0), "night", Color(1.25, .80, 1.55), Vector3.ZERO, .004, "glow")
 	for i in 17:  # the rest of the town, trying to sleep
 		var h := 2.6 + 2.0 * absf(sin(i * 2.1))
 		var x := -20.0 + i * 2.5
-		k.box(Vector3(2.0, h, .4), Vector3(x, h / 2, FACE - 5.6), "block", Color(.34, .22, .50) * (.9 + .3 * (i % 2)), Vector3.ZERO, .01, "flat")
+		k.box(Vector3(2.0, h, .4), Vector3(x, h / 2, FACE - 5.6), "paint", Color(.22, .13, .33) * (.9 + .3 * (i % 2)), Vector3.ZERO, .01, "flat")
 		for j in 5:
 			if (i * 3 + j * 5) % 4 < 2:
 				k.box(Vector3(.20, .26, .02), Vector3(x - .6 + .34 * j, h - .5 - .5 * ((i + j) % 3), FACE - 5.38), "paint", [AMBER, PINK, CYAN][(i + j) % 3] * .62, Vector3.ZERO, .002, "glow")
@@ -408,18 +428,19 @@ static func strip(k: SetKit, parent: Node) -> void:
 	k.tint = Color(.92, .86, 1.08)
 	_sky(k)
 	# the road, soaked
-	k.floor_(Vector2(W * 2, 11.4), Vector3(0, 0, .45), "asphalt", Color(.62, .58, .86))
+	k.floor_(Vector2(W * 2, 11.4), Vector3(0, 0, .45), "asphalt", Color(.56, .46, .66))
 	k.floor_(Vector2(W * 2, FACE * -1 + KERB + .1), Vector3(0, .15, (FACE + KERB) / 2), "sidewalk", Color(.86, .74, .98))
 	var x := -W
 	while x < W:
 		k.box(Vector3(1.55, .20, .22), Vector3(x + .8, .08, KERB), "concrete", (Color(1.10, .42, .36) if int(x * 1.3) % 3 == 0 else Color(1.0, .92, 1.08)) * (.94 + .10 * absf(sin(x * 3.1))), Vector3.ZERO, .03)
 		x += 1.6
 	for q in [[-5.4, .4, 2.6, .8, 3], [1.6, -1.0, 3.2, .7, 8], [5.6, 1.6, 2.2, .7, 5], [-10.5, 1.8, 2.4, .7, 6], [-1.6, 3.0, 2.4, .6, 9], [11.0, -.6, 2.4, .7, 4]]:
-		k.blot(q[2], q[3], Vector3(q[0], .005, q[1]), Color(.30, .26, .52), "steel", q[4], .3, 26)
-	for i in 7:  # lane paint, mostly rubbed out
-		k.blot(.95, .07, Vector3(-13.5 + i * 4.5, .006, 2.7), Color(1.05, .92, .62), "concrete", i + 30, .12, 14)
+		k.blot(q[2], q[3], Vector3(q[0], .005, q[1]), Color(.24, .17, .36), "steel", q[4], .3, 26)
+	for i in [0, 1, 2, 5, 6]:  # lane paint, mostly rubbed out
+		for j in 3:
+			k.box(Vector3(.62 - .1 * ((i + j) % 3), .004, .11), Vector3(-14.1 + i * 4.5 + j * .62, .010, 2.7 + .01 * j), "concrete", Color(.92, .76, .52), Vector3.ZERO, .001, "flat")
 	for q in [[-12.9, PINK, 1.0, 1], [-7.3, AMBER, 1.6, 2], [-3.7, HOT, .7, 3], [-.7, PINK, 1.5, 4], [1.7, AMBER, .7, 5], [5.0, VIOLET, .9, 6], [7.0, CYAN, .9, 7], [11.2, AMBER, 1.5, 8], [13.3, LIME, .5, 9], [-16.8, CYAN, 1.0, 10], [16.6, PINK, 1.0, 11]]:
-		_smear(k, q[0], q[1], q[2], KERB + .35, -1.2, q[3])
+		_smear(k, q[0], q[1], q[2], KERB + .35, 1.3, q[3])
 	_chapel(k, parent)
 	_tacos(k, parent)
 	_club(k, parent)
@@ -434,14 +455,36 @@ static func strip(k: SetKit, parent: Node) -> void:
 	bike(k, Vector3(-6.6, 0, -4.25), -10, P.MUSTARD, P.TEAL * 1.15)
 	bike(k, Vector3(-10.9, .08, -4.35), 24, P.RED, P.MUSTARD * 1.1, true)
 	k.mark("delivery_bike", Vector3(-6.7, .8, -4.25))
-	ride(k, Vector3(6.6, 0, -4.42), 180, Color(.90, .84, .98))
+	ride(k, Vector3(6.6, 0, -4.42), 0, Color(.98, .80, .30))
 	Places.sign_(k, parent, "SURGE ×9", Vector3(6.75, 1.68, -4.42), Vector2(1.10, .32), Color(.42, .08, .38), Color(1.0, .90, .55), PINK, 0, true)
 	P.hydrant(k, Vector3(3.35, .15, -5.55))
 	P.trash_can(k, Vector3(-4.6, .15, -5.75), Color(.62, .56, .80))
 	P.news_box(k, Vector3(8.9, .15, -5.9), Color(.80, .36, .62))
-	P.lamp_post(k, Vector3(-9.85, .15, -5.6), true, 4.6)
 	P.cone_(k, Vector3(9.7, 0, -4.4))
 	P.cone_(k, Vector3(10.4, 0, -4.6), 0)
+	var x0 := 1.6
+	for ch in "CABS":  # painted on the road, driven over since
+		for l: Array in _letter(ch):
+			var pts := []
+			for q: Vector2 in l:
+				pts.append(q * Vector2(1.0, 1.35))
+			k.xf = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(x0, .008, 3.95))
+			_ribbon(k, pts, .15, Vector3.ZERO, Color(.46, .36, .48), "flat")
+			k.at()
+		x0 += .98
+	for q in [[-1.9, 2.75, PINK, .9], [-1.2, 3.1, AMBER, .7], [-2.3, 3.35, CYAN, .5], [6.0, 1.75, CYAN, .8], [5.3, 1.45, VIOLET, .8], [-10.2, 1.9, AMBER, .9], [-11.2, 1.6, PINK, .8]]:  # what the near puddles caught
+		for j in 3:
+			_ripple(k, q[3] * (1.0 - .22 * j), .055, Vector3(q[0] + .12 * j, .011, q[1] + .15 * j), Color(.24, .17, .36).lerp(q[2] * .7, .55 - .13 * j), j + int(q[0]))
+	for q in [[-2.9, 1.9, 20], [3.1, .7, -35]]:  # tacos that didn't make it
+		k.blot(.34, .16, Vector3(q[0], .013, q[1]), Color(.86, .30, .20), "concrete", int(q[2]) + 50, .4, 14)
+		k.box(Vector3(.30, .03, .16), Vector3(q[0], .03, q[1]), "paint", P.MUSTARD * 1.1, Vector3(0, q[2], 0), .012, "flat")
+		k.box(Vector3(.26, .02, .05), Vector3(q[0] + .02, .045, q[1] + .09), "paint", P.LEAF * 1.3, Vector3(0, q[2] + 6, 0), .003, "flat")
+	k.lathe([Vector2(.001, .012), Vector2(.36, .012), Vector2(.40, .004)], Vector3(.9, 0, 2.0), "steel", Color(.52, .46, .66), Vector3.ZERO, 18, "flat")
+	for i in 4:
+		k.box(Vector3(.46, .006, .035), Vector3(.9, .016, 1.82 + i * .12), "paint", P.INKY, Vector3.ZERO, .002, "flat")
+	for i in 46:  # confetti: somebody is getting married, somebody isn't
+		var a := i * 2.399
+		k.box(Vector3(.07, .004, .045), Vector3(-1.2 + cos(a) * .55 * sqrt(i), .015, -1.5 + sin(a) * .34 * sqrt(i)), "paint", [PINK * .8, AMBER * .8, CYAN * .8, P.CREAM][i % 4], Vector3(0, i * 47, 0), .001, "flat")
 	for i in 18:  # flyers, a wristband, a napkin
 		var a := i * 2.399
 		k.box(Vector3(.17, .004, .11), Vector3(-9 + i * 1.12, .016, -2.6 + 3.0 * absf(sin(a * 1.7))), "paint", [P.CREAM, PINK * .6, P.MUSTARD, P.TEAL][i % 4] * .9, Vector3(0, i * 47, 0), .001, "flat")
