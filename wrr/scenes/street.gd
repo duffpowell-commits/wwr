@@ -29,6 +29,7 @@ var stick
 var btn := {}
 const BLOCK_BLUE := Color(.25, .6, 1.0)
 const RING := {"windup": Ui.RED, "guard": BLOCK_BLUE, "fake": Color(.95, .9, .85), "open": Ui.YELLOW}  ## growing red = a swing's coming, still blue = blocking, shrinking white = he pulled it, wide yellow = he missed, hit him
+const HAIR := .36  ## how far hair or a hat goes up past the face, in heads. Measured on every model: .1 to .36 (only the birthday crown goes further)
 const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
 var shouts: Array = [null, null]  ## the words up now, top row and under it
 var told := {}  ## the first time each trick turns up in a fight, it gets explained
@@ -533,10 +534,12 @@ func _keep_off() -> Array:
 		out.append(btn[id].get_rect())
 	return out
 
-## Roughly what the rest of him covers: from his chin to the floor he stands on, a bit wider than his head.
+## Roughly what all of him covers: from the top of his hair, which sticks out of the square his face fills, to the floor he
+## stands on, and a bit wider than his head.
 func body_on_screen(a: Node3D, head: Rect2) -> Rect2:
 	var floor_y := cam.unproject_position(a.position).y
-	return Rect2(head.get_center().x - head.size.x * .8, head.end.y, head.size.x * 1.6, maxf(0, floor_y - head.end.y))
+	var hair := head.position.y - head.size.y * HAIR
+	return Rect2(head.get_center().x - head.size.x * .8, hair, head.size.x * 1.6, maxf(0, floor_y - hair))
 
 ## The square on screen that someone's head fills, chin to crown, standing or lying down.
 func face_on_screen(a: Node3D) -> Rect2:

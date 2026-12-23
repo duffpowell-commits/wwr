@@ -57,6 +57,7 @@ func _init() -> void:
 	test_foe_bars_moving()
 	test_foe_bars_slow_moves()
 	test_foe_bars_no_knots()
+	test_foe_bars_off_hair()
 	test_fight_words_fit()
 	test_jar_goal_line()
 	test_slot_buffs()
@@ -2212,6 +2213,36 @@ func test_foe_bars_no_knots() -> void:
 				lasting = lasting + 1 if knot else 0
 				longest = maxi(longest, lasting)
 		check(knotted < shown * (.07 if rate < 20 else .22), "five men and Duff in a knot, at %d frames a second: bars or lines cross %.1f%% of the time (%.2f s at the longest)" % [rate, 100.0 * knotted / shown, longest / rate])
+
+## Vig on build 98: a small man's bar ran through Duff's hair, so it read as Duff's. Hair goes well past the square a face fills.
+func test_foe_bars_off_hair() -> void:
+	for rate in [6.0, 60.0]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 98
+		var shown := 0
+		var hairy := 0
+		var longest := 0
+		for run in 20:
+			var layout := FoeBars.new()
+			var ways := range(4).map(func(_i): return [rng.randf_range(460, 580), rng.randf_range(10, 80), rng.randf_range(.4, 1.2), rng.randf_range(0, TAU), rng.randf_range(195, 250), rng.randf_range(4, 20)])
+			var squeezed := {}
+			for frame in int(12 * rate):
+				var t: float = frame / rate
+				var faces := ways.map(func(w): return Rect2(Vector2(w[0] + sin(t * w[2] + w[3]) * w[1], w[4] + cos(t * w[2] * .7 + w[3]) * w[5]) - Vector2(12, 12), Vector2(24, 24)))
+				var bodies := faces.map(func(q): return Rect2(q.get_center().x - 19, q.position.y - 9, 38, 110))
+				var foes := range(3).map(func(i): return _bar_foe(i, faces[i]).merged({"body": bodies[i]}))
+				var got := layout.step(foes, [faces[3]], [], 1 / rate, [bodies[3]])
+				var hair := FoeBars._hair(faces[3], bodies[3])
+				for i in 3:
+					squeezed[i] = int(squeezed.get(i, 0)) + 1 if got.has(i) and got[i].tight else 0
+					longest = maxi(longest, squeezed[i])
+				for i in got:
+					var b: Dictionary = got[i]
+					if b.alpha <= .3: continue
+					shown += 1
+					hairy += int(b.rect.intersects(hair) or (not b.line.is_empty() and FoeBars.lap(faces[3], faces[i]) <= FoeBars.HIDDEN and FoeBars.crosses(b.line[0], b.line[1], hair)))
+		check(hairy < shown * (.003 if rate < 20 else .0055), "three men round Duff, at %d frames a second: a bar or its line is over his hair %.2f%% of the time" % [rate, 100.0 * hairy / shown])
+		check(longest / rate <= 1.2, "and nobody's bar has to squeeze in for more than a second at a time (%.2f s)" % (longest / rate))
 
 ## Everything a fight says goes on one line beside Duff's own bars, on the narrowest screen (960 wide), in letters you can read.
 func test_fight_words_fit() -> void:
