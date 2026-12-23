@@ -661,6 +661,37 @@ func _without(box: Rect2, cut: Rect2) -> Array:
 	return [Rect2(box.position, Vector2(box.size.x, c.position.y - box.position.y)), Rect2(box.position.x, c.end.y, box.size.x, box.end.y - c.end.y),
 		Rect2(box.position.x, c.position.y, c.position.x - box.position.x, c.size.y), Rect2(c.end.x, c.position.y, box.end.x - c.end.x, c.size.y)].filter(func(r): return r.size.x > 0 and r.size.y > 0)
 
+## For tools/fight_film.sh, which films it: whole fights as a player has them. A day 30 Duff with his own health, foes with
+## theirs, and the bot that plays like a good player: it reacts late, misses dodges and fumbles. Nobody is helped along.
+func seg_film() -> void:
+	for at in [["dine_dash", 5, 1], ["landlord_boss", 2, 1]]:
+		var won := false
+		for take in range(int(at[2]), int(at[2]) + 6):
+			Game.start_try(30)
+			Game.run_seed = take
+			seed(take)
+			var player := Bots.Person.new("good", take)
+			main.goto("street", {"enc": at[0]})
+			var street: Node = await wait_scene("Street")
+			await wait(1.5)
+			await press("PUT 'EM UP")
+			street.bot_driven = true
+			var most: float = street.f.duff.hp
+			while not street.over and street.f.time < 180.0:
+				var inp: Dictionary = player.fight(street.f)
+				street.bot_move = inp.move
+				if inp.action != "": street.press(inp.action)
+				await get_tree().process_frame
+			won = street.f.result == "win"
+			print("FILM %s take %d: %s in %d s, %d of %d health left, %d down" % [at[0], take, street.f.result, int(street.f.time), int(maxf(0, street.f.duff.hp)), int(most), street.f.foes.filter(func(fo): return fo.state == "ko").size()])
+			await wait(4.0)  # the card
+			if won:
+				var card := "\n".join(street.find_children("*", "Label", true, false).map(func(l): return l.text))
+				check("%s down. Somebody claps" % FightWords.COUNT[at[1]] in card, "%s, played fair and won: the card counts %d" % [at[0], at[1]])
+				break
+		check(won, "%s: a good player wins it inside six takes" % at[0])
+	Game.stop_try()
+
 ## Slow motion can start and stop anywhere in a frame. Wherever it does, the bars must take each frame for as long as it
 ## really is. The length comes from the command line (FPS=12), so a wrong clock can't agree with itself.
 func _slow_motion_edges() -> void:
