@@ -33,6 +33,7 @@ const DASH := 6.0
 const HAIR := .45  ## how far hair or a hat goes up past the face, in heads. Measured on every model: .1 to .36 (only the birthday crown goes further), and the ink round it
 const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
 var shouts: Array = [null, null]  ## the words up now, top row and under it
+var said: Array = []  ## words up by one man's head: {"who", "word", "col", "age", "off", "rect" (this frame)}
 var told := {}  ## the first time each trick turns up in a fight, it gets explained
 var started := false
 var over := false
@@ -300,24 +301,24 @@ func _on_event(e: String) -> void:
 		"dodged":
 			_shout("SLIPPED IT!", Ui.TEAL.lightened(.4), .7)
 		"blocked":
-			_say(foe_actors[int(p[1])], "BLOCKED", BLOCK_BLUE.lightened(.45))
+			_say(int(p[1]), "BLOCKED", BLOCK_BLUE.lightened(.45))
 			Game.sfx("bonk", 1.3)
 			_tell("block", "HIS HANDS ARE UP: HEAVY BREAKS IT")
 		"ducked":
 			foe_actors[int(p[1])].strike("dodge", Tune.DUCK_TIME)
-			_say(foe_actors[int(p[1])], "DUCKED IT", Color.WHITE)
+			_say(int(p[1]), "DUCKED IT", Color.WHITE)
 			_tell("duck", "HE SAW THAT COMING: MIX IT UP")
 		"open":
 			_tell("open", "HE MISSED: HIT HIM NOW")
 		"open_hit":
-			_say(foe_actors[int(p[1])], "WIDE OPEN!", Ui.YELLOW)
+			_say(int(p[1]), "WIDE OPEN!", Ui.YELLOW)
 		"fake":
 			_tell("fake", "HE FAKED IT: WAIT FOR THE RING TO FILL")
 		"guard_broken":
-			_say(foe_actors[int(p[1])], "BROKEN!", Ui.YELLOW)
+			_say(int(p[1]), "BROKEN!", Ui.YELLOW)
 			hitstop = .07
 		"steady":
-			_say(foe_actors[int(p[1])], "BRACED", Color.WHITE)
+			_say(int(p[1]), "BRACED", Color.WHITE)
 		"weapon_break":
 			Game.sfx("bonk")
 			_shout("IT BROKE", Color.WHITE, .9)
@@ -350,14 +351,31 @@ func _shout(words: String, col: Color, seconds: float, row := 0) -> void:
 		shouts[row].queue_free()
 	shouts[row] = Ui.toast_in(ui, words, col, seconds, FightWords.row(ui.size.x, row))
 
-## A word over one foe's head: what just happened to your punch.
-func _say(a: Node3D, word: String, col: Color) -> void:
-	var l := Look.label(self, word, a.position + Vector3(0, 2.55, .3), 56, col)
-	l.no_depth_test = true
-	var tw := l.create_tween()
-	tw.tween_property(l, "position:y", l.position.y + .35, .5)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, .5).set_delay(.25)
-	tw.tween_callback(l.queue_free)
+## What just happened to your punch, in a word up by his head: drawn with the health bars, so it can keep clear of them.
+func _say(who: int, word: String, col: Color) -> void:
+	said = said.filter(func(s): return s.who != who)  # one at a time
+	said.append({"who": who, "word": word, "col": col, "age": 0.0, "off": Vector2.INF, "rect": Rect2()})
+
+func _draw_said(dt: float) -> void:
+	for s in said:
+		s.age += dt if s.off != Vector2.INF else 0.0  # its first frame always shows
+	said = said.filter(func(s): return s.age < FightWords.SAID_FOR)
+	var taken := _keep_off() + foe_bars.values().map(func(b): return b.rect.grow(FightWords.SAID_INK))
+	var heads := {}
+	for a in foe_actors + [duff] + ([madison] if is_instance_valid(madison) and madison.visible else []):
+		var face := face_on_screen(a)
+		heads[a] = FoeBars._hair(face, body_on_screen(a, face))  # up to the top of his hair
+	for s in said:
+		var a: Node3D = foe_actors[s.who]
+		var size := FightWords.said_size(s.word)
+		var others: Array = heads.keys().filter(func(o): return o != a).map(func(o): return heads[o])
+		s.off = FightWords.said_spot(size, heads[a], s.off, taken, others)
+		s.rect = FightWords.said_rect(size, heads[a], s.off)
+		taken.append(s.rect)
+		var at: Vector2 = s.rect.position + Vector2(FightWords.SAID_INK, s.rect.size.y - FightWords.SAID_INK - 1)
+		var alpha: float = clampf((FightWords.SAID_FOR - s.age) / .3, 0, 1)
+		bars.draw_string_outline(FightWords.FONT, at, s.word, HORIZONTAL_ALIGNMENT_LEFT, -1, FightWords.SAID, int(FightWords.SAID_INK * 2), Color(Ui.INK, alpha))
+		bars.draw_string(FightWords.FONT, at, s.word, HORIZONTAL_ALIGNMENT_LEFT, -1, FightWords.SAID, Color(s.col, alpha))
 
 func _pow(at: Vector3, big: bool) -> void:
 	var l := Look.label(self, POW[randi() % POW.size()], at + Vector3(randf_range(-.3, .3), 0, .3), 90 if big else 64,
@@ -495,12 +513,13 @@ func _draw_bars() -> void:
 			bars.draw_arc(b.line[1], FoeBars.LINE, 0, TAU, 20, Color(Ui.INK, b.alpha), FoeBars.LINE)
 			bars.draw_arc(b.line[1], FoeBars.LINE, 0, TAU, 20, Color(1, .9, .82, b.alpha), 2.0)
 		else:
-			bars.draw_circle(b.line[1], FoeBars.LINE * .75, Color(Ui.INK, b.alpha))  # and a pin where it meets his head
+			bars.draw_circle(b.line[1], FoeBars.PIN, Color(Ui.INK, b.alpha))  # and a pin where it meets his head
 			bars.draw_circle(b.line[1], FoeBars.LINE * .45, Color(1, .9, .82, b.alpha))
 	for i in foe_bars:
 		var b: Dictionary = foe_bars[i]
 		var r: Rect2 = b.rect.grow(-FoeBars.EDGE)
 		_bar(r.position, r.size.x, r.size.y, f.foes[i].hp / f.foes[i].max, Ui.RED, "", FoeBars.EDGE, b.alpha)
+	_draw_said(bar_dt)
 
 static func _dashes(l: Array) -> Array:
 	var out := []
@@ -515,22 +534,25 @@ static func _dashes(l: Array) -> Array:
 func lay_out_foe_bars(dt: float) -> Dictionary:
 	var foes := []
 	var others := []
+	var deep := []  # how far each of those is from the camera
 	for i in f.foes.size():
 		var a: Node3D = foe_actors[i]
 		if f.foes[i].state == "ko" or cam.is_position_behind(a.position):
 			others.append(face_on_screen(a))  # the ones on the floor have faces too
+			deep.append(how_deep(a))
 			continue
 		# hangs from where his head is when he stands, so it doesn't bob with every step
 		var top := cam.unproject_position(a.position + Vector3(0, _crown(a), 0)) - Vector2(0, FoeBars.GAP)
 		var head := face_on_screen(a)
-		foes.append({"id": i, "top": top, "face": head, "body": body_on_screen(a, head), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
+		foes.append({"id": i, "top": top, "face": head, "body": body_on_screen(a, head), "deep": how_deep(a), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
 	var ours := []
 	for other in [duff, madison]:
 		if is_instance_valid(other) and other.visible:
 			var head := face_on_screen(other)
 			others.append(head)
+			deep.append(how_deep(other))
 			ours.append(body_on_screen(other, head))
-	return bar_layout.step(foes, others, _keep_off(), dt, ours)
+	return bar_layout.step(foes, others, _keep_off(), dt, ours, deep)
 
 var _crowns := {}
 func _crown(a: Node3D) -> float:
@@ -556,10 +578,17 @@ func body_on_screen(a: Node3D, head: Rect2) -> Rect2:
 	var hair := head.position.y - head.size.y * HAIR
 	return Rect2(head.get_center().x - head.size.x * .8, hair, head.size.x * 1.6, maxf(0, floor_y - hair))
 
+## How far into the picture his head is: of two in one place, the lower one is in front.
+func how_deep(a: Node3D) -> float:
+	return -(cam.global_transform.affine_inverse() * _head(a)).z
+
+func _head(a: Node3D) -> Vector3:
+	var sk: Skeleton3D = a.skeleton
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, .11, 0) * a.scale.y
+
 ## The square on screen that someone's head fills, chin to crown, standing or lying down.
 func face_on_screen(a: Node3D) -> Rect2:
-	var sk: Skeleton3D = a.skeleton
-	var at: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, .11, 0) * a.scale.y
+	var at := _head(a)
 	var mid := cam.unproject_position(at)
 	var half: float = mid.distance_to(cam.unproject_position(at + cam.global_transform.basis.x * .17 * a.scale.y))
 	return Rect2(mid - Vector2.ONE * half, Vector2.ONE * half * 2)
@@ -583,7 +612,7 @@ func _end() -> void:
 	await get_tree().create_timer(1.6).timeout
 	if not is_inside_tree():
 		return
-	var body := Game.line("fight_win" if won else "fight_lose")
+	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line("fight_lose")
 	body += "\n\nStrength %d. Cash %s (untouched). Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)]
 	var next := Moves.next_teachable(Game.moves, Game.strength)
 	if won and not next.is_empty():

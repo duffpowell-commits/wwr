@@ -28,11 +28,13 @@ const LOOKS := 2      ## bars that may look for a nicer spot in one frame. One t
 const GIVE_UP := .1   ## seconds before it looks everywhere again, when there was nothing anywhere: that's the slowest look there is
 const FIRST := 1.0    ## seconds a bar that found no good spot gets to pick before the others
 const LINE := 5.0     ## how wide a line is drawn, ink included
+const PIN := 3.75     ## and the pin at the end of a solid one
+const RING := 7.5     ## how far the hollow ring at the end of a dashed line reaches, ink included
 const BARE := .4     ## seconds a sliding bar may go without its line while a face is in the line's way. Only while no other head is
                      ## anywhere near it: if somebody else could claim it, it goes at once
 const CHASE := .4    ## seconds a bar may slide about under a thumb button. He may be walking the same way: then it fades over instead
 const SHARED := .2   ## seconds two bars may lie over each other while one slides out: after that it fades over to its new spot
-const HIDDEN := .5   ## how much of his head has to be behind another for that (see in_front)
+const HIDDEN := .5   ## how much of one head has to lie over the other for that (see _sort_heads)
 const COVER := .3    ## how much of a bar, the smaller of the two, may lie over another man's while one slides past
 const SLOW := .05    ## at fewer frames a second than this a slide is a row of still pictures: every bar is whole and somewhere safe in each of them
 const STRIDE := 36.0 ## how far a bar may go between two of those pictures, canvas px. Further reads as a jump, so it only does it with nowhere safe to stand
@@ -44,11 +46,12 @@ var state := {}   ## foe id -> {"off", "alpha", "dwell", "hid" (not drawn last f
 var slow := false ## was the last frame a slow one
 var fades := 0    ## how many times a bar has had to fade over to a new spot (for the tests)
 
-## `foes`: [{"id", "top" (the point just over his head where the bar usually hangs), "face", "size", "body" (neck to feet, if known)}]. `others` = everybody
-## else's face, and `other_bodies` what else there is of Duff and Madison. `hud` = Duff's own bars, the thumb controls and the screen's edges: kept off whenever there's room.
+## `foes`: [{"id", "top" (the point just over his head where the bar usually hangs), "face", "size", "body" (neck to feet, if known),
+## "deep" (how far his head is from the camera)}]. `others` = everybody else's face, `other_deep` how far each of those is from the
+## camera (left out: near enough to hide anybody), and `other_bodies` what else there is of Duff and Madison. `hud` = Duff's own bars, the thumb controls and the screen's edges: kept off whenever there's room.
 ## Returns id -> {"rect" (ink included), "alpha", "line" ([from, to] or [])}. What comes back is safe to draw as it is: no
 ## bar on a face and no line across somebody else's. With nowhere safe, that bar and its line are left out this frame.
-func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := []) -> Dictionary:
+func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [], other_deep := []) -> Dictionary:
 	slow = dt > SLOW
 	_make_spots()
 	var faces: Array = foes.map(func(f): return f.face) + others
@@ -67,9 +70,9 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 	var looked := false  # looking for a new spot is the slow part: one bar a frame, unless it isn't safe where it is
 	for foe in _in_turn(foes, dt):
 		var f: Dictionary = foe.duplicate()
-		f.behind = in_front(f, foes, others)
+		_sort_heads(f, foes, others, other_deep, hair)
 		f.tight = false
-		f.hair = hair.filter(func(h): return h.face != f.face and h.face not in f.behind).map(func(h): return h.box)
+		f.hair = hair.filter(func(h): return h.face != f.face and h.face not in f.behind).map(func(h): return h.box) + f.over  # better round what shows of a head behind his too
 		var bodies: Array = foes.filter(func(o): return o.id != f.id and o.has("body")).map(func(o): return o.body) + other_bodies
 		var full: Vector2 = f.size + Vector2.ONE * EDGE * 2
 		var usual := Rect2(f.top - Vector2(full.x / 2, full.y), full)
@@ -117,7 +120,7 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 				s.wait = .25  # nothing better: look again in a moment, not every frame
 			elif to == Vector2.INF:  # hemmed in on every side, or right behind a man his own size
 				f.tight = true
-				f.behind = in_front(f, foes, others, true)
+				_sort_heads(f, foes, others, other_deep, hair, true)
 				var here := _at(usual, s.off)
 				if not fresh and not s.hid and not on_hud and not on_knot and _safe(here, f, faces) and not _covers(here, laid):
 					to = s.off
@@ -180,8 +183,10 @@ func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [])
 		if _knots(r, f, faces, laid, lines) and s.first <= 0:
 			s.first = FIRST  # everybody before him took the good spots: next time he picks first
 		laid.append(r)
-		out[f.id] = {"rect": r, "alpha": s.alpha, "line": _stop_at(line(r, f.face), f.behind) if needs and not bare else [], "tight": f.tight,
-			"behind": needs and not bare and not f.behind.is_empty()}  # his line stops at somebody else's head
+		var whole := line(r, f.face)
+		var drawn := _stop_at(whole, f.stops)
+		out[f.id] = {"rect": r, "alpha": s.alpha, "line": drawn if needs and not bare else [], "tight": f.tight,
+			"behind": needs and not bare and drawn[1] != whole[1]}  # a head really in front of his cuts his line short
 		lines.append(out[f.id].line)
 	return out
 
@@ -198,7 +203,7 @@ static func _knots(r: Rect2, f: Dictionary, faces: Array, laid: Array, lines: Ar
 	var own := line(r, f.face) if tied(r, f, faces) else []
 	if not own.is_empty():
 		for q in f.get("hair", []):
-			if crosses(own[0], own[1], q.grow(LINE / 2)):
+			if crosses(own[0], own[1], q.grow(LINE / 2)) or own[1].distance_to(own[1].clamp(q.position, q.end)) < PIN:
 				return true
 	return tangled(r, own, laid, lines)
 
@@ -219,15 +224,24 @@ static func tangled(r: Rect2, own_line: Array, laid: Array, lines: Array) -> boo
 			return true
 	return false
 
-## The heads his own is hidden behind, that a line to him may stop at: somebody with no bar out here (Duff, Madison, a man
-## who's down), or a boss, whose long bar nobody takes for a small one.
-## `anyone` = or, when there's no other way to show his bar, any man at all.
-static func in_front(f: Dictionary, foes: Array, others: Array, anyone := false) -> Array:
-	var out := others.filter(func(q): return lap(q, f.face) > HIDDEN)
+## Sorts out the heads that share a place on screen with his. Only somebody with no bar out here (Duff, Madison, a man who's
+## down) or a boss, whose long bar nobody takes for a small one; or, when there's no other way to show his bar, any man at all
+## (`anyone`). `behind` = the ones nearer the camera, really hiding his: a line to him stops short of them, at `stops`.
+## `over` = the ones his own head hides: a line to him may run over what's left of those, because it ends on his own face.
+static func _sort_heads(f: Dictionary, foes: Array, others: Array, other_deep: Array, hair: Array, anyone := false) -> void:
+	f.behind = []
+	f.over = []
+	var deep: float = f.get("deep", INF)
+	for i in others.size():
+		if lap(others[i], f.face) > HIDDEN:
+			(f.behind if (other_deep[i] if i < other_deep.size() else 0.0) < deep else f.over).append(others[i])
 	for o in foes:
 		if (anyone or o.size.x > f.size.x) and o.face != f.face and lap(o.face, f.face) > HIDDEN:
-			out.append(o.face)
-	return out
+			(f.behind if o.get("deep", INF) < deep else f.over).append(o.face)
+	f.stops = f.behind.map(func(q):  # up to the top of his hair, or the ring lands in it
+		for h in hair:
+			if h.face == q: return h.box
+		return q)
 
 ## The order they pick their spots in: whoever was left without a good one goes first for a while.
 func _in_turn(foes: Array, dt: float) -> Array:
@@ -267,20 +281,30 @@ static func _line_clear(r: Rect2, f: Dictionary, in_way: Array, air := 0.0) -> b
 	var from := f.face.get_center().clamp(r.position, r.end) as Vector2
 	var to := from.clamp(f.face.position, f.face.end)
 	var behind: Array = f.get("behind", [])
+	var known: Array = behind + f.get("over", [])
 	var wide: float = LINE / 2 + .5 + air if not f.get("tight", false) else -BRUSH
 	for q in in_way:
-		if crosses(from, to, q.grow(wide)) and q != f.face and q not in behind:
+		if crosses(from, to, q.grow(wide)) and q != f.face and q not in known:
 			return false
 	if not behind.is_empty():  # it stops at the head in front of his. From there, his still has to be the nearest of the others
-		for q in behind:
-			if q.grow(LINE / 2 + .5).has_point(from):
+		for q in f.stops:
+			if q.grow(RING + .5).has_point(from):
 				return false
-		var end: Vector2 = _stop_at([from, to], behind)[1]
+		var end: Vector2 = _stop_at([from, to], f.stops)[1]
 		var own := end.distance_to(end.clamp(f.face.position, f.face.end))
 		for q in in_way:
-			if end.distance_to(end.clamp(q.position, q.end)) <= own and q != f.face and q not in behind:
+			if end.distance_to(end.clamp(q.position, q.end)) <= own and q != f.face and q not in known:
 				return false
 	return true
+
+## Does anything of this bar as it's drawn touch the rectangle: the bar, its line at full width, the ring or the pin at its end?
+static func inks(b: Dictionary, q: Rect2) -> bool:
+	if b.rect.intersects(q):
+		return true
+	if b.line.is_empty():
+		return false
+	var end: float = RING if b.behind else PIN
+	return crosses(b.line[0], b.line[1], q.grow(LINE / 2)) or b.line[1].distance_to(b.line[1].clamp(q.position, q.end)) < end
 
 ## Does the segment a-b touch the rectangle?
 static func crosses(a: Vector2, b: Vector2, q: Rect2) -> bool:
@@ -311,7 +335,7 @@ static func line(r: Rect2, face: Rect2) -> Array:
 ## The same line, stopped short of the heads he's behind.
 static func _stop_at(l: Array, heads: Array) -> Array:
 	for q in heads:
-		var near: Rect2 = q.grow(LINE / 2 + .5)
+		var near: Rect2 = q.grow(RING + .5)
 		if crosses(l[0], l[1], near) and not near.has_point(l[0]):
 			var from: Vector2 = l[0]
 			var way: Vector2 = l[1] - from
@@ -326,15 +350,15 @@ static func _stop_at(l: Array, heads: Array) -> Array:
 
 ## A bar needs its line when it has moved off, or when somebody else's head is about as close to it as his own.
 static func tied(r: Rect2, f: Dictionary, faces: Array) -> bool:
-	return not f.get("behind", []).is_empty() or Vector2(r.get_center().x, r.end.y).distance_to(f.top) > TIED or _claimed(r, f, faces)
+	return not f.get("behind", []).is_empty() or not f.get("over", []).is_empty() or Vector2(r.get_center().x, r.end.y).distance_to(f.top) > TIED or _claimed(r, f, faces)
 
 ## Is somebody else's head about as close to this bar as his own, or closer?
 static func _claimed(r: Rect2, f: Dictionary, faces: Array) -> bool:
 	var low := Vector2(r.get_center().x, r.end.y)
 	var own := low.distance_to(low.clamp(f.face.position, f.face.end))
-	var behind: Array = f.get("behind", [])
+	var known: Array = f.get("behind", []) + f.get("over", [])
 	for q in faces:
-		if low.distance_to(low.clamp(q.position, q.end)) < own + GAP and q != f.face and q not in behind:
+		if low.distance_to(low.clamp(q.position, q.end)) < own + GAP and q != f.face and q not in known:
 			return true
 	return false
 
