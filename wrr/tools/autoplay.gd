@@ -817,7 +817,7 @@ func seg_first_time() -> void:
 		await get_tree().create_timer(.4, true).timeout
 		var big: Rect2 = main.turn_phone.words.get_global_rect()
 		var small: Rect2 = main.turn_phone.small.get_global_rect()
-		check(not big.intersects(small) and main.turn_phone.root.get_global_rect().encloses(small), "%s: the small words sit under the big ones %s %s" % [shape, big, small])
+		check(not big.intersects(small) and main.turn_phone.root.get_global_rect().encloses(small) and small.end.y < main.turn_phone.root.size.y * .42, "%s: the small words sit under the big ones, over Duff's head %s %s" % [shape, big, small])
 	get_window().size = was
 	await get_tree().create_timer(.5, true).timeout
 	clock = kitchen.k.time

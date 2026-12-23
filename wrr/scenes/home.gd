@@ -78,7 +78,7 @@ func _ready() -> void:
 	_relight()
 	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
 	if not data.get("quiet", false):
-		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .18)
+		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .25)  # under PHONE and Madison's hearts
 		if Game.slot == "evening" and not Game.quests.has("brittanys_big_idea") and not Game.texts.has("brittany_idea"):
 			get_tree().create_timer(3.2).timeout.connect(func():
 				if is_instance_valid(ui):
@@ -90,7 +90,7 @@ func _ready() -> void:
 		if Game.day > 2:
 			get_tree().create_timer(.4).timeout.connect(func():
 				if is_instance_valid(ui):
-					Ui.toast(ui, "TODAY: %s\n%s" % [t.title, t.text], Ui.YELLOW, 3.0, .32))
+					Ui.toast(ui, "TODAY: %s\n%s" % [t.title, t.text], Ui.YELLOW, 3.0, .36))
 	if Game.slot == "evening":
 		var e := Game.family_event()
 		if not e.is_empty():
