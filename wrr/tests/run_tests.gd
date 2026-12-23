@@ -2152,8 +2152,9 @@ func test_foe_bars_off_hair() -> void:
 					shown += 1
 					hairy += int(b.rect.intersects(hair) or (not b.line.is_empty() and FoeBars.lap(faces[3], faces[i]) <= FoeBars.HIDDEN and FoeBars.crosses(b.line[0], b.line[1], hair)))
 					inked += int(FoeBars.inks(b, hair) and not (not b.behind and FoeBars.lap(faces[3], faces[i]) > FoeBars.HIDDEN))  # a man in front of Duff has his own face there
-					rings += int(b.behind)
-					ringed += int(b.behind and FoeBars.inks(b, hair))
+					var by_duff: bool = b.behind and FoeBars.lap(faces[3], faces[i]) > FoeBars.HIDDEN  # it's Duff who hides him, not one of the others
+					rings += int(by_duff)
+					ringed += int(by_duff and FoeBars.inks(b, hair))
 		check(hairy < shown * (.003 if rate < 20 else .0055), "three men round Duff, at %d frames a second: a bar or its line is over his hair %.2f%% of the time" % [rate, 100.0 * hairy / shown])
 		check(inked < shown * (.005 if rate < 20 else .01), "and with every line at its full width, and its ring or pin, %.2f%%" % (100.0 * inked / shown))
 		check(rings > 0 and ringed == 0, "a man behind Duff never has his ring or his dashes in Duff's hair (%d of %d)" % [ringed, rings])
@@ -2170,6 +2171,25 @@ func test_foe_bars_say_behind() -> void:
 	var duff := Rect2(400, 200, 28, 28)
 	var one := FoeBars.new().step([_bar_foe(0, Rect2(402, 197, 23, 23))], [duff], [], .016)
 	check(one[0].get("behind", false) and not one[0].line.is_empty(), "right behind Duff: marked too")
+	# Vig on build 104: a bar right by the head in front lay over its own ring.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 104
+	var rings := 0
+	var covered := 0
+	var wrong := 0
+	for crowd in 1500:
+		var heads := range(5).map(func(_i): return Rect2(rng.randf_range(440, 560), rng.randf_range(190, 250), 24, 24))
+		var stands: Array = heads.map(func(q): return Rect2(q.get_center().x - 19, q.position.y - 9, 38, 110))
+		var crowded := FoeBars.new().step(range(4).map(func(i): return _bar_foe(i, heads[i], FoeBars.BOSS_SIZE if i == 0 else FoeBars.SIZE).merged({"body": stands[i]})), [heads[4]], [], .016, [stands[4]], [_deep(heads[4])])
+		for i in crowded:
+			var b: Dictionary = crowded[i]
+			if not b.line.is_empty():
+				wrong += int(b.behind == (b.line[1].distance_to(b.line[1].clamp(heads[i].position, heads[i].end)) < .02))
+			if b.behind:
+				rings += 1
+				covered += int(b.line[1].distance_to(b.line[1].clamp(b.rect.position, b.rect.end)) < FoeBars.RING)
+	check(rings > 40 and covered == 0, "a dashed line's ring is never under its own bar (%d of %d)" % [covered, rings])
+	check(wrong == 0, "and a line is dashed exactly when it doesn't get to his face (%d wrong)" % wrong)
 	# Vig on build 102: two heads in one place on screen isn't enough. He has to be the one further away, and his line cut short.
 	var near := Rect2(484, 209, 23, 23)
 	var got := FoeBars.new().step([_bar_foe(0, boss, FoeBars.BOSS_SIZE), _bar_foe(1, near)], [], [], .016)
