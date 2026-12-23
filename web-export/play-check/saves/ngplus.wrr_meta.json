@@ -1,0 +1,15 @@
+{
+	"finished": 1,
+	"best_fund": 0.0,
+	"endings": [],
+	"lite": true,
+	"music": false,
+	"sfx": false,
+	"ng_moves": [
+		"counter",
+		"haymaker",
+		"sweep"
+	],
+	"ng_strength": 9,
+	"ng_level": 1
+}
