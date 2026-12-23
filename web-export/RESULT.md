@@ -1,5 +1,29 @@
 # WRR web builds for itch, Dec 23, 2026
 
+**`wrr-e37721b-web.zip` is today's complete build. It isn't cleared yet:** it goes up only after Vig passes it and Duff says yes to it by name. `wrr-b5821ab-web.zip` is the fallback, which Vig passed at 12:27 PM CT.
+
+## The complete build: `e37721be69c95973f7c10e7469632bec09dad9a6`, PR #60
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `wrr-e37721b-web.zip` | 103,951,562 | `868c486a32b7e2987e87f69c2172d512d5580995c1aab2d2b50b214de77cf39b` |
+| `index.pck` (inside) | 94,529,888 | `aeddfca8da50560b9f9741ca0cce0e8aa3f8819a362186ae113b499c2a0209e7` |
+| `index.wasm` (inside) | 32,012,415 | `ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0` |
+
+Same recipe as below. What it adds for players, on top of `b5821ab`:
+- Fights happen where the story says: the Landlord's lobby and lawyers, the store and daycare parking lots, the attic, the Strip, the bus, the cook-off, the garage sale and the kitchen.
+- A painted town map, and a picture behind every quest page and card.
+- Octavia moves: she waves, poses for photos and hugs both parents at college.
+- 214 new story lines.
+- Fridge photos at $10,000 and $25,000, the food truck's name, and commas in big money.
+- Closing the game on the way to work keeps the training and the fight that were coming.
+- A real app icon and the studio's fox when the game opens.
+
+`play-check/complete-build/load-save.html` has six ready-made saves for it.
+
+---
+
+# Earlier today: the two smaller builds
+
 **Two files, one goes up.** `wrr-b5821ab-web.zip` has the four portraits and is the pick if its review is in by 1:00 PM CT. `wrr-7c39110-web.zip` is reviewed already and is the pick otherwise. Everything below describes `7c39110`; what `b5821ab` adds is at the end.
 
 For Torque's upload to 3-eyedfox.itch.io/duff-quest. **It goes up only on Duff's own yes to this exact build.** Nothing here has been uploaded or published. `web-export/` must never reach `main`: this branch only carries the file.

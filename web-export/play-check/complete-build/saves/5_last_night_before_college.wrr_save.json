@@ -1,0 +1,130 @@
+{
+	"activity_done": false,
+	"bad_shifts": 0,
+	"bond": 8,
+	"buffs": {},
+	"cash": 300.0,
+	"credits_seen": false,
+	"day": 210,
+	"districts": [
+		"downtown",
+		"eastside",
+		"uptown",
+		"oldtown",
+		"strip"
+	],
+	"done_today": [],
+	"event_day": 0,
+	"events_seen": [],
+	"family": 0,
+	"fights_lost": 0,
+	"fights_won": 0,
+	"flags": [],
+	"fund": 23000.0,
+	"last_grade": "",
+	"last_pay": -1.0,
+	"last_tips": 0.0,
+	"losses": 0,
+	"milestones": [
+		100,
+		500,
+		1000,
+		2500,
+		5000
+	],
+	"moves": [
+		"counter",
+		"haymaker",
+		"sweep"
+	],
+	"ng_level": 0,
+	"owed": 0.0,
+	"pending_moments": [],
+	"perks": [
+		"bus_pass",
+		"hand_wraps",
+		"good_shoes"
+	],
+	"photos": {},
+	"quest_state": {
+		"brittanys_big_idea": {
+			"next_day": 0,
+			"step": 4
+		},
+		"coupon_wars": {
+			"next_day": 0,
+			"step": 3
+		},
+		"cutest_baby_pageant": {
+			"next_day": 0,
+			"step": 2
+		},
+		"daycare_waitlist": {
+			"next_day": 0,
+			"step": 3
+		},
+		"garage_sale_gauntlet": {
+			"next_day": 0,
+			"step": 2
+		},
+		"gentrified": {
+			"next_day": 0,
+			"step": 4
+		},
+		"gig_night": {
+			"next_day": 0,
+			"step": 3
+		},
+		"grandmas_recipe": {
+			"next_day": 0,
+			"step": 2
+		},
+		"no_sleep": {
+			"next_day": 0,
+			"step": 3
+		},
+		"the_debt": {
+			"next_day": 0,
+			"step": 3
+		},
+		"the_inspector": {
+			"next_day": 0,
+			"step": 3
+		},
+		"the_landlord": {
+			"next_day": 0,
+			"step": 4
+		},
+		"the_league": {
+			"next_day": 0,
+			"step": 4
+		},
+		"the_rival": {
+			"next_day": 0,
+			"step": 3
+		}
+	},
+	"quests": [
+		"brittanys_big_idea",
+		"the_league",
+		"coupon_wars",
+		"daycare_waitlist",
+		"no_sleep",
+		"the_rival",
+		"grandmas_recipe",
+		"the_inspector",
+		"the_debt",
+		"gentrified",
+		"cutest_baby_pageant",
+		"the_landlord",
+		"garage_sale_gauntlet",
+		"gig_night"
+	],
+	"run_seed": 146372,
+	"slot": "night",
+	"strength": 40,
+	"texts": {},
+	"twist_day": 0,
+	"version": 7,
+	"wage_bonus": 0.0
+}

@@ -1,0 +1,52 @@
+{
+	"activity_done": false,
+	"bad_shifts": 0,
+	"bond": 12,
+	"buffs": {},
+	"cash": 400.0,
+	"credits_seen": false,
+	"day": 60,
+	"districts": [
+		"downtown"
+	],
+	"done_today": [
+		"paid"
+	],
+	"event_day": 0,
+	"events_seen": [],
+	"family": 6,
+	"fights_lost": 0,
+	"fights_won": 0,
+	"flags": [],
+	"fund": 9950.0,
+	"last_grade": "B",
+	"last_pay": 120.0,
+	"last_tips": 0.0,
+	"losses": 3,
+	"milestones": [
+		100,
+		500,
+		1000,
+		2500,
+		5000
+	],
+	"moves": [
+		"counter",
+		"haymaker",
+		"sweep"
+	],
+	"ng_level": 0,
+	"owed": 0.0,
+	"pending_moments": [],
+	"perks": [],
+	"photos": {},
+	"quest_state": {},
+	"quests": [],
+	"run_seed": 7,
+	"slot": "evening",
+	"strength": 16,
+	"texts": {},
+	"twist_day": 0,
+	"version": 7,
+	"wage_bonus": 0.0
+}
