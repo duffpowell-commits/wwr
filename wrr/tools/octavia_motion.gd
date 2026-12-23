@@ -45,7 +45,7 @@ func _clips() -> void:
 	Look.sun(set_, -40, -30, Color(1, .95, .85), 1.0)
 	Look.flat(set_, Vector2(6, 6), Vector3.ZERO, Color(.55, .5, .48))
 	var cam := Camera3D.new()
-	cam.fov = 20
+	cam.fov = 22
 	set_.add_child(cam)
 	for age in {"baby": "baby", "toddler": "toddler", "adolescent": "big_kid", "teen": "teen"}:
 		var stage: String = {"adolescent": "big_kid"}.get(age, age)
@@ -110,15 +110,15 @@ func _home(stage: String, day: int) -> void:
 	Game.debug_jump(day)
 	var home := _scene("res://scenes/home.gd")
 	await _pass(1.5)
+	_hide_ui(home)  # the words cover her corner of the room
 	await _shoot("home_%s_game" % stage)
-	_hide_ui(home)
 	var oc: Node3D = home.find_child("Octavia", true, false)
 	var cam := Camera3D.new()
-	cam.fov = 40
+	cam.fov = 30 if stage == "baby" else 40
 	home.add_child(cam)
 	var h := Look.octavia_height(stage)
 	var at := oc.global_position + Vector3(0, .15 if stage == "baby" else h * .55, 0)
-	cam.global_position = at + (Vector3(.35, 1.0, 1.1) if stage == "baby" else Vector3(h * .8 + .6, h * .25, h * 1.2 + .8))
+	cam.global_position = at + (Vector3(.1, 1.75, .35) if stage == "baby" else Vector3(h * .8 + .6, h * .25, h * 1.2 + .8))
 	cam.look_at(at)
 	cam.make_current()
 	var moves: Node = Look.OctaviaMoves.on(oc)
