@@ -2067,6 +2067,28 @@ func test_foe_bars_off_bodies() -> void:
 			on_body += int(foes.any(func(o): return o.id != i and o.body.intersects(got[i].rect)))
 	check(bars > 1500 and on_body < bars * .02, "four men bunched up, 400 times: hardly a bar lies across another man's body (%d of %d)" % [on_body, bars])
 
+	# and on a machine that only draws a few frames a second, every frame has to stand by itself
+	var bad := {"over another bar": 0, "half faded": 0, "left out": 0, "seen": 0}
+	for run in 8:
+		var layout := FoeBars.new()
+		var ways := range(4).map(func(_i): return [rng.randf_range(420, 540), rng.randf_range(20, 90), rng.randf_range(.8, 2.2), rng.randf_range(0, TAU), rng.randf_range(180, 240)])
+		for frame in 60:
+			var foes := []
+			for i in 4:
+				var w: Array = ways[i]
+				var head := Rect2(Vector2(w[0] + sin(frame * .2 * w[2] + w[3]) * w[1], w[4] + cos(frame * .2 * w[2]) * 15), Vector2(24, 24))
+				var f := _bar_foe(i, head)
+				f.body = Rect2(head.get_center().x - 19, head.end.y, 38, 100)
+				foes.append(f)
+			var got := layout.step(foes, [], [], .2)
+			bad.seen += 4
+			bad["left out"] += 4 - got.size()
+			for i in got:
+				bad["half faded"] += int(got[i].alpha < 1.0)
+				for j in got:
+					bad["over another bar"] += int(j < i and FoeBars.lap(got[i].rect, got[j].rect) > FoeBars.COVER)
+	check(bad["over another bar"] == 0 and bad["half faded"] == 0 and bad["left out"] < bad.seen * .02, "at five frames a second every bar is whole, in place and clear of the others %s" % [bad])
+
 ## The same at 60 steps a second: people cross in front of each other, over and over. A bar may slide or fade, never pop.
 func test_foe_bars_moving() -> void:
 	var rng := RandomNumberGenerator.new()

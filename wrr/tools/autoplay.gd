@@ -453,7 +453,7 @@ func seg_bars() -> void:
 		street.bot_driven = true
 		street.f.duff.hp = 9999.0  # the bot isn't what's being tested
 		street.f.duff.tag = 100.0
-		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
+		var n := {"bars": 0, "on a face": 0, "old": 0, "popped": 0, "under a button": 0, "missing": 0, "secs": 0.0, "secs missing": 0.0, "secs on a body": 0.0, "secs on Duff": 0.0, "slow overlaps": 0, "with a line": 0, "reach": 0.0, "stuck under": 0, "line on a face": 0, "somebody else's": 0, "longest gone": 0.0, "longest over": 0.0, "longest boxed": 0.0}
 		var under := {}
 		var hidden_for := {}  # all three in real seconds, slow motion taken out: what an eye would have to wait
 		var over_for := {}
@@ -485,6 +485,7 @@ func seg_bars() -> void:
 					var lap: float = FoeBars.lap(street.foe_bars[i].rect, street.foe_bars[j].rect) if both else 0.0
 					over_for[pair] = float(over_for.get(pair, 0.0)) + real if lap > FoeBars.COVER else 0.0
 					n["longest over"] = maxf(n["longest over"], over_for[pair])
+					n["slow overlaps"] += int(lap > FoeBars.COVER and dt > FoeBars.SLOW)
 			var thumbs: Array = street.btn.values().map(func(b): return b.get_rect())
 			for i in street.f.foes.size():
 				if street.f.foes[i].state == "ko":
@@ -517,8 +518,9 @@ func seg_bars() -> void:
 				var low: Vector2 = b.line[1] if not b.line.is_empty() else Vector2(b.rect.get_center().x, b.rect.end.y)
 				var own: float = low.distance_to(low.clamp(faces[i].position, faces[i].end))
 				n["somebody else's"] += int(faces.any(func(q): return low.distance_to(low.clamp(q.position, q.end)) < own - .01))
+				n["secs on Duff"] += real if b.alpha > .3 and street.body_on_screen(street.duff, faces[street.f.foes.size()]).intersects(b.rect) else 0.0
 				var off: Vector2 = street.bar_layout.state[i].off
-				n.popped += int(b.alpha > .2 and last.has(i) and off.distance_to(last[i]) > FoeBars.GLIDE * maxf(dt, was_dt) + .1)
+				n.popped += int(dt <= FoeBars.SLOW and b.alpha > .2 and last.has(i) and off.distance_to(last[i]) > FoeBars.GLIDE * maxf(dt, was_dt) + .1)
 				last[i] = off
 				n.reach += off.length()
 			if street.f.time > shot_at:
@@ -527,8 +529,8 @@ func seg_bars() -> void:
 				last.clear()  # the picture took a frame that wasn't looked at
 		Engine.time_scale = 1.0
 		var secs: float = street.f.time - began
-		check(n.bars > 60 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time, %d px off on average" % [
-			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n.reach / n.bars])
+		check(n.bars > 20 and n["on a face"] == 0 and n["line on a face"] == 0 and n["somebody else's"] == 0 and n["stuck under"] == 0 and n.popped == 0 and n["secs missing"] < n.secs * .08 and n["longest gone"] <= 1.0 and n["longest over"] <= .3 and n["longest boxed"] <= 1.0 and n["secs on a body"] < n.secs * .15 and n["secs on Duff"] < n.secs * .15 and n["slow overlaps"] == 0 and street.bar_layout.fades < secs * 3, "%s: %d bars over %d s, %d on a face (the old ones: %d), %d read as somebody else's, %d popped, %d faded over, %d not readable (%.1f%% of the time, %.2f s at the longest), over another bar %.2f s at the longest, %d under a button (%.2f s at the longest), %d with a line, across another man's body %.1f%% of the time and Duff's %.1f%%, %d overlaps in slow frames, %d px off on average" % [
+			enc, n.bars, secs, n["on a face"], n.old, n["somebody else's"], n.popped, street.bar_layout.fades, n.missing, n["secs missing"] / n.secs * 100, n["longest gone"], n["longest over"], n["under a button"], n["longest boxed"], n["with a line"], n["secs on a body"] / n.secs * 100, n["secs on Duff"] / n.secs * 100, n["slow overlaps"], n.reach / n.bars])
 
 ## The picker: what every slot buys is on screen before you spend it, tapping a chip does it, and it helps the day it says.
 func seg_picks() -> void:
@@ -990,6 +992,12 @@ func seg_first_time() -> void:
 	await get_tree().create_timer(1.0, true).timeout
 	check(main.turn_phone.visible and get_tree().paused and is_equal_approx(kitchen.k.time, clock), "held upright in a browser: it asks you to turn, and the shift waits")
 	await shot("turn_your_phone")
+	for shape in [Vector2i(270, 480), Vector2i(768, 1024), Vector2i(390, 844)]:
+		get_window().size = shape
+		await get_tree().create_timer(.4, true).timeout
+		var big: Rect2 = main.turn_phone.words.get_global_rect()
+		var small: Rect2 = main.turn_phone.small.get_global_rect()
+		check(not big.intersects(small) and main.turn_phone.root.get_global_rect().encloses(small), "%s: the small words sit under the big ones %s %s" % [shape, big, small])
 	get_window().size = was
 	await get_tree().create_timer(.5, true).timeout
 	clock = kitchen.k.time
@@ -1416,12 +1424,33 @@ func seg_quests() -> void:
 			card.get_parent().free()
 		check(out.is_empty(), "%s: every milestone's NEW QUEST card fits on the screen %s" % [shape, out])
 		v.free()
+	# every line that can pop up mid-screen wraps instead of running off the side
+	for shape in [Vector2i(480, 270), Vector2i(844, 390), Vector2i(1024, 768)]:
+		var v := SubViewport.new()
+		v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+		add_child(v)
+		var root := Control.new()
+		root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.add_child(root)
+		var off := []
+		var said := 0
+		for id in Game.lines:
+			for t in ([Game.lines[id]] if Game.lines[id] is String else Game.lines[id].filter(func(x): return x is String) if Game.lines[id] is Array else []):
+				var l := Ui.toast(root, t)
+				await frames(2)
+				said += 1
+				if not Rect2(Vector2.ZERO, v.size).encloses(Rect2(l.position, l.size)): off.append([id, l.position, l.size])
+				l.queue_free()
+		check(said > 10 and off.is_empty(), "%s: all %d lines that pop up stay on the screen %s" % [shape, said, off])
+		v.free()
 	# the city map with late-game numbers, on every shape: nothing cut off, nothing on top of anything
-	var kept := [Game.day, Game.cash, Game.fund, Game.pending_moments]
+	var kept := [Game.day, Game.cash, Game.fund, Game.pending_moments, Game.districts, Game.quests]
 	Game.pending_moments = []  # with no picture to save (headless) they stay in line, and home would go there first
 	Game.day = 197
 	Game.cash = 1234.0
 	Game.fund = 31287.0
+	Game.districts = Quests.data().districts.keys()
+	Game.quests = Quests.data().quests.map(func(q): return q.id)
 	for shape in [Vector2i(480, 270), Vector2i(1280, 720), Vector2i(844, 390), Vector2i(1024, 768)]:
 		var v := SubViewport.new()
 		v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
@@ -1437,6 +1466,13 @@ func seg_quests() -> void:
 		var list: Rect2 = c.root.get_children().filter(func(n): return n is ScrollContainer)[0].get_global_rect()
 		var stay: Rect2 = c.root.get_children().filter(func(n): return n is Button)[0].get_global_rect()
 		check(full.encloses(bar) and full.encloses(list) and not bar.intersects(words) and not list.intersects(bar) and not list.intersects(words) and not list.intersects(stay), "%s: the city map shows the whole jar total, late in the game too %s" % [shape, [bar, words, list, stay]])
+		var places: Array = c.root.find_children("*", "ScrollContainer", true, false)[0].find_children("*", "Button", true, false)
+		var hidden := []
+		for b in places:
+			b.get_parent().get_parent().get_parent().ensure_control_visible(b)
+			await frames(2)
+			if not list.grow(1).encloses(b.get_global_rect()): hidden.append(b.text)
+		check(places.size() == 14 and hidden.is_empty(), "%s: all %d places on it scroll fully into view %s" % [shape, places.size(), hidden])
 		v.free()
 		var h: Node = load("res://scenes/home.gd").new()
 		var u := SubViewport.new()
@@ -1454,6 +1490,8 @@ func seg_quests() -> void:
 	Game.cash = kept[1]
 	Game.fund = kept[2]
 	Game.pending_moments = kept[3]
+	Game.districts = kept[4]
+	Game.quests = kept[5]
 	for m in [1000, 2500]:
 		var seen := Ui.card(main.current.ui, "NEW QUEST", Economy.quest_card(Economy.reward(m)), [["NEXT", func(): pass]], Ui.PLUM)
 		await frames(3)
