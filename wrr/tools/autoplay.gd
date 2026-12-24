@@ -2372,9 +2372,9 @@ func seg_web_again() -> void:
 	while not has_button("CONTINUE"):
 		await frames(1)
 	print("WEB FIRST KO")
-	await seg_web_kill()
+	await seg_web_kill(60000)
 
-func seg_web_kill() -> void:
+func seg_web_kill(patience := 15000) -> void:
 	await a_street_fight()
 	print("WEB FIGHT")
 	await wait(1.0)
@@ -2385,7 +2385,7 @@ func seg_web_kill() -> void:
 			if held == 0:
 				held = Time.get_ticks_msec()
 				print("WEB HELD")
-			elif Time.get_ticks_msec() - held > 15000:  # the browser never answered, so he goes on without it
+			elif Time.get_ticks_msec() - held > patience:  # the browser never answered, so he goes on without it
 				Ui.press(main, "GO ON ANYWAY")
 		await frames(1)
 	print("WEB KO")
@@ -2776,6 +2776,11 @@ func seg_pause() -> void:
 	var at := menu.btn.get_global_rect()
 	check(menu.btn.visible and Rect2(Vector2.ZERO, kitchen.ui.size).encloses(at) and _in_the_way(at, [kitchen.clock, kitchen.score_lbl, kitchen.rail, kitchen.stick, kitchen.use_btn]).is_empty(), "the shift's pause button is clear of its clock, tickets and thumbs %s" % at)
 	await shot("pause_button_shift")
+	if DisplayServer.get_name() != "headless":  # its two bars were painted under its own circle once: a blank white dot
+		var seen := get_viewport().get_texture().get_image()
+		var bar := Vector2i(win(at.get_center() + Vector2(-6.5, 0)))
+		var gap := Vector2i(win(at.get_center()))
+		check(seen.get_pixelv(bar).get_luminance() < .3 and seen.get_pixelv(gap).get_luminance() > .7, "it has its two bars on it (%.2f, %.2f between)" % [seen.get_pixelv(bar).get_luminance(), seen.get_pixelv(gap).get_luminance()])
 	touch(Vector2(150, kitchen.ui.size.y - 150), true, 0)  # one thumb on the stick, the other taps pause
 	drag(Vector2(230, kitchen.ui.size.y - 150))
 	await wait(.3)
