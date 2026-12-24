@@ -2607,7 +2607,11 @@ func seg_bus_pass_math() -> void:
 	await shot("bus_pass_math_home_after")
 	for won in [true, false]:
 		for where in ["the K.O. card", "the page after it"]:
-			await check_quest_closed("bus_pass_math", won, where)
+			await check_quest_closed("bus_pass_math", won, where, 0, "GREEN LIGHT" if won else "NOT YET")
+	await check_side_fight("bus_pass_math", 0, true, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 2}, [])
+	await check_side_fight("bus_pass_math", 0, false, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 0}, [])
+	await check_side_choice("bus_pass_math", 1, "IT GOES IN THE JAR", {"cash": 40, "fund": 55, "family": 0, "bond": 0, "strength": 0}, "bus_money_jar")
+	await check_side_choice("bus_pass_math", 1, "A NIGHT OUT, JUST US", {"cash": 40, "fund": 50, "family": 0, "bond": 2, "strength": 0}, "bus_money_date")
 
 
 
