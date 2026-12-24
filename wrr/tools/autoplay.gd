@@ -2203,6 +2203,25 @@ func load_from_disk() -> void:
 
 ## Not in the full run: tools/web_save_check.mjs plays this in a real browser and kills it on the K.O. card. WEB lines tell it when.
 func seg_web_kill() -> void:
+	await a_street_fight()
+	print("WEB FIGHT")
+	await wait(1.0)
+	main.current.f.result = "win"
+	var held := 0
+	while not has_button("CONTINUE"):
+		if has_button("GO ON ANYWAY"):
+			if held == 0:
+				held = Time.get_ticks_msec()
+				print("WEB HELD")
+			elif Time.get_ticks_msec() - held > 15000:  # the browser never answered, so he goes on without it
+				Ui.press(main, "GO ON ANYWAY")
+		await frames(1)
+	print("WEB KO")
+	print("WEB SAID " + "|".join(get_tree().get_nodes_in_group("kept").map(func(l): return l.get_child(0).text)))
+	await wait(600.0)
+
+## Into TRIPLE COUPON SATURDAY's first fight, on day 6.
+func a_street_fight() -> void:
 	Game.new_game()
 	Game.run_seed = 1
 	Game.cash = 100.0
@@ -2218,13 +2237,6 @@ func seg_web_kill() -> void:
 		await wait(.35)
 	await press("PUT 'EM UP")
 	await wait(3.0)
-	print("WEB FIGHT")
-	await wait(1.0)
-	main.current.f.result = "win"
-	while not has_button("CONTINUE"):
-		await frames(1)
-	print("WEB KO")
-	await wait(600.0)
 
 ## Discard the live state and use the same title button that loads a save after reopening the game.
 func continue_from_disk() -> void:

@@ -557,13 +557,35 @@ func from_dict(d: Dictionary) -> void:
 	for m in d.get("pending_moments", []):
 		pending_moments.append(int(m))
 
-var saved_text := ""  ## what the newest save says. Kept waits until the browser has exactly this
+var saved_text := ""  ## the last save that really went to disk, as written, and where. Kept waits until the browser has exactly this
+var saved_path := ""
+var save_failed := false  ## the newest try didn't make it to disk, so what's on screen is ahead of what's kept
 
-func save_game() -> void:
-	saved_text = JSON.stringify(to_dict(), "\t")
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f:
-		f.store_string(saved_text)
+## Written beside the old save and swapped in whole, so a full phone or a crash halfway leaves the last good one alone.
+## True once the new one is in place.
+func save_game() -> bool:
+	var text := JSON.stringify(to_dict(), "\t")
+	save_failed = not _swap_in(text)
+	if save_failed:
+		note("The save didn't go through.")
+	else:
+		saved_text = text
+		saved_path = save_path
+	return not save_failed
+
+## The last good save, written once more as it was, so a browser that lost its copy makes another (scripts/kept.gd).
+func save_again() -> void:
+	if saved_text != "" and FileAccess.file_exists(saved_path):
+		_swap_in(saved_text, saved_path)
+
+func _swap_in(text: String, to := save_path) -> bool:
+	var part := to + ".part"
+	var f := FileAccess.open(part, FileAccess.WRITE)
+	if f == null:
+		return false
+	var whole := f.store_string(text)
+	f.close()
+	return whole and FileAccess.get_file_as_string(part) == text and DirAccess.rename_absolute(ProjectSettings.globalize_path(part), ProjectSettings.globalize_path(to)) == OK
 
 func has_save() -> bool:
 	return FileAccess.file_exists(save_path)
