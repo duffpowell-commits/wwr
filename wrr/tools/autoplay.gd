@@ -2310,9 +2310,9 @@ func seg_web_again() -> void:
 	while not has_button("CONTINUE"):
 		await frames(1)
 	print("WEB FIRST KO")
-	await seg_web_kill()
+	await seg_web_kill(60000)
 
-func seg_web_kill() -> void:
+func seg_web_kill(patience := 15000) -> void:
 	await a_street_fight()
 	print("WEB FIGHT")
 	await wait(1.0)
@@ -2323,7 +2323,7 @@ func seg_web_kill() -> void:
 			if held == 0:
 				held = Time.get_ticks_msec()
 				print("WEB HELD")
-			elif Time.get_ticks_msec() - held > 15000:  # the browser never answered, so he goes on without it
+			elif Time.get_ticks_msec() - held > patience:  # the browser never answered, so he goes on without it
 				Ui.press(main, "GO ON ANYWAY")
 		await frames(1)
 	print("WEB KO")
