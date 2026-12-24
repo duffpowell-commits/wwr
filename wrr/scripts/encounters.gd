@@ -167,7 +167,11 @@ const SLOTS_XY := [Vector2(2.8, 0.2), Vector2(4.0, -1.6), Vector2(4.4, 1.6), Vec
 
 static var _built := {}
 
-static func get_fight(id: String) -> Dictionary:
+static func get_fight(id: String, on_foot := false) -> Dictionary:
+	if id == "bus_seat" and on_foot:
+		# Change the presentation only. The roster, weapon and encounter ID are the same.
+		return get_fight(id).merged({"set": "street_day", "title": "SIDEWALK SHOWDOWN",
+			"foe_display_names": {"window_warrior": "THE SIDEWALK BULLY"}}, true)
 	if LIST.has(id):
 		if not _built.has(id):
 			_built[id] = LIST[id].duplicate(true)
