@@ -17,7 +17,7 @@ once it runs: its own project name, save folder, save file and app id.
 - How cooking, the pads and the fights work, the buttons and the stick (`kitchen_rules.gd`, `drill_rules.gd`, `fight_rules.gd`)
 - Duff, Sonny, the kitchen, the ring, the alley, and four of the guys out back
 - Music and sounds
-- `scripts/kept.gd` and the pause menu are copies from pull request 62 at 5022041, which was still in review when this was cut
+- `scripts/kept.gd` and the pause menu are copies from pull request 62 at 88b9ac4, which was still in review when this was cut
 - `web/portrait_rotate.js` is from No One Owns Tomorrow: it turns the picture sideways on a phone held upright
 
 ## Borrowed
