@@ -41,6 +41,7 @@ var over := false
 var shake := 0.0
 var hitstop := 0.0
 var rings: Array = []
+var red_hand: RedRightHand  ## while he's throwing it
 var held_weapon: Node3D
 var held_kind := ""
 var bot_move := Vector2.ZERO
@@ -249,9 +250,12 @@ func _animate_duff(action: String, kind: String) -> void:
 			Game.sfx("pickup")
 			_shout("GOT THE %s!" % f.duff.weapon.name, Ui.GREEN.lightened(.3), .8)
 		"finisher":
-			duff.strike("kick", Tune.FINISH_TIME)
+			if f.last_finisher == "RED RIGHT HAND":
+				red_hand = RedRightHand.start(self, duff, f.duff.pos.distance_to(f.foes[f.duff.target].pos))
+			else:
+				duff.strike("kick", Tune.FINISH_TIME)
 			Game.sfx("achievement")
-			_shout(f.last_finisher + "!", Ui.PLUM.lightened(.4), 1.0)
+			_shout(f.last_finisher + "!", Ui.PLUM.lightened(.4) if red_hand == null else Ui.RED.lightened(.25), 1.0)
 			Engine.time_scale = .45
 			get_tree().create_timer(.35, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 		"tag":
@@ -306,7 +310,9 @@ func _on_event(e: String) -> void:
 			foe_actors[i].strike("flyup")
 			shake = .5
 			hitstop = .12
-			_pow(foe_actors[i].position + Vector3(0, 1.8, 0), true)
+			_pow(foe_actors[i].position + Vector3(0, 1.8, 0), true, Ui.RED if red_hand else Ui.YELLOW)
+			if red_hand:
+				red_hand.land()
 		"move":
 			_shout(MOVE_NAMES.get(p[1], ""), Ui.YELLOW, .7)
 		"duff_hurt":
@@ -395,11 +401,11 @@ func _draw_said(dt: float) -> void:
 		bars.draw_string(FightWords.FONT, at, s.word, HORIZONTAL_ALIGNMENT_LEFT, -1, FightWords.SAID, Color(s.col, alpha))
 
 var _splash: Label3D  ## the POW! that's up now
-func _pow(at: Vector3, big: bool) -> void:
+func _pow(at: Vector3, big: bool, col := Ui.YELLOW) -> void:
 	if is_instance_valid(_splash):
 		_splash.queue_free()  # one at a time, or a flurry piles them up on each other and on everybody's face
 	var l := Look.label(self, POW[randi() % POW.size()], at + Vector3(randf_range(-.3, .3), 0, .3), 90 if big else 64,
-		Ui.YELLOW if big else Color.WHITE)
+		col if big else Color.WHITE)
 	_splash = l
 	l.rotation_degrees.z = randf_range(-14, 14)
 	l.no_depth_test = true
@@ -419,6 +425,18 @@ func _sync(dt: float) -> void:
 		duff.face(yaw)
 	else:
 		duff.turn_to(yaw)
+	if red_hand:
+		var at: float = red_hand.at + dt if over else Tune.FINISH_TIME - float(d.t)  # the fight's clock stops when it's won: he still follows through
+		at = red_hand.moment(at)
+		if (d.state == "finisher" or at == RedRightHand.HIT) and at < Tune.FINISH_TIME:
+			var seen: Vector2 = (d.pos + d.face * RedRightHand.travel(at, red_hand.far)).clamp(Tune.ARENA.position, Tune.ARENA.end)
+			duff.position = Vector3(seen.x, 0, seen.y)
+			red_hand.step(at, dt)
+		else:
+			red_hand.queue_free()
+			red_hand = null
+			if over and f.result == "win":
+				duff.strike("toss", 1.4)
 	if d.state == "idle" or d.state == "walk":
 		var m: Vector2 = bot_move if bot_driven else stick.value
 		duff.move_at(m.limit_length(1.0).length() * Tune.DUFF_SPEED if d.state == "walk" else 0.0)
@@ -630,12 +648,14 @@ func _end() -> void:
 	Engine.time_scale = 1.0
 	var won := f.result == "win"
 	Game.sfx("win" if won else "sting_ko")
-	if won:
+	if won and red_hand == null:
 		duff.strike("toss", 1.4)
 	Game.fight_over(won, data.get("enc", "bus_stop"))
 	if data.has("quest"):
 		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
 	await get_tree().create_timer(1.6).timeout
+	while red_hand:  # he finishes the punch first, however slow the frames
+		await get_tree().process_frame
 	await Kept.wait(self)  # the card says what he won, so it's really his first
 	if not is_inside_tree():
 		return

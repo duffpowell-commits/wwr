@@ -5,6 +5,7 @@ extends Node3D
 ## rope, takes no hits and gives nothing.
 
 const SPOT := Vector3(-.95, 0, -3.86)  ## behind the rope, in front of the crowd: past the end of the floor anybody fights on
+const HOP := .34                       ## how high she jumps when a man goes down: her arms alone don't read on a phone (Vig, Dec 24)
 const ROOM := 1.35                     ## the crowd leaves her this much on either side (scripts/places.gd)
 
 var her: Node3D
@@ -45,7 +46,7 @@ func react(event: String) -> void:
 	var p := event.split(":")
 	match p[0]:
 		"ko", "finisher_hit":
-			_do("taunt", 1.9, true)
+			_cheer(3)
 		"hit":
 			if p.size() == 3 and int(p[2]) >= 15:
 				_do("jab", .55)
@@ -53,6 +54,47 @@ func react(event: String) -> void:
 			_do("dodge", .7)
 		"lose":
 			_do("flail", 1.2, true)
+
+## Both arms up, jumping on the spot. The "taunt" clip was too small to see from across the ring.
+var _jump: Tween
+var _arms: ArmsUp
+func _cheer(times: int) -> void:
+	_busy = times * .38 + .6
+	her.locked = 0.0
+	if _arms == null:
+		_arms = ArmsUp.new()
+		her.skeleton.add_child(_arms)
+	if _jump:
+		_jump.kill()
+	_jump = create_tween()
+	_jump.tween_property(_arms, "amount", 1.0, .12)
+	for i in times:
+		_jump.tween_property(her, "position:y", HOP, .16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_jump.tween_property(her, "position:y", 0.0, .16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_jump.tween_interval(.06)
+	_jump.tween_property(_arms, "amount", 0.0, .3)
+
+func cheering() -> bool:
+	return _arms != null and _arms.amount > .5
+
+## Arms straight up and a little out, laid over whatever clip she's in (the cast has no cheer).
+class ArmsUp extends SkeletonModifier3D:
+	var amount := 0.0
+
+	func _process_modification_with_delta(_dt: float) -> void:
+		var sk := get_skeleton()
+		if sk == null or amount <= .001:
+			return
+		var across := sk.get_bone_global_pose(sk.find_bone("LeftArm")).origin - sk.get_bone_global_pose(sk.find_bone("RightArm")).origin
+		across = Vector3(across.x, 0, across.z).normalized()
+		for side in ["Left", "Right"]:
+			var out: Vector3 = across * (.42 if side == "Left" else -.42)
+			for pair in [["Arm", "ForeArm", 1.0], ["ForeArm", "Hand", .35]]:
+				var bone := sk.find_bone(side + pair[0])
+				var pose := sk.get_bone_global_pose(bone)
+				var now := (sk.get_bone_global_pose(sk.find_bone(side + pair[1])).origin - pose.origin).normalized()
+				var turn := Quaternion.IDENTITY.slerp(Quaternion(now, (Vector3.UP + out * pair[2]).normalized()), amount)
+				sk.set_bone_global_pose(bone, Transform3D(Basis(turn) * pose.basis, pose.origin))
 
 func _do(clip: String, seconds: float, whatever := false) -> void:
 	if _busy > 0 and not whatever:

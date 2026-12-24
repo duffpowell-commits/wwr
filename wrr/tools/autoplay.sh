@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plays the game through the real screens and saves phone-size screenshots + a play log.
-# Usage: [SEGMENTS=day,family,quests,endgame,replay,title,ending,stations,names,bars,picks,first_time,week,try,text,phone,faces,screens,resume,big_jar,pause,corner] tools/autoplay.sh [out_dir]
+# Usage: [SEGMENTS=day,family,quests,endgame,replay,title,ending,stations,names,bars,picks,first_time,week,try,text,phone,faces,screens,resume,big_jar,pause,corner,red_hand] tools/autoplay.sh [out_dir]
 # FPS=60 steps the game at a true 60 a second however slowly it draws. HEADLESS=1 plays with no pictures (fast).
 # FIGHTS=2 plays another set of fights in the bars segment (with FPS=, the same number is the same fights every time).
 # Last line is "AUTOPLAY PASS" only when every check passed and no script error was printed.
