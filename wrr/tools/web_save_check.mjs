@@ -60,7 +60,7 @@ await said(/^WEB FIGHT/, process.env.THROTTLE ? 600000 : 100000);
 if (what === 'stalled') await p.evaluate(() => { IDBFactory.prototype.open = () => ({}); });
 if (['slow', 'cook', 'late'].includes(what)) await p.evaluate(() => { window.wrrSlow = true; });
 if (what === 'again') {
-  await p.evaluate(() => { window.wrrSlow = true; window.wrrLate = 25000; });
+  await p.evaluate(() => { window.wrrSlow = true; window.wrrLate = 45000; });
   const first = await said(/^WEB FIRST KO/, 90000);
   if (!lines.some((x) => /^WEB HELD/.test(x[1]))) bad.push('the first win was never held');
   await p.evaluate(() => { window.wrrLate = 6000; });
