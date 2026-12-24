@@ -100,5 +100,5 @@
     "_note": "Fridge photos are real captures of the scene at each milestone (user://photo_<amount>.png). A 'frame' texture here would dress them."
   },
   "phone": {"glitch": "res://models/phone/glitch.png"},
-  "title_card": {"wide": "res://models/title/title_wide.jpg", "tall": "res://models/title/title_tall.jpg", "marks": "res://data/title_marks.json"}
+  "title_card": {"wide": "res://models/title/title_wide.jpg", "tall": "res://models/title/title_tall.jpg", "marks": "res://data/title_marks.json", "logo": "res://models/title/logo.png", "ticket": "res://models/title/ticket.png"}
 }

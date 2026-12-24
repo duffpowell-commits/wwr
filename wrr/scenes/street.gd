@@ -18,6 +18,7 @@ var madison: Node3D
 var with_madison := false  ## she can tag in here
 var foe_actors: Array = []
 var weapon_nodes: Array = []
+var corner: Corner  ## Brittany, at The Pit
 var cam: Camera3D
 var ui: Control
 var bars: Control
@@ -57,6 +58,8 @@ func _ready() -> void:
 	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
 		with_madison, Game.fight_power(), Game.perks, help)
 	_build_set(enc.set)
+	if enc.set == "pit":
+		corner = Corner.stand(self)
 	duff = Art.actor(self, "duff", 3.0)
 	for spec in enc.foes:
 		var a := Art.actor(self, spec.model, 3.0)
@@ -278,6 +281,8 @@ func _process(dt: float) -> void:
 
 func _on_event(e: String) -> void:
 	var p := e.split(":")
+	if corner:
+		corner.react(e)
 	match p[0]:
 		"hit":
 			var i := int(p[1])
@@ -475,6 +480,8 @@ func _sync(dt: float) -> void:
 		var side := Vector3(d.face.y, 0, -d.face.x) * -.35
 		held_weapon.position = duff.position + side + Vector3(d.face.x, 0, d.face.y) * .35 + Vector3(0, .95, 0)
 		held_weapon.rotation = Vector3(deg_to_rad(80 if held_kind == "lid" else 20), yaw, 0)
+	if corner:
+		corner.watch(duff.position)
 	# buttons
 	var fin := f.finisher_target() >= 0
 	btn.finisher.glow = fin

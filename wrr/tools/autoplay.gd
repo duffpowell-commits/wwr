@@ -267,9 +267,29 @@ func ask_before_wiping() -> void:
 	await wait(.5)
 	check(main.current.name == "Home" and Game.day == 1 and not is_equal_approx(Game.cash, 77.0), "START OVER starts a new game")
 
+## NEW GAME slaps the order ticket down over his apartment, and it's gone by itself without eating a tap.
+func check_ticket() -> void:
+	await wait(2.0)  # the one from START OVER is gone
+	Game.delete_save()
+	main.goto("title")
+	await wait(.3)
+	await press("NEW GAME")
+	var up := main.get_children().filter(func(c): return c is CanvasLayer and c.layer == 60)
+	check(up.size() == 1 and main.current.name == "Home", "a new game starts with the order ticket")
+	await wait(.5)
+	await shot("ticket")
+	var pic: TextureRect = up[0].find_children("*", "TextureRect", true, false)[0]
+	check(pic.mouse_filter == Control.MOUSE_FILTER_IGNORE and pic.get_parent().mouse_filter == Control.MOUSE_FILTER_IGNORE, "a tap goes straight through it")
+	await wait(2.0)
+	check(not is_instance_valid(up[0]), "and it's gone by itself")
+
 ## The title on real screen shapes: Duff whole and in frame, the words clear of him, of the shop signs and of each other.
 func seg_title() -> void:
+	main.goto("title")
+	await wait(.5)
+	await shot("title_logo")
 	await ask_before_wiping()
+	await check_ticket()
 	for shape in [[844, 390], [2340, 1080], [1920, 1080], [2520, 1080], [390, 844], [1080, 2340], [1080, 1920], [1024, 768], [768, 1024]]:
 		var v := SubViewport.new()  # the game's canvas: 960 x 540, stretched to the screen's shape ("expand")
 		var k := minf(shape[0] / 960.0, shape[1] / 540.0)
@@ -1171,7 +1191,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -2781,6 +2801,37 @@ func seg_bus_pass_math() -> void:
 
 
 ## The pause button: there while something runs, clear of everything else, and the thing really stands still behind it.
+## The League: Brittany's in his corner in every fight at The Pit, outside the rope, and nowhere else.
+func seg_corner() -> void:
+	for enc in Encounters.LIST:
+		var here: bool = Encounters.LIST[enc].set == "pit"
+		if not here and enc not in ["bus_stop", "dine_dash"]:
+			continue
+		Game.new_game()
+		main.goto("street", {"enc": enc})
+		var st: Node = await wait_scene("Street")
+		await wait(.4)
+		check((st.corner != null) == here, "%s: %s" % [enc, "Brittany's in his corner" if here else "no Brittany"])
+		if not here:
+			continue
+		check(st.corner.global_position.z < Tune.ARENA.position.y - .3 and st.f.ally.is_empty() and not st.with_madison, "%s: she's outside the rope and not in the fight" % enc)
+		await press("PUT 'EM UP")
+		await wait(.5)
+		await shot("corner_" + enc)
+		st._on_event("hit:0:5")
+		check(st.corner.her.current == "idle", "%s: a jab doesn't get a rise out of her" % enc)
+		st._on_event("hit:0:22")
+		check(st.corner.her.current == "jab", "%s: she throws a big one with him" % enc)
+		st.set_process(false)  # nothing else happens while she does
+		st.corner.react("ko:0")
+		check(st.corner.her.current == "taunt", "%s: and lets it out when a man goes down" % enc)
+		await wait(.8)
+		await shot("corner_%s_ko" % enc)
+		for i in 80:
+			if st.corner.her.current == "idle": break
+			await wait(.1)
+		check(st.corner.her.current == "idle", "%s: then she settles" % enc)
+
 func seg_pause() -> void:
 	var menu: PauseMenu = main.pause_menu
 	Game.new_game()
