@@ -810,6 +810,7 @@ func seg_picks() -> void:
 		await frames(2)
 		drag(down + Vector2(0, -60))
 		await wait(.3)
+		await frames(6)
 		var moved: bool = home.pos.distance_to(from) > .1 or home.stick._touch < 0
 		touch(down + Vector2(0, -60), false)
 		await frames(2)
@@ -2264,6 +2265,30 @@ func load_from_disk() -> void:
 	Game.save_path = path
 	check(Game.load_game(), "the save opens")
 
+## Codex on #62: a save that can't be written. SAVE & QUIT stays home and says so, nothing he's done is lost, and trying again works.
+func check_save_refused() -> void:
+	Game.new_game()
+	Game.save_game()
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	var part := ProjectSettings.globalize_path(Game.save_path + ".part")
+	DirAccess.make_dir_absolute(part)
+	Game.cash = 77.0
+	home.save_and_quit()
+	home.save_and_quit()  # a second tap on top of the first
+	await wait(.4)
+	var cards := main.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and l.text == "NOT SAVED").size()
+	check(main.current == home and cards == 1 and has_button("TRY AGAIN") and is_equal_approx(Game.cash, 77.0), "SAVE & QUIT with nowhere to write: he stays home, told once, with his $77 (%d cards)" % cards)
+	await shot("not_saved")
+	await press("TRY AGAIN")
+	await wait(.4)
+	check(main.current == home and has_button("TRY AGAIN"), "still nowhere to write: still home")
+	DirAccess.remove_absolute(part)
+	await press("TRY AGAIN")
+	await wait_scene("Title")
+	load_from_disk()
+	check(is_equal_approx(Game.cash, 77.0), "with room again, it saves and quits")
+
 ## Not in the full run: tools/web_save_check.mjs plays this in a real browser and kills it on the K.O. card. WEB lines tell it when.
 func seg_web_kill() -> void:
 	Game.new_game()
@@ -2285,6 +2310,26 @@ func seg_web_kill() -> void:
 	await wait(1.0)
 	main.current.f.result = "win"
 	while not has_button("CONTINUE"):
+		await frames(1)
+	print("WEB KO")
+	print("WEB SAID " + "|".join(get_tree().get_nodes_in_group("kept").map(func(l): return l.get_child(0).text)))
+	await wait(600.0)
+
+## A cook-off lost on the cooking, killed on its first page (tools/web_save_check.mjs cook).
+func seg_web_cook() -> void:
+	Game.new_game()
+	Game.quests = ["the_rival"]
+	Game.districts = ["downtown", "eastside"]
+	Game.quest_state = {"the_rival": {"step": 1, "next_day": 0}}
+	Game.day = 6
+	Game.set_slot("night")
+	Game.last_cook_grade = "D"
+	await wait(3.0)
+	print("WEB FIGHT")
+	await wait(1.0)
+	print("LOG: Cook-off lost.")
+	main.goto("quest", {"id": "the_rival", "phase": "after_cook"})
+	while not has_button("NEXT"):
 		await frames(1)
 	print("WEB KO")
 	await wait(600.0)
@@ -2722,6 +2767,7 @@ func seg_pause() -> void:
 		await press("RESUME")
 		await wait(.5)
 		check(street.f.time > t, "%s: the fight carries on" % enc)
+	await check_save_refused()
 	await check_quit_last_night(menu)
 	main.goto("training")
 	var gym: Node = await wait_scene("Training")

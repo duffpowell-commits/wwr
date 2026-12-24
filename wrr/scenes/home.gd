@@ -41,6 +41,7 @@ var busy := false
 var sun: DirectionalLight3D
 var env: WorldEnvironment
 var window_mat: ShaderMaterial
+var quit_btn: Button
 var bot_move := Vector2.ZERO  ## autoplay steers here instead of the thumb
 var jar_panel: Control
 var tap_target := ""  ## a spot the player tapped in the room: Duff walks there, then USEs it
@@ -220,11 +221,8 @@ func _build_ui() -> void:
 	picker = Picker.new()
 	ui.add_child(picker)
 	_refresh_picker()
-	var quit := Ui.button(ui, "SAVE & QUIT", func():
-		Game.save_game()
-		await Kept.wait(self)
-		if is_inside_tree():
-			main.goto("title"), Ui.PLUM, 18)
+	quit_btn = Ui.button(ui, "SAVE & QUIT", save_and_quit, Ui.PLUM, 18)
+	var quit := quit_btn
 	quit.custom_minimum_size = Vector2(120, 44)
 	quit.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	phone_btn = Ui.button(ui, "PHONE", open_phone, Ui.TEAL, 18)
@@ -654,3 +652,24 @@ func close_jar() -> void:
 	if jar_panel:
 		jar_panel.queue_free()
 		jar_panel = null
+
+## Leaves only once tonight's really saved. If the file couldn't be written, or this browser keeps nothing, he stays home
+## and gets told: everything he's done is still here, so he can try again.
+func save_and_quit() -> void:
+	if quit_btn.disabled:
+		return  # one tap is plenty, and it stays shut while the card below is up
+	quit_btn.disabled = true
+	Game.save_game()
+	var kept: int = await Kept.wait(self)
+	if not is_inside_tree():
+		return
+	if kept in [Kept.YES, Kept.LATE]:
+		main.goto("title")
+		return
+	busy = true
+	var stay := func():
+		busy = false
+		quit_btn.disabled = false
+	Ui.card(ui, "NOT SAVED", Kept.WORDS[kept], ([["TRY AGAIN", func():
+		stay.call()
+		save_and_quit(), Ui.TEAL]] if kept == Kept.FAILED else []) + [["STAY HERE", stay], ["QUIT ANYWAY", main.goto.bind("title"), Ui.PLUM]], Ui.RED)
