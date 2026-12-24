@@ -1253,13 +1253,13 @@ func seg_first_time() -> void:
 	clock = kitchen.k.time
 	await wait(.6)
 	check(not main.turn_phone.visible and not get_tree().paused and kitchen.k.time > clock, "turned back: the shift carries on")
-	get_tree().paused = true  # already paused before the phone turns
+	Game.hold("test", true)  # already paused before the phone turns
 	get_window().size = Vector2i(390, 844)
 	await get_tree().create_timer(.4, true).timeout
 	get_window().size = was
 	await get_tree().create_timer(.4, true).timeout
 	check(not main.turn_phone.visible and get_tree().paused, "a game that was already paused stays paused after turning up and back")
-	get_tree().paused = false
+	Game.hold("test", false)
 	main.turn_phone.on = false
 	get_window().size = Vector2i(390, 844)
 	await get_tree().create_timer(.4, true).timeout
@@ -1809,7 +1809,7 @@ func seg_screens() -> void:
 					await frames(2)
 					var during := showing(Backdrops.for_fight(out.fight))
 					Game.last_fight_won = true
-					main.goto("quest", {"id": q.id, "phase": "after_fight", "from_choice": true, "choice_reward": {}, "enc": out.fight})
+					main.goto("quest", {"id": q.id, "phase": "after_fight", "enc": out.fight, "quest": {"id": q.id, "step": i, "from_choice": true, "reward": {}, "out": out, "lines": []}})
 					await frames(2)
 					if not (before and during and showing(Backdrops.for_fight(out.fight))): turns.append("%s %s" % [q.id, o.label])
 	check(turned == 4 and turns.is_empty(), "the %d choices that turn into a fight: the page before it and the way home show where it is %s" % [turned, turns])
@@ -2131,6 +2131,10 @@ func seg_resume() -> void:
 	check(main.current.name == "Kitchen", "no gym picked: CONTINUE opens the kitchen (%s)" % main.current.name)
 	await check_walk_to_work(false)
 	await check_walk_to_work(true)
+	for won in [true, false]:
+		for where in ["the K.O. card", "the page after it"]:
+			await check_quest_closed("brittanys_big_idea", won, where)
+			await check_quest_closed("coupon_wars", won, where)
 	for pass_holder in [false, true]:
 		Game.new_game()
 		Game.day = 2
@@ -2144,6 +2148,50 @@ func seg_resume() -> void:
 		check(showing("bus_seat") and is_equal_approx(Game.cash, 1.0), "%s: CONTINUE keeps the bus fight and charges nothing again" % route)
 		await press("FIGHT")
 		check(main.current.name == "Street" and main.current.enc.set == "bus", "%s: the fight stays inside the bus" % route)
+
+## Codex on #62: closing the game once a quest's fight is over, on its K.O. card or on a page after it, and opening it again. The
+## result is there once: the step, what it paid and what the fight itself gave.
+func check_quest_closed(qid: String, won: bool, where: String) -> void:
+	Game.new_game()
+	Game.run_seed = 1
+	Game.cash = 100.0
+	Game.quests = [qid]
+	Game.districts = ["downtown", "eastside"]
+	var step: Dictionary = Quests.get_quest(qid).steps[0]
+	var from_choice := step.has("choice")
+	Game.day = 6
+	while from_choice and not Quests.outcome(step.choice.options[0], Game.run_seed * 31 + Game.day * 7 + hash(qid)).has("fight"):
+		Game.day += 1
+	Game.set_slot("night")  # what the city map does on the way out
+	var before := {"fund": Game.fund, "strength": Game.strength, "fights": Game.fights_won + Game.fights_lost}
+	main.goto("quest", {"id": qid})
+	for i in 12:
+		if main.current.name == "Street":
+			break
+		if not Ui.press(main, "NEXT") and from_choice:
+			Ui.press(main, step.choice.options[0].label)
+		await wait(.35)
+	await press("PUT 'EM UP")
+	main.current.f.result = "win" if won else "lose"
+	for i in 40:
+		if has_button("CONTINUE"):
+			break
+		await wait(.1)
+	if where != "the K.O. card":
+		await press("CONTINUE")
+		await wait_scene("Quest")
+		check(has_button("NEXT"), "%s, %s: there's a page about it" % [qid, "won" if won else "lost"])
+	Game.load_game()  # what was on disk when it closed
+	var paid: Dictionary = {} if from_choice else step.get("win" if won else "lose", {}).get("reward", {})
+	var want := int(won or from_choice)
+	var state: Dictionary = Game.quest_state.get(qid, {"step": 0, "next_day": 0})
+	check(int(state.step) == want and int(state.next_day) > Game.day and Game.fights_won + Game.fights_lost == before.fights + 1
+		and is_equal_approx(Game.fund, before.fund + float(paid.get("fund", 0))) and Game.strength == before.strength + int(won) + int(paid.get("strength", 0))
+		and is_equal_approx(Game.cash, 70.0 if from_choice else 100.0) and Game.slot == "night",
+		"%s, %s, closed on %s: the result is saved, and only once (step %d, next day %d of %d, jar %.0f, Strength %d, $%.0f)" % [qid, "won" if won else "lost", where, state.step, state.next_day, Game.day, Game.fund, Game.strength, Game.cash])
+	main.flow = []
+	main.resume()
+	await wait_scene("Home")
 
 ## Discard the live state and use the same title button that loads a save after reopening the game.
 func continue_from_disk() -> void:
@@ -2478,6 +2526,7 @@ func seg_pause() -> void:
 	touch(Vector2(150, kitchen.ui.size.y - 150), true, 0)  # one thumb on the stick, the other taps pause
 	drag(Vector2(230, kitchen.ui.size.y - 150))
 	await wait(.3)
+	check(kitchen.stick._touch == 0 and kitchen.stick.value.x > .5, "the first thumb is steering before the second finger comes down")
 	touch(at.get_center(), true, 1)
 	touch(at.get_center(), false, 1)
 	await wait(.3)
@@ -2505,6 +2554,7 @@ func seg_pause() -> void:
 	menu.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	await wait(.3)
 	check(not menu.open and not has_button("RESUME") and not get_tree().paused, "and a second one carries on")
+	await check_both_holds(menu, kitchen)
 	await tap_at(menu.btn.get_global_rect().get_center())
 	await wait(.2)
 	await press("QUIT")
@@ -2546,6 +2596,47 @@ func seg_pause() -> void:
 	check(menu.open, "and it pauses")
 	await press("QUIT")
 	await wait_scene("Title")
+
+## Codex on #62: the pause menu and "turn your phone" each let go of their own hold only, whichever came first.
+func check_both_holds(menu: PauseMenu, kitchen: Node) -> void:
+	var was := get_window().size
+	var turn := func(up: bool) -> void:
+		get_window().size = Vector2i(390, 844) if up else was
+	var key := func(code: Key) -> void:
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.keycode = code
+			e.pressed = down
+			Input.parse_input_event(e)
+	main.turn_phone.on = true
+	for first in ["the menu", "the phone"]:
+		var clock: float = kitchen.k.time
+		if first == "the menu":
+			menu.pause()
+			turn.call(true)
+		else:
+			turn.call(true)
+			await wait(.4)
+			menu.pause()  # what losing the app's focus does
+		await wait(.4)
+		clock = kitchen.k.time
+		var stood: Vector3 = kitchen.duff.position
+		check(main.turn_phone.visible and menu.open and get_tree().paused, "%s first: both hold the shift" % first)
+		for code in [KEY_P, KEY_ESCAPE]:
+			key.call(code)
+			await wait(.3)
+		check(main.turn_phone.visible and get_tree().paused and kitchen.k.time == clock and kitchen.duff.position == stood, "%s first: P and Esc don't start it behind TURN YOUR PHONE" % first)
+		menu.resume()
+		await wait(.3)
+		check(get_tree().paused and kitchen.k.time == clock, "%s first: even with the menu gone, the upright phone still holds it" % first)
+		menu.pause()
+		turn.call(false)
+		await wait(.6)
+		check(not main.turn_phone.visible and menu.open and get_tree().paused and kitchen.k.time == clock, "%s first: turned back, the menu still holds it" % first)
+		key.call(KEY_P)
+		await wait(.6)
+		check(not menu.open and not has_button("RESUME") and not get_tree().paused and kitchen.k.time > clock, "%s first: P carries on once the phone is level" % first)
+	main.turn_phone.on = false
 
 func _in_the_way(at: Rect2, things: Array) -> Array:
 	return things.filter(func(c): return (c as Control).get_global_rect().intersects(at)).map(func(c): return c.name)

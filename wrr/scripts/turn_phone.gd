@@ -9,7 +9,6 @@ var art: TextureRect
 var words: Label
 var small: Label
 var _t := 0.0
-var _paused_it := false
 
 func _ready() -> void:
 	layer = 120
@@ -48,12 +47,7 @@ func check() -> void:
 	if show_it == visible:
 		return
 	visible = show_it
-	if show_it and not get_tree().paused:
-		get_tree().paused = true
-		_paused_it = true
-	elif not show_it and _paused_it:
-		get_tree().paused = false
-		_paused_it = false
+	Game.hold("upright", show_it)
 
 func _lay_out(full: Vector2) -> void:
 	if art.texture == null:

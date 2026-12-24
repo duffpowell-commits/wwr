@@ -634,6 +634,20 @@ func test_small_breaks() -> void:
 						told += 1
 						if pages.is_empty() or str(pages[0].get("body", "")).length() < 20 or str(pages[0].body).length() > 130:
 							silent.append("%s, %s: %s" % [q.name, st.title, how])
+	var says := {  # each result beside the outcome it belongs to: the right one, not just any one
+		"IT DID NOT WORK": ["agree to call it even", "can't get their money back"], "TO THE CURB": ["stopped asking you", "You're down twenty bucks"],
+		"DOWNLINE": ["Everybody limps home", "You go down in a puddle"], "NO": ["lid won't close", "They leave you out by the bags"]}
+	var wrong := []
+	for q in Quests.data().quests:
+		for st in q.steps:
+			for o in st.get("choice", {}).get("options", []):
+				for out in o.get("outcomes", [o]):
+					if out.has("fight"):
+						var pair: Array = says.get(out.pages[0].title, ["(no such outcome)", "(no such outcome)"])
+						for i in 2:
+							if not pair[i] in str((Quests.fight_pages(out, i == 0) + [{}])[0].get("body", "")):
+								wrong.append([out.pages[0].title, ["won", "lost"][i]])
+	check(wrong.is_empty(), "each of them says the result that belongs to it %s" % [wrong])
 	check(told == 8 and silent.is_empty(), "every fight a choice walks into says how it went, won or lost (%d) %s" % [told, silent])
 
 func test_m4_quests() -> void:
