@@ -2151,13 +2151,14 @@ func seg_resume() -> void:
 
 ## Codex on #62: closing the game once a quest's fight is over, on its K.O. card or on a page after it, and opening it again. The
 ## result is there once: the step, what it paid and what the fight itself gave.
-func check_quest_closed(qid: String, won: bool, where: String) -> void:
+func check_quest_closed(qid: String, won: bool, where: String, at := 0) -> void:
 	Game.new_game()
 	Game.run_seed = 1
 	Game.cash = 100.0
 	Game.quests = [qid]
 	Game.districts = ["downtown", "eastside"]
-	var step: Dictionary = Quests.get_quest(qid).steps[0]
+	var step: Dictionary = Quests.get_quest(qid).steps[at]
+	Game.quest_state = {qid: {"step": at, "next_day": 0}}
 	var from_choice := step.has("choice")
 	Game.day = 6
 	while from_choice and not Quests.outcome(step.choice.options[0], Game.run_seed * 31 + Game.day * 7 + hash(qid)).has("fight"):
@@ -2183,7 +2184,7 @@ func check_quest_closed(qid: String, won: bool, where: String) -> void:
 		check(has_button("NEXT"), "%s, %s: there's a page about it" % [qid, "won" if won else "lost"])
 	Game.load_game()  # what was on disk when it closed
 	var paid: Dictionary = {} if from_choice else step.get("win" if won else "lose", {}).get("reward", {})
-	var want := int(won or from_choice)
+	var want := at + int(won or from_choice)
 	var state: Dictionary = Game.quest_state.get(qid, {"step": 0, "next_day": 0})
 	check(int(state.step) == want and int(state.next_day) > Game.day and Game.fights_won + Game.fights_lost == before.fights + 1
 		and is_equal_approx(Game.fund, before.fund + float(paid.get("fund", 0))) and Game.strength == before.strength + int(won) + int(paid.get("strength", 0))
@@ -2475,6 +2476,18 @@ func seg_falcors_fleas() -> void:
 	r = await quest_evening(4, "falcors_fleas", "falcors_fleas_2", "")
 	check(Quests.done(Game, "falcors_fleas") and Game.flags.has("falcor_safe"), "Falcor's Fleas: complete (falcor_safe)")
 	await shot("falcors_fleas_home_after")
+	Game.new_game()
+	Game.cash = 18.0
+	Game.quests = ["falcors_fleas"]
+	main.goto("quest", {"id": "falcors_fleas"})
+	for i in 2:
+		await press("NEXT")
+	await wait(.3)
+	var offered := main.current.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).map(func(b): return [b.text, b.disabled])
+	check(offered == [["THE GOOD DROPS ($18.49)", true], ["BATH AND THE FLEA COMB", false]], "with $18 the drops are out of reach and the bath isn't %s" % [offered])
+	for won in [true, false]:
+		for where in ["the K.O. card", "the page after it"]:
+			await check_quest_closed("falcors_fleas", won, where, 1)
 
 
 ## The $10,000 fridge moment (Duff, Dec 18): it plays like the others and hangs its photo.

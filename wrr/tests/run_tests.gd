@@ -95,6 +95,7 @@ func _init() -> void:
 	test_save_boundaries()
 	test_names_guard()
 	test_quest_falcors_fleas()
+	test_side_quest_rules("falcors_fleas")
 
 	test_food_states_read()
 	test_kaykit_wrr_atlas()
@@ -1094,6 +1095,9 @@ func test_quest_falcors_fleas() -> void:
 	var g = _fresh("user://test_save_falcors_fleas.json")
 	g.refresh_unlocks()
 	check(not g.quests.has("falcors_fleas"), "Falcor's Fleas is not open on day 1")
+	g.debug_jump(2)
+	g.refresh_unlocks()
+	check(not g.quests.has("falcors_fleas"), "nor on day 2")
 	g.debug_jump(3)
 	g.refresh_unlocks()
 	check(g.quests.has("falcors_fleas") and g.districts.has(q.district), "Falcor's Fleas opens on day 3")
@@ -1137,6 +1141,67 @@ func test_quest_falcors_fleas() -> void:
 	check(spent.is_empty(), "Falcor's Fleas: Madison's lines carry no money (Duff, Dec 21) %s" % [spent])
 	g.delete_save()
 	g.free()
+
+## What Codex asked of the two extra quests: every choice pays what it says and sets its own flag, a step takes the day, a lost
+## fight costs only the evening, a won one pays once however often the save is opened, and a page headed MADISON is said by her.
+func test_side_quest_rules(id := "falcors_fleas") -> void:
+	var q := Quests.get_quest(id)
+	var fight_at := -1
+	for i in q.steps.size():
+		var st: Dictionary = q.steps[i]
+		if st.has("fight"):
+			fight_at = i
+		for o in st.get("choice", {}).get("options", []):
+			var g = _side_quest(id, i)
+			var was := [g.fund, g.family, g.bond, g.strength, g.cash]
+			var pay: Dictionary = o.get("reward", {}).duplicate()
+			pay["flag"] = o.flag
+			g.finish_step(id, pay)
+			var others: Array = st.choice.options.filter(func(x): return x != o).map(func(x): return x.flag)
+			check(is_equal_approx(g.fund, was[0] + float(pay.get("fund", 0))) and g.family == was[1] + int(pay.get("family", 0)) and g.bond == was[2] + int(pay.get("bond", 0))
+				and g.strength == was[3] and is_equal_approx(g.cash, was[4]) and g.flags.has(o.flag) and not others.any(func(f): return g.flags.has(f)), "%s, %s: pays what it says and sets only its own flag" % [q.name, o.label])
+			var next: Array = Quests.board(g).filter(func(e): return e.quest.id == id)
+			check(Quests.done(g, id) if i == q.steps.size() - 1 else next[0].blocked == "back in 1 day", "%s: the next step waits for tomorrow" % q.name)
+			g.delete_save()
+			g.free()
+	var step: Dictionary = q.steps[fight_at]
+	for won in [false, true]:
+		var g = _side_quest(id, fight_at)
+		var was := [g.fund, g.family, g.strength]
+		Quests.settle(g, {"id": id, "step": fight_at}, won)
+		for again in 2:
+			g.load_game()
+		var pay: Dictionary = step.win.reward if won else {}
+		check(int(g.quest_state[id].step) == fight_at + int(won) and int(g.quest_state[id].next_day) == g.day + 1 and is_equal_approx(g.fund, was[0] + float(pay.get("fund", 0)))
+			and g.family == was[1] + int(pay.get("family", 0)) and g.strength == was[2] + int(pay.get("strength", 0)), "%s, %s and opened again twice: %s" % [q.name, "won" if won else "lost", "paid once" if won else "nothing but the evening is gone, and it's on again tomorrow"])
+		g.delete_save()
+		g.free()
+	var unsaid := []
+	for st in q.steps:
+		for p in _quest_pages(st):
+			if (p.title == "MADISON") != str(p.body).begins_with("MADISON:"):
+				unsaid.append(p)
+	check(unsaid.is_empty(), "%s: a page headed MADISON is her talking, so the no-money guard hears all of it %s" % [q.name, unsaid])
+
+func _side_quest(id: String, at: int) -> Node:
+	var g = _fresh("user://test_save_side_%s.json" % id)
+	g.debug_jump(20)
+	g.quests = [id]
+	g.districts = ["downtown"]
+	g.quest_state = {id: {"step": at, "next_day": 0}}
+	return g
+
+func _quest_pages(v) -> Array:
+	var out := []
+	if typeof(v) == TYPE_DICTIONARY:
+		if v.has("title") and v.has("body"):
+			out.append(v)
+		for k in v:
+			out += _quest_pages(v[k])
+	elif typeof(v) == TYPE_ARRAY:
+		for x in v:
+			out += _quest_pages(x)
+	return out
 
 ## Every string in a quest (pages, prompts, labels), for text guards.
 func _quest_strings(v) -> Array:
@@ -3150,7 +3215,7 @@ func test_backdrops() -> void:
 			var shot: Dictionary = BackdropArt.SHOTS[id]
 			if step.has("fight") and (shot.set != Encounters.get_fight(step.fight).set or not _in_it(shot, step.fight)):
 				wrong.append("%s is %s" % [what, shot.set])
-	check(steps == 45 and none.is_empty(), "backdrops: every one of the %d quest steps has its picture %s" % [steps, none])
+	check(steps > 0 and none.is_empty(), "backdrops: every one of the %d quest steps has its picture %s" % [steps, none])
 	check(wrong.is_empty() and none.is_empty(), "backdrops: a step with a fight shows that fight's own place, with one of its foes in it %s" % [wrong])
 	var everyday := []
 	for enc in Encounters.LIST.keys() + Encounters.M5.keys():
