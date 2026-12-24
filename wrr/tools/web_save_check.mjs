@@ -2,6 +2,7 @@
 //   Export "Web" from a copy whose exclude_filter leaves tools/ in, then:
 //   CHROME=/path/to/chromium node tools/web_save_check.mjs kill DIR      killed on the K.O. card: the win has to be in the browser's storage
 //   CHROME=...               node tools/web_save_check.mjs slow DIR      the same, with a browser that takes 3 s longer to put a file away
+//   CHROME=...               node tools/web_save_check.mjs cook DIR      a cook-off lost on the cooking, slow, killed on its first page
 //   CHROME=...               node tools/web_save_check.mjs stalled DIR   storage that never answers: the card still comes, within the limit
 // Needs playwright (npm i playwright, outside the repo). Prints WEB SAVE PASS or what went wrong. DIR is the export.
 import { createRequire } from 'module';
@@ -19,7 +20,7 @@ const server = http.createServer((q, r) => {
   if (!fs.existsSync(file)) return r.writeHead(404).end();
   r.writeHead(200, { 'Content-Type': types[path.extname(name)] || 'application/octet-stream', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' });
   if (name !== 'index.html') return fs.createReadStream(file).pipe(r);
-  const args = q.url.includes('play') ? '[]' : '["--","--autoplay","--segments=web_kill"]';
+  const args = q.url.includes('play') ? '[]' : '["--","--autoplay","--segments=' + (what === 'cook' ? 'web_cook' : 'web_kill') + '"]';
   r.end(fs.readFileSync(file, 'utf8').replace('"args":[]', `"args":${args}`));
 });
 await new Promise((r) => server.listen(0, r));
@@ -53,8 +54,8 @@ const PLAYED = 'autoplay_save.json', MINE = 'wrr_save.json';
 await open('/index.html');
 await said(/^WEB FIGHT/, 100000);
 if (what === 'stalled') await p.evaluate(() => { IDBFactory.prototype.open = () => ({}); });
-if (what === 'slow') await p.evaluate(() => { window.wrrSlow = true; });
-const ended = await said(/Street fight won/, 60000);
+if (what === 'slow' || what === 'cook') await p.evaluate(() => { window.wrrSlow = true; });
+const ended = await said(/Street fight won|Cook-off lost/, 60000);
 const ko = await said(/^WEB KO/, 60000);
 console.log(`K.O. card ${ko[0] - ended[0]} ms after the fight ended`);
 if (what !== 'stalled') {
@@ -73,9 +74,15 @@ if (what !== 'stalled') {
       };
     };
   }), [PLAYED, MINE]);
+  if (what === 'cook') {
+    const r = ((kept ? JSON.parse(kept) : {}).quest_state || {}).the_rival || {};
+    console.log(`kept: step ${r.step}, next day ${r.next_day}`);
+    if (r.step !== 1 || r.next_day !== 7) bad.push('the lost cook-off is not in the browser storage');
+  } else {
   const s = kept ? JSON.parse(kept) : {}, q = (s.quest_state || {}).coupon_wars || {};
   console.log(`kept: step ${q.step}, next day ${q.next_day}, Strength ${s.strength}, jar ${s.fund}, fights won ${s.fights_won}, ${s.slot}`);
   if (q.step !== 1 || q.next_day !== 8 || s.strength !== 1 || s.fund !== 102 || s.fights_won !== 1) bad.push('the win is not in the browser storage');
+  }
   await p.goto(url + '/index.html?play');
   await said(/Screen: title/, 60000);
   await nap(4000);
@@ -87,6 +94,10 @@ if (what !== 'stalled') {
 } else {
   await nap(1500);
   await p.screenshot({ path: '/tmp/web_save_stalled.png', timeout: 60000 });
+  const words = await said(/^WEB SAID/, 5000);
+  console.log(words[1]);
+  if (!/hasn't kept your save yet/.test(words[1])) bad.push('it never said the save might not be kept');
+  if (ko[0] - ended[0] < 7500) bad.push('it gave up too soon');
   if (ko[0] - ended[0] > 20000) bad.push('the card took too long');
 }
 await kill();
