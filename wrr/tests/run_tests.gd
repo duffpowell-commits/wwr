@@ -892,10 +892,20 @@ func test_saves_are_kept() -> void:
 	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(g.save_path + ".part"))  # the next one can't be written
 	g.cash = 5.0
 	g.save_game()
-	check(FileAccess.get_file_as_string(g.save_path) == good and g.saved_text != good, "a save that can't be written leaves the last good one alone, and isn't taken for kept")
+	check(g.save_failed and FileAccess.get_file_as_string(g.save_path) == good and g.saved_text == good, "a save that can't be written leaves the last good one alone, and says it failed")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path + ".part"))
 	var h = _reload(g)
 	check(h.cash == 41.0, "and the good one still opens")
+	check(g.save_game() and not g.save_failed and g.saved_text != good, "the next one that works clears it")
+	var where: String = g.save_path
+	g.save_path = "user://test_save_is_a_folder"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(g.save_path + "/x"))
+	var before: String = g.saved_text
+	g.cash = 9.0
+	check(not g.save_game() and g.save_failed and g.saved_text == before and g.saved_path == where, "written, but it couldn't take the old one's place: that's a failure too")
+	for p in ["/x", "", ".part"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path + p))
+	g.save_path = where
 	h.free()
 	g.delete_save()
 	g.free()

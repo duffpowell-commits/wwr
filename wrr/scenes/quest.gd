@@ -106,6 +106,9 @@ func _after_cook() -> void:
 func _after_fight() -> void:
 	var fight: Dictionary = data.get("quest", {"id": data.id, "step": int(Game.quest_state.get(data.id, {"step": 0}).step)})
 	var lines: Array = fight.lines if fight.has("lines") else Quests.settle(Game, fight, Game.last_fight_won)
+	await Kept.wait(self)  # before a word of it: a cook-off lost on the cooking has had no K.O. card to wait at
+	if not is_inside_tree():
+		return
 	_pages(_clean(Quests.after_pages(fight, Game.last_fight_won)), _home.bind(lines))
 
 ## The step is saved first, then its last pages are shown.
