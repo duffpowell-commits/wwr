@@ -3,7 +3,8 @@
 //   CHROME=/path/to/chromium node tools/web_save_check.mjs kill DIR      killed on the K.O. card: the win has to be in the browser's storage
 //   LOST=1 with any of them: the fight is lost, not won.
 //   CHROME=...               node tools/web_save_check.mjs slow DIR      the same, with a browser that takes 3 s longer to put a file away
-//   CHROME=...               node tools/web_save_check.mjs stalled DIR   storage that never answers: the card still comes, within the limit
+//   CHROME=...               node tools/web_save_check.mjs stalled DIR   storage that never answers: held, told, and only GO ON ANYWAY gets him the card
+//   CHROME=...               node tools/web_save_check.mjs late DIR      14 s longer: he's told and held, and the K.O. card comes by itself once it's in
 // Needs playwright (npm i playwright, outside the repo). Prints WEB SAVE PASS or what went wrong. DIR is the export.
 import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
@@ -40,7 +41,7 @@ const open = async (page) => {
       q.onerror = (e) => out.onerror && out.onerror(e);
       return out;
     };
-  }, 3000);
+  }, what === 'late' ? 14000 : 3000);
   await p.goto(url + page);
 };
 const said = async (re, ms) => { for (const t = Date.now(); Date.now() - t < ms; await nap(4)) { const l = lines.find((x) => re.test(x[1])); if (l) return l; } bad.push(`never said ${re}`); return [0, '']; };
@@ -54,10 +55,12 @@ const PLAYED = 'autoplay_save.json', MINE = 'shape_up_save.json';
 await open('/index.html');
 await said(/^WEB FIGHT/, 100000);
 if (what === 'stalled') await p.evaluate(() => { IDBFactory.prototype.open = () => ({}); });
-if (what === 'slow') await p.evaluate(() => { window.wrrSlow = true; });
+if (['slow', 'late'].includes(what)) await p.evaluate(() => { window.wrrSlow = true; });
 const ended = await said(/Fight (won|lost)/, 60000);
 const ko = await said(/^WEB KO/, 60000);
-console.log(`K.O. card ${ko[0] - ended[0]} ms after the fight ended`);
+const held = lines.find((x) => /^WEB HELD/.test(x[1]));
+console.log(`K.O. card ${ko[0] - ended[0]} ms after the fight ended${held ? `, told ${held[0] - ended[0]} ms after it` : ''}`);
+if (['late', 'stalled'].includes(what) && !(held && held[0] < ko[0])) bad.push('it never held him back and told him');
 if (what !== 'stalled') {
   await kill();
   console.log(`killed ${Date.now() - ko[0] - 1000} ms after the card`);
@@ -89,7 +92,9 @@ if (what !== 'stalled') {
 } else {
   await nap(1500);
   await p.screenshot({ path: '/tmp/web_save_stalled.png', timeout: 60000 });
-  if (ko[0] - ended[0] > 20000) bad.push('the card took too long');
+  const words = await said(/^WEB SAID/, 5000);
+  if (!/Not saved yet/.test(words[1])) bad.push('it never said the save might not be kept');
+  if (held && ko[0] - held[0] < 14000) bad.push('the card came before he said go on');
 }
 await kill();
 server.close();

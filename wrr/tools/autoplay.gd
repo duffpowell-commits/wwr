@@ -294,7 +294,15 @@ func seg_web_kill(won := true) -> void:
 	print("WEB FIGHT")
 	await wait(1.0)
 	main.current.f.result = "win" if won else "lose"
+	var held := 0
 	while not has_button("CONTINUE"):
+		if has_button("GO ON ANYWAY"):
+			if held == 0:
+				held = Time.get_ticks_msec()
+				print("WEB HELD")
+			elif Time.get_ticks_msec() - held > 15000:  # the browser never answered, so he goes on without it
+				Ui.press(main, "GO ON ANYWAY")
 		await frames(1)
 	print("WEB KO")
+	print("WEB SAID " + "|".join(get_tree().get_nodes_in_group("kept").map(func(l): return l.get_child(0).text)))
 	await wait(600.0)
