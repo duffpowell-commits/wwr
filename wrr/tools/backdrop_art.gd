@@ -62,6 +62,7 @@ const SHOTS := {
 	"walk_to_work": {"set": "street_day", "cam": Vector3(4.6, 1.5, 5.2), "who": [["duff", L, 3.2, 62, "walking", .35]]},
 	"bus_ride": {"set": "bus", "who": [["duff", L, 3.2, 24, "idle", 1.4]]},
 	"bus_seat": {"set": "bus", "who": [["window_warrior", R, 3.1, -26, "idle", .4], ["manspreader", L, 3.2, 28, "idle", 1.2]]},
+	"bus_reader": {"set": "bus", "cam": Vector3(2.4, 1.5, 5.5), "who": [["the_driver", R, 3.1, -26, "idle", .4], ["coupon_clipper", L, 3.2, 28, "idle", 1.2], ["window_warrior", .945, 4.3, -34, "idle", 1.4]]},
 	"bus_stop": {"set": "street_night", "cam": Vector3(4.0, 1.5, 5.5), "who": [["sir_sendsback", R, 3.1, -26, "idle", .4], ["coupon_clipper", L, 3.2, 28, "idle", 1.2], ["lot_pete", .945, 4.3, -34, "idle", 1.2]]},
 	"home_evening": {"set": "home", "slot": "evening", "cam": Vector3(.4, 1.5, 2.6), "tilt": -5.0, "who": [["duff", L, 3.0, 26, "idle", .5], ["madison", R, 3.4, -26, "idle", 1.2]]},
 	"home_bills": {"set": "home", "slot": "night", "cam": Vector3(.4, 1.6, 2.6), "tilt": -6.0, "props": "bills", "who": [["duff", R, 3.0, -30, "idle", 1.4]]},

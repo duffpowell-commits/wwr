@@ -23,7 +23,7 @@ const FIGHT := {
 	"landlord_lobby": "tower_lobby", "landlord_lawyers": "tower_lawyers", "landlord_boss": "tower_roof",
 	"garage_1": "sale_clothes", "garage_2": "sale_crib",
 	"gig_1": "strip_groom", "gig_2": "strip_surge", "gig_boss": "strip_tipper",
-	"falcor_aisle": "pet_aisle",
+	"falcor_aisle": "pet_aisle", "fare_reader": "bus_reader",
 }
 ## The quest steps with no fight of their own.
 const STEP := {
@@ -31,7 +31,7 @@ const STEP := {
 	"brittanys_big_idea/2": "garage_friends", "brittanys_big_idea/3": "garage_friends",
 	"daycare_waitlist/0": "daycare_tour", "the_rival/2": "vargas_after", "grandmas_recipe/0": "home_evening",
 	"the_inspector/0": "kitchen_grimes", "gentrified/3": "block_offer", "the_landlord/3": "tower_deed",
-	"falcors_fleas/0": "home_evening",
+	"falcors_fleas/0": "home_evening", "bus_pass_math/1": "home_evening",
 }
 
 static func path(id: String) -> String:

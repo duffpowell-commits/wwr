@@ -158,6 +158,7 @@ const M5 := {
 	"gig_2": ["SURGE PRICING", "strip", [["ONE-STAR RIDER", "the_critic", 55], ["BACKSEAT DRIVER", "coupon_clipper", 55], ["THE CHATTY ONE", "synergy", 55], ["THE QUIET ONE", "lookout_larry", 60, 12]], [["lid", -2.4, -1.6], ["chair", 0.4, 2.2]], false],
 	"gig_boss": ["THE BIG TIPPER", "strip", [["BODYGUARD ONE", "the_bouncer", 120, 14, true], ["BODYGUARD TWO", "the_driver", 90, 13], ["THE GOLD SUIT", "gold_suit", 50]], [["chair", -2.4, -1.6]], false],
 	"falcor_aisle": ["AISLE 9", "pet_store", [["THE COLLAR GUY", "the_bagger", 60, 11], ["THE FREE SAMPLE KID", "the_intern", 40], ["A VERY LARGE CAT", "large_cat", 45]], [["chair", -2.4, -1.6]], false],
+	"fare_reader": ["THE 7:10", "bus", [["THE DRIVER'S COUSIN", "the_driver", 60, 11], ["EXACT CHANGE GUY", "coupon_clipper", 45], ["THE WINDOW SEAT", "window_warrior", 45]], [["lid", -2.4, -1.6]], false],
 }
 ## Fights Madison joins once she has this many hearts: things she'd turn up for. The ones with `madison` true need none.
 const HEARTS_TO_JOIN := {"daycare_parents": 1, "daycare_director": 1, "coupon_aisle": 2, "coupon_lot": 2, "coupon_queen": 2,

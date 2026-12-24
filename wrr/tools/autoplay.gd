@@ -1171,7 +1171,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -2754,6 +2754,30 @@ func seg_big_jar() -> void:
 		await wait(.4)
 	await wait_scene("Home")
 	check(Game.photos.has("10000"), "the $10,000 photo hangs on the fridge")
+
+## Real-life quest: Bus Pass Math, through the real screens (door, map, cards, fight).
+func seg_bus_pass_math() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.strength = 5
+	Game.moves = ["counter", "haymaker", "sweep"]
+	Game.perks.append("bus_pass")
+	Game.debug_jump(6)
+	Game.refresh_unlocks()
+	check(Game.quests.has("bus_pass_math"), "Bus Pass Math is open")
+	var r := await quest_evening(6, "bus_pass_math", "bus_pass_math_1", "")
+	check(int(Game.quest_state.get("bus_pass_math", {"step": 0}).step) == 1, "Bus Pass Math: step 1 plays out")
+	r = await quest_evening(7, "bus_pass_math", "bus_pass_math_2", "IT GOES")
+	check(Quests.done(Game, "bus_pass_math") and Game.flags.has("bus_money_jar"), "Bus Pass Math: complete (bus_money_jar)")
+	await shot("bus_pass_math_home_after")
+	for won in [true, false]:
+		for where in ["the K.O. card", "the page after it"]:
+			await check_quest_closed("bus_pass_math", won, where, 0, "GREEN LIGHT" if won else "NOT YET")
+	await check_side_fight("bus_pass_math", 0, true, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 2}, [])
+	await check_side_fight("bus_pass_math", 0, false, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 0}, [])
+	await check_side_choice("bus_pass_math", 1, "IT GOES IN THE JAR", {"cash": 40, "fund": 55, "family": 0, "bond": 0, "strength": 0}, "bus_money_jar")
+	await check_side_choice("bus_pass_math", 1, "A NIGHT OUT, JUST US", {"cash": 40, "fund": 50, "family": 0, "bond": 2, "strength": 0}, "bus_money_date")
+
 
 
 ## The pause button: there while something runs, clear of everything else, and the thing really stands still behind it.

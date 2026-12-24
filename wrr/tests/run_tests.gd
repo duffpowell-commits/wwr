@@ -98,6 +98,8 @@ func _init() -> void:
 	test_names_guard()
 	test_quest_falcors_fleas()
 	test_side_quest_rules("falcors_fleas")
+	test_quest_bus_pass_math()
+	test_side_quest_rules("bus_pass_math")
 
 	test_food_states_read()
 	test_kaykit_wrr_atlas()
@@ -1139,6 +1141,62 @@ func _files(dir: String, exts: Array) -> Array:
 		out += _files(dir.path_join(sub), exts)
 	return out
 
+## Real-life quest: Bus Pass Math. Opens once the bus pass is held, plays to the end, and its fight is winnable early.
+func test_quest_bus_pass_math() -> void:
+	var q := Quests.get_quest("bus_pass_math")
+	check(not q.is_empty(), "Bus Pass Math is in the quest list")
+	if q.is_empty():
+		return
+	var g = _fresh("user://test_save_bus_pass_math.json")
+	g.refresh_unlocks()
+	check(not g.quests.has("bus_pass_math"), "Bus Pass Math is not open on day 1")
+	g.debug_jump(20)
+	g.refresh_unlocks()
+	check(not g.quests.has("bus_pass_math"), "Bus Pass Math waits for the bus pass, not a date")
+	g.perks.append("bus_pass")
+	g.refresh_unlocks()
+	check(g.quests.has("bus_pass_math") and g.districts.has(q.district), "Bus Pass Math opens once the bus pass is held")
+	var picks := [0, 0]
+	for i in q.steps.size():
+		var st: Dictionary = g.quest_step("bus_pass_math")
+		var r := {}
+		if st.has("choice"):
+			var o: Dictionary = st.choice.options[int(picks[i])]
+			r = o.get("reward", {}).duplicate()
+			if o.has("flag"):
+				r["flag"] = o.flag
+		elif st.has("fight"):
+			r = st.win.get("reward", {})
+		g.finish_step("bus_pass_math", r)
+	check(Quests.done(g, "bus_pass_math") and g.flags.has("bus_money_jar"), "Bus Pass Math plays to the end (bus_money_jar)")
+	var w := 0
+	for sd in range(1, 9):
+		var e := Encounters.get_fight("fare_reader")
+		var f := FightRules.new(e.foes, e.weapons, 2, sd, [], e.madison, 1.0, [])
+		while f.result == "" and f.time < 240:
+			_act(f, Bots.fight(f))
+		if f.result == "win":
+			w += 1
+	check(w >= 5, "Bus Pass Math: the fare_reader fight is winnable at Strength 2 with no moves (%d/8)" % w)
+	var marked := []
+	for line in _quest_strings(q):
+		if line.contains("needs Duff's OK"):
+			marked.append(line)
+	check(marked.is_empty(), "Bus Pass Math: Madison's lines are OK'd by Duff (Dec 21), no marker left %s" % [marked])
+	## Duff, Dec 21: leave finances out of Madison's lines. Speaker-scoped: a price in a player choice
+	## or narration is fine; a MADISON: line with a figure, rent, bills, borrowing or pay is not.
+	var money := RegEx.create_from_string("(?i)\\$|[0-9]|\\b(rent|bills?|borrow\\w*|loan|paycheck|check cashed|dollars?|cents?|money|cash|pay|paid|owe\\w*|debt|fares?|zero|math|count\\w*|budget|price\\w*|costs?|afford\\w*|spen[dt]\\w*)\\b")
+	var said_money := func(s: String) -> bool: return s.begins_with("MADISON:") and money.search(s) != null
+	check(said_money.call("MADISON: Rent's due, hun.") and said_money.call("MADISON: That's 5 a day.") and said_money.call("MADISON: Hun. There and back, every single day. With the pass it's ZERO. I did the math on a napkin btw.") and not said_money.call("What does the bus money do now?"),
+		"Bus Pass Math: the no-money guard catches Madison money talk, not a player price")
+	var spent := []
+	for line in _quest_strings(q):
+		if said_money.call(line):
+			spent.append(line)
+	check(spent.is_empty(), "Bus Pass Math: Madison's lines carry no money (Duff, Dec 21) %s" % [spent])
+	g.delete_save()
+	g.free()
+
 ## Real-life quest: Falcor's Fleas. Opens on day 3, plays to the end, and its fight is winnable early.
 func test_quest_falcors_fleas() -> void:
 	var q := Quests.get_quest("falcors_fleas")
@@ -1382,6 +1440,7 @@ const STORY := {
 	"rival_cookoff": ["cookoff", ["vargas_voracious", "judges_table", "judges", "flipped_table"]],
 	"garage_1": ["garage_sale", ["sale_sign", "sale_table", "onesies"]],
 	"garage_2": ["garage_sale_crib", ["sale_sign", "sale_table", "crib"]],
+	"fare_reader": ["bus", ["window_seat", "driver", "grab_poles"]],
 	"falcor_aisle": ["pet_store", ["paws_and_claws", "flea_collars", "fish_tanks"]],
 	"daycare_director": ["daycare", []], "gent_hr": ["office", []], "gent_managers": ["office", []], "gent_ceo": ["walkin", []],
 	"porch_pirate": ["doorstep", []], "bus_stop": ["street_night", []], "inspector_goons": ["alley", []]}
