@@ -2202,6 +2202,31 @@ func load_from_disk() -> void:
 	Game.save_path = path
 	check(Game.load_game(), "the save opens")
 
+## Not in the full run: tools/web_save_check.mjs plays this in a real browser and kills it on the K.O. card. WEB lines tell it when.
+func seg_web_kill() -> void:
+	Game.new_game()
+	Game.run_seed = 1
+	Game.cash = 100.0
+	Game.quests = ["coupon_wars"]
+	Game.districts = ["downtown", "eastside"]
+	Game.day = 6
+	Game.set_slot("night")
+	main.goto("quest", {"id": "coupon_wars"})
+	for i in 60:
+		if main.current.name == "Street":
+			break
+		Ui.press(main, "NEXT")
+		await wait(.35)
+	await press("PUT 'EM UP")
+	await wait(3.0)
+	print("WEB FIGHT")
+	await wait(1.0)
+	main.current.f.result = "win"
+	while not has_button("CONTINUE"):
+		await frames(1)
+	print("WEB KO")
+	await wait(600.0)
+
 ## Discard the live state and use the same title button that loads a save after reopening the game.
 func continue_from_disk() -> void:
 	Game.new_game()

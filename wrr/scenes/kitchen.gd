@@ -463,6 +463,7 @@ func _finish() -> void:
 		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
 		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
 	await get_tree().create_timer(.8).timeout
+	await Kept.wait(self)
 	if not is_inside_tree():
 		return
 	Ui.card(ui, "GRADE  " + g, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
