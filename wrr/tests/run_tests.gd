@@ -1186,7 +1186,9 @@ func test_side_quest_rules(id := "falcors_fleas") -> void:
 		var was := [g.fund, g.family, g.strength]
 		Quests.settle(g, {"id": id, "step": fight_at}, won)
 		for again in 2:
-			g.load_game()
+			var h = _reload(g)  # a new, empty game each time: a save that didn't open would show
+			g.free()
+			g = h
 		var pay: Dictionary = step.win.reward if won else {}
 		check(int(g.quest_state[id].step) == fight_at + int(won) and int(g.quest_state[id].next_day) == g.day + 1 and is_equal_approx(g.fund, was[0] + float(pay.get("fund", 0)))
 			and g.family == was[1] + int(pay.get("family", 0)) and g.strength == was[2] + int(pay.get("strength", 0)), "%s, %s and opened again twice: %s" % [q.name, "won" if won else "lost", "paid once" if won else "nothing but the evening is gone, and it's on again tomorrow"])
