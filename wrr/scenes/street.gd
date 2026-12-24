@@ -629,6 +629,7 @@ func _end() -> void:
 	if data.has("quest"):
 		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
 	await get_tree().create_timer(1.6).timeout
+	await Kept.wait(self)  # the card says what he won, so it's really his first
 	if not is_inside_tree():
 		return
 	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line("fight_lose")
