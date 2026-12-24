@@ -19,9 +19,12 @@ func _ready() -> void:
 	root = Ui.layer(self, layer)
 	btn = Pad.new()
 	btn.setup("", Ui.PAPER, RADIUS)
-	btn.draw.connect(func():
+	var bars := Control.new()  # a layer of its own: the button paints its circle after anything drawn on itself
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bars.draw.connect(func():
 		for x in [-10, 3]:
-			btn.draw_rect(Rect2(btn.size / 2 + Vector2(x, -10), Vector2(7, 20)), Ui.INK))
+			bars.draw_rect(Rect2(btn.size / 2 + Vector2(x, -10), Vector2(7, 20)), Ui.INK))
+	btn.add_child(bars)
 	root.add_child(btn)
 	btn.pressed.connect(pause)
 	btn.visible = false
