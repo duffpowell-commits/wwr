@@ -1,6 +1,6 @@
 class_name KitchenRules
 extends RefCounted
-## The cooking shift at The Ninth Round as pure rules (no nodes), Overcooked style:
+## A dinner rush at The Ninth Round as pure rules (no nodes), Overcooked style:
 ## grab ingredients from crates, cook or chop them, build plates, serve them at the pass
 ## before the ticket runs out. The 3D scene only draws this and feeds it the stick + USE.
 
@@ -10,7 +10,8 @@ const MENU := {
 	"main_event": {"name": "The Main Event", "needs": ["bun", "lettuce", "patty"]},
 	"corner": {"name": "Corner Salad", "needs": ["lettuce"]},
 }
-const DISH_WEIGHTS := {"knockout": 4, "ringside": 3, "main_event": 2, "corner": 2}
+## What gets ordered in each round: burgers and fries first, then the whole menu.
+const DISH_WEIGHTS := [{"knockout": 3, "ringside": 3}, {"knockout": 4, "ringside": 2, "corner": 3}, {"knockout": 3, "ringside": 2, "main_event": 4, "corner": 2}]
 const PLATEABLE := ["bun", "patty", "fries", "lettuce"]
 const ITEM_NAMES := {
 	"bun": "BUN", "patty_raw": "RAW PATTY", "patty": "PATTY", "patty_burnt": "BURNT PATTY",
@@ -39,14 +40,16 @@ var speed_bonus := 0.0
 var events: Array = []
 var rng := RandomNumberGenerator.new()
 var length: float = Tune.SHIFT_SECONDS
-var patience_mult := 1.0   ## today's twist (M3): critics wait less
 var ramp := 0.0            ## how far the dinner rush has got harder (Tune.ramp): closer, less patient, bigger orders
-var every_mult := 1.0      ## today's twist: a rush brings tickets faster
 var squeezed := false       ## the shift's rush has come
 var ended_early := false    ## everyone served before the clock ran out
 var time_left_at_end := 0.0 ## seconds on the clock when it ended early
 
-func _init(seed_value := 1) -> void:
+var round_ := 0             ## which rush of the night this is
+
+func _init(seed_value := 1, which := 0) -> void:
+	round_ = which
+	ramp = Tune.KITCHEN_RAMP[which]
 	rng.seed = seed_value
 	_add("crate_bun", "crate", Vector2(-3.0, -3.0), "bun")
 	_add("crate_patty", "crate", Vector2(-1.6, -3.0), "patty_raw")
@@ -126,14 +129,13 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 	if next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END:
 		if tickets.size() < Tune.RAIL_MAX:
 			_new_ticket()
-		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * every_mult * lerpf(1.0, Tune.RAMP_TICKET, ramp)
+		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * lerpf(1.0, Tune.RAMP_TICKET, ramp)
 	_check_all_served()
 
 func _new_ticket() -> void:
 	var dish := "knockout"
 	if ticket_serial > 0:
-		var weights := DISH_WEIGHTS.duplicate()
-		weights.main_event = roundi(lerpf(DISH_WEIGHTS.main_event, Tune.RAMP_MAIN_EVENT, ramp))
+		var weights: Dictionary = DISH_WEIGHTS[round_]
 		var total := 0
 		for k in weights:
 			total += weights[k]
@@ -144,7 +146,7 @@ func _new_ticket() -> void:
 				dish = k
 				break
 	ticket_serial += 1
-	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE * patience_mult * lerpf(1.0, Tune.RAMP_PATIENCE, ramp)})
+	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE * lerpf(1.0, Tune.RAMP_PATIENCE, ramp)})
 	events.append("ticket:" + dish)
 
 ## Station the chef can use right now ("" if none in reach). Nearest wins.
@@ -321,10 +323,6 @@ func grade() -> String:
 		if r >= cut[0]:
 			return cut[1]
 	return "F"
-
-## Whole seconds left when the round ended early (what the clock showed), 0 otherwise.
-func time_bonus_seconds() -> int:
-	return int(floor(time_left_at_end)) if ended_early else 0
 
 func take_events() -> Array:
 	var out := events

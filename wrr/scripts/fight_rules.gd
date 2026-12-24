@@ -2,55 +2,42 @@ class_name FightRules
 extends RefCounted
 ## The street fight as pure rules (no nodes). Positions are on the ground plane: x along the
 ## street, y = depth (3D z). Duff: light combo, heavy, dodge roll, grab a street weapon, finisher,
-## plus learned moves (counter, haymaker, sweep) and Madison tagging in where she's around.
+## plus the moves Sonny taught him tonight (counter, haymaker, sweep).
 ## Foes telegraph every swing (windup), and only MAX_ATTACKERS swing at once.
-## A fight never touches money, the job or the fund (pillar: fights don't change the life side).
+## `pace` is how quick he is tonight: his feet, and how long every swing takes.
 
 var duff := {}
 var foes: Array = []
 var weapons: Array = []
-var ally := {}            ## Madison while she's tagged in ({} = not on the street)
-var ally_ready := false   ## Madison is around for this fight (at home)
-var ally_used := false
 var events: Array = []
 var time := 0.0
 var strength := 0
-var buff_dmg := 0.0   ## today's buffs (Buffs)
+var pace := 1.0
 var max_hp := Tune.DUFF_HP
 var soft := 0.0       ## after losses in a row (Tune.ease): softer hits, less health, fewer at once, longer breaks
 var ramp := 0.0       ## how far the town has got harder (Tune.ramp): quicker swings, a second one behind it, three at once
-var hearts := 0       ## Madison's: her TAG starts fuller and she hits harder
 var moves: Array = []
 var foe_power := 1.0      ## New Game+ and harder days scale foe damage and health
 var rng := RandomNumberGenerator.new()
 var result := ""  ## "", "win" or "lose"
 var gate := 0.0   ## nobody starts a swing before this time: a crowd takes turns, one hit after another, never two at once
 var last_finisher := ""
-var perks: Array = []
 
 func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value := 1, known_moves: Array = [],
-		madison := false, power := 1.0, perk_list: Array = [], help := {}) -> void:
-	buff_dmg = help.get("dmg", 0.0)
-	hearts = int(help.get("hearts", 0))
+		help := {}) -> void:
+	pace = help.get("pace", 1.0)
 	ramp = help.get("ramp", 0.0) * (1.0 - 2.0 * float(help.get("ease", 0.0)))
 	soft = help.get("ease", 0.0)
-	perks = perk_list.duplicate()
 	rng.seed = seed_value
 	strength = strength_value
 	moves = known_moves.duplicate()
-	ally_ready = madison
-	foe_power = power
-	duff = {"pos": Vector2(-4.5, 0), "face": Vector2(1, 0), "hp": Tune.DUFF_HP, "state": "idle",
-		"t": 0.0, "hit_done": false, "combo": 0, "combo_t": 0.0, "iframe": 0.0, "heat": 0.0,
-		"weapon": {}, "target": -1, "counter_t": 0.0, "swing": "", "tag": 0.0, "same": 0, "same_t": 0.0}
-	if madison:
-		duff.tag = minf(100.0, Tune.TAG_START + Tune.HEART_TAG * hearts)
-	if perks.has("full_night"):
-		duff.hp += Tune.FULL_NIGHT_HP
-	duff.hp += help.get("hp", 0.0)
+	foe_power = help.get("power", 1.0)
+	duff = {"pos": Vector2(-4.5, 0), "face": Vector2(1, 0), "hp": help.get("hp", Tune.DUFF_HP), "state": "idle",
+		"t": 0.0, "hit_done": false, "combo": 0, "combo_t": 0.0, "iframe": 0.0, "heat": help.get("heat", 0.0),
+		"weapon": {}, "target": -1, "counter_t": 0.0, "swing": "", "same": 0, "same_t": 0.0}
 	max_hp = duff.hp
 	for f in foe_list:
-		var hp: float = f.hp * float(help.get("tough", 1.0)) * (1.0 + (power - 1.0) * Tune.FOE_HP_GROWS) * (1.0 - soft * Tune.EASE_HP)
+		var hp: float = f.hp * float(help.get("tough", 1.0)) * (1.0 + (foe_power - 1.0) * Tune.FOE_HP_GROWS) * (1.0 - soft * Tune.EASE_HP)
 		foes.append({"name": f.name, "model": f.model, "pos": f.pos, "hp": hp, "max": hp,
 			"state": "approach", "t": 0.0, "cool": rng.randf_range(0.3, 1.5), "strafe": 1.0 if rng.randf() < .5 else -1.0,
 			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * Tune.FOE_HITS * (1.0 - soft), "speed": f.get("speed", Tune.FOE_SPEED),
@@ -89,7 +76,7 @@ func light() -> bool:
 		duff.swing = "counter"
 		duff.combo = 0
 		duff.counter_t = 0.0
-		_start("light", Tune.LIGHT_TIME)
+		_start("light", Tune.LIGHT_TIME / pace)
 		_aim()
 		events.append("move:counter")
 		return true
@@ -97,7 +84,7 @@ func light() -> bool:
 		duff.combo = 0
 	duff.combo = duff.combo % 3 + 1
 	duff.swing = "combo3" if duff.combo == 3 else "jab"
-	_start("light", Tune.LIGHT_TIME)
+	_start("light", Tune.LIGHT_TIME / pace)
 	_aim()
 	return true
 
@@ -110,8 +97,8 @@ func heavy() -> bool:
 		events.append("move:" + duff.swing)
 	duff.combo = 0
 	duff.same = int(duff.same) + 1 if duff.same_t > 0 else 1  # how many big swings running
-	duff.same_t = Tune.HEAVY_TIME + Tune.READ_WINDOW
-	_start("heavy", Tune.HEAVY_TIME)
+	duff.same_t = Tune.HEAVY_TIME / pace + Tune.READ_WINDOW
+	_start("heavy", Tune.HEAVY_TIME / pace)
 	_aim()
 	return true
 
@@ -122,7 +109,7 @@ func dodge(dir: Vector2) -> bool:
 		dir = -duff.face
 	duff["roll"] = dir.normalized()
 	_start("dodge", Tune.DODGE_TIME)
-	duff.iframe = Tune.DODGE_IFRAME + (Tune.GOOD_SHOES_IFRAME if perks.has("good_shoes") else 0.0)
+	duff.iframe = Tune.DODGE_IFRAME
 	events.append("dodge")
 	return true
 
@@ -144,25 +131,6 @@ func nearest_weapon():
 			return w
 	return null
 
-## Madison tags in (only where she's around, once a fight, when the TAG meter is full).
-func can_tag() -> bool:
-	return ally_ready and not ally_used and ally.is_empty() and duff.tag >= 100.0 and result == ""
-
-func tag_in() -> bool:
-	if not can_tag():
-		return false
-	ally_used = true
-	duff.tag = 0.0
-	ally = {"pos": duff.pos + Vector2(-1.2, .9), "t": Tune.ALLY_TIME, "cool": .5, "swing": 0, "face": Vector2(1, 0)}
-	events.append("tag_in")
-	for i in foes.size():
-		var f: Dictionary = foes[i]
-		if f.state not in ["ko", "held", "down"] and f.pos.distance_to(ally.pos) <= Tune.ALLY_GLARE_RANGE:
-			f.state = "hurt"
-			f.t = Tune.ALLY_GLARE_STUN
-	events.append("glare")
-	return true
-
 ## Index of the foe the finisher would hit, or -1 (needs a full heat meter).
 func finisher_target() -> int:
 	if duff.heat < 100.0 or busy() or result != "":
@@ -179,12 +147,10 @@ func finisher_target() -> int:
 			best = i
 	return best
 
-## The finisher you'd get right now: weapon finishers, Madison's TAG TEAM, or the Red Right Hand.
+## The finisher you'd get right now: a weapon's own, or the Red Right Hand.
 func finisher_name() -> String:
 	if not duff.weapon.is_empty():
 		return Tune.WEAPONS[duff.weapon.kind].finisher
-	if not ally.is_empty():
-		return "TAG TEAM"
 	return "RED RIGHT HAND"
 
 func finisher() -> bool:
@@ -230,10 +196,7 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 	duff.combo_t = maxf(0.0, duff.combo_t - dt)
 	duff.counter_t = maxf(0.0, duff.counter_t - dt)
 	duff.same_t = maxf(0.0, duff.same_t - dt)
-	if ally_ready and not ally_used:
-		duff.tag = minf(100.0, duff.tag + Tune.TAG_PER_SEC * dt)
 	_tick_duff(dt, move)
-	_tick_ally(dt)
 	var attackers := 0
 	for f in foes:
 		if f.state in ["windup", "fake", "strike"] and not is_open(f):
@@ -253,14 +216,14 @@ func _tick_duff(dt: float, move: Vector2) -> void:
 		"idle", "walk":
 			if move.length() > .05:
 				var m := move.limit_length(1.0)
-				duff.pos += m * Tune.DUFF_SPEED * dt
+				duff.pos += m * Tune.DUFF_SPEED * pace * dt
 				duff.face = m.normalized()
 				duff.state = "walk"
 			else:
 				duff.state = "idle"
 		"light", "heavy":
-			var total: float = Tune.LIGHT_TIME if duff.state == "light" else Tune.HEAVY_TIME
-			var at: float = Tune.LIGHT_HIT_AT if duff.state == "light" else Tune.HEAVY_HIT_AT
+			var total: float = (Tune.LIGHT_TIME if duff.state == "light" else Tune.HEAVY_TIME) / pace
+			var at: float = (Tune.LIGHT_HIT_AT if duff.state == "light" else Tune.HEAVY_HIT_AT) / pace
 			duff.t -= dt
 			if not duff.hit_done and total - duff.t >= at:
 				duff.hit_done = true
@@ -297,18 +260,13 @@ func _tick_duff(dt: float, move: Vector2) -> void:
 
 func _finisher_hit() -> void:
 	var dmg: float = Tune.FINISH_DMG + _strength_dmg() * 3
-	if last_finisher == "TAG TEAM":
-		dmg *= 1.2
-	elif not duff.weapon.is_empty():
+	if not duff.weapon.is_empty():
 		dmg *= 1.3
 	_damage(duff.target, dmg, "fly")
 	for j in foes.size():
 		if j == duff.target or foes[j].state == "ko" or foes[j].pos.distance_to(duff.pos) >= 3.5:
 			continue
-		if last_finisher == "TAG TEAM":
-			_damage(j, Tune.TAG_FINISH_SPLASH, "knockdown")
-		else:
-			_hurt_foe(j, "flinch")
+		_hurt_foe(j, "flinch")
 	if not duff.weapon.is_empty():
 		events.append("weapon_break:" + duff.weapon.kind)
 		duff.weapon.uses = 0
@@ -344,11 +302,11 @@ func _swing() -> void:
 	var armed: bool = not duff.weapon.is_empty()
 	var spec: Dictionary = Tune.WEAPONS.get(duff.weapon.get("kind", ""), {})
 	if armed:
-		dmg *= spec.mult  # the swing, not the arm behind it: Strength and perks are added once, below
+		dmg *= spec.mult  # the swing, not the arm behind it: Strength is added once, below
 		reach += spec.reach
 		if spec.get("knockdown", false):
 			hit_kind = "knockdown"
-	dmg += _strength_dmg() + _perk_dmg()
+	dmg += _strength_dmg()
 	# punches hit one target (the nearest in front); HEAVY, SWEEP and weapons hit everyone in reach
 	var single: bool = kind in ["jab", "combo3", "counter", "haymaker"] and not armed
 	var targets := []
@@ -401,16 +359,7 @@ func _swing() -> void:
 		return
 	var heat: float = Tune.HEAT_PER_HIT * landed * (1.5 if kind == "counter" else 1.0)
 	duff.heat = minf(100.0, duff.heat + heat)
-	if ally_ready and not ally_used:
-		duff.tag = minf(100.0, duff.tag + Tune.TAG_PER_HIT * landed)
 	if armed:
-		if spec.has("screech"):
-			events.append("screech")
-			for j in foes.size():
-				var g: Dictionary = foes[j]
-				if g.state in ["approach", "circle", "windup", "fake"] and g.pos.distance_to(duff.pos) <= spec.screech:
-					g.state = "hurt"
-					g.t = Tune.SCREECH_STUN
 		duff.weapon.uses -= maxi(1, landed)  # every head it hits wears it out
 		if duff.weapon.uses <= 0:
 			events.append("weapon_break:" + duff.weapon.kind)
@@ -426,9 +375,6 @@ func is_open(it: Dictionary) -> bool:
 
 func _strength_dmg() -> float:
 	return Tune.strength_dmg(strength)
-
-func _perk_dmg() -> float:
-	return (Tune.HAND_WRAPS_DMG if perks.has("hand_wraps") else 0.0) + (Tune.CHAMP_BELT_DMG if perks.has("champ_belt") else 0.0) + buff_dmg
 
 func _damage(i: int, dmg: float, kind: String) -> void:
 	var f: Dictionary = foes[i]
@@ -467,42 +413,6 @@ func _hurt_foe(i: int, kind: String) -> void:
 	var away: Vector2 = (f.pos - duff.pos).normalized()
 	f.pos += away * (1.6 if kind == "fly" else (.9 if f.state == "down" else .3))
 	f.cool = maxf(f.cool, lerpf(.6, Tune.RAMP_SHAKEN, ramp))
-
-func _tick_ally(dt: float) -> void:
-	if ally.is_empty():
-		return
-	ally.t -= dt
-	if ally.t <= 0:
-		ally = {}
-		events.append("tag_out")
-		return
-	ally.cool -= dt
-	var best := -1
-	var best_d := INF
-	for i in foes.size():
-		if foes[i].state in ["ko", "held"]:
-			continue
-		var d: float = foes[i].pos.distance_to(ally.pos)
-		if d < best_d:
-			best_d = d
-			best = i
-	if best < 0:
-		return
-	var to: Vector2 = foes[best].pos - ally.pos
-	ally.face = to.normalized()
-	if best_d > 1.1:
-		ally.pos += ally.face * Tune.ALLY_SPEED * dt
-	elif ally.cool <= 0:
-		ally.cool = Tune.ALLY_COOL
-		ally.swing += 1
-		if ally.swing % 2 == 0:
-			events.append("ally_swing:bag")
-			for i in foes.size():
-				if foes[i].state not in ["ko", "held"] and foes[i].pos.distance_to(ally.pos) <= Tune.ALLY_BAG_RANGE:
-					_damage(i, Tune.ALLY_BAG + Tune.HEART_ALLY_DMG * hearts, "knockdown")
-		else:
-			events.append("ally_swing:jab")
-			_damage(best, Tune.ALLY_JAB + Tune.HEART_ALLY_DMG * hearts, "hurt")
 
 func _tick_foe(i: int, dt: float, attackers: int) -> int:
 	var f: Dictionary = foes[i]
@@ -608,8 +518,6 @@ func _hurt_duff(i: int) -> bool:
 		return false  # he's still reeling from the last one: nobody gets hit twice in the same breath
 	duff.hp = maxf(0.0, duff.hp - float(foes[i].dmg))
 	duff.heat = minf(100.0, duff.heat + Tune.HEAT_PER_HURT)
-	if ally_ready and not ally_used:
-		duff.tag = minf(100.0, duff.tag + Tune.TAG_PER_HURT)
 	events.append("duff_hurt:%d" % i)
 	if duff.hp <= 0:
 		duff.state = "down"

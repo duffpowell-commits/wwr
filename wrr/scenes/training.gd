@@ -1,14 +1,10 @@
 extends Node3D
-## Sonny Dutton's training at The Ninth Round (a morning activity): a pad drill. Sonny calls JAB,
-## HOOK or SLIP; hit LIGHT, HEAVY or DODGE before the ring closes. Training always builds Strength;
-## pass the drill and Sonny teaches the next move Strength allows.
+## The pads between the rush and the fight. Sonny calls JAB, HOOK or SLIP; hit LIGHT, HEAVY or DODGE before the ring
+## closes. Every pad you hit is HEAT you walk outside with, and enough of them earns the round's move.
 
 const RigActor = preload("res://rig_actor.gd")
 const Pad = preload("res://scripts/pad_button.gd")
 const CALL_COLORS := {"light": Ui.YELLOW, "heavy": Ui.RED, "dodge": Ui.TEAL}
-const PROPS := "res://models/props/dojo/"
-const GYM := {"chrome": Color(.42, .44, .48), "mirror": Color(.38, .47, .52), "paper": Color(.50, .46, .38), "leatherBlack": Color(.16, .14, .17), "leather": Color(.44, .13, .11), "timber": Color(.42, .27, .16), "gold": Color(.56, .42, .16)}  ## the dojo pack's bare whites and greys, brought down to Duff's palette
-const RING_SCALE := .82  ## the pack ring's canvas is 0.61 m up; this puts it at 0.5 m (the fighters' floor)
 
 var main: Node
 var data := {}
@@ -24,25 +20,15 @@ var btn := {}
 var learned := {}
 
 func _ready() -> void:
-	dr = DrillRules.new(Game.day * 31 + Game.run_seed)
-	Look.world(self, Color(.1, .08, .1), Color(.75, .7, .72), .6)
-	Look.sun(self, -55, -30, Color(1, .95, .88), 1.0)
-	Look.lamp(self, Vector3(0, 3.6, 0), Color(1, .9, .7), 1.4, 8)
-	_build_ring()
-	duff = Art.actor(self, "duff")
+	dr = DrillRules.new(Game.run_seed(), int(Game.night.round))
+	GymSet.build(self)
+	duff = Art.duff(self, Game.level())
 	duff.position = Vector3(-.75, .5, 0)
 	duff.face(-PI / 2)
 	sonny = Art.actor(self, "sonny")
 	sonny.position = Vector3(.85, .5, 0)
 	sonny.face(PI / 2)
-	for hand in ["LeftHand", "RightHand"]:
-		var pad := Node3D.new()
-		var pk := SetKit.new()
-		pk.box(Vector3(.16, .24, .08), Vector3.ZERO, "leather", Color(1.5, .46, .36), Vector3.ZERO, .035)
-		pk.cyl(.05, .012, Vector3(0, 0, .042), "cloth", PropShapes.CREAM * 1.6, Vector3(90, 0, 0), -1, 14, "flat")
-		pk.done(pad)
-		add_child(pad)
-		sonny.attach(hand, pad, Transform3D(Basis.IDENTITY, Vector3(0, .08, .02)))
+	GymSet.pads(sonny)
 	var cam := Camera3D.new()
 	cam.fov = 42
 	cam.position = Vector3(0, 2.4, 5.2)
@@ -50,30 +36,19 @@ func _ready() -> void:
 	cam.look_at(Vector3(0, 1.3, 0))
 	_build_ui()
 	Game.music("mus_edm_kitchen")
-	Ui.card(ui, "SONNY'S GYM", Game.line("sonny_training/intro") + "\n\nJAB = LIGHT   ·   HOOK = HEAVY   ·   SLIP = DODGE",
+	Ui.card(ui, "ROUND %s: THE PADS" % ["ONE", "TWO", "THREE"][int(Game.night.round)], Game.line("pads/%d" % int(Game.night.round)),
 		[["GLOVES ON", func():
 			started = true
 			Game.sfx("tele"), Ui.RED]], Ui.RED)
 
-func _build_ring() -> void:
-	Rooms.gym(self)
-	# W12 boxing ring (CC0): scaled so its canvas is at 0.5 m, where Duff and Sonny stand
-	Look.model(self, PROPS + "boxing-ring.glb", Vector3(0, 0, -.3), 0, RING_SCALE,
-		{"ironDark": Color(.17, .22, .34), "canvas": Color(.50, .455, .40), "blue": Color(.13, .37, .40), "red": Color(.52, .12, .10), "rope": Color(.55, .17, .13), "steel": Color(.40, .42, .46)})
-	Look.model(self, PROPS + "corner-stool.glb", Vector3(2.15, .5, -2.45), -45, 1.0, GYM)
-	Look.model(self, PROPS + "ring-bell.glb", Vector3(-3.3, 0, -2.6), 30, 1.0, GYM)
-	# W13 heavy bag + W14 gym dressing around the ring
-	Look.model(self, PROPS + "heavy-bag.glb", Vector3(3.75, 0, -1.2), 0, 1.0, GYM)
-	Look.model(self, PROPS + "mirror-wall.glb", Vector3(5.6, 0, -3.38), 0, .8, GYM)
-	Look.model(self, PROPS + "weight-rack.glb", Vector3(4.6, 0, -2.7), 0, 1.0, GYM)
-	Look.model(self, PROPS + "flat-bench.glb", Vector3(4.3, 0, .6), 90, 1.0, GYM)
-	Look.model(self, PROPS + "dumbbell-set.glb", Vector3(-3.6, 0, -1.4), 90, 1.0, GYM)
-	Look.model(self, PROPS + "kettlebells.glb", Vector3(-3.5, 0, .3), 80, 1.0, GYM)
+func can_pause() -> bool:
+	return started and not finished
+
+func quit_note() -> String:
+	return "Quit, and CONTINUE starts round %d over." % (int(Game.night.round) + 1)
 
 func _build_ui() -> void:
 	ui = Ui.layer(self)
-	var top := Ui.top_bar(ui)
-	Ui.refresh_top(top)
 	score = Ui.label(ui, "", 26, Color.WHITE, 8)
 	score.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
 	score.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -102,11 +77,11 @@ func press(action: String) -> void:
 	if r == "hit":
 		Game.sfx("hit", 1.2)
 		sonny.strike("hit", .4)
-		Ui.toast(ui, Game.line("sonny_training/hit"), CALL_COLORS[call], .6, .62)
+		Ui.toast(ui, Game.line("pads/hit"), CALL_COLORS[call], .6, .62)
 	else:
 		Game.sfx("bonk")
 		sonny.strike("jab", .5)
-		Ui.toast(ui, Game.line("sonny_training/miss"), Color.WHITE, .7, .62)
+		Ui.toast(ui, Game.line("pads/miss"), Color.WHITE, .7, .62)
 
 func _process(dt: float) -> void:
 	if started and not finished:
@@ -116,11 +91,11 @@ func _process(dt: float) -> void:
 		var before := dr.misses + dr.hits
 		dr.step(dt)
 		if dr.misses + dr.hits > before and dr.events.size() > 0 and dr.events[-1] == "miss" and dr.current() == "":
-			Ui.toast(ui, Game.line("sonny_training/miss"), Color.WHITE, .7, .62)
+			Ui.toast(ui, Game.line("pads/miss"), Color.WHITE, .7, .62)
 		dr.events.clear()
 		if dr.done():
 			_finish()
-	score.text = "PADS %d / %d" % [dr.hits, Tune.DRILL_COUNT]
+	score.text = "PADS %d / %d" % [dr.hits, Night.PADS]
 	prompt.queue_redraw()
 
 func _draw_prompt() -> void:
@@ -139,21 +114,18 @@ func _draw_prompt() -> void:
 
 func _finish() -> void:
 	finished = true
-	Game.done_today.append("trained")
-	Game.do_activity("strength", "", "gym")
-	var title := "DRILL DONE"
+	Game.turn["pads"] = dr.hits
+	var title := "PADS DONE"
 	var body := ""
 	if dr.passed():
-		learned = Game.learn_next()
-		if learned.is_empty():
-			body = Game.line("sonny_training/nothing")
-		else:
-			Game.sfx("achievement")
-			title = "NEW MOVE: " + learned.name
-			body = Game.line("sonny_training/pass") + "\n\n" + learned.how
+		learned = Moves.LIST[int(Game.night.round)]
+		Game.turn["move"] = learned.id
+		Game.sfx("achievement")
+		title = "NEW MOVE: " + learned.name
+		body = Game.line("pads/pass") + "\n\n" + learned.how
 	else:
 		Game.sfx("sting_ko")
-		body = Game.line("sonny_training/fail")
-	body += "\n\nPads %d / %d. Strength %d." % [dr.hits, Tune.DRILL_COUNT, Game.strength]
-	Game.note("Training: %d/%d pads, learned %s." % [dr.hits, Tune.DRILL_COUNT, learned.get("id", "nothing")])
-	Ui.card(ui, title, body, [["TO THE KITCHEN", func(): main.advance(), Ui.TEAL]], Ui.GREEN.darkened(.2) if not learned.is_empty() else Ui.PLUM)
+		body = Game.line("pads/fail")
+	body += "\n\nPads %d / %d. That's your HEAT when you walk outside." % [dr.hits, Night.PADS]
+	Game.note("Pads: %d/%d, learned %s." % [dr.hits, Night.PADS, learned.get("id", "nothing")])
+	Ui.card(ui, title, body, [["OUT BACK", func(): main.after_pads(), Ui.TEAL]], Ui.GREEN.darkened(.2) if not learned.is_empty() else Ui.PLUM)

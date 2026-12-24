@@ -48,7 +48,7 @@ var fades := 0    ## how many times a bar has had to fade over to a new spot (fo
 
 ## `foes`: [{"id", "top" (the point just over his head where the bar usually hangs), "face", "size", "body" (neck to feet, if known),
 ## "deep" (how far his head is from the camera)}]. `others` = everybody else's face, `other_deep` how far each of those is from the
-## camera (left out: near enough to hide anybody), and `other_bodies` what else there is of Duff and Madison. `hud` = Duff's own bars, the thumb controls and the screen's edges: kept off whenever there's room.
+## camera (left out: near enough to hide anybody), and `other_bodies` what else there is of Duff. `hud` = Duff's own bars, the thumb controls and the screen's edges: kept off whenever there's room.
 ## Returns id -> {"rect" (ink included), "alpha", "line" ([from, to] or [])}. What comes back is safe to draw as it is: no
 ## bar on a face and no line across somebody else's. With nowhere safe, that bar and its line are left out this frame.
 func step(foes: Array, others: Array, hud: Array, dt: float, other_bodies := [], other_deep := []) -> Dictionary:
@@ -249,7 +249,7 @@ static func tangled(r: Rect2, own_line: Array, laid: Array, lines: Array) -> boo
 			return true
 	return false
 
-## Sorts out the heads that share a place on screen with his. Only somebody with no bar out here (Duff, Madison, a man who's
+## Sorts out the heads that share a place on screen with his. Only somebody with no bar out here (Duff, a man who's
 ## down) or a boss, whose long bar nobody takes for a small one; or, when there's no other way to show his bar, any man at all
 ## (`anyone`). `behind` = the ones nearer the camera, really hiding his: a line to him stops short of them, at `stops`.
 ## `over` = the ones his own head hides: a line to him may run over what's left of those, because it ends on his own face.

@@ -1,129 +1,111 @@
 {
-  "_note": "PLACEHOLDER writing by Claude for Milestone 1, to be replaced by the WRR writing pass. Madison's lines were OK'd by Duff on Dec 21, 2026; any new Madison line still needs his OK.",
-  "morning_open": "Morning. The alarm goes off, and then your shoulder does.",
-  "morning_spent": "Morning's spent. The bus doesn't wait and neither does rent.",
-  "evening_open": "Home. You hold a bag of frozen peas on your knuckles. Dinner is also the peas.",
-  "evening_spent": "That's the evening gone. There's still the night, if you can stay up.",
-  "night_open": "It's late. You've got one more thing in you, then bed.",
-  "activity": {
-    "morning:family": "You feed Octavia. About half goes in, and you wear the rest to work.",
-    "morning:strength": "You shadowbox until the coffee's done. You win on points.",
-    "morning:bond": "Coffee with Madison on the couch. Five minutes, no phones.",
-    "evening:family": "You play peekaboo. Every time you come back, she looks at you like you owe her money.",
-    "evening:strength": "You hit the bag until the downstairs neighbor hits the ceiling.",
-    "evening:bond": "Couch time with Madison. She picks the show. You lose anyway.",
-    "night:family": "It's 2 AM. Octavia's got her bottle. You both watch the ceiling fan. Neither of you trusts it.",
-    "night:strength": "You work the bag in your socks so nobody wakes up. It sounds like you're moving a couch.",
-    "morning:training": "You go in early to train. Sonny's already in the ring. Nobody's ever seen him climb in."
+  "open": [
+    "SONNY DUTTON: Turn around. No, all the way around. When did you go soft?",
+    "SONNY DUTTON: Kitchen's open till ten. By ten you'll be in shape, or you'll be in the alley."
+  ],
+  "rush": {
+    "0": "SONNY DUTTON: Round one. Sixty seconds of dinner. Cook clean and you'll have something left for the guys out back.",
+    "1": "SONNY DUTTON: Round two. Salads are on. Stop looking at me like I invented lettuce.",
+    "2": "SONNY DUTTON: Last rush. Whole menu. They're all hungry and they all know the owner."
   },
-  "bus_to_work": "The 7:10 to The Ninth Round. Two guys fight over the window seat. The driver referees.",
-  "sonny_intro": "SONNY DUTTON: Tickets don't punch back. Get 'em out clean and the tips come in.",
   "sonny": {
     "served": [
       "SONNY: Clean.",
-      "SONNY: Hands! Food's up.",
       "SONNY: Good plate. Next.",
-      "SONNY: Ding ding."
+      "SONNY: That one had some legs on it.",
+      "SONNY: Yes. Like that."
     ],
     "missed": [
-      "SONNY: Table walked. Don't let 'em walk.",
-      "SONNY: They left a one-star and a challenge."
+      "SONNY: Table walked. That's your ribs, not mine.",
+      "SONNY: They left. I'd have left."
     ],
     "burnt": [
       "SONNY: I can smell that from the ring.",
-      "SONNY: That's dead. Fire another one."
+      "SONNY: That's a hockey puck. Fire another."
     ],
     "wrong": [
-      "SONNY: Whose is that? Read the ticket."
+      "SONNY: Nobody ordered that.",
+      "SONNY: Read the ticket. The ticket's right there."
     ]
   },
-  "grade": {
-    "A+": "SONNY: Perfect round. Don't let it go to your head. Let it go to the jar.",
-    "A": "SONNY: Good shift. Don't make me say it twice.",
-    "B": "SONNY: Plates were good. Feet were slow. Same as your boxing.",
-    "C": "SONNY: You made it to the bell. Barely counts, but it counts.",
-    "D": "SONNY: I've seen guys get up from worse. Not a lot of guys. See you tomorrow.",
-    "F": "SONNY: You got knocked out by a fryer. Go home, kid."
+  "rush_done": {
+    "A+": "SONNY: Not a wasted step. Go outside before you think about it.",
+    "A": "SONNY: That's a rush. You're breathing hard, but that's a rush.",
+    "B": "SONNY: Plates were fine. Your feet were somewhere else.",
+    "C": "SONNY: Half that room's eating bread. Drink some water.",
+    "D": "SONNY: I've seen better service at a toll booth.",
+    "F": "SONNY: I'm going to go apologize to some people."
   },
-  "street_intro": "A guy sent his burger back three times today. Now he's at the bus stop with two friends, and he'd like to send back the cook.",
-  "fight_win": "{count} down. You count your teeth. Same number as this morning.",
-  "fight_lose": "You wake up with somebody's jacket folded under your head. Your wallet hasn't moved.",
-  "brittany_text": "BRITTANY (text): I have an idea. Don't say no yet.",
-  "glitch": {
-    "text": "Brittany texted. I didn't read it. I read all of it.",
-    "short": "Bills are %s tonight. You have %s. I'll let you do the math.",
-    "loss": "Hit him when the ring turns yellow. That's all I've got, and I don't have arms.",
-    "a_plus": "A+. I'd frame it, but frames cost money.",
-    "paid": "%s in. Your rent has already heard about it.",
-    "quiet": "Bills covered, nobody texted. I don't trust it."
-  },
-  "brittany_replies": [
-    {"say": "WHAT IS IT?", "back": "BRITTANY (text): Not over text. Get that jar to $100, then come by my garage downtown. Eat first."},
-    {"say": "IS IT LEGAL?", "back": "BRITTANY (text): Mostly. Get that jar to $100 and come by my garage downtown. I'll explain the rest."},
-    {"say": "NO.", "back": "BRITTANY (text): I said don't say no YET. Get that jar to $100, then come by my garage downtown."}
-  ],
-  "jar": "Octavia's college fund. The jar on the fridge.",
-  "bills": "Bills came in while you slept. They always do.",
-  "milestone_open": "MONEY in the jar. Madison grabs the camera. \"Get on her left, hun. That's her dimple side.\"",
-  "milestone_cheese": "Everybody say \"tuition\"!",
-  "fights": {
-    "bus_stop": {
-      "intro": "A guy sent his burger back three times today. Now he's at the bus stop with two friends, and he'd like to send back the cook."
-    },
-    "bus_seat": {
-      "intro": "The window seat guys have fought each other every morning for a year. Today they stop, look at each other, and then look at you.",
-      "walk_intro": "Two guys are arguing on the sidewalk. They stop when you try to walk past. Both turn to face you."
-    },
-    "dine_dash": {
-      "intro": "Table nine walked on the check, all five of them. Sonny hands you a frying pan. \"Go ask nice.\" (The check never comes out of your pay.)"
-    },
-    "porch_pirate": {
-      "intro": "Someone's walking off with Octavia's diaper delivery. Madison already has her shoes on. \"Nope. That box is HERS.\""
-    }
-  },
-  "tag_in": ["MADISON: Down but never out."],
-  "sonny_training": {
-    "intro": "SONNY DUTTON: You fight like you cook. Fast and sloppy. Hit the pads when I call it: JAB, HOOK, SLIP.",
-    "pass": "SONNY: That one's yours now. Don't waste it on some guy over a parking spot.",
-    "fail": "SONNY: That was mostly you hugging the pads. Come back tomorrow.",
-    "nothing": "SONNY: Nothing new till you've bled a little more. Go win some fights. Go cook.",
+  "pads": {
+    "0": "SONNY DUTTON: Pads. I call it, you hit it. JAB, HOOK, and when I say SLIP, get your big head out of the way.",
+    "1": "SONNY DUTTON: Pads again. I'm calling faster, because so do they.",
+    "2": "SONNY DUTTON: Last pads. Don't think. You're no good at it and there isn't time.",
     "hit": [
-      "SONNY: Good!",
-      "SONNY: Again!",
-      "SONNY: There it is.",
-      "SONNY: Snap it!"
+      "SONNY: There.",
+      "SONNY: Again.",
+      "SONNY: Good.",
+      "SONNY: Ow. Good."
     ],
     "miss": [
-      "SONNY: Late!",
-      "SONNY: Wake up, genius.",
-      "SONNY: Pretty, but wrong."
+      "SONNY: Late.",
+      "SONNY: That was my elbow.",
+      "SONNY: I called it, you admired it."
+    ],
+    "pass": "SONNY: Keep that one. It's yours.",
+    "fail": "SONNY: You were hugging the pads. Go hit something that hits back."
+  },
+  "fight": {
+    "0": "Two guys ate forty dollars of food and went out through the kitchen. They're still laughing about it.",
+    "1": "It's his birthday and nobody sang. His friends feel strongly about it.",
+    "2": "The Critic brought two witnesses. The review's already written.",
+    "boss": "THE EXPO: I call four hundred covers a night at Platter Town. I heard the old man's got a cook who can take an order. So take one."
+  },
+  "how": {
+    "0": "RED ring: a swing's coming, so DODGE. YELLOW ring: he missed, hit him. GRAB picks things up. FINISH lights up when HEAT is full.",
+    "1": "BLUE ring: he's covering up, and HEAVY breaks it. Two HEAVYs running and he ducks.",
+    "2": "Some of them swing twice. Dodge twice.",
+    "boss": "His guard's always up. Hit him with the punches on the ticket, in that order, and it comes down. RED ring still means DODGE."
+  },
+  "expo": {
+    "order": [
+      "ORDERING!",
+      "FIRE THIS!",
+      "ON THE RAIL!",
+      "NEW TICKET!"
+    ],
+    "wrong": [
+      "THAT'S NOT WHAT I CALLED!",
+      "SEND IT BACK!",
+      "WRONG!"
+    ],
+    "back": [
+      "HANDS UP. NEXT!",
+      "AGAIN! FASTER!"
     ]
   },
-  "family_time": {
-    "toddler": {
-      "morning": "You chase Octavia around the couch. Table nine was easier to catch.",
-      "evening": "You stack the blocks and she flattens them. You've been at it an hour and never finished a tower.",
-      "night": "You do all the voices at story time. She falls asleep during your best one."
-    },
-    "kid": {
-      "morning": "You make her pancakes shaped like boxing gloves. \"These are mittens,\" she says.",
-      "evening": "You play catch in the parking lot. Two guys are fighting in the next space, so you keep it low.",
-      "night": "Story time. She wants the one about table nine again. It's up to seven guys now."
-    },
-    "big_kid": {
-      "morning": "You take her to school. She asks you to stop a block early, on account of your eye.",
-      "evening": "You explain fractions with a pizza. She explains them back, and now you understand fractions.",
-      "night": "She tells you about her whole day. You learn eleven kids' names and who's mad at who."
-    },
-    "teen": {
-      "morning": "Driving lesson, in the empty lot behind the grocery. She finds the one cart.",
-      "evening": "You listen for an hour and don't give any advice. Your jaw's sore, and nobody even hit it.",
-      "night": "You wait up. She walks in at 11:59, looking right at the clock."
-    },
-    "college": {
-      "morning": "You call and get voicemail. A minute later she texts, \"in class. love you. eat something.\"",
-      "evening": "You mail her ramen and a frying pan. The card says the pan is for eggs.",
-      "night": "You text her good night. She sends back the ceiling fan in her dorm. \"I don't trust it.\""
-    }
-  }
+  "fight_win": {
+    "0": "They're down, and so is the bill. Forty dollars, in ones, from two different shoes.",
+    "1": "The party's over. Somebody's cake is on the dumpster and nobody wants to say whose.",
+    "2": "You're standing. The Critic is looking at the sky and thinking about a second star."
+  },
+  "fight_lose": [
+    "You wake up on the bread racks. Sonny's holding a steak on your eye. He wants the steak back.",
+    "You come to with a mop under your head. It's the clean one."
+  ],
+  "boss_win": "SONNY: Four hundred covers a night and he couldn't cover up. Come inside. Wash your hands.",
+  "boss_lose": "SONNY: He read you like a ticket. Listen to what he calls, then hit him with it. You want another go?",
+  "shape": {
+    "1": "SONNY: Your back's off the ground. That's a start.",
+    "2": "SONNY: Look at that. There's a neck in there.",
+    "3": "SONNY: There he is. Lock the front. Somebody from Platter Town's out back, asking for you."
+  },
+  "grade": {
+    "A+": "SONNY: I had a whole speech for when you quit. Now I've got to throw out a good speech.",
+    "A": "SONNY: You came in shaped like a beanbag. Go look in the mirror. Not too long.",
+    "B": "SONNY: I'd put you on a poster. Low down on it, but on it.",
+    "C": "SONNY: You're in shape. I'm not saying which one.",
+    "D": "SONNY: You showed up and you got up. Tomorrow do less of the second one.",
+    "F": "SONNY: Well, the kitchen's still standing. Be here at nine."
+  },
+  "credits": "A 3i'd Fox Studios game, created by Duff Powell. Made with Godot.\nClaude built it and ChatGPT checked the work. Some characters were made with AI art tools. The music and sounds come from our own code.\nFree CC0 assets, with thanks: KayKit Restaurant Bits by Kay Lousberg, food and knives by Kenney, ring and gym gear by 3DAssets.dev.\nFonts: Baloo 2 and Nunito, SIL Open Font License."
 }

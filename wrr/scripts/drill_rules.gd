@@ -5,6 +5,7 @@ extends RefCounted
 
 const CALLS := {"light": "JAB!", "heavy": "HOOK!", "dodge": "SLIP!"}
 
+const GAP := .3
 var calls: Array = []
 var index := 0
 var t := 0.0        ## time into the current call (negative = the gap before it)
@@ -13,8 +14,11 @@ var misses := 0
 var events: Array = []
 var rng := RandomNumberGenerator.new()
 
-func _init(seed_value := 1, count := Tune.DRILL_COUNT) -> void:
+var window := 1.0  ## seconds to answer a call
+
+func _init(seed_value := 1, which := 0, count := Night.PADS) -> void:
 	rng.seed = seed_value
+	window = Night.WINDOW[which]
 	var keys := CALLS.keys()
 	for i in count:
 		calls.append(keys[rng.randi() % keys.size()])
@@ -29,13 +33,13 @@ func current() -> String:
 
 ## 1 at the start of a call, 0 when it runs out.
 func left() -> float:
-	return clampf(1.0 - t / Tune.DRILL_WINDOW, 0.0, 1.0)
+	return clampf(1.0 - t / window, 0.0, 1.0)
 
 func step(dt: float) -> void:
 	if done():
 		return
 	t += dt
-	if t >= Tune.DRILL_WINDOW:
+	if t >= window:
 		_next(false)
 
 func press(action: String) -> String:
@@ -52,7 +56,7 @@ func _next(hit: bool) -> void:
 		misses += 1
 	events.append("hit" if hit else "miss")
 	index += 1
-	t = -Tune.DRILL_GAP
+	t = -GAP
 
 func passed() -> bool:
-	return hits >= Tune.DRILL_PASS
+	return hits >= Night.PADS_PASS

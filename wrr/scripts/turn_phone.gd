@@ -5,11 +5,9 @@ extends CanvasLayer
 var on := false  ## set by main.gd: true in the browser build
 var root: Control
 var icon: Control
-var art: TextureRect
 var words: Label
 var small: Label
 var _t := 0.0
-var _paused_it := false
 
 func _ready() -> void:
 	layer = 120
@@ -23,10 +21,6 @@ func _ready() -> void:
 	back.color = Ui.INK
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(back)
-	art = TextureRect.new()
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.modulate = Color(.62, .56, .66)
-	root.add_child(art)
 	icon = Control.new()
 	icon.draw.connect(_draw_icon)
 	root.add_child(icon)
@@ -48,32 +42,21 @@ func check() -> void:
 	if show_it == visible:
 		return
 	visible = show_it
-	if show_it and not get_tree().paused:
-		get_tree().paused = true
-		_paused_it = true
-	elif not show_it and _paused_it:
-		get_tree().paused = false
-		_paused_it = false
+	Game.hold("upright", show_it)
 
 func _lay_out(full: Vector2) -> void:
-	if art.texture == null:
-		art.texture = load(Art.data().title_card.tall)
-	var marks: Array = JSON.parse_string(FileAccess.get_file_as_string(Art.data().title_card.marks)).tall.duff
-	var pic := art.texture.get_size()
-	art.size = pic * maxf(full.x / pic.x, full.y / pic.y)
-	art.position = (Vector2(full.x / 2, full.y * .98) - Vector2((marks[0] + marks[2]) / 2.0, marks[3]) * art.size).clamp(full - art.size, Vector2.ZERO)
 	var w := full.x * .9
-	icon.position = Vector2(full.x / 2, full.y * .11)
+	icon.position = Vector2(full.x / 2, full.y * .26)
 	var k := clampf(full.y / 1700.0, .7, 1.0)  # a tablet's page is wider for its height: smaller words, so they stay over his head
 	icon.scale = Vector2.ONE * k
 	words.add_theme_font_size_override("font_size", int(96 * k))
 	small.add_theme_font_size_override("font_size", int(33 * maxf(k, .85)))
 	words.custom_minimum_size = Vector2(w, 0)
 	words.size = Vector2(w, 0)
-	words.position = Vector2(full.x * .05, full.y * .185)
+	words.position = Vector2(full.x * .05, full.y * .40)
 	small.custom_minimum_size = Vector2(w, 0)
 	small.size = Vector2(w, 0)
-	small.position = Vector2(full.x * .05, maxf(full.y * .325, words.position.y + words.size.y))  # a wider page has less height for the big words
+	small.position = Vector2(full.x * .05, maxf(full.y * .56, words.position.y + words.size.y))  # a wider page has less height for the big words
 
 func _process(dt: float) -> void:
 	if visible:

@@ -98,12 +98,12 @@ static func _kitchen_goal(k: KitchenRules) -> String:
 			return "wait:fryer"
 	return ""
 
-## Street: returns {"move": Vector2, "action": ""|"light"|"heavy"|"dodge"|"grab"|"finisher"|"tag"}.
+## Street: returns {"move": Vector2, "action": ""|"light"|"heavy"|"dodge"|"grab"|"finisher"}.
 ## `skill` < 1 plays like a person: it misses some dodges (seeded by the foe and the swing).
 static func fight(f: FightRules, skill := 1.0) -> Dictionary:
 	var d: Dictionary = f.duff
-	if f.can_tag():
-		return {"move": Vector2.ZERO, "action": "tag"}
+	if f is ExpoRules and f.guarding():
+		return _expo(f, skill)
 	if f.light_name() == "COUNTER":
 		return {"move": Vector2.ZERO, "action": "light"}
 	if f.finisher_target() >= 0:
@@ -208,3 +208,19 @@ class Person:
 		if i.use:
 			_next = k.time + how.think * rng.randf_range(.4, 1.6)
 		return i
+
+## The last man: roll his swings, and otherwise stand in front of him and hit what he called.
+static func _expo(f: ExpoRules, skill: float) -> Dictionary:
+	var d: Dictionary = f.duff
+	var foe := f.expo()
+	var gap: Vector2 = foe.pos - d.pos
+	if foe.state == "windup" and foe.t < .3 and not foe.get("fakes", false) and gap.length() < Tune.FOE_RANGE * 1.6:
+		if float(hash([0, int(f.time * 2)]) % 1000) / 1000.0 < skill:
+			return {"move": -gap.normalized(), "action": "dodge"}
+	if gap.length() > Tune.LIGHT_RANGE * .85:
+		return {"move": gap.normalized(), "action": ""}
+	if f.order.is_empty():
+		return {"move": Vector2.ZERO, "action": ""}
+	if float(hash([1, int(f.time * 3)]) % 1000) / 1000.0 > lerpf(.6, 1.0, skill):
+		return {"move": Vector2.ZERO, "action": "light" if f.order[f.at] == "heavy" else "heavy"}  # a wrong one, now and then
+	return {"move": Vector2.ZERO, "action": f.order[f.at]}
