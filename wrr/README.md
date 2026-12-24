@@ -18,6 +18,7 @@ once it runs: its own project name, save folder, save file and app id.
 - How cooking, the pads and the fights work, the buttons and the stick (`kitchen_rules.gd`, `drill_rules.gd`, `fight_rules.gd`)
 - Duff, Sonny, the kitchen, the ring, the alley, and four of the guys out back
 - Music and sounds
+- RED RIGHT HAND, his finisher (`scripts/red_right_hand.gd`), from the big game's pull request 66 at 806129e
 - `scripts/kept.gd` and the pause menu are copies from pull request 62 at 88b9ac4, which was still in review when this was cut
 - `web/portrait_rotate.js` is from No One Owns Tomorrow: it turns the picture sideways on a phone held upright
 
@@ -26,6 +27,6 @@ Sources and licences: `models/props/SOURCES.md`, `audio/SOURCES.md`. Fonts: Balo
 
 ## Check it
 - Rules: `tools/test.sh` -> `TESTS PASS`
-- The night, played by a bot with pictures: `SEGMENTS=night,lose,resume,pause,cards tools/autoplay.sh out` -> `AUTOPLAY PASS`
+- The night, played by a bot with pictures: `SEGMENTS=night,lose,resume,pause,cards,punch tools/autoplay.sh out` -> `AUTOPLAY PASS`
 - How hard it is, for five kinds of player: `godot --headless --path . --script tools/balance.gd -- 60`
 - A real browser, killed on the K.O. card: `tools/web_save_check.mjs` -> `WEB SAVE PASS`

@@ -23,6 +23,7 @@ func _init() -> void:
 	test_words()
 	test_only_two_of_them()
 	test_web_turns()
+	test_red_right_hand()
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED %d of %d" % [failed, passed + failed])
 	quit(0 if failed == 0 else 1)
 
@@ -232,3 +233,37 @@ func test_web_turns() -> void:
 	var c := ConfigFile.new()
 	c.load("res://export_presets.cfg")
 	check(js != "" and str(c.get_value("preset.0.options", "html/head_include", "")).contains(js), "the browser build carries web/portrait_rotate.js, word for word")
+
+## His special (wwr issue 40): down on his fist, in behind it, stopped at arm's length, and the same punch as before for damage.
+func test_red_right_hand() -> void:
+	var foes := [{"name": "A", "model": "tab_dodger", "pos": Vector2(1.7, 0), "hp": 500.0}, {"name": "B", "model": "tab_dodger", "pos": Vector2(3.7, 0), "hp": 500.0}]
+	var f := FightRules.new(foes, [], 0, 5)
+	f.foes[1].state = "held"
+	f.foes[1].t = 60.0
+	f.duff.pos = Vector2(0, 0)
+	f.duff.heat = 100.0
+	check(f.finisher_name() == "RED RIGHT HAND" and f.finisher(), "bare hands and full HEAT: RED RIGHT HAND")
+	var hit_at := -1.0
+	var t := 0.0
+	var moved := false
+	while f.duff.state == "finisher" and t < 3.0:
+		f.step(1.0 / 60.0, Vector2.ZERO)
+		t += 1.0 / 60.0
+		moved = moved or f.duff.pos != Vector2.ZERO
+		if hit_at < 0 and f.take_events().any(func(e): return e.begins_with("finisher_hit")):
+			hit_at = t
+	check(not moved and f.foes[1].state == "held", "only the picture dashes: the fight has him where he was, and a man 3.7 m off doesn't flinch")
+	check(absf(hit_at - RedRightHand.HIT) < .03 and is_equal_approx(500.0 - f.foes[0].hp, Tune.FINISH_DMG), "it lands when the picture says, for the same %d" % int(500.0 - f.foes[0].hp))
+	for far in [.6, 1.0, 1.3, Tune.FINISH_RANGE]:
+		var gap: float = far - RedRightHand.travel(RedRightHand.HIT, far)
+		var most: float = far - RedRightHand.travel(RedRightHand.COIL, far)
+		check(is_equal_approx(gap, RedRightHand.REACH) and is_equal_approx(most, RedRightHand.BACK) and is_zero_approx(RedRightHand.travel(Tune.FINISH_TIME, far)) and is_zero_approx(RedRightHand.travel(0, far)), "%.1f m off: back to %.1f, in to %.1f, and home at the end" % [far, most, gap])
+	var clip: Animation = (load("res://models/duff_clips.res") as AnimationLibrary).get_animation(RedRightHand.CLIP)
+	check(is_equal_approx(clip.length, 28 / 30.0), "28 frames at 30 a second")
+	check(RedRightHand.frame_at(RedRightHand.HIT) == 14.0 and RedRightHand.frame_at(Tune.FINISH_TIME) == 28.0, "the stop is on the hit and the last frame on the end")
+	var src := FileAccess.get_file_as_string("res://shaders/fist_flame.gdshader")
+	var reds := 0
+	for m in RegEx.create_from_string("vec3\\(([.0-9]+), ([.0-9]+), ([.0-9]+)\\)").search_all(src.get_slice("float hash", 0)):
+		reds += 1
+		check(float(m.get_string(2)) < float(m.get_string(1)) * .3, "the fire is red, never yellow: %s" % m.get_string())
+	check(reds == 4, "all four of its colours looked at")

@@ -8,7 +8,7 @@ var out_dir := "user://autoplay"
 var main: Node
 var fails := 0
 var shot_n := 0
-var segments := ["night", "lose", "resume", "pause", "cards"]
+var segments := ["night", "lose", "resume", "pause", "cards", "punch"]
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -213,6 +213,36 @@ func seg_cards() -> void:
 	await wait(1.6)
 	check(Night.grade(Night.score(Game.night)).begins_with("A") and minf(at.LeftHand, at.RightHand) > at.Head, "a good night ends with both his fists in the air")
 	await shot("grade_a")
+
+## RED RIGHT HAND, the same punch in every shape he's in tonight (the page's clip is cut from this).
+func seg_punch() -> void:
+	Game.new_night()
+	for r in Night.ROUNDS:
+		main.goto("street")
+		var st: Node = await wait_scene("Street")
+		st.bot_driven = true
+		await press("PUT 'EM UP")
+		await wait(.3)
+		st.f.duff.pos = Vector2(-1.1, .8)
+		st.f.duff.state = "idle"
+		st.f.duff.heat = 100.0
+		for i in st.f.foes.size():
+			st.f.foes[i].pos = Vector2(.2, .8) if i == 0 else Vector2(3.6 + i, -1.6)
+			st.f.foes[i].state = "held" if i == 0 else "ko"
+			st.f.foes[i].t = 60.0
+			if i > 0: st.f.foes[i].hp = 0.0
+		st.f.foes[0].hp = 20.0  # the last punch of the fight
+		await frames(3)
+		st.press("finisher")
+		check(st.red_hand != null and st.duff.current.ends_with(RedRightHand.CLIP), "round %d: FINISH is the punch, not a kick (%s)" % [r + 1, st.duff.current])
+		for beat in [["coil", RedRightHand.COIL * .9], ["hit", RedRightHand.HIT]]:
+			while st.red_hand and st.red_hand.at < beat[1]:
+				await frames(1)
+			await shot("punch_%d_%s" % [r + 1, beat[0]])
+		while not has_button("CONTINUE"):
+			await frames(1)
+		check(st.red_hand == null, "round %d: the K.O. card waits until he's done" % (r + 1))
+		Game.night.stage = "night"
 
 ## Lose everything: nobody gets stuck, and the night still ends in a grade.
 func seg_lose() -> void:
