@@ -206,9 +206,11 @@ func _item(key: String, plate: Array = []) -> Node3D:
 					n.add_child(sub)
 	return n
 
-const PAUSED_IN := "this shift"
 func can_pause() -> bool:
 	return started and not finished
+
+func quit_note() -> String:
+	return Quests.QUIT_NOTE if data.get("mode", "") == "cookoff" else "Quit, and CONTINUE starts this shift over."
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
