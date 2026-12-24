@@ -21,6 +21,9 @@ func _ready() -> void:
 	ui = Ui.layer(self)
 	ui.set_meta("dim", .12)
 	Game.music("mus_edm_home")
+	await Kept.wait(self)  # calling it a night is saved on the way here
+	if not is_inside_tree():
+		return
 	var s := Night.score(Game.night)
 	var g := Night.grade(s)
 	Game.sfx("win" if g in ["A+", "A", "B"] else "sting_ko")

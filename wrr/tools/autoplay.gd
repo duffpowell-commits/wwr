@@ -288,14 +288,43 @@ func seg_web_kill(won := true) -> void:
 	Game.new_night()
 	Game.night.seed = 5
 	Game.turn = {"grade": "A", "rating": .9, "pads": 6, "move": "counter"}
+	await web_fight(won)
+	await web_card(["CONTINUE"])
+
+## The same at the boss: put down, lost to, and lost to and called a night.
+func seg_web_boss() -> void:
+	await web_boss(true)
+
+func seg_web_boss_lost() -> void:
+	await web_boss(false)
+
+func seg_web_call() -> void:
+	await web_boss(false, true)
+
+func web_boss(won: bool, call_it := false) -> void:
+	Game.new_night()
+	for i in Night.ROUNDS:
+		Game.night = Night.close_round(Game.night, {"grade": "A", "rating": .9, "pads": 6, "move": ""}, true)
+	await web_fight(won)
+	if call_it:
+		while not has_button("CALL IT A NIGHT"):
+			await frames(1)
+		await press("CALL IT A NIGHT")
+		await web_card(["LOCK UP"])
+	else:
+		await web_card(["CONTINUE"] if won else ["ONE MORE GO"])
+
+func web_fight(won: bool) -> void:
 	main.goto("street")
 	await press("PUT 'EM UP")
 	await wait(3.0)
 	print("WEB FIGHT")
 	await wait(1.0)
 	main.current.f.result = "win" if won else "lose"
+
+func web_card(words: Array) -> void:
 	var held := 0
-	while not has_button("CONTINUE"):
+	while not words.any(has_button):
 		if has_button("GO ON ANYWAY"):
 			if held == 0:
 				held = Time.get_ticks_msec()

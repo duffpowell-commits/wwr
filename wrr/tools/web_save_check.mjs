@@ -1,7 +1,7 @@
 // Wins (or loses) a round's fight in a real browser and kills the whole browser the moment the K.O. card is up (Vig on #34, Dec 23).
 //   Export "Web" from a copy whose exclude_filter leaves tools/ in, then:
 //   CHROME=/path/to/chromium node tools/web_save_check.mjs kill DIR      killed on the K.O. card: the win has to be in the browser's storage
-//   LOST=1 with any of them: the fight is lost, not won.
+//   LOST=1 with any of them: the fight is lost, not won. SEG=web_boss | web_boss_lost | web_call: the boss, won, lost, or lost and called a night.
 //   CHROME=...               node tools/web_save_check.mjs slow DIR      the same, with a browser that takes 3 s longer to put a file away
 //   CHROME=...               node tools/web_save_check.mjs stalled DIR   storage that never answers: held, told, and only GO ON ANYWAY gets him the card
 //   CHROME=...               node tools/web_save_check.mjs late DIR      14 s longer: he's told and held, and the K.O. card comes by itself once it's in
@@ -21,7 +21,7 @@ const server = http.createServer((q, r) => {
   if (!fs.existsSync(file)) return r.writeHead(404).end();
   r.writeHead(200, { 'Content-Type': types[path.extname(name)] || 'application/octet-stream', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' });
   if (name !== 'index.html') return fs.createReadStream(file).pipe(r);
-  const args = q.url.includes('play') ? '[]' : '["--","--autoplay","--segments=' + (process.env.LOST ? 'web_lost' : 'web_kill') + '"]';
+  const args = q.url.includes('play') ? '[]' : '["--","--autoplay","--segments=' + (process.env.SEG || (process.env.LOST ? 'web_lost' : 'web_kill')) + '"]';
   r.end(fs.readFileSync(file, 'utf8').replace('"args":[]', `"args":${args}`));
 });
 await new Promise((r) => server.listen(0, r));
@@ -79,14 +79,19 @@ if (what !== 'stalled') {
   }), [PLAYED, MINE]);
   const s = kept ? JSON.parse(kept) : { rounds: [] };
   console.log(`kept: next round ${s.round}, ${JSON.stringify(s.rounds)}, moves ${s.moves}`);
-  if (s.round !== 1 || s.rounds.length !== 1 || s.rounds[0].pads !== 6 || s.rounds[0].won !== !process.env.LOST || String(s.moves) !== 'counter') bad.push('the round is not in the browser storage, once');
+  const boss = { web_boss: [1, true, 'over'], web_boss_lost: [1, false, 'night'], web_call: [1, false, 'over'] }[process.env.SEG];
+  if (boss) {
+    console.log(`the boss: goes ${s.boss_tries}, down ${s.boss_won}, stage ${s.stage}, best ${JSON.stringify(s.best)}`);
+    if (s.round !== 3 || s.rounds.length !== 3 || String([s.boss_tries, s.boss_won, s.stage]) !== String(boss) || (s.stage === 'over') !== (s.best.score > 0)) bad.push('the end of the night is not in the browser storage, once');
+  } else if (s.round !== 1 || s.rounds.length !== 1 || s.rounds[0].pads !== 6 || s.rounds[0].won !== !process.env.LOST || String(s.moves) !== 'counter') bad.push('the round is not in the browser storage, once');
+  const next = boss ? (s.stage === 'over' ? /Screen: grade/ : /Screen: street/) : /Screen: kitchen/;
   await p.goto(url + '/index.html?play');
   await said(/Screen: title/, 60000);
   await nap(4000);
   await p.screenshot({ path: '/tmp/web_save_title.png', timeout: 60000 });
-  for (let i = 0; i < 8 && !lines.some((x) => /Screen: kitchen/.test(x[1])); i++) { await p.touchscreen.tap(...(process.env.TAP || '62,170').split(',').map(Number)); await nap(2500); }
-  await said(/Loaded: round 1, stage night/, 5000);
-  await said(/Screen: kitchen/, 5000);
+  for (let i = 0; i < 8 && !lines.some((x) => next.test(x[1])); i++) { await p.touchscreen.tap(...(process.env.TAP || '62,170').split(',').map(Number)); await nap(2500); }
+  await said(boss ? new RegExp(`Loaded: round 3, stage ${s.stage}`) : /Loaded: round 1, stage night/, 5000);
+  await said(next, 5000);
   await nap(6000);
   await p.screenshot({ path: '/tmp/web_save_cold.png', timeout: 60000 });
 } else {
