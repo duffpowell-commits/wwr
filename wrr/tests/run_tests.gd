@@ -93,6 +93,7 @@ func _init() -> void:
 	test_m5()
 	test_m6()
 	test_save_boundaries()
+	test_no_sleep_runs_out()
 	test_names_guard()
 	test_food_states_read()
 	test_kaykit_wrr_atlas()
@@ -866,8 +867,23 @@ func _reload(g):
 	var h = load("res://scripts/game.gd").new()
 	h.meta_path = "user://test_meta.json"
 	h.save_path = g.save_path
-	h.load_game()
+	check(h.load_game(), "the save opens")
 	return h
+
+## Codex on #62: NO SLEEP runs out with Octavia's age, so quitting its fight can't promise another night.
+func test_no_sleep_runs_out() -> void:
+	var g = _fresh("user://test_save_no_sleep.json")
+	g.quests = ["no_sleep"]
+	for i in Quests.get_quest("no_sleep").steps.size():
+		g.quest_state = {"no_sleep": {"step": i, "next_day": 0}}
+		g.day = 24  # Octavia is 29 months
+		var last: String = Quests.board(g)[0].blocked
+		g.day = 25
+		check(last == "" and Quests.board(g)[0].blocked.begins_with("too late"), "NO SLEEP, step %d: day 24 is its last night" % (i + 1))
+	for word in ["another", "wait", "later", "tomorrow"]:
+		check(not Quests.QUIT_NOTE.contains(word), "quitting a quest's fight promises no %s" % word)
+	g.delete_save()
+	g.free()
 
 ## Codex review (Dec 16) found five save boundaries that could pay twice, lose a fare, skip a
 ## milestone, lose a photo or give an evening back. Each is pinned here.
@@ -914,7 +930,7 @@ func test_save_boundaries() -> void:
 	var o = load("res://scripts/game.gd").new()
 	o.meta_path = "user://test_meta.json"
 	o.save_path = "user://test_save9.json"
-	o.load_game()
+	check(o.load_game(), "the older save opens")
 	check(o.milestones == [100] and o.perks.has("bus_pass") and o.pending_moments == [100], "an older save that passed $100 without the milestone gets it on load")
 	o.delete_save()
 	o.free()
@@ -957,7 +973,7 @@ func test_save_boundaries() -> void:
 	var quests_before: Array = a.quests.duplicate()
 	check(a.photo_taken(100, "100", "user://test_photo_100b.png"), "same game: the retry saves the photo")
 	a.save_game()
-	a.load_game()
+	check(a.load_game(), "the save opens")
 	check(a.photos.size() == 1 and a.pending_moments.is_empty() and a.milestones == [100] and a.perks == perks_before
 		and a.quests == quests_before, "the retry keeps one photo, clears the queue and grants nothing twice")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_photo_100b.png"))

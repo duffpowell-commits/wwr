@@ -968,7 +968,7 @@ func seg_text() -> void:
 	Game.end_day()
 	Game.set_slot("evening")
 	Game.save_game()
-	Game.load_game()
+	load_from_disk()
 	main.goto("home")
 	await wait_scene("Home")
 	await wait(4.5)
@@ -1128,6 +1128,7 @@ func tap_at(at: Vector2) -> void:
 	touch(at, true)
 	await frames(3)
 	touch(at, false)
+	await frames(2)  # the game hears the finger lift at the start of its next frame, however long this one takes
 	await wait(.4)
 
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
@@ -2103,7 +2104,7 @@ func seg_replay() -> void:
 ## Closing the game between the bus and the kitchen: CONTINUE picks up what was still to come, and nothing twice.
 func seg_resume() -> void:
 	var reopen := func() -> void:
-		Game.load_game()
+		load_from_disk()
 		main.flow = []
 		main.resume()
 	Game.new_game()
@@ -2181,7 +2182,7 @@ func check_quest_closed(qid: String, won: bool, where: String) -> void:
 		await press("CONTINUE")
 		await wait_scene("Quest")
 		check(has_button("NEXT"), "%s, %s: there's a page about it" % [qid, "won" if won else "lost"])
-	Game.load_game()  # what was on disk when it closed
+	load_from_disk()
 	var paid: Dictionary = {} if from_choice else step.get("win" if won else "lose", {}).get("reward", {})
 	var want := int(won or from_choice)
 	var state: Dictionary = Game.quest_state.get(qid, {"step": 0, "next_day": 0})
@@ -2192,6 +2193,14 @@ func check_quest_closed(qid: String, won: bool, where: String) -> void:
 	main.flow = []
 	main.resume()
 	await wait_scene("Home")
+
+## What was on disk when it closed. The live game is emptied first, so a save that doesn't open can't pass for one that did.
+func load_from_disk() -> void:
+	var path: String = Game.save_path
+	Game.save_path = "user://autoplay_blank.json"
+	Game.new_game()
+	Game.save_path = path
+	check(Game.load_game(), "the save opens")
 
 ## Discard the live state and use the same title button that loads a save after reopening the game.
 func continue_from_disk() -> void:
@@ -2568,6 +2577,7 @@ func seg_pause() -> void:
 		await press("RESUME")
 		await wait(.5)
 		check(street.f.time > t, "%s: the fight carries on" % enc)
+	await check_quit_last_night(menu)
 	main.goto("training")
 	var gym: Node = await wait_scene("Training")
 	await press("GLOVES ON")
@@ -2579,6 +2589,33 @@ func seg_pause() -> void:
 	check(menu.open, "and it pauses")
 	await press("QUIT")
 	await wait_scene("Title")
+
+## Codex on #62: day 24 is NO SLEEP's last night. Quitting that fight costs the step for good, and the card doesn't say otherwise.
+func check_quit_last_night(menu: PauseMenu) -> void:
+	Game.new_game()
+	Game.day = 24
+	Game.quests = ["no_sleep"]
+	Game.set_slot("night")  # what the city map does on the way out
+	main.goto("quest", {"id": "no_sleep"})
+	await wait_scene("Quest")
+	for i in 12:
+		if main.current.name == "Street":
+			break
+		Ui.press(main, "NEXT")
+		await wait(.35)
+	await press("PUT 'EM UP")
+	await wait(.8)
+	await tap_at(menu.btn.get_global_rect().get_center())
+	await wait(.3)
+	var said: Array = menu.root.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check(menu.open and said.has(Quests.QUIT_NOTE), "NO SLEEP's last night: the pause card says what quitting costs %s" % [said])
+	await press("QUIT")
+	await wait_scene("Title")
+	await continue_from_disk()
+	await wait_scene("Home")
+	check(Game.day == 24 and Game.slot == "night" and not Game.quest_state.has("no_sleep"), "quit, and that night is over with the step not done")
+	Game.end_day()
+	check(Game.day == 25 and Quests.board(Game)[0].blocked.begins_with("too late"), "and in the morning it's too late for it")
 
 ## Codex on #62: the pause menu and "turn your phone" each let go of their own hold only, whichever came first.
 func check_both_holds(menu: PauseMenu, kitchen: Node) -> void:
