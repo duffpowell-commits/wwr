@@ -26,6 +26,7 @@ var rng := RandomNumberGenerator.new()
 var result := ""  ## "", "win" or "lose"
 var gate := 0.0   ## nobody starts a swing before this time: a crowd takes turns, one hit after another, never two at once
 var last_finisher := ""
+var red := []  ## RED RIGHT HAND: where he was, where he drops back to and where the dash stops
 var perks: Array = []
 
 func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value := 1, known_moves: Array = [],
@@ -195,6 +196,10 @@ func finisher() -> bool:
 	duff.target = i
 	duff.face = (foes[i].pos - duff.pos).normalized()
 	last_finisher = finisher_name()
+	red = []
+	if last_finisher == "RED RIGHT HAND":
+		var far: float = foes[i].pos.distance_to(duff.pos)
+		red = [duff.pos, _inside(duff.pos - duff.face * clampf(Tune.RED_BACK - far, 0.0, .6)), _inside(foes[i].pos - duff.face * Tune.RED_REACH)]
 	_start("finisher", Tune.FINISH_TIME)
 	duff.iframe = Tune.FINISH_TIME
 	foes[i].state = "held"
@@ -277,6 +282,11 @@ func _tick_duff(dt: float, move: Vector2) -> void:
 				duff.counter_t = Tune.COUNTER_WINDOW
 		"finisher":
 			duff.t -= dt
+			if not red.is_empty():
+				var gone: float = Tune.FINISH_TIME - duff.t
+				duff.pos = red[0].lerp(red[1], smoothstep(0.0, Tune.RED_COIL * .6, gone))
+				if gone > Tune.RED_COIL:
+					duff.pos = red[1].lerp(red[2], ease(clampf((gone - Tune.RED_COIL) / (Tune.FINISH_TIME * .65 - Tune.RED_COIL), 0, 1), .7))
 			var f: Dictionary = foes[duff.target]
 			if not duff.hit_done and duff.t <= Tune.FINISH_TIME * .35:
 				duff.hit_done = true
@@ -294,6 +304,9 @@ func _tick_duff(dt: float, move: Vector2) -> void:
 			pass
 	duff.pos.x = clampf(duff.pos.x, Tune.ARENA.position.x, Tune.ARENA.end.x)
 	duff.pos.y = clampf(duff.pos.y, Tune.ARENA.position.y, Tune.ARENA.end.y)
+
+static func _inside(p: Vector2) -> Vector2:
+	return p.clamp(Tune.ARENA.position, Tune.ARENA.end)
 
 func _finisher_hit() -> void:
 	var dmg: float = Tune.FINISH_DMG + _strength_dmg() * 3

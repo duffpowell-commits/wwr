@@ -1191,7 +1191,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner", "red_hand"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -2831,6 +2831,46 @@ func seg_corner() -> void:
 			if st.corner.her.current == "idle": break
 			await wait(.1)
 		check(st.corner.her.current == "idle", "%s: then she settles" % enc)
+
+## RED RIGHT HAND in a real fight, once with men left standing and once as the last punch of the night.
+func seg_red_hand() -> void:
+	for last in [false, true]:
+		Game.new_game()
+		main.goto("street", {"enc": "dine_dash"})
+		var st: Node = await wait_scene("Street")
+		st.bot_driven = true
+		await press("PUT 'EM UP")
+		await wait(.3)
+		st.f.duff.pos = Vector2(-1.1, .8)
+		for i in st.f.foes.size():
+			st.f.foes[i].pos = Vector2(.2, .8) if i == 0 else Vector2(3.6 + i, -1.6)
+			st.f.foes[i].state = "held" if i == 0 or not last else "ko"
+			st.f.foes[i].t = 60.0
+			if i > 0 and last: st.f.foes[i].hp = 0.0
+		st.f.duff.face = Vector2(1, 0)
+		st.f.duff.heat = 100.0
+		var hp: float = st.f.duff.hp
+		st.f.foes[0].hp = 30.0 if last else 200.0
+		await frames(2)
+		st.press("finisher")
+		check(is_instance_valid(st.red_hand) and st.red_hand.fire != null, "full HEAT and bare hands: his fist takes fire")
+		var saw := {"low": false, "streak": false, "burst": false}
+		var stand: float = st.duff.skeleton.get_bone_global_rest(0).origin.y
+		for i in 600:
+			if not is_instance_valid(st.red_hand): break
+			saw.low = saw.low or st.duff.skeleton.get_bone_global_pose(0).origin.y < stand * .85
+			saw.streak = saw.streak or st.red_hand.trail.size() > 1
+			saw.burst = saw.burst or is_instance_valid(st.red_hand.burst)
+			await frames(1)
+		check(not is_instance_valid(st.red_hand) and saw.values().all(func(v): return v), "he drops, comes in on a streak, it bursts, and the fire's out %s" % saw)
+		check(st.f.duff.hp == hp, "nobody touches him in it")
+		if last:
+			check(st.over and st.f.result == "win", "as the last punch it still plays to the end")
+			for i in 100:
+				if has_button("CONTINUE"): break
+				await wait(.1)
+			check(has_button("CONTINUE"), "then the K.O. card")
+			await shot("red_hand_ko")
 
 func seg_pause() -> void:
 	var menu: PauseMenu = main.pause_menu

@@ -95,6 +95,7 @@ func _init() -> void:
 	test_save_boundaries()
 	test_no_sleep_runs_out()
 	test_saves_are_kept()
+	test_red_right_hand()
 	test_names_guard()
 	test_quest_falcors_fleas()
 	test_side_quest_rules("falcors_fleas")
@@ -919,6 +920,47 @@ func test_saves_are_kept() -> void:
 	var kept := load("res://scripts/kept.gd")
 	check(kept.said_yes(3.0, 3) and not kept.said_yes(2, 3) and not kept.said_yes(0, 3) and not kept.said_yes(null, 3), "only the newest save's own yes counts")
 	check(kept.ASK_MS <= 8000 and kept.AGAIN_MS <= 1000, "a browser that never answers: he has the choice to go on within 8 seconds, and isn't asked again until it does")
+
+## His special (wwr issue 40): down on his fist, in behind it, stopped at arm's length, and the same punch as before for damage.
+func test_red_right_hand() -> void:
+	var foes := [{"name": "A", "model": "tab_dodger", "pos": Vector2(1.0, 0), "hp": 500.0}, {"name": "B", "model": "tab_dodger", "pos": Vector2(6.0, 2.0), "hp": 500.0}]
+	var f := FightRules.new(foes, [], 0, 5)
+	f.duff.pos = Vector2(0, 0)
+	f.duff.heat = 100.0
+	check(f.finisher_name() == "RED RIGHT HAND" and f.finisher(), "bare hands and full HEAT: RED RIGHT HAND")
+	var farthest := 0.0
+	var hit_at := -1.0
+	var gap := 0.0
+	var t := 0.0
+	while f.duff.state == "finisher" and t < 3.0:
+		if hit_at < 0:
+			gap = f.foes[0].pos.distance_to(f.duff.pos)  # the hit itself knocks him away
+			farthest = maxf(farthest, gap)
+		f.step(1.0 / 60.0, Vector2.ZERO)
+		t += 1.0 / 60.0
+		if hit_at < 0 and f.take_events().any(func(e): return e.begins_with("finisher_hit")):
+			hit_at = t
+	check(farthest > 1.5 and gap < 1.4, "he drops back to come in: %.2f m off, lands at %.2f" % [farthest, gap])
+	check(absf(hit_at - RedRightHand.HIT) < .03 and is_equal_approx(500.0 - f.foes[0].hp, Tune.FINISH_DMG), "it lands when the picture says, for the same %d" % int(500.0 - f.foes[0].hp))
+	var w := FightRules.new(foes, [], 0, 5)
+	w.duff.pos = Vector2(Tune.ARENA.position.x, 0)
+	w.foes[0].pos = w.duff.pos + Vector2(.7, 0)
+	w.duff.heat = 100.0
+	w.finisher()
+	var inside := true
+	while w.duff.state == "finisher":
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		inside = inside and w.duff.pos.x >= Tune.ARENA.position.x
+	check(inside, "with his back to the wall he doesn't go through it")
+	var clip: Animation = (load("res://models/duff_clips.res") as AnimationLibrary).get_animation(RedRightHand.CLIP)
+	check(is_equal_approx(clip.length, 28 / 30.0), "28 frames at 30 a second")
+	check(RedRightHand.frame_at(RedRightHand.HIT) == 14.0 and RedRightHand.frame_at(Tune.FINISH_TIME) == 28.0, "the stop is on the hit and the last frame on the end")
+	var src := FileAccess.get_file_as_string("res://shaders/fist_flame.gdshader")
+	var reds := 0
+	for m in RegEx.create_from_string("vec3\\(([.0-9]+), ([.0-9]+), ([.0-9]+)\\)").search_all(src.get_slice("float hash", 0)):
+		reds += 1
+		check(float(m.get_string(2)) < float(m.get_string(1)) * .3, "the fire is red, never yellow: %s" % m.get_string())
+	check(reds == 4, "all four of its colours looked at")
 
 ## Codex on #62: NO SLEEP runs out with Octavia's age, so quitting its fight can't promise another night.
 func test_no_sleep_runs_out() -> void:
