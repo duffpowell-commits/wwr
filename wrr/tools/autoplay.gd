@@ -2601,6 +2601,7 @@ func seg_pause() -> void:
 	var home: Node = await wait_scene("Home")
 	check(not menu.btn.visible, "no pause button at home: SAVE & QUIT is right there")
 	Game.set_slot("shift")
+	Game.cash = 40.0  # the morning's own twist may have paid him: SONNY'S IN A GOOD MOOD is $15
 	Game.save_game()
 	main.goto("kitchen")
 	var kitchen: Node = await wait_scene("Kitchen")
