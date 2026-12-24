@@ -138,9 +138,9 @@ static func card(root: Control, title: String, body: String, buttons: Array, acc
 const FACE := 150.0       ## a portrait on a card
 const SMALL_FACE := 62.0  ## and beside a line that pops up
 
-## Somebody's portrait, `size` square, or null if they haven't got one. Octavia's is the age she is today.
+## Somebody's portrait, `size` square, or null if they haven't got one.
 static func face_of(who: String, size: float) -> TextureRect:
-	var tex := Art.portrait(who, Cal.stage(Game.day)) if who != "" else null
+	var tex := Art.portrait(who) if who != "" else null
 	if tex == null:
 		return null
 	var t := TextureRect.new()
@@ -202,21 +202,6 @@ static func _come_and_go(l: Label, seconds: float) -> Label:
 	tw.tween_property(l, "modulate:a", 0.0, .3)
 	tw.tween_callback(l.queue_free)
 	return l
-
-## Top strip: day, slot, cash, college fund.
-static func top_bar(root: Control) -> Label:
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", box_style(Color(.1, .08, .12, .88), 4, 12, 0))
-	bar.position = Vector2(12, 10)
-	root.add_child(bar)
-	var l := label(bar, "", 24, Color.WHITE, 6)
-	l.name = "Text"
-	refresh_top(l)
-	return l
-
-static func refresh_top(l: Label) -> void:
-	l.text = "DAY %d · %s · %s     CASH %s     JAR %s" % [Game.day, Cal.label(Game.day),
-		Cal.SLOT_NAMES.get(Game.slot, ""), Economy.money(Game.cash), Economy.money(Game.fund)]
 
 ## Finds a visible Button by its text and presses it (autoplay and tests).
 static func press(root: Node, text: String) -> bool:

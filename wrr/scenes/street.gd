@@ -1,7 +1,6 @@
 extends Node3D
-## A street fight (any encounter in Encounters): draws FightRules and feeds it the stick and the
-## LIGHT / HEAVY / DODGE / GRAB / FINISH (and TAG, where Madison is around) buttons.
-## Winning or losing never touches money or the job.
+## A fight out back: draws FightRules (or ExpoRules, for the last man) and feeds it the stick and the
+## LIGHT / HEAVY / DODGE / GRAB / FINISH buttons.
 
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
@@ -14,8 +13,8 @@ var data := {}
 var enc: Dictionary
 var f: FightRules
 var duff: Node3D
-var madison: Node3D
-var with_madison := false  ## she can tag in here
+var boss := false
+var slip: OrderSlip  ## the last man's order, up by the words
 var foe_actors: Array = []
 var weapon_nodes: Array = []
 var cam: Camera3D
@@ -47,122 +46,55 @@ var bot_driven := false
 var _cam_focus := Vector3.ZERO
 
 func _ready() -> void:
-	enc = Encounters.get_fight(data.get("enc", "bus_stop"), data.get("on_foot", false))
-	with_madison = Buffs.joins(data.get("enc", "bus_stop"), enc.madison, Game.bond)
-	var help := Buffs.total(Game.buffs, Game.day)
-	help["hearts"] = Game.hearts()
-	help["ramp"] = Tune.fight_ramp(Game.day)
-	help["tough"] = Tune.tough(Game.day)
-	help["ease"] = Tune.ease(Game.losses)
-	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
-		with_madison, Game.fight_power(), Game.perks, help)
-	_build_set(enc.set)
-	duff = Art.actor(self, "duff", 3.0)
+	boss = Night.is_boss(Game.night)
+	enc = Encounters.get_fight(int(Game.night.round))
+	var shape := Night.shape(Game.level())
+	var help := {"hp": Night.HP.get(Game.turn.get("grade", "B"), 100.0), "heat": Night.PAD_HEAT * int(Game.turn.get("pads", 0)),
+		"pace": shape.pace, "ramp": Tune.FIGHT_RAMP[int(Game.night.round)]}
+	if boss:
+		help.hp = Night.HP["A"]
+		help["ease"] = Tune.ease(int(Game.night.boss_tries))
+	var moves: Array = Game.night.moves + ([Game.turn.move] if Game.turn.get("move", "") != "" else [])
+	f = (ExpoRules if boss else FightRules).new(enc.foes, enc.weapons, shape.strength, Game.run_seed(), moves, help)
+	_build_set()
+	duff = Art.duff(self, Game.level(), 3.0)
 	for spec in enc.foes:
 		var a := Art.actor(self, spec.model, 3.0)
 		if spec.get("boss", false):
 			a.scale = Vector3.ONE * Tune.BOSS_SCALE
 		a.player.seek(fmod(foe_actors.size() * 1.37, 4.0), true)  # they don't all breathe in step
-		if enc.set == "nightmare":
-			Look.back_light(a, Color(.62, .58, 1.0))  # moonlight behind them: two of them are shadows on a dark rug
 		foe_actors.append(a)
 		var torus := TorusMesh.new()
 		torus.inner_radius = .5
 		torus.outer_radius = .62
-		var r := Look.mesh(self, torus, Vector3.ZERO, Ui.RED, false, false)
-		r.visible = false
-		rings.append(r)
-	if with_madison:
-		madison = Art.actor(self, "madison", 3.0)
-		madison.visible = false
+		var ring := Look.mesh(self, torus, Vector3.ZERO, Ui.RED, false, false)
+		ring.visible = false
+		rings.append(ring)
 	cam = Camera3D.new()
 	cam.fov = 50
 	add_child(cam)
 	_build_ui()
 	_sync(0.0)
-	var how := "RED ring: a swing's coming, so DODGE. If he misses his ring turns YELLOW: hit him then, it hurts more. BLUE ring: he's blocking, and HEAVY breaks it. Two HEAVYs running and he ducks. GRAB picks things up, and FINISH lights up when HEAT is full."
-	if f.ramp > Tune.FAKE_FROM + .1:  # he knows the rings by now. What's new is what the town has learned
-		how = "They've got new tricks. Some fake a swing and throw it when you've rolled, so wait for the ring to fill. Some swing twice, so dodge twice. Hit them when the ring turns YELLOW."
-	if with_madison:
-		how += " Fill TAG and Madison jumps in."
-	var on := Buffs.summary(Game.buffs, Game.day, Buffs.FIGHT)
-	if on != "":
-		how += "\n" + on
-	if not Game.moves.is_empty():
-		how += "\nYour moves: " + ", ".join(Game.moves.map(func(m): return Moves.by_id(m).name))
-	Ui.card(ui, enc.title, "%d of them. One of you.\n\n%s" % [enc.foes.size(), how],
+	Game.music("mus_edm_night")
+	var how: String = Game.line("how/" + ("boss" if boss else str(Game.night.round)))
+	Ui.card(ui, enc.title, Game.line("fight/%s" % ("boss" if boss else str(Game.night.round))) + "\n\n" + how,
 		[["PUT 'EM UP", func():
 			started = true
 			Game.sfx("tele"), Ui.RED]], Ui.RED)
 
-# ---------------------------------------------------------------- places
-func _build_set(kind: String) -> void:
-	match kind:
-		"street_day":
-			Look.world(self, Color(.55, .75, .95), Color(.85, .85, .9), .65)
-			Look.sun(self, -50, 30, Color(1, .95, .85), 1.1)
-			Places.dress(self, kind)
-		"alley":
-			Look.world(self, Color(.06, .05, .1), Color(.5, .42, .55), .65)
-			Look.sun(self, -60, 20, Color(.6, .6, .95), .4)
-			Places.dress(self, kind)
-			Look.lamp(self, Vector3(-1.0, 2.9, -3.0), Color(1, .8, .5), 2.0, 8.0)
-			Look.lamp(self, Vector3(5.0, 3.0, -2.5), Color(.6, .85, 1), 1.2, 8.0)
-		"doorstep":
-			Look.world(self, Color(.35, .2, .4), Color(.62, .55, .7), .6)
-			Look.sun(self, -45, 40, Color(1, .7, .5), .6)
-			Places.dress(self, kind)
-			Look.lamp(self, Vector3(2.0, 3.0, -3.8), Color(1, .8, .55), 2.0, 8.0)
-		"pit":
-			Look.world(self, Color(.04, .04, .06), Color(.45, .42, .5), .6)
-			Look.sun(self, -70, 10, Color(.9, .9, 1), .35)
-			Places.dress(self, kind)
-			Look.lamp(self, Vector3(0, 4.5, 0), Color(1, .95, .8), 3.0, 10.0)
-		"grocery":
-			Look.world(self, Color(.85, .9, .9), Color(.75, .78, .75), .42)
-			Look.sun(self, -60, 20, Color(1, 1, .95), .55)
-			Places.dress(self, kind)
-		"daycare":
-			Look.world(self, Color(.95, .85, .9), Color(.8, .75, .8), .42)
-			Look.sun(self, -50, -20, Color(1, .95, .9), .55)
-			Places.dress(self, kind)
-		"nightmare":
-			Look.world(self, Color(.1, .04, .18), Color(.45, .3, .7), .6)
-			Look.sun(self, -50, 30, Color(.6, .4, 1.0), .5)
-			Places.dress(self, kind)
-			Look.lamp(self, Vector3(6, 4.0, -3.0), Color(1, .9, .6), 1.6, 10.0)
-		"walkin":
-			Look.world(self, Color(.75, .88, .95), Color(.6, .75, .9), .5)
-			Look.sun(self, -70, 10, Color(.85, .95, 1), .6)
-			Places.dress(self, kind)
-		"office":
-			Look.world(self, Color(.8, .82, .85), Color(.7, .72, .75), .45)
-			Look.sun(self, -60, 20, Color(1, 1, .98), .6)
-			Places.dress(self, kind)
-		"stage":
-			Look.world(self, Color(.12, .05, .15), Color(.55, .4, .6), .5)
-			Look.sun(self, -45, 0, Color(1, .85, .7), .7)
-			Places.dress(self, kind)
-			Look.lamp(self, Vector3(-3, 4, 0), Color(1, .9, .7), 1.6, 9)
-			Look.lamp(self, Vector3(3, 4, 0), Color(1, .7, .9), 1.6, 9)
-		"roof":
-			Look.world(self, Color(.95, .6, .4), Color(.75, .6, .6), .55)
-			Look.sun(self, -25, 50, Color(1, .7, .45), .9)
-			Places.dress(self, kind)
-		"garage":
-			Look.world(self, Color(.08, .06, .1), Color(.5, .45, .55), .65)
-			Look.sun(self, -60, 30, Color(.7, .7, 1), .4)
-			Places.dress(self, kind)
-			Look.lamp(self, Vector3(-3, 3.4, -2.5), Color(1, .8, .55), 1.8, 9.0)
-			Look.lamp(self, Vector3(5, 3.4, -1.5), Color(1, .86, .62), 1.6, 9.0)
-		_ when Places.light(self, kind):
-			Places.dress(self, kind)
-		_:
-			Look.world(self, Color(.05, .05, .12), Color(.35, .38, .62), .7)
-			Look.sun(self, -55, 30, Color(.55, .62, 1.0), .45)
-			Places.dress(self, "street_night")
-			for x in [-6.4, 0.0, 6.4]:
-				Look.lamp(self, Vector3(x, 3.6, -2.6), Color(1, .82, .5), 2.0, 8.0)
+func can_pause() -> bool:
+	return started and not over
+
+func quit_note() -> String:
+	return "Quit, and CONTINUE starts this fight over." if boss else "Quit, and CONTINUE starts round %d over." % (int(Game.night.round) + 1)
+
+# ---------------------------------------------------------------- out back
+func _build_set() -> void:
+	Look.world(self, Color(.06, .05, .1), Color(.5, .42, .55), .65)
+	Look.sun(self, -60, 20, Color(.6, .6, .95), .4)
+	Places.alley(self, int(Game.night.round))
+	Look.lamp(self, Vector3(-1.0, 2.9, -3.0), Color(1, .8, .5), 2.0, 8.0)
+	Look.lamp(self, Vector3(5.0, 3.0, -2.5), Color(.6, .85, 1), 1.2, 8.0)
 	for w in f.weapons:
 		var node := Art.prop(w.kind)
 		node.position = Vector3(w.pos.x, .04, w.pos.y)
@@ -197,8 +129,6 @@ func _build_ui() -> void:
 		["grab", "GRAB", Ui.GREEN, 44, Vector2(230, 222)],
 		["finisher", "FINISH", Ui.PLUM, 50, Vector2(360, 140)],
 	]
-	if with_madison:
-		specs.append(["tag", "TAG", Color(.95, .45, .7), 44, Vector2(350, 268)])
 	for s in specs:
 		var b = Pad.new()
 		b.setup(s[1], s[2], s[3])
@@ -206,6 +136,10 @@ func _build_ui() -> void:
 		ui.add_child(b)
 		b.pressed.connect(press.bind(s[0]))
 		btn[s[0]] = b
+	if boss:
+		slip = OrderSlip.new()
+		slip.rules = f
+		ui.add_child(slip)
 
 func press(action: String) -> void:
 	if not started or over:
@@ -219,17 +153,16 @@ func press(action: String) -> void:
 		"dodge": ok = f.dodge(stick.value if not bot_driven else bot_move)
 		"grab": ok = f.grab()
 		"finisher": ok = f.finisher()
-		"tag": ok = f.tag_in()
 	if ok:
 		_animate_duff(action, light_kind if action == "light" else heavy_kind)
 
 func _animate_duff(action: String, kind: String) -> void:
 	match action:
 		"light":
-			duff.strike("hook" if f.duff.combo == 3 or kind == "COUNTER" else "jab", Tune.LIGHT_TIME)
+			duff.strike("hook" if f.duff.combo == 3 or kind == "COUNTER" else "jab", Tune.LIGHT_TIME / f.pace)
 			Game.sfx("swing", 1.2)
 		"heavy":
-			duff.strike("hook" if kind == "HAYMAKER" else "kick", Tune.HEAVY_TIME)
+			duff.strike("hook" if kind == "HAYMAKER" else "kick", Tune.HEAVY_TIME / f.pace)
 			Game.sfx("swing", .8)
 		"dodge":
 			duff.strike("dodge", Tune.DODGE_TIME)
@@ -243,9 +176,6 @@ func _animate_duff(action: String, kind: String) -> void:
 			_shout(f.last_finisher + "!", Ui.PLUM.lightened(.4), 1.0)
 			Engine.time_scale = .45
 			get_tree().create_timer(.35, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
-		"tag":
-			Game.sfx("achievement", 1.2)
-			_shout(Game.line("tag_in"), Color(1, .7, .85), 1.4)
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
@@ -259,8 +189,6 @@ func _process(dt: float) -> void:
 		for a in ["light", "heavy", "dodge", "grab", "finisher"]:
 			if Input.is_action_just_pressed(a):
 				press(a)
-		if Input.is_key_pressed(KEY_T) and f.can_tag():
-			press("tag")
 		f.step(dt, move)
 		for e in f.take_events():
 			_on_event(e)
@@ -286,8 +214,7 @@ func _on_event(e: String) -> void:
 			foe_actors[i].strike("ko")
 			Game.sfx("sting_ko")
 			var foe: Dictionary = enc.foes[i]
-			var display_name: String = enc.get("foe_display_names", {}).get(foe.model, foe.name)
-			_shout("%s IS DOWN!" % display_name, Ui.YELLOW, 1.0)
+			_shout("%s IS DOWN!" % foe.name, Ui.YELLOW, 1.0)
 		"finisher_hit":
 			var i := int(p[1])
 			foe_actors[i].strike("flyup")
@@ -326,20 +253,25 @@ func _on_event(e: String) -> void:
 		"weapon_break":
 			Game.sfx("bonk")
 			_shout("IT BROKE", Color.WHITE, .9)
-		"screech":
-			Game.sfx("tele", 2.0)
-			_shout("SCREEEECH!", Color(.6, .9, 1), .6)
-		"tag_in":
-			madison.visible = true
-			madison.position = Vector3(f.ally.pos.x, 0, f.ally.pos.y)
-			madison.strike("taunt", 1.0)
-		"tag_out":
-			madison.visible = false
-			_shout("MADISON TAGS OUT", Color(1, .7, .85), .9)
-		"ally_swing":
-			if madison:
-				madison.strike("throw" if p[1] == "bag" else "jab", .6)
-				Game.sfx("swing", 1.4)
+		"order":
+			Game.sfx("tele", .8)
+			foe_actors[0].strike("taunt", .7)
+			_shout(Game.line("expo/order"), Ui.PAPER, 1.1)
+		"call_right":
+			Game.sfx("pickup", 1.0 + .15 * int(p[1]))
+			slip.pulse()
+		"call_wrong":
+			Game.sfx("bonk")
+			_shout(Game.line("expo/wrong"), Ui.RED.lightened(.3), 1.1)
+			slip.shake()
+		"order_up":
+			Game.sfx("cash")
+			hitstop = .1
+			shake = .3
+			_shout("ORDER UP! HIT HIM!", Ui.YELLOW, 1.4)
+			foe_actors[0].strike("flail", 1.2)
+		"guard_up":
+			_shout(Game.line("expo/back"), Ui.PAPER, 1.1)
 		"lose":
 			duff.play("ko", true)
 
@@ -366,7 +298,7 @@ func _draw_said(dt: float) -> void:
 	said = said.filter(func(s): return s.age < FightWords.SAID_FOR)
 	var taken := _keep_off() + foe_bars.values().map(func(b): return b.rect.grow(FightWords.SAID_INK))
 	var heads := {}
-	for a in foe_actors + [duff] + ([madison] if is_instance_valid(madison) and madison.visible else []):
+	for a in foe_actors + [duff]:
 		var face := face_on_screen(a)
 		heads[a] = FoeBars._hair(face, body_on_screen(a, face))  # up to the top of his hair
 	for s in said:
@@ -408,7 +340,7 @@ func _sync(dt: float) -> void:
 		duff.turn_to(yaw)
 	if d.state == "idle" or d.state == "walk":
 		var m: Vector2 = bot_move if bot_driven else stick.value
-		duff.move_at(m.limit_length(1.0).length() * Tune.DUFF_SPEED if d.state == "walk" else 0.0)
+		duff.move_at(m.limit_length(1.0).length() * Tune.DUFF_SPEED * f.pace if d.state == "walk" else 0.0)
 	for i in f.foes.size():
 		var fo: Dictionary = f.foes[i]
 		var a: Node3D = foe_actors[i]
@@ -445,12 +377,6 @@ func _sync(dt: float) -> void:
 			var size: float = {"guard": .85, "open": 1.25, "fake": 1.1 - .5 * (1.0 - fo.t / Tune.FAKE_PAUSE)}.get(sign, 0.0)
 			rings[i].scale = Vector3.ONE * (size if size > 0 else 1.0 + (1.0 - fo.t / float(fo.wind)) * .4)
 			(rings[i].material_override as ShaderMaterial).set_shader_parameter("albedo", RING[sign])
-	if madison and not f.ally.is_empty():
-		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y)
-		var ms := madison.position.distance_to(mp) / maxf(dt, .001)
-		madison.position = mp
-		madison.turn_to(atan2(-f.ally.face.x, -f.ally.face.y))
-		madison.move_at(ms)
 	for wi in f.weapons.size():
 		weapon_nodes[wi].visible = not f.weapons[wi].held
 	var kind: String = d.weapon.get("kind", "")
@@ -478,10 +404,6 @@ func _sync(dt: float) -> void:
 	btn.heavy.set_label(f.heavy_name().replace("HAYMAKER", "HAY-\nMAKER"))
 	btn.light.glow = f.light_name() != "LIGHT"
 	btn.heavy.glow = f.heavy_name() != "HEAVY"
-	if btn.has("tag"):
-		btn.tag.set_enabled(f.can_tag())
-		btn.tag.glow = f.can_tag()
-		btn.tag.set_label("TAG\nMADISON" if f.can_tag() else ("TAG" if not f.ally_used else "USED"))
 	# camera: 3/4 view along the street, framing Duff and the fight
 	var c := Vector3(d.pos.x, 0, d.pos.y)
 	var n := 1
@@ -503,9 +425,6 @@ func _draw_bars() -> void:
 	var w := 300.0
 	_bar(Vector2(16, 14), w, 26, d.hp / f.max_hp, Ui.GREEN, "DUFF")
 	_bar(Vector2(16, 48), w * .8, 16, d.heat / 100.0, Ui.PLUM.lightened(.25) if d.heat >= 100 else Ui.YELLOW, "HEAT")
-	if f.ally_ready:
-		var tag_frac: float = 0.0 if f.ally_used and f.ally.is_empty() else (f.ally.t / Tune.ALLY_TIME if not f.ally.is_empty() else d.tag / 100.0)
-		_bar(Vector2(16, 74), w * .8, 16, tag_frac, Color(.95, .45, .7), "TAG" if f.ally.is_empty() else "MADISON")
 	var now := Game.real_time()
 	bar_dt = now - _bars_at if _bars_at >= 0 else 0.0
 	_bars_at = now
@@ -554,7 +473,7 @@ func lay_out_foe_bars(dt: float) -> Dictionary:
 		var head := face_on_screen(a)
 		foes.append({"id": i, "top": top, "face": head, "body": body_on_screen(a, head), "deep": how_deep(a), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
 	var ours := []
-	for other in [duff, madison]:
+	for other in [duff]:
 		if is_instance_valid(other) and other.visible:
 			var head := face_on_screen(other)
 			others.append(head)
@@ -616,14 +535,16 @@ func _end() -> void:
 	Game.sfx("win" if won else "sting_ko")
 	if won:
 		duff.strike("toss", 1.4)
-	Game.fight_over(won, data.get("enc", "bus_stop"))
+	Game.fight_over(won)
 	await get_tree().create_timer(1.6).timeout
+	await Kept.wait(self)  # the card says what happened, so it's really saved first
 	if not is_inside_tree():
 		return
-	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line("fight_lose")
-	body += "\n\nStrength %d. Cash %s (untouched). Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)]
-	var next := Moves.next_teachable(Game.moves, Game.strength)
-	if won and not next.is_empty():
-		body += "\nSonny could teach you %s now." % next.name
-	Ui.card(ui, "K.O.!" if won else "LIGHTS OUT", body, [["CONTINUE", func(): main.advance(), Ui.TEAL]],
+	var said: String = Game.line(("boss_" if boss else "fight_") + ("win" if won else "lose"))
+	if boss and not won:
+		Ui.card(ui, "LIGHTS OUT", said, [["ONE MORE GO", func(): main.night_goes_on(), Ui.RED], ["CALL IT A NIGHT", func():
+			Game.call_it()
+			main.night_goes_on(), Ui.PLUM]], Ui.RED, "sonny")
+		return
+	Ui.card(ui, "K.O.!" if won else "LIGHTS OUT", said, [["CONTINUE", func(): main.after_fight(), Ui.TEAL]],
 		Ui.GREEN.darkened(.2) if won else Ui.RED)

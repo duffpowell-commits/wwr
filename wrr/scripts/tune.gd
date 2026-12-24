@@ -1,35 +1,12 @@
 class_name Tune
 ## Every gameplay number in one place. Change numbers here, never inline.
 
-# --- Money (US dollars) ---
-const WAGE := 11.0               ## per hour on the line
-const SHIFT_HOURS := 6.0
-const BUS_FARE := 2.5
-const START_CASH := 25.0
-const START_FUND := 62.0         ## the jar already has some in it, so day 1 can reach $100
-const BILLS := [
-	{"name": "Rent (today's share)", "amount": 24.0},
-	{"name": "Diapers & formula", "amount": 9.0},
-	{"name": "Phone", "amount": 2.0},
-]
-## The Octavia line of the bills changes as she grows (M3).
-const STAGE_BILLS := {
-	"baby": {"name": "Diapers & formula", "amount": 9.0},
-	"toddler": {"name": "Diapers, snacks & a lost shoe", "amount": 10.0},
-	"kid": {"name": "School lunches & shoes", "amount": 13.0},
-	"big_kid": {"name": "School stuff & a growth spurt", "amount": 16.0},
-	"teen": {"name": "Phone, gas & 'just twenty bucks'", "amount": 18.0},
-	"college": {"name": "Care packages", "amount": 16.0},
-}
-const TIPS := {"A+": 45.0, "A": 38.0, "B": 28.0, "C": 18.0, "D": 8.0, "F": 0.0}
-const MILESTONES := [100, 500, 1000, 2500, 5000, 10000, 25000]
-
 # --- Kitchen shift (seconds, metres) ---
-const SHIFT_SECONDS := 150.0
-const LAST_TICKET_BEFORE_END := 25.0
-const TICKET_EVERY := 13.0
-const TICKET_JITTER := 3.0
-const TICKET_PATIENCE := 62.0
+const SHIFT_SECONDS := 60.0
+const LAST_TICKET_BEFORE_END := 18.0
+const TICKET_EVERY := 12.0
+const TICKET_JITTER := 2.0
+const TICKET_PATIENCE := 44.0
 const RAIL_MAX := 4
 const GRILL_COOK := 6.0
 const GRILL_BURN := 15.0
@@ -40,9 +17,6 @@ const CHEF_SPEED := 4.0
 const REACH := 1.45
 const GRADE_CUTS := [[0.95, "A+"], [0.85, "A"], [0.70, "B"], [0.50, "C"], [0.30, "D"]]
 const BURN_PENALTY := 0.03
-const TIME_BONUS_CAP := 10.0  ## Duff's ruling (Dec 18): the time bonus never pays more than $10
-const TIME_BONUS_PER_SECOND := 0.5  ## $ per whole second left when every customer is served early
-
 # --- Street fight (seconds, metres, hit points) ---
 const DUFF_HP := 100.0
 const DUFF_SPEED := 4.2
@@ -79,21 +53,7 @@ const FOE_DOWN := 1.2
 const MAX_ATTACKERS := 2
 const ARENA := Rect2(-7.0, -3.4, 14.0, 6.8)
 
-# --- Life stats from slot activities ---
-const ACTIVITY_GAIN := 1
-
-# --- What a time slot buys (scripts/buffs.gd). One day each; home's are the strongest (Duff, Dec 22) ---
-const MADISON_DMG := 4.0         ## on every punch
-const MADISON_PATIENCE := 1.2    ## customers wait this much longer
-const OCTAVIA_HP := 20.0
-const OCTAVIA_TIPS := 1.25
-const BAG_DMG := 1.5             ## on top of the Strength it leaves behind
-const OUT_TIPS := 1.05
-const HEARTS := [2, 6, 14, 28, 50]  ## time with Madison (bond) each heart takes
-const HEART_TAG := 9.0           ## each heart starts her TAG meter this much fuller (five = ready at the bell)
-const HEART_ALLY_DMG := 1.5      ## and adds this to her hits
-
-# --- M2: moves Duff learns (strength needed for Sonny to teach them) ---
+# --- Moves Sonny teaches him tonight ---
 const COUNTER_WINDOW := 0.6       ## after a dodge, LIGHT becomes a counter for this long
 const COUNTER_DMG := 20.0
 const HAYMAKER_DMG := 26.0
@@ -102,69 +62,23 @@ const SWEEP_RANGE := 1.9
 const SWEEP_DMG := 14.0
 const SWEEP_MIN_FOES := 2
 
-# --- M2: street weapons ---
+# --- What is lying around out back ---
 const WEAPONS := {
 	"lid": {"name": "TRASH CAN LID", "mult": 1.7, "uses": 7, "reach": .25, "finisher": "LID LOCK"},
 	"pan": {"name": "FRYING PAN", "mult": 1.9, "uses": 8, "reach": .3, "finisher": "PAN-DEMONIUM"},
 	"chair": {"name": "FOLDING CHAIR", "mult": 2.4, "uses": 5, "reach": .45, "finisher": "CHAIR-ITY CASE", "knockdown": true},
-	"monitor": {"name": "BABY MONITOR", "mult": 1.3, "uses": 5, "reach": .2, "finisher": "NAP TIME", "screech": 2.4},
 }
-const SCREECH_STUN := 0.9
 
-# --- M2: Madison tags in ---
-const TAG_PER_HIT := 9.0
-const TAG_PER_HURT := 8.0
-const TAG_PER_SEC := 3.0
-const TAG_START := 55.0          ## Madison already has her shoes on
-const ALLY_TIME := 9.0
-const ALLY_SPEED := 3.6
-const ALLY_COOL := 0.9
-const ALLY_JAB := 8.0
-const ALLY_BAG := 12.0
-const ALLY_BAG_RANGE := 1.7
-const ALLY_GLARE_RANGE := 4.0
-const ALLY_GLARE_STUN := 1.2
-const TAG_FINISH_SPLASH := 20.0
-
-# --- M2: Sonny's pad drill ---
-const DRILL_COUNT := 12
-const DRILL_WINDOW := 1.05        ## seconds to hit each call
-const DRILL_GAP := 0.3
-const DRILL_PASS := 8             ## hits out of DRILL_COUNT to learn a move
-
-# --- M4: perks from milestones and quests ---
-const PERK_NAMES := {
-	"bus_pass": "Monthly bus pass", "hand_wraps": "Sonny's old hand wraps", "good_shoes": "Good shoes",
-	"champ_belt": "The League belt", "coupon_binder": "The Coupon Queen's binder", "daycare": "Little Lambs daycare",
-	"full_night": "A full night's sleep", "a_sticker": "A real A sticker", "no_rent": "No more rent",
-	"tenant_union": "The tenant union",
-}
-const FULL_NIGHT_HP := 15.0
-const A_STICKER_TIPS := 1.1
-const TENANT_UNION_RENT := 10.0
-const HAND_WRAPS_DMG := 2.0
-const GOOD_SHOES_IFRAME := 0.1
-const CHAMP_BELT_DMG := 3.0
-const DAYCARE_BILL := 5.0         ## Little Lambs isn't free
-const DAYCARE_INCOME := 20.0      ## but Madison can pick up shifts
-const COUPON_SAVINGS := 3.0
 const BOSS_SCALE := 1.18
-const COOKOFF_SECONDS := 100.0
-
-# --- M6: replay and balance ---
 const STRENGTH_DMG := 0.6          ## damage a point, for the first STRENGTH_QUICK points: the first days feel as they did
 const STRENGTH_QUICK := 9
 const STRENGTH_MORE := 5.0         ## after that it keeps climbing toward this much more, slower and slower. It used to
 const STRENGTH_SLOW := 80.0        ## reach +18 by day 10 and stop, and nothing in town could stand up to it
-const CALENDAR_HARDER := 220.0     ## foes get +100% tougher over this many played days
-const NG_PLUS_POWER := 0.35        ## each New Game+ adds this much to foe toughness
-const PRICE_SWING := 0.12          ## each run's prices move up to this much either way
 const LITE_FPS := 40.0             ## below this in the first seconds, LITE mode turns itself on
 
 # --- The town gets harder (Duff, Dec 22: "too easy all around", "all equally", "dont over do it, no dark souls") ---
-const RAMP_FROM := 3               ## the first days stay as they are
-const RAMP_DAYS := 110.0            ## then it climbs for this long, and stays there
-const RAMP_SOON := 40.0            ## smaller = more of the climb comes in the first weeks, while he's learning moves
+const FIGHT_RAMP := [.18, .32, .5, .4]    ## how far up it each round's fight is, and the last man
+const KITCHEN_RAMP := [.15, .5, .85]
 const RAMP_WINDUP := 0.56          ## seconds of red ring before a swing lands (0.62 at the start)
 const RAMP_COOL := 0.50            ## foes rest this share as long between swings
 const RAMP_THIRD := 0.3            ## from this far up the climb, three can come at once in a crowd of four or more
@@ -178,11 +92,8 @@ const RAMP_SPREAD := 0.4           ## a swing that hits a crowd lands in full on
 const RAMP_STEADY := 3.5           ## seconds after getting up that a foe keeps his feet: no more knocking a crowd down over and over
 const GUARD_TIME := 1.1            ## and when he comes out of it he swings
 const GUARD_LEAK := 0.2            ## what a jab still does to a covered-up foe
-const TOWN_STARTS := 0.25          ## fights begin this far up the climb (Duff, Dec 22, after playing it: "Still too easy")
 const FOE_HITS := 1.25              ## and a punch that lands costs this much more than it did, all game long
 const FOE_TOUGH := 1.2             ## and he takes this much more putting down: a fight should last long enough to be one
-const TOUGH_MORE := 0.6
-const TOUGH_SOON := 12.0
 const TURN_GAP := 0.5             ## a crowd takes turns: seconds between one man's swing starting and the next man's
 const RAMP_GAP := 0.42
 const HURT_SAFE := 0.36            ## and a hit gives Duff this long before the next one can land. Under RAMP_GAP, so it's a breath, not a shield
@@ -200,45 +111,31 @@ const FLOOR_DMG := 0.4             ## hitting a man who's down is worth this muc
 const READ_EARLY := 0.75           ## chance a man on his feet ducks the second big swing running (certain at the top of the climb)
 const READ_WINDOW := 0.9           ## seconds after a big swing in which another one counts as the same trick again
 const DUCK_TIME := 0.35
-const KITCHEN_STARTS := 0.3        ## shifts begin this far up it
-const SQUEEZE := 2                 ## once a shift, this many tickets land at once
+const SQUEEZE := 1                 ## once a shift, this many tickets land at once
 const SQUEEZE_AT := 0.45           ## this far into it
 const SQUEEZE_REST := 9.0          ## and then at least this long before the next one
 const RAMP_TICKET := 0.86          ## tickets come this share as far apart
 const RAMP_PATIENCE := 0.86        ## and wait this share as long
 const RAMP_MAIN_EVENT := 4         ## and the three-part plate gets ordered this often (2 at the start)
-const RAMP_RENT := 7.0             ## a day's rent goes up by this much
-const UPKEEP := 12.0               ## owning the building ends the rent, not the plumbing
-const RAMP_GROCERIES := 8.0        ## and food for a growing kid turns up on the bills
+static func strength_dmg(strength: int) -> float:
+	var past := maxf(0.0, strength - STRENGTH_QUICK)
+	return mini(strength, STRENGTH_QUICK) * STRENGTH_DMG + STRENGTH_MORE * past / (past + STRENGTH_SLOW)
 
-static func ramp(day: int) -> float:
-	var d := clampf(day - RAMP_FROM, 0.0, RAMP_DAYS)
-	return (1.0 - exp(-d / RAMP_SOON)) / (1.0 - exp(-RAMP_DAYS / RAMP_SOON))
-
-## The same climb for fights, which start part of the way up.
-static func fight_ramp(day: int) -> float:
-	return lerpf(TOWN_STARTS, 1.0, ramp(day))
-
-## How much more a man takes as Duff gets stronger. His punches double in the first two weeks, so this climbs early too.
-static func tough(day: int) -> float:
-	return 1.0 + TOUGH_MORE * (1.0 - exp(-(day - 1) / TOUGH_SOON))
-
-## And for shifts.
-static func shift_ramp(day: int) -> float:
-	return lerpf(KITCHEN_STARTS, 1.0, ramp(day))
-
-## Losing in a row takes the edge off the next one: up to three steps, gone with the first win. Nobody gets stuck.
-const EASE_STEP := 0.15             ## a step: foes hit this much softer, and are this much less sharp twice over
-const EASE_HP := 0.7                ## times the step: how much less health they have
-const EASE_ONE_AT_A_TIME := 0.3    ## from the second loss running, they come one at a time
-const EASE_PATIENCE := 0.06        ## a step, after shifts graded D or F: customers wait this much longer
+const EASE_STEP := 0.15             ## a step for every go the last man has already won: he hits this much softer
+const EASE_HP := 0.7                ## times the step: how much less health he has
+const EASE_ONE_AT_A_TIME := 0.3
 
 static func ease(losses: int) -> float:
 	return mini(losses, 3) * EASE_STEP
 
-static func strength_dmg(strength: int) -> float:
-	var past := maxf(0.0, strength - STRENGTH_QUICK)
-	return mini(strength, STRENGTH_QUICK) * STRENGTH_DMG + STRENGTH_MORE * past / (past + STRENGTH_SLOW)
+# --- The last man: he calls the order, you hit it in that order (scripts/expo_rules.gd) ---
+const EXPO_HP := 380.0
+const EXPO_DMG := 13.0
+const ORDER_LEAK := 0.25            ## what a right call still does to him while his guard is up
+const BREAK_TIME := 3.6             ## seconds his guard stays broken once the order's filled
+const ORDER_LENGTH := [3, 3, 4]     ## calls on the ticket: at full health, two thirds, one third
+const ORDER_REST := 0.8             ## seconds before he reads out the next one
+const WRONG_WINDUP := 0.5           ## call it wrong and he swings this soon
 
 ## The game is played sideways; a browser page taller than it is wide gets asked to turn (scripts/turn_phone.gd).
 static func upright(size: Vector2) -> bool:

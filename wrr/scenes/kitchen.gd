@@ -1,6 +1,6 @@
 extends Node3D
-## The shift at The Ninth Round: Sonny Dutton's boxing-gym-turned-restaurant. Draws KitchenRules,
-## feeds it the stick and the USE button, and pays Duff by the grade at the end.
+## A minute of dinner at The Ninth Round, Sonny Dutton's boxing-gym-turned-restaurant. Draws KitchenRules, feeds it the
+## stick and the USE button, and turns the grade into health for the fight out back.
 
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
@@ -56,19 +56,13 @@ var mark: Node3D
 var hint_lbl: Label
 
 func _ready() -> void:
-	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
-	k.ramp = Tune.shift_ramp(Game.day)
-	var t := Game.today()
-	k.patience_mult = Family.mod(t, "patience", 1.0) * Buffs.total(Game.buffs, Game.day).patience * (1.0 + Tune.EASE_PATIENCE * mini(Game.bad_shifts, 3))
-	k.every_mult = Family.mod(t, "every", 1.0)
-	if data.get("mode", "") == "cookoff":
-		k.length = Tune.COOKOFF_SECONDS
+	k = KitchenRules.new(Game.run_seed(), int(Game.night.round))
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
-	first = Game.day == 1 and int(Game.meta.get("finished", 0)) == 0 and data.get("mode", "") != "cookoff"
+	first = int(Game.night.round) == 0
 	_build_set()
-	duff = Art.actor(self, "duff")
+	duff = Art.duff(self, Game.level())
 	var sonny := Art.actor(self, "sonny")
 	sonny.position = Vector3(4.6, 0, -3.5)
 	sonny.face(atan2(.6, -1.0))
@@ -85,19 +79,18 @@ func _ready() -> void:
 		hint_lbl = Ui.label(ui, "", 28, Ui.YELLOW, 10)
 		hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Game.music("mus_edm_kitchen")
-	var on := Buffs.summary(Game.buffs, Game.day, Buffs.SHIFT)
-	if data.get("mode", "") == "cookoff":
-		Ui.card(ui, "THE COOK-OFF", "VIC VARGAS: Same tickets, same clock. Just like the old days, except now everybody's watching me win.%s" % (
-			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
-			[["START SHIFT", _start, Ui.RED]], Ui.RED)
-	else:
-		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on),
-			[["START SHIFT", _start, Ui.RED]], Ui.RED)
+	Ui.card(ui, "ROUND %s: THE RUSH" % ["ONE", "TWO", "THREE"][int(Game.night.round)], Game.line("rush/%d" % int(Game.night.round)) + ("\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS." if first else ""),
+		[["START COOKING", _start, Ui.RED]], Ui.RED)
+
+func can_pause() -> bool:
+	return started and not finished
+
+func quit_note() -> String:
+	return "Quit, and CONTINUE starts round %d over." % (int(Game.night.round) + 1)
 
 func _start() -> void:
 	started = true
 	Game.sfx("tele")
-	Game.note("Shift starts (%d s)." % int(k.length))
 
 # ---------------------------------------------------------------- set
 func _build_set() -> void:
@@ -436,33 +429,10 @@ func _sync_stations() -> void:
 func _finish() -> void:
 	finished = true
 	var g := k.grade()
+	Game.turn = {"grade": g, "rating": k.rating()}
 	Game.sfx("win" if g in ["A+", "A", "B"] else "sting_ko")
-	var secs := k.time_bonus_seconds()
-	var early := "Everyone served with %d:%02d on the clock." % [secs / 60, secs % 60] if k.ended_early else ""
-	Game.note("Shift over: served %d, walked %d, burnt %d, grade %s.%s" % [k.served, k.missed, k.burnt, g,
-		(" " + early) if early != "" else ""])
-	if data.get("mode", "") == "cookoff":
-		var judged := Economy.bump_grade(g, Game.flags.has("grandmas_recipe"))
-		Game.last_cook_grade = judged
-		Game.note("Cook-off: grade %s (judged %s)." % [g, judged])
-		await get_tree().create_timer(.8).timeout
-		if is_inside_tree():
-			Ui.card(ui, "JUDGES: " + judged, "Served %d · Walked %d · Burnt %d%s%s" % [k.served, k.missed, k.burnt,
-				("\n" + early) if early != "" else "",
-				"\nGrandma's recipe bumps you a grade." if Game.flags.has("grandmas_recipe") else ""],
-				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
-		return
-	var p := Game.get_paid(g, Economy.time_bonus(secs))
-	var body := "%s\n\nServed %d · Walked out %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
-		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
-		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
+	Game.note("Rush over: served %d, walked %d, burnt %d, grade %s." % [k.served, k.missed, k.burnt, g])
+	var body := "%s\n\nServed %d · Walked %d · Burnt %d\nYou'll go outside with %d health." % [Game.line("rush_done/" + g), k.served, k.missed, k.burnt, int(Night.HP[g])]
 	await get_tree().create_timer(.8).timeout
-	if not is_inside_tree():
-		return
-	Ui.card(ui, "GRADE  " + g, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
-
-func _clock_out() -> void:
-	if Game.trying:
-		main.goto("title")
-		return
-	main.after_shift()
+	if is_inside_tree():
+		Ui.card(ui, "RUSH  " + g, body, [["TO THE PADS", func(): main.after_rush(), Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)

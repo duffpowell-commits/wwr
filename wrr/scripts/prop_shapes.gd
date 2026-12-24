@@ -340,14 +340,6 @@ static func weapon(kind: String) -> Node3D:
 			k.box(Vector3(.46, .26, .03), Vector3(0, .84, -.215), "paint", Color(.92, .44, .32), Vector3(-26, 0, 0), .014)
 			k.tube([Vector3(-.20, .10, -.17), Vector3(.20, .10, -.17)], .012, "steel", Color(.72, .74, .80), 6)
 			k.tube([Vector3(-.23, .14, .14), Vector3(.23, .14, .14)], .012, "steel", Color(.88, .90, .96), 6)
-		"monitor":
-			k.box(Vector3(.18, .26, .10), Vector3(0, .13, 0), "paint", CREAM * 1.05, Vector3.ZERO, .035)
-			k.box(Vector3(.13, .09, .02), Vector3(0, .185, .052), "steel", Color(.55, 1.5, 1.6), Vector3.ZERO, .004, "glow")
-			for i in 4:
-				k.box(Vector3(.10, .008, .01), Vector3(0, .055 + i * .018, .052), "paint", INKY, Vector3.ZERO, .002, "flat")
-			k.tube([Vector3(.055, .25, 0), Vector3(.065, .46, 0)], .010, "paint", INKY, 6)
-			k.ball(.016, Vector3(.066, .47, 0), "paint", RED, Vector3.ONE, "", 7)
-			k.ball(.012, Vector3(-.05, .105, .052), "paint", Color(1.9, .5, .4), Vector3.ONE, "glow", 6)
 		_:
 			k.lathe([Vector2(.001, -.012), Vector2(.33, -.012), Vector2(.345, .0), Vector2(.335, .030), Vector2(.25, .045), Vector2(.12, .070), Vector2(.001, .074)], Vector3.ZERO, "steel", Color(.92, .96, 1.0), Vector3.ZERO, 22)
 			k.box(Vector3(.16, .030, .035), Vector3(0, .110, 0), "steel", Color(.62, .64, .70), Vector3.ZERO, .010)

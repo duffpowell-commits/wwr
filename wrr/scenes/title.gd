@@ -1,183 +1,97 @@
-extends Control
-## Title: the logo, NEW GAME and CONTINUE.
-
-## The picture comes in two shots (tools/title_art.gd): wide for a phone held sideways, tall for upright and
-## tablets. The words are laid out round the marks saved with it, so they never sit on Duff or on a shop sign.
-
-const WIDE_FROM := 1.6  ## screen shapes at least this wide get the sideways shot
-const MARGIN := 36.0
+extends Node3D
+## Title: Sonny's ring, and Duff in whatever shape tonight has left him in.
 
 var main: Node
 var data := {}
-var art: TextureRect
-var shade: Control
+var ui: Control
 var words: VBoxContainer
-var row: HBoxContainer
-var settings: Button
-var studio: Label
-var marks := {}
-var _sized := []  ## [label or button, font size, outline] at scale 1
+var duff: Node3D
 
 func _ready() -> void:
-	Game.stop_try()  # back from TRY DAY 30: CONTINUE is the real game again
-	marks = JSON.parse_string(FileAccess.get_file_as_string(Art.data().title_card.marks))
-	var back := Ui.layer(self, 0)
-	art = TextureRect.new()
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_SCALE
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	back.add_child(art)
-	shade = Control.new()  # darkens the side the words are on
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	GymSet.build(self)
+	var on := Game.on_now()
+	duff = Art.duff(self, Game.level() if on else 0, 3.0)
+	duff.position = Vector3(1.05, GymSet.FLOOR, .2)
+	duff.face(PI + .55)
+	var sonny := Art.actor(self, "sonny", 3.0)
+	sonny.position = Vector3(2.75, GymSet.FLOOR, -.75)
+	sonny.face(PI - .75)
+	GymSet.pads(sonny)
+	var cam := Camera3D.new()
+	cam.fov = 36
+	cam.position = Vector3(.25, 1.75, 5.3)
+	add_child(cam)
+	cam.look_at(Vector3(.25, 1.35, 0))
+	ui = Ui.layer(self)
+	var shade := TextureRect.new()  # darker where the words are
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0, Color(Ui.INK, .85))
+	g.gradient.set_color(1, Color(Ui.INK, 0))
+	shade.texture = g
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	shade.anchor_right = .62
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.draw.connect(_draw_shade)
-	back.add_child(shade)
-	var root := Ui.layer(self)
+	ui.add_child(shade)
 	words = VBoxContainer.new()
-	words.add_theme_constant_override("separation", 8)
-	root.add_child(words)
-	_word("WASH, RINSE,", 70, Color.WHITE, 18)
-	_word("REGRET", 110, Ui.RED, 22).rotation_degrees = -3
-	_word("Raise a kid on burger money. Fight whoever sends one back.", 22, Color.WHITE, 8)
-	row = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	root.add_child(row)
-	_sized.append([Ui.button(row, "NEW GAME", _new, Ui.RED, 32), 32, 0])
-	if Game.has_save():
-		_sized.append([Ui.button(row, "CONTINUE", _continue, Ui.TEAL, 32), 32, 0])
-	if Game.can_new_game_plus():
-		_sized.append([Ui.button(row, "NEW GAME+", _new_plus, Ui.PLUM, 32), 32, 0])
-	if Game.show_try:
-		_sized.append([Ui.button(row, "TRY DAY 30", _try, Ui.PLUM, 32), 32, 0])
-	settings = Ui.button(root, "SETTINGS", _settings, Ui.YELLOW, 20)
-	settings.custom_minimum_size = Vector2(130, 48)
-	studio = Ui.label(root, "3i'd Fox Studios", 22, Color.WHITE, 8)
+	words.add_theme_constant_override("separation", 0)
+	ui.add_child(words)
+	Ui.label(words, "SHAPE UP,", 92, Ui.YELLOW, 22)
+	Ui.label(words, "LINE COOK", 92, Ui.RED, 22)
+	Ui.label(words, "One dinner shift. One old boxer. One soft cook.", 22, Color.WHITE, 8)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 16)
+	words.add_child(gap)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	words.add_child(row)
+	if on:
+		Ui.button(row, "CONTINUE", main.night_goes_on, Ui.TEAL, 30)
+	Ui.button(row, "START OVER" if on else "START THE SHIFT", _new, Ui.RED, 30)
+	var best: Dictionary = Game.night.get("best", {})
+	if not best.is_empty():
+		var b := Ui.label(words, "Best night: " + best.grade, 24, Color.WHITE, 8)
+		b.add_theme_constant_override("line_spacing", 0)
+	var small := HBoxContainer.new()
+	small.add_theme_constant_override("separation", 12)
+	ui.add_child(small)
+	for k in [["music", "MUSIC"], ["sfx", "SOUND"]]:
+		var b := Ui.button(small, "", _toggle.bind(k[0], k[1]), Ui.PAPER, 18)
+		b.name = k[0]
+		b.custom_minimum_size = Vector2(124, 46)
+		_name(b, k[0], k[1])
+	Ui.button(small, "CREDITS", _credits, Ui.PAPER, 18).custom_minimum_size = Vector2(110, 46)
+	small.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	small.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var studio := Ui.label(ui, "3i'd Fox Studios", 20, Color.WHITE, 8)
+	studio.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	studio.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	Game.music("mus_edm_home")
-	root.resized.connect(_layout)
+	ui.resized.connect(_layout)
 	_layout()
 
-func _word(text: String, size: int, color: Color, outline: int) -> Label:
-	var l := Ui.label(words, text, size, color, outline)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sized.append([l, size, outline])
-	return l
-
-func is_wide() -> bool:
-	var full := words.get_parent_area_size()
-	return full.x >= full.y * WIDE_FROM
-
-## A mark saved with the picture ([left, top, right, bottom] in fractions of it), on the screen as it is now.
-func on_screen(mark: Array) -> Rect2:
-	var a := Vector2(mark[0], mark[1]) * art.size + art.position
-	return Rect2(a, Vector2(mark[2], mark[3]) * art.size + art.position - a)
-
-func _scale_words(k: float) -> void:
-	for w in _sized:
-		w[0].add_theme_font_size_override("font_size", int(w[1] * k))
-		if w[2] > 0:
-			w[0].add_theme_constant_override("outline_size", int(w[2] * k))
-		else:
-			w[0].custom_minimum_size = Vector2(150, 64) * k
-	row.add_theme_constant_override("separation", int(24 * k))
-	words.reset_size()
-	row.reset_size()
-
 func _layout() -> void:
-	var full := words.get_parent_area_size()
-	if full.x < 1 or full.y < 1:
-		return
-	var wide := is_wide()
-	var shot: Dictionary = marks["wide" if wide else "tall"]
-	art.texture = load(Art.data().title_card["wide" if wide else "tall"])
-	var pic := art.texture.get_size()
-	art.size = pic * maxf(full.x / pic.x, full.y / pic.y)
-	# cover the screen, keeping Duff in it: sideways his side, upright his middle, his boots always
-	var duff := Vector2((shot.duff[0] + shot.duff[2]) / 2.0, shot.duff[3])
-	var keep := Vector2(full.x if wide else full.x / 2.0, full.y * .97)
-	var at := Vector2(1.0 if wide else duff.x, duff.y) * art.size
-	art.position = (keep - at).clamp(full - art.size, Vector2.ZERO)
-	var him := on_screen(shot.duff)
-	settings.reset_size()
-	settings.position = Vector2(full.x - settings.size.x - 14, 14)
-	studio.reset_size()
-	studio.position = Vector2(24.0 if wide else full.x - studio.size.x - 24, full.y - studio.size.y - 10)
-	_scale_words(1.0)
-	if wide:  # the logo and buttons share the clear side of the street
-		var right := him.position.x
-		for sign_text in shot.signs:
-			right = minf(right, on_screen(shot.signs[sign_text]).position.x)
-		var room := Vector2(right - MARGIN * 1.5, studio.position.y - 24)
-		var need := Vector2(maxf(words.size.x, row.size.x), words.size.y + 14 + row.size.y)
-		_scale_words(minf(1.0, minf(room.x / need.x, room.y / need.y)))
-		var tall := words.size.y + 14 + row.size.y
-		var mid := MARGIN + maxf(words.size.x, row.size.x) / 2.0
-		words.position = Vector2(mid - words.size.x / 2.0, (studio.position.y - tall) / 2.0)
-		row.position = Vector2(mid - row.size.x / 2.0, words.position.y + words.size.y + 14)
-	else:  # the logo over Duff's head, the buttons at his feet
-		var top := settings.position.y + settings.size.y + 10
-		var room := Vector2(full.x * .92, him.position.y - top - 14)
-		var k := minf(room.x / words.size.x, room.y / words.size.y)
-		k = minf(k, room.x / row.size.x)
-		_scale_words(k)
-		words.position = Vector2((full.x - words.size.x) / 2.0, top + (room.y - words.size.y) / 2.0)
-		row.position = Vector2((full.x - row.size.x) / 2.0, studio.position.y - row.size.y - 14)
-	shade.queue_redraw()
-
-func _draw_shade() -> void:
-	var dark := Color(.05, .03, .08, .72)
-	var none := Color(dark, 0)
-	var full := shade.size
-	var end := Vector2(full.x * .62, full.y) if is_wide() else Vector2(full.x, full.y * .55)
-	shade.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(end.x, 0), end, Vector2(0, end.y)]),
-		PackedColorArray([dark, none, none, dark] if is_wide() else [dark, dark, none, none]))
+	words.reset_size()
+	var k := minf(1.0, minf((ui.size.y - 40) / words.size.y, ui.size.x * .52 / words.size.x))
+	words.scale = Vector2.ONE * k
+	words.position = Vector2(maxf(28, ui.size.x * .04), (ui.size.y - words.size.y * k) / 2 + 10)
 
 func _new() -> void:
-	_start_over(Game.new_game, "Your saved game will be gone for good.")
+	Game.new_night()
+	Ui.card(ui, "THE NINTH ROUND, 6 PM", "\n\n".join(Game.lines.open), [["YES, SONNY", main.night_goes_on, Ui.RED]], Ui.RED, "sonny")
 
-## Starting again wipes the save, so a save on this phone gets a question first.
-func _start_over(start: Callable, what: String) -> void:
-	var go := func() -> void:
-		start.call()
-		Game.set_slot("morning")
-		main.goto("home")
-	if not Game.has_save():
-		go.call()
-		return
-	Ui.card(words.get_parent(), "START OVER?", what, [["START OVER", go, Ui.RED], ["BACK", func(): pass, Ui.TEAL]], Ui.RED)
+func _name(b: Button, key: String, word: String) -> void:
+	b.text = "%s: %s" % [word, "ON" if Game.meta[key] else "OFF"]
 
-## Test build only: one later fight or shift, with a made-up Duff to match. The real save isn't touched.
-func _try() -> void:
-	var root: Control = words.get_parent()
-	Ui.card(root, "TRY DAY 30", "One fight or one shift from day 30, with moves and Strength to match. Then you're back here. Your own game stays just as it is.", [
-		["FIGHT", func():
-			Game.start_try()
-			main.run(main.fight_steps(["dine_dash", "bus_stop", "porch_pirate"].pick_random()) + [{"scene": "title"}]), Ui.RED],
-		["SHIFT", func():
-			Game.start_try()
-			Game.start_shift()
-			main.goto("kitchen"), Ui.TEAL],
-		["BACK", func(): main.goto("title"), Ui.PLUM]], Ui.PLUM)
+func _toggle(key: String, word: String) -> void:
+	Game.meta[key] = not Game.meta[key]
+	Game.save_meta()
+	if key == "music":
+		Game.muted = not Game.meta.music
+		Game.music("")
+		Game.music("mus_edm_home")
+	_name(ui.find_child(key, true, false), key, word)
 
-func _new_plus() -> void:
-	_start_over(Game.new_game_plus, "Your moves and Strength come along. The calendar and the jar start again.")
-
-func _settings() -> void:
-	var root: Control = get_child(get_child_count() - 1).get_child(0)
-	var labels := func(k: String, on_text: String) -> String:
-		return "%s: %s" % [on_text, "ON" if bool(Game.meta.get(k, false)) else "OFF"]
-	var toggle := func(k: String) -> void:
-		Game.meta[k] = not bool(Game.meta.get(k, false))
-		Look.lite = bool(Game.meta.lite)
-		Game.muted = not bool(Game.meta.music)
-		if Game.muted:
-			Game.music("")
-		Game.save_meta()
-		_settings()
-	Ui.card(root, "SETTINGS", "LITE turns off outlines on props, shadows and extra lights for slower phones.\nIt turns itself on if a fight runs slow.%s" % (
-		"\n\nFinished %d time%s. Best jar %s." % [int(Game.meta.finished), "" if int(Game.meta.finished) == 1 else "s", Economy.money(float(Game.meta.best_fund))] if int(Game.meta.finished) > 0 else ""),
-		[[labels.call("music", "MUSIC"), toggle.bind("music"), Ui.TEAL], [labels.call("sfx", "SOUND"), toggle.bind("sfx"), Ui.TEAL],
-		 [labels.call("lite", "LITE"), toggle.bind("lite"), Ui.TEAL], ["DONE", func(): Game.music("mus_edm_home"), Ui.PLUM]], Ui.RED)
-
-func _continue() -> void:
-	if Game.load_game():
-		main.resume()
+func _credits() -> void:
+	Ui.card(ui, "CREDITS", Game.line("credits"), [["BACK", func(): pass, Ui.TEAL]], Ui.RED)

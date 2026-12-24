@@ -8,7 +8,7 @@ const TURN_RATE := 16.0  ## rad/s: a half turn takes about a fifth of a second (
 const RUN_FROM := 1.25   ## run once ground speed passes this x the walk clip's own speed (walk again under .85 of it)
 ## Crown-to-chin of each unit-scale model in metres (hair, hood and bun included), measured from
 ## front renders (tools/cast_shot.gd --heads). Duff's head is the yardstick for the whole cast.
-const HEAD := {"duff": .344, "madison": .271, "brittany": .251}
+const HEAD := {"duff": .344}
 const CLIP_HIPS := 89.614  ## hip height (cm) of the skeleton the shared clips were made on
 ## Duff's head in the game world (his model is fitted to DUFF height in porch.gd).
 const DUFF_HEAD := .365
