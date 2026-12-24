@@ -34,6 +34,7 @@ static func dress(parent: Node3D, kind: String) -> Node3D:
 		"bus": PlacesEvents.bus(k, parent)
 		"vic_street": PlacesEvents.vic_street(k, parent, false)
 		"cookoff": PlacesEvents.vic_street(k, parent, true)
+		"pet_store": PlacesPets.pet_store(k, parent)
 		"garage_sale": PlacesEvents.garage_sale(k, parent, false)
 		"garage_sale_crib": PlacesEvents.garage_sale(k, parent, true)
 	return k.done(parent)
@@ -46,6 +47,7 @@ static func light(parent: Node3D, kind: String) -> bool:
 		"strip": PlacesStrip.light(parent, kind)
 		"attic": PlacesAttic.light(parent, kind)
 		"kitchen_rush": PlacesKitchen.light(parent, kind)
+		"pet_store": PlacesPets.light(parent, kind)
 		"bus", "vic_street", "cookoff", "garage_sale", "garage_sale_crib": PlacesEvents.light(parent, kind)
 		_: return false
 	return true

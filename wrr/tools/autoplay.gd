@@ -1171,7 +1171,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -1742,7 +1742,7 @@ func check_city() -> void:
 			var want: Array = Quests.board(Game).map(func(e): return e.quest.name)
 			got.sort()
 			want.sort()
-			check(want.size() == (14 if late else 2) and got == want and hard.is_empty(), "%s: all %d open quests are under their districts' signs, big, whole and in reach %s" % [tag, want.size(), hard if got == want else [got, want]])
+			check(want.size() == (Quests.data().quests.size() if late else 2) and got == want and hard.is_empty(), "%s: all %d open quests are under their districts' signs, big, whole and in reach %s" % [tag, want.size(), hard if got == want else [got, want]])
 			v.free()
 	Game.day = kept[0]
 	Game.cash = kept[1]
@@ -1777,7 +1777,7 @@ func seg_screens() -> void:
 			await frames(2)
 			seen += 1
 			if not showing(Backdrops.for_step(q.id, i, q.steps[i])): bad.append("%s %d" % [q.id, i])
-	check(seen == 43 and bad.is_empty(), "all %d quest steps play in front of their own picture %s" % [seen, bad])
+	check(seen == Quests.data().quests.reduce(func(n, q): return n + q.steps.size(), 0) and bad.is_empty(), "all %d quest steps play in front of their own picture %s" % [seen, bad])
 	Game.quest_state = {}
 	bad = []
 	for enc in ["bus_stop", "bus_seat", "dine_dash", "porch_pirate"]:
@@ -2156,13 +2156,14 @@ func seg_resume() -> void:
 
 ## Codex on #62: closing the game once a quest's fight is over, on its K.O. card or on a page after it, and opening it again. The
 ## result is there once: the step, what it paid and what the fight itself gave.
-func check_quest_closed(qid: String, won: bool, where: String) -> void:
+func check_quest_closed(qid: String, won: bool, where: String, at := 0, says := "") -> void:
 	Game.new_game()
 	Game.run_seed = 1
 	Game.cash = 100.0
 	Game.quests = [qid]
 	Game.districts = ["downtown", "eastside"]
-	var step: Dictionary = Quests.get_quest(qid).steps[0]
+	var step: Dictionary = Quests.get_quest(qid).steps[at]
+	Game.quest_state = {qid: {"step": at, "next_day": 0}}
 	var from_choice := step.has("choice")
 	Game.day = 6
 	while from_choice and not Quests.outcome(step.choice.options[0], Game.run_seed * 31 + Game.day * 7 + hash(qid)).has("fight"):
@@ -2185,10 +2186,10 @@ func check_quest_closed(qid: String, won: bool, where: String) -> void:
 	if where != "the K.O. card":
 		await press("CONTINUE")
 		await wait_scene("Quest")
-		check(has_button("NEXT"), "%s, %s: there's a page about it" % [qid, "won" if won else "lost"])
+		check(has_button("NEXT") and (says == "" or _words().has(says)), "%s, %s: there's a page about it %s" % [qid, "won" if won else "lost", says])
 	load_from_disk()
 	var paid: Dictionary = {} if from_choice else step.get("win" if won else "lose", {}).get("reward", {})
-	var want := int(won or from_choice)
+	var want := at + int(won or from_choice)
 	var state: Dictionary = Game.quest_state.get(qid, {"step": 0, "next_day": 0})
 	check(int(state.step) == want and int(state.next_day) > Game.day and Game.fights_won + Game.fights_lost == before.fights + 1
 		and is_equal_approx(Game.fund, before.fund + float(paid.get("fund", 0))) and Game.strength == before.strength + int(won) + int(paid.get("strength", 0))
@@ -2197,6 +2198,67 @@ func check_quest_closed(qid: String, won: bool, where: String) -> void:
 	main.flow = []
 	main.resume()
 	await wait_scene("Home")
+
+func _words() -> Array:
+	return main.current.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+
+## Codex on #33 and #34: a side quest's choice, tapped on the real screen with $40 in hand. `want` is written out by hand, not read
+## from the data: {cash, fund, family, bond, strength} as they should end up, and the one flag it sets.
+func check_side_choice(qid: String, at: int, option: String, want: Dictionary, flag: String) -> void:
+	Game.new_game()
+	Game.cash = 40.0
+	Game.fund = 50.0
+	Game.day = 20
+	Game.quests = [qid]
+	Game.quest_state = {qid: {"step": at, "next_day": 0}}
+	Game.set_slot("night")
+	main.goto("quest", {"id": qid})
+	await wait_scene("Quest")
+	for i in 12:
+		if has_button("HOME"):
+			break
+		if not Ui.press(main, "NEXT"):
+			Ui.press(main, option)
+		await wait(.35)
+	check(has_button("HOME"), "%s, %s: it plays through to HEADING HOME" % [qid, option])
+	load_from_disk()
+	var got := {"cash": snappedf(Game.cash, .01), "fund": Game.fund, "family": Game.family, "bond": Game.bond, "strength": Game.strength}
+	check(want.keys().all(func(k): return is_equal_approx(float(want[k]), float(got[k]))) and Game.flags == [flag] and int(Game.quest_state[qid].step) == at + 1 and int(Game.quest_state[qid].next_day) == 21,
+		"%s, %s: ends with %s and only %s, got %s %s" % [qid, option, want, flag, got, Game.flags])
+	main.flow = []
+
+## The same for its fight, opened again after the K.O.: won pays once, lost pays nothing and it's on again tomorrow night.
+func check_side_fight(qid: String, at: int, won: bool, want: Dictionary, flags: Array) -> void:
+	Game.new_game()
+	Game.cash = 40.0
+	Game.fund = 50.0
+	Game.day = 20
+	Game.quests = [qid]
+	Game.quest_state = {qid: {"step": at, "next_day": 0}}
+	Game.set_slot("night")
+	main.goto("quest", {"id": qid})
+	await wait_scene("Quest")
+	for i in 12:
+		if main.current.name == "Street":
+			break
+		Ui.press(main, "NEXT")
+		await wait(.35)
+	await press("PUT 'EM UP")
+	main.current.f.result = "win" if won else "lose"
+	for i in 40:
+		if has_button("CONTINUE"):
+			break
+		await wait(.1)
+	for again in 2:
+		load_from_disk()
+	var got := {"cash": snappedf(Game.cash, .01), "fund": Game.fund, "family": Game.family, "bond": Game.bond, "strength": Game.strength}
+	check(want.keys().all(func(k): return is_equal_approx(float(want[k]), float(got[k]))) and Game.flags == flags and int(Game.quest_state[qid].step) == at + int(won),
+		"%s, %s: ends with %s and %s, got %s %s" % [qid, "won" if won else "lost", want, flags, got, Game.flags])
+	if not won:
+		var tonight: String = Quests.board(Game)[0].blocked
+		Game.day += 1
+		check(tonight == "back in 1 day" and Quests.board(Game)[0].blocked == "", "%s: lost tonight, open again tomorrow" % qid)
+	main.flow = []
 
 ## What was on disk when it closed. The live game is emptied first, so a save that doesn't open can't pass for one that did.
 func load_from_disk() -> void:
@@ -2632,6 +2694,39 @@ func seg_day() -> void:
 	Game.day = 99
 	check(Game.load_game() and Game.day == 3 and is_equal_approx(Game.fund, snapshot.fund) and Game.milestones == [100]
 		and Game.moves == snapshot.moves, "the save reloads day 3 with the fund, milestone and moves")
+
+
+## Real-life quest: Falcor's Fleas, through the real screens (door, map, cards, fight).
+func seg_falcors_fleas() -> void:
+	Game.new_game()
+	Game.cash = 200.0
+	Game.strength = 5
+	Game.moves = ["counter", "haymaker", "sweep"]
+
+	Game.debug_jump(3)
+	Game.refresh_unlocks()
+	check(Game.quests.has("falcors_fleas"), "Falcor's Fleas is open")
+	var r := await quest_evening(3, "falcors_fleas", "falcors_fleas_1", "THE GOOD DROPS")
+	check(int(Game.quest_state.get("falcors_fleas", {"step": 0}).step) == 1, "Falcor's Fleas: step 1 plays out")
+	r = await quest_evening(4, "falcors_fleas", "falcors_fleas_2", "")
+	check(Quests.done(Game, "falcors_fleas") and Game.flags.has("falcor_safe"), "Falcor's Fleas: complete (falcor_safe)")
+	await shot("falcors_fleas_home_after")
+	Game.new_game()
+	Game.cash = 18.0
+	Game.quests = ["falcors_fleas"]
+	main.goto("quest", {"id": "falcors_fleas"})
+	for i in 2:
+		await press("NEXT")
+	await wait(.3)
+	var offered: Array = main.current.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).map(func(b): return [b.text, b.disabled])
+	check(offered == [["THE GOOD DROPS ($18.49)", true], ["BATH AND THE FLEA COMB", false]], "with $18 the drops are out of reach and the bath isn't %s" % [offered])
+	for won in [true, false]:
+		for where in ["the K.O. card", "the page after it"]:
+			await check_quest_closed("falcors_fleas", won, where, 1, "SAFE" if won else "NOT YET")
+	await check_side_choice("falcors_fleas", 0, "THE GOOD DROPS ($18.49)", {"cash": 21.51, "fund": 50, "family": 1, "bond": 0, "strength": 0}, "falcor_drops")
+	await check_side_choice("falcors_fleas", 0, "BATH AND THE FLEA COMB", {"cash": 40, "fund": 50, "family": 0, "bond": 1, "strength": 0}, "falcor_comb")
+	await check_side_fight("falcors_fleas", 1, true, {"cash": 40, "fund": 50, "family": 1, "bond": 0, "strength": 2}, ["falcor_safe"])
+	await check_side_fight("falcors_fleas", 1, false, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 0}, [])
 
 
 ## The $10,000 fridge moment (Duff, Dec 18): it plays like the others and hangs its photo.

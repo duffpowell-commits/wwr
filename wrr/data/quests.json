@@ -1705,6 +1705,96 @@
           }
         }
       ]
+    },
+    {
+      "id": "falcors_fleas",
+      "name": "FALCOR'S FLEAS",
+      "district": "downtown",
+      "place": "Home, then the pet store",
+      "about": "Falcor is scratching. Madison knows exactly which flea stuff is safe for him, and which brands never come in the house.",
+      "unlock": {
+        "day": 3
+      },
+      "steps": [
+        {
+          "title": "THE ITCH",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "FALCOR",
+              "body": "Falcor has been scratching since breakfast. He looks at you like you did this."
+            },
+            {
+              "title": "MADISON",
+              "body": "MADISON: NOT the cheap stuff, hun. Those brands make dogs sick. Good drops, or we comb him tonight. btw his weight's on the box. Check it."
+            }
+          ],
+          "choice": {
+            "prompt": "How do you handle Falcor's fleas?",
+            "options": [
+              {
+                "label": "THE GOOD DROPS ($18.49)",
+                "cost": 18.49,
+                "flag": "falcor_drops",
+                "pages": [
+                  {
+                    "title": "THE GOOD STUFF",
+                    "body": "$18.49. You read the label twice, the way Madison taught you. Falcor forgives you by sitting on your foot."
+                  }
+                ],
+                "reward": {
+                  "family": 1
+                }
+              },
+              {
+                "label": "BATH AND THE FLEA COMB",
+                "flag": "falcor_comb",
+                "pages": [
+                  {
+                    "title": "BATH NIGHT",
+                    "body": "Bath, towel, comb, repeat. Madison runs the comb, you hold the dog. Her wrists have opinions tonight, so it's a team sport. Falcor shakes off on everybody. Octavia thinks it's the best show she's ever seen."
+                  }
+                ],
+                "reward": {
+                  "bond": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": "AISLE 9",
+          "gap": 1,
+          "pages": [
+            {
+              "title": "THE PET STORE",
+              "body": "A guy in a vest is pushing a two-dollar flea collar, from a brand Madison has banned from the house, on a lady with a brand-new puppy."
+            }
+          ],
+          "fight": "falcor_aisle",
+          "win": {
+            "pages": [
+              {
+                "title": "SAFE",
+                "body": "The collar guy goes into the chew toys. The lady with the puppy buys the safe stuff. Falcor sleeps at the foot of Octavia's bed that night and doesn't scratch once."
+              }
+            ],
+            "reward": {
+              "family": 1,
+              "strength": 1,
+              "flag": "falcor_safe"
+            }
+          },
+          "lose": {
+            "pages": [
+              {
+                "title": "NOT YET",
+                "body": "The collar guy rings up two more and waves you out the door. He works tomorrow, too."
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

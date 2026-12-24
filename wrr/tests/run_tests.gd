@@ -96,6 +96,9 @@ func _init() -> void:
 	test_no_sleep_runs_out()
 	test_saves_are_kept()
 	test_names_guard()
+	test_quest_falcors_fleas()
+	test_side_quest_rules("falcors_fleas")
+
 	test_food_states_read()
 	test_kaykit_wrr_atlas()
 	test_fryer_model()
@@ -735,7 +738,15 @@ func test_m4_quests() -> void:
 	check(missing.is_empty(), "every quest fight exists %s" % [missing])
 
 func test_m5() -> void:
-	check(Quests.data().quests.size() == 14, "all 14 quests are in (%d)" % Quests.data().quests.size())
+	## The 14 core quests by id; side quests add to the total (each side quest's own test checks it's in),
+	## so two side-quest PRs landing together don't break a fixed count.
+	var ids := []
+	for q in Quests.data().quests:
+		ids.append(q.id)
+	var core := ["brittanys_big_idea", "the_league", "coupon_wars", "daycare_waitlist", "no_sleep", "the_rival", "grandmas_recipe",
+		"the_inspector", "the_debt", "gentrified", "cutest_baby_pageant", "the_landlord", "garage_sale_gauntlet", "gig_night"]
+	var missing := core.filter(func(i): return not ids.has(i))
+	check(missing.is_empty() and ids.size() >= core.size(), "all 14 core quests are in, %d in all %s" % [ids.size(), missing])
 	var g = _fresh("user://test_save5.json")
 	g.debug_jump(2)
 	g.start_day()
@@ -1128,6 +1139,138 @@ func _files(dir: String, exts: Array) -> Array:
 		out += _files(dir.path_join(sub), exts)
 	return out
 
+## Real-life quest: Falcor's Fleas. Opens on day 3, plays to the end, and its fight is winnable early.
+func test_quest_falcors_fleas() -> void:
+	var q := Quests.get_quest("falcors_fleas")
+	check(not q.is_empty(), "Falcor's Fleas is in the quest list")
+	if q.is_empty():
+		return
+	var g = _fresh("user://test_save_falcors_fleas.json")
+	g.refresh_unlocks()
+	check(not g.quests.has("falcors_fleas"), "Falcor's Fleas is not open on day 1")
+	g.debug_jump(2)
+	g.refresh_unlocks()
+	check(not g.quests.has("falcors_fleas"), "nor on day 2")
+	g.debug_jump(3)
+	g.refresh_unlocks()
+	check(g.quests.has("falcors_fleas") and g.districts.has(q.district), "Falcor's Fleas opens on day 3")
+	var picks := [1, 0]
+	for i in q.steps.size():
+		var st: Dictionary = g.quest_step("falcors_fleas")
+		var r := {}
+		if st.has("choice"):
+			var o: Dictionary = st.choice.options[int(picks[i])]
+			r = o.get("reward", {}).duplicate()
+			if o.has("flag"):
+				r["flag"] = o.flag
+		elif st.has("fight"):
+			r = st.win.get("reward", {})
+		g.finish_step("falcors_fleas", r)
+	check(Quests.done(g, "falcors_fleas") and g.flags.has("falcor_safe"), "Falcor's Fleas plays to the end (falcor_safe)")
+	var w := 0
+	for sd in range(1, 9):
+		var e := Encounters.get_fight("falcor_aisle")
+		var f := FightRules.new(e.foes, e.weapons, 2, sd, [], e.madison, 1.0, [])
+		while f.result == "" and f.time < 240:
+			_act(f, Bots.fight(f))
+		if f.result == "win":
+			w += 1
+	check(w >= 5, "Falcor's Fleas: the falcor_aisle fight is winnable at Strength 2 with no moves (%d/8)" % w)
+	var marked := []
+	for line in _quest_strings(q):
+		if line.contains("needs Duff's OK"):
+			marked.append(line)
+	check(marked.is_empty(), "Falcor's Fleas: Madison's lines are OK'd by Duff (Dec 21), no marker left %s" % [marked])
+	## Duff, Dec 21: leave finances out of Madison's lines. Speaker-scoped: a price in a player choice
+	## or narration is fine; a MADISON: line with a figure, rent, bills, borrowing or pay is not.
+	var money := RegEx.create_from_string("(?i)\\$|[0-9]|\\b(rent|bills?|borrow\\w*|loan|paycheck|check cashed|dollars?|cents?|money|cash|pay|paid|owe\\w*|debt|fares?|zero|math|count\\w*|budget|price\\w*|costs?|afford\\w*|spen[dt]\\w*)\\b")
+	var said_money := func(s: String) -> bool: return s.begins_with("MADISON:") and money.search(s) != null
+	check(said_money.call("MADISON: Rent's due, hun.") and said_money.call("MADISON: That's 5 a day.") and not said_money.call("THE GOOD DROPS ($18.49)"),
+		"Falcor's Fleas: the no-money guard catches Madison money talk, not a player price")
+	var spent := []
+	for line in _quest_strings(q):
+		if said_money.call(line):
+			spent.append(line)
+	check(spent.is_empty(), "Falcor's Fleas: Madison's lines carry no money (Duff, Dec 21) %s" % [spent])
+	g.delete_save()
+	g.free()
+
+## What Codex asked of the two extra quests: every choice pays what it says and sets its own flag, a step takes the day, a lost
+## fight costs only the evening, a won one pays once however often the save is opened, and a page headed MADISON is said by her.
+func test_side_quest_rules(id := "falcors_fleas") -> void:
+	var q := Quests.get_quest(id)
+	var fight_at := -1
+	for i in q.steps.size():
+		var st: Dictionary = q.steps[i]
+		if st.has("fight"):
+			fight_at = i
+		for o in st.get("choice", {}).get("options", []):
+			var g = _side_quest(id, i)
+			var was := [g.fund, g.family, g.bond, g.strength, g.cash]
+			var pay: Dictionary = o.get("reward", {}).duplicate()
+			pay["flag"] = o.flag
+			g.finish_step(id, pay)
+			var others: Array = st.choice.options.filter(func(x): return x != o).map(func(x): return x.flag)
+			check(is_equal_approx(g.fund, was[0] + float(pay.get("fund", 0))) and g.family == was[1] + int(pay.get("family", 0)) and g.bond == was[2] + int(pay.get("bond", 0))
+				and g.strength == was[3] and is_equal_approx(g.cash, was[4]) and g.flags.has(o.flag) and not others.any(func(f): return g.flags.has(f)), "%s, %s: pays what it says and sets only its own flag" % [q.name, o.label])
+			var next: Array = Quests.board(g).filter(func(e): return e.quest.id == id)
+			check(Quests.done(g, id) if i == q.steps.size() - 1 else next[0].blocked == "back in 1 day", "%s: the next step waits for tomorrow" % q.name)
+			g.delete_save()
+			g.free()
+	var step: Dictionary = q.steps[fight_at]
+	for won in [false, true]:
+		var g = _side_quest(id, fight_at)
+		var was := [g.fund, g.family, g.strength]
+		Quests.settle(g, {"id": id, "step": fight_at}, won)
+		for again in 2:
+			var h = _reload(g)  # a new, empty game each time: a save that didn't open would show
+			g.free()
+			g = h
+		var pay: Dictionary = step.win.reward if won else {}
+		check(int(g.quest_state[id].step) == fight_at + int(won) and int(g.quest_state[id].next_day) == g.day + 1 and is_equal_approx(g.fund, was[0] + float(pay.get("fund", 0)))
+			and g.family == was[1] + int(pay.get("family", 0)) and g.strength == was[2] + int(pay.get("strength", 0)), "%s, %s and opened again twice: %s" % [q.name, "won" if won else "lost", "paid once" if won else "nothing but the evening is gone, and it's on again tomorrow"])
+		g.delete_save()
+		g.free()
+	var unsaid := []
+	for st in q.steps:
+		for p in _quest_pages(st):
+			if (p.title == "MADISON") != str(p.body).begins_with("MADISON:"):
+				unsaid.append(p)
+	check(unsaid.is_empty(), "%s: a page headed MADISON is her talking, so the no-money guard hears all of it %s" % [q.name, unsaid])
+
+func _side_quest(id: String, at: int) -> Node:
+	var g = _fresh("user://test_save_side_%s.json" % id)
+	g.debug_jump(20)
+	g.quests = [id]
+	g.districts = ["downtown"]
+	g.quest_state = {id: {"step": at, "next_day": 0}}
+	return g
+
+func _quest_pages(v) -> Array:
+	var out := []
+	if typeof(v) == TYPE_DICTIONARY:
+		if v.has("title") and v.has("body"):
+			out.append(v)
+		for k in v:
+			out += _quest_pages(v[k])
+	elif typeof(v) == TYPE_ARRAY:
+		for x in v:
+			out += _quest_pages(x)
+	return out
+
+## Every string in a quest (pages, prompts, labels), for text guards.
+func _quest_strings(v) -> Array:
+	var out := []
+	if typeof(v) == TYPE_STRING:
+		out.append(v)
+	elif typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			out += _quest_strings(v[k])
+	elif typeof(v) == TYPE_ARRAY:
+		for x in v:
+			out += _quest_strings(x)
+	return out
+
 ## Duff, Dec 20: Octavia's four Meshy models replace the placeholder primitives. Six calendar stages
 ## fold onto four models (kid + big kid -> adolescent, college -> teen); each stage has its own height;
 ## the baby lies down; every surface is in the cast's cel shading + ink.
@@ -1239,6 +1382,7 @@ const STORY := {
 	"rival_cookoff": ["cookoff", ["vargas_voracious", "judges_table", "judges", "flipped_table"]],
 	"garage_1": ["garage_sale", ["sale_sign", "sale_table", "onesies"]],
 	"garage_2": ["garage_sale_crib", ["sale_sign", "sale_table", "crib"]],
+	"falcor_aisle": ["pet_store", ["paws_and_claws", "flea_collars", "fish_tanks"]],
 	"daycare_director": ["daycare", []], "gent_hr": ["office", []], "gent_managers": ["office", []], "gent_ceo": ["walkin", []],
 	"porch_pirate": ["doorstep", []], "bus_stop": ["street_night", []], "inspector_goons": ["alley", []]}
 
@@ -1370,7 +1514,7 @@ func test_cast_bodies() -> void:
 			files[_body_file(x)] = true
 		shared += _shared_bodies(id, ids)
 	check(shared.is_empty(), "no two foes in a fight wear the same body file, the named twins aside %s" % [shared])
-	check(files.size() >= 75, "the crowd has %d different body files" % files.size())
+	check(files.size() >= 76, "the crowd has %d different body files" % files.size())
 	var slot := []; var rig := []; var fat := []; var loose := []; var still := []
 	for id in seen:
 		if not Art.data().characters.has(id) or not ResourceLoader.exists(_body_file(id)):
@@ -2052,7 +2196,7 @@ func test_octavia_ink() -> void:
 		if behind.is_empty() or behind.any(func(x): return x < .05):
 			inky.append("%s %s" % [id, behind])
 		a.free()
-	check(ids.size() == 79 and inky.is_empty(), "each of the %d people has an outline, and it stays off their face (%d don't: %s)" % [ids.size(), inky.size(), inky.slice(0, 3)])
+	check(ids.size() == 80 and inky.is_empty(), "each of the %d people has an outline, and it stays off their face (%d don't: %s)" % [ids.size(), inky.size(), inky.slice(0, 3)])
 	check(Look.ink(2.2).get_shader_parameter("behind") == 0.0, "props keep their full outline")
 	holder.free()
 
@@ -3126,7 +3270,7 @@ func test_backdrops() -> void:
 			var shot: Dictionary = BackdropArt.SHOTS[id]
 			if step.has("fight") and (shot.set != Encounters.get_fight(step.fight).set or not _in_it(shot, step.fight)):
 				wrong.append("%s is %s" % [what, shot.set])
-	check(steps == 43 and none.is_empty(), "backdrops: every one of the %d quest steps has its picture %s" % [steps, none])
+	check(steps > 0 and none.is_empty(), "backdrops: every one of the %d quest steps has its picture %s" % [steps, none])
 	check(wrong.is_empty() and none.is_empty(), "backdrops: a step with a fight shows that fight's own place, with one of its foes in it %s" % [wrong])
 	var everyday := []
 	for enc in Encounters.LIST.keys() + Encounters.M5.keys():

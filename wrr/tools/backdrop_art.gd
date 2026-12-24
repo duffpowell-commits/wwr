@@ -58,6 +58,7 @@ const SHOTS := {
 	"strip_groom": {"set": "strip", "who": [["the_groom", R, 3.1, -26, "idle", .7], ["best_man", L, 3.2, 28, "idle", 1.2], ["birthday_guy", .945, 4.3, -34, "idle", 1.2]]},
 	"strip_surge": {"set": "strip", "cam": Vector3(3.0, 1.5, 5.5), "who": [["the_critic", R, 3.1, -26, "idle", .7], ["coupon_clipper", L, 3.2, 28, "idle", 1.2], ["lookout_larry", .945, 4.3, -34, "idle", 1.2], ["synergy", .055, 4.3, 34, "idle", .7]]},
 	"strip_tipper": {"set": "strip", "who": [["gold_suit", R, 3.1, -26, "idle", .4], ["the_bouncer", L, 3.1, 28, "idle", 1.2, 1.1], ["the_driver", .945, 4.3, -34, "idle", 1.2]]},
+	"pet_aisle": {"set": "pet_store", "who": [["the_bagger", R, 3.1, -26, "idle", .4], ["large_cat", L, 3.1, 28, "idle", 1.2], ["the_intern", .945, 4.3, -34, "idle", 2.0]]},
 	"walk_to_work": {"set": "street_day", "cam": Vector3(4.6, 1.5, 5.2), "who": [["duff", L, 3.2, 62, "walking", .35]]},
 	"bus_ride": {"set": "bus", "who": [["duff", L, 3.2, 24, "idle", 1.4]]},
 	"bus_seat": {"set": "bus", "who": [["window_warrior", R, 3.1, -26, "idle", .4], ["manspreader", L, 3.2, 28, "idle", 1.2]]},

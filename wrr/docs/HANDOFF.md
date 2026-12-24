@@ -5,6 +5,13 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Falcor's Fleas (#33) and Bus Pass Math (#34), on the live build (Dec 23, 2026, on #61)
+- **Falcor's Fleas** is fought in its own pet store (`scripts/places_pets.gd`, set `pet_store`), not in Price Pharaoh's with another sign. Its third foe is
+  **A Very Large Cat** (`models/cast/large_cat.glb`, `large_cat()` in `tools/cast/people_quests.py`), the 76th body. Look: `set_audit.tscn -- --only=pets`.
+- **Bus Pass Math** (#34) is fought on the 7:10 itself (set `bus`). It opens with the bus pass, not on a date.
+- Their loss cards have their own lines. The autoplay map and picture checks count quests and steps from the data now.
+- **Backdrops** weigh 2.99 of the 3.0 MB the test allows: the next picture needs a smaller one somewhere, or a new limit.
+
 ## After the jam: the pause button and the small breaks (Dec 23, 2026, on #61)
 - **Pause** (`scripts/pause_menu.gd`, a layer of its own in `main.gd`): a screen that can be paused has `can_pause()` and `quit_note()` (street, kitchen,
   training). The button sits at `PauseMenu.spot()`, which the foes' bars keep off. Esc or P, a phone's back button (project setting `quit_on_go_back` is off,
