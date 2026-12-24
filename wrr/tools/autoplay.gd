@@ -968,7 +968,7 @@ func seg_text() -> void:
 	Game.end_day()
 	Game.set_slot("evening")
 	Game.save_game()
-	Game.load_game()
+	load_from_disk()
 	main.goto("home")
 	await wait_scene("Home")
 	await wait(4.5)
@@ -1128,6 +1128,7 @@ func tap_at(at: Vector2) -> void:
 	touch(at, true)
 	await frames(3)
 	touch(at, false)
+	await frames(2)  # the game hears the finger lift at the start of its next frame, however long this one takes
 	await wait(.4)
 
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
@@ -2103,7 +2104,7 @@ func seg_replay() -> void:
 ## Closing the game between the bus and the kitchen: CONTINUE picks up what was still to come, and nothing twice.
 func seg_resume() -> void:
 	var reopen := func() -> void:
-		Game.load_game()
+		load_from_disk()
 		main.flow = []
 		main.resume()
 	Game.new_game()
@@ -2151,7 +2152,7 @@ func seg_resume() -> void:
 
 ## Codex on #62: closing the game once a quest's fight is over, on its K.O. card or on a page after it, and opening it again. The
 ## result is there once: the step, what it paid and what the fight itself gave.
-func check_quest_closed(qid: String, won: bool, where: String, at := 0) -> void:
+func check_quest_closed(qid: String, won: bool, where: String, at := 0, says := "") -> void:
 	Game.new_game()
 	Game.run_seed = 1
 	Game.cash = 100.0
@@ -2181,8 +2182,8 @@ func check_quest_closed(qid: String, won: bool, where: String, at := 0) -> void:
 	if where != "the K.O. card":
 		await press("CONTINUE")
 		await wait_scene("Quest")
-		check(has_button("NEXT"), "%s, %s: there's a page about it" % [qid, "won" if won else "lost"])
-	Game.load_game()  # what was on disk when it closed
+		check(has_button("NEXT") and (says == "" or _words().has(says)), "%s, %s: there's a page about it %s" % [qid, "won" if won else "lost", says])
+	load_from_disk()
 	var paid: Dictionary = {} if from_choice else step.get("win" if won else "lose", {}).get("reward", {})
 	var want := at + int(won or from_choice)
 	var state: Dictionary = Game.quest_state.get(qid, {"step": 0, "next_day": 0})
@@ -2193,6 +2194,75 @@ func check_quest_closed(qid: String, won: bool, where: String, at := 0) -> void:
 	main.flow = []
 	main.resume()
 	await wait_scene("Home")
+
+func _words() -> Array:
+	return main.current.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+
+## Codex on #33 and #34: a side quest's choice, tapped on the real screen with $40 in hand. `want` is written out by hand, not read
+## from the data: {cash, fund, family, bond, strength} as they should end up, and the one flag it sets.
+func check_side_choice(qid: String, at: int, option: String, want: Dictionary, flag: String) -> void:
+	Game.new_game()
+	Game.cash = 40.0
+	Game.fund = 50.0
+	Game.day = 20
+	Game.quests = [qid]
+	Game.quest_state = {qid: {"step": at, "next_day": 0}}
+	Game.set_slot("night")
+	main.goto("quest", {"id": qid})
+	await wait_scene("Quest")
+	for i in 12:
+		if has_button("HOME"):
+			break
+		if not Ui.press(main, "NEXT"):
+			Ui.press(main, option)
+		await wait(.35)
+	check(has_button("HOME"), "%s, %s: it plays through to HEADING HOME" % [qid, option])
+	load_from_disk()
+	var got := {"cash": snappedf(Game.cash, .01), "fund": Game.fund, "family": Game.family, "bond": Game.bond, "strength": Game.strength}
+	check(want.keys().all(func(k): return is_equal_approx(float(want[k]), float(got[k]))) and Game.flags == [flag] and int(Game.quest_state[qid].step) == at + 1 and int(Game.quest_state[qid].next_day) == 21,
+		"%s, %s: ends with %s and only %s, got %s %s" % [qid, option, want, flag, got, Game.flags])
+	main.flow = []
+
+## The same for its fight, opened again after the K.O.: won pays once, lost pays nothing and it's on again tomorrow night.
+func check_side_fight(qid: String, at: int, won: bool, want: Dictionary, flags: Array) -> void:
+	Game.new_game()
+	Game.cash = 40.0
+	Game.fund = 50.0
+	Game.day = 20
+	Game.quests = [qid]
+	Game.quest_state = {qid: {"step": at, "next_day": 0}}
+	Game.set_slot("night")
+	main.goto("quest", {"id": qid})
+	await wait_scene("Quest")
+	for i in 12:
+		if main.current.name == "Street":
+			break
+		Ui.press(main, "NEXT")
+		await wait(.35)
+	await press("PUT 'EM UP")
+	main.current.f.result = "win" if won else "lose"
+	for i in 40:
+		if has_button("CONTINUE"):
+			break
+		await wait(.1)
+	for again in 2:
+		load_from_disk()
+	var got := {"cash": snappedf(Game.cash, .01), "fund": Game.fund, "family": Game.family, "bond": Game.bond, "strength": Game.strength}
+	check(want.keys().all(func(k): return is_equal_approx(float(want[k]), float(got[k]))) and Game.flags == flags and int(Game.quest_state[qid].step) == at + int(won),
+		"%s, %s: ends with %s and %s, got %s %s" % [qid, "won" if won else "lost", want, flags, got, Game.flags])
+	if not won:
+		var tonight: String = Quests.board(Game)[0].blocked
+		Game.day += 1
+		check(tonight == "back in 1 day" and Quests.board(Game)[0].blocked == "", "%s: lost tonight, open again tomorrow" % qid)
+	main.flow = []
+
+## What was on disk when it closed. The live game is emptied first, so a save that doesn't open can't pass for one that did.
+func load_from_disk() -> void:
+	var path: String = Game.save_path
+	Game.save_path = "user://autoplay_blank.json"
+	Game.new_game()
+	Game.save_path = path
+	check(Game.load_game(), "the save opens")
 
 ## Discard the live state and use the same title button that loads a save after reopening the game.
 func continue_from_disk() -> void:
@@ -2487,7 +2557,11 @@ func seg_falcors_fleas() -> void:
 	check(offered == [["THE GOOD DROPS ($18.49)", true], ["BATH AND THE FLEA COMB", false]], "with $18 the drops are out of reach and the bath isn't %s" % [offered])
 	for won in [true, false]:
 		for where in ["the K.O. card", "the page after it"]:
-			await check_quest_closed("falcors_fleas", won, where, 1)
+			await check_quest_closed("falcors_fleas", won, where, 1, "SAFE" if won else "NOT YET")
+	await check_side_choice("falcors_fleas", 0, "THE GOOD DROPS ($18.49)", {"cash": 21.51, "fund": 50, "family": 1, "bond": 0, "strength": 0}, "falcor_drops")
+	await check_side_choice("falcors_fleas", 0, "BATH AND THE FLEA COMB", {"cash": 40, "fund": 50, "family": 0, "bond": 1, "strength": 0}, "falcor_comb")
+	await check_side_fight("falcors_fleas", 1, true, {"cash": 40, "fund": 50, "family": 1, "bond": 0, "strength": 2}, ["falcor_safe"])
+	await check_side_fight("falcors_fleas", 1, false, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 0}, [])
 
 
 ## The $10,000 fridge moment (Duff, Dec 18): it plays like the others and hangs its photo.
@@ -2547,6 +2621,7 @@ func seg_pause() -> void:
 	var home: Node = await wait_scene("Home")
 	check(not menu.btn.visible, "no pause button at home: SAVE & QUIT is right there")
 	Game.set_slot("shift")
+	Game.cash = 40.0  # the morning's own twist may have paid him: SONNY'S IN A GOOD MOOD is $15
 	Game.save_game()
 	main.goto("kitchen")
 	var kitchen: Node = await wait_scene("Kitchen")
@@ -2618,6 +2693,7 @@ func seg_pause() -> void:
 		await press("RESUME")
 		await wait(.5)
 		check(street.f.time > t, "%s: the fight carries on" % enc)
+	await check_quit_last_night(menu)
 	main.goto("training")
 	var gym: Node = await wait_scene("Training")
 	await press("GLOVES ON")
@@ -2629,6 +2705,33 @@ func seg_pause() -> void:
 	check(menu.open, "and it pauses")
 	await press("QUIT")
 	await wait_scene("Title")
+
+## Codex on #62: day 24 is NO SLEEP's last night. Quitting that fight costs the step for good, and the card doesn't say otherwise.
+func check_quit_last_night(menu: PauseMenu) -> void:
+	Game.new_game()
+	Game.day = 24
+	Game.quests = ["no_sleep"]
+	Game.set_slot("night")  # what the city map does on the way out
+	main.goto("quest", {"id": "no_sleep"})
+	await wait_scene("Quest")
+	for i in 12:
+		if main.current.name == "Street":
+			break
+		Ui.press(main, "NEXT")
+		await wait(.35)
+	await press("PUT 'EM UP")
+	await wait(.8)
+	await tap_at(menu.btn.get_global_rect().get_center())
+	await wait(.3)
+	var said: Array = menu.root.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check(menu.open and said.has(Quests.QUIT_NOTE), "NO SLEEP's last night: the pause card says what quitting costs %s" % [said])
+	await press("QUIT")
+	await wait_scene("Title")
+	await continue_from_disk()
+	await wait_scene("Home")
+	check(Game.day == 24 and Game.slot == "night" and not Game.quest_state.has("no_sleep"), "quit, and that night is over with the step not done")
+	Game.end_day()
+	check(Game.day == 25 and Quests.board(Game)[0].blocked.begins_with("too late"), "and in the morning it's too late for it")
 
 ## Codex on #62: the pause menu and "turn your phone" each let go of their own hold only, whichever came first.
 func check_both_holds(menu: PauseMenu, kitchen: Node) -> void:

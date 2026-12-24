@@ -69,7 +69,7 @@ static func outcome(option: Dictionary, seed_value: int) -> Dictionary:
 			return o
 	return option.outcomes[0]
 
-const QUIT_NOTE := "Quit, and tonight's over. This quest waits for another night."  ## the evening was spent at the city map
+const QUIT_NOTE := "Quit, and tonight's over. This quest step won't be finished."  ## the evening was spent at the city map, and it promises no other night: NO SLEEP can run out
 
 ## A quest's fight is over: its step, its rewards and its wait are saved here, once, before a word of it is shown, so closing
 ## the game on the K.O. or on a page after it loses nothing. `fight` is what scenes/quest.gd sent along: {id, step,
