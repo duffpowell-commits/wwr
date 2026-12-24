@@ -577,11 +577,13 @@ func from_dict(d: Dictionary) -> void:
 
 var saved_text := ""  ## the last save that really went to disk, as written, and where. Kept waits until the browser has exactly this
 var saved_path := ""
+var save_no := 0  ## counts every try, so a choice about one save can't pass for a choice about the next
 var save_failed := false  ## the newest try didn't make it to disk, so what's on screen is ahead of what's kept
 
 ## Written beside the old save and swapped in whole, so a full phone or a crash halfway leaves the last good one alone.
 ## True once the new one is in place.
 func save_game() -> bool:
+	save_no += 1
 	var text := JSON.stringify(to_dict(), "\t")
 	save_failed = not _swap_in(text)
 	if save_failed:

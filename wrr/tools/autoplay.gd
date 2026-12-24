@@ -1325,6 +1325,9 @@ func seg_week() -> void:
 		home.use()
 		await wait(3.4)
 		if day == 4:  # the second evening with Madison: her first heart
+			for i in 40:  # on a slow machine the couch takes a little longer
+				if has_button("NICE"): break
+				await wait(.1)
 			check(has_button("NICE") and Game.hearts() == 1, "d4: her first heart gets its card")
 			await press("NICE")
 		await walk_to(home, home.SPOTS.bed.at, 10.0)
@@ -2324,6 +2327,28 @@ func check_browser_slow() -> void:
 	await wait(2.0)
 	check(notes_up() == [Kept.NOT_YET], "and still says it on the next screen")
 	await shot("not_saved_yet")
+	# Codex on #62: that was his choice about that one save. Every save after it asks for itself
+	Game.new_game()
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	home.save_and_quit()
+	await wait(2.5)
+	check(main.current == home and has_button("GO ON ANYWAY"), "storage still stuck, SAVE & QUIT: he's asked again and stays till he answers")
+	await press("GO ON ANYWAY")
+	await wait_scene("Title")
+	await a_street_fight()
+	main.current.f.result = "win"
+	await wait(5.0)
+	check(has_button("GO ON ANYWAY") and not has_button("CONTINUE"), "still stuck, another fight won: no K.O. on the strength of an old yes")
+	kept_it[0] = true
+	await wait(.8)
+	check(has_button("CONTINUE"), "and it comes when the save's in")
+	kept_it[0] = false
+	await press("CONTINUE")
+	while not has_button("GO ON ANYWAY"):
+		await frames(1)
+	await press("GO ON ANYWAY")
+	await wait(.4)
 	kept_it[0] = true
 	await wait(.6)
 	check(notes_up() == ["Saved."], "until it is %s" % [notes_up()])
@@ -2334,6 +2359,21 @@ func notes_up() -> Array:
 	return get_tree().get_nodes_in_group("kept").filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return l.get_child(0).text)
 
 ## Not in the full run: tools/web_save_check.mjs plays this in a real browser and kills it on the K.O. card. WEB lines tell it when.
+func seg_web_again() -> void:
+	await a_street_fight()
+	print("WEB FIGHT")
+	await wait(1.0)
+	main.current.f.result = "win"
+	while not has_button("GO ON ANYWAY") and not has_button("CONTINUE"):
+		await frames(1)
+	if has_button("GO ON ANYWAY"):
+		print("WEB HELD")
+		await press("GO ON ANYWAY")
+	while not has_button("CONTINUE"):
+		await frames(1)
+	print("WEB FIRST KO")
+	await seg_web_kill()
+
 func seg_web_kill() -> void:
 	await a_street_fight()
 	print("WEB FIGHT")
