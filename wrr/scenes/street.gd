@@ -90,8 +90,8 @@ func quit_note() -> String:
 
 # ---------------------------------------------------------------- out back
 func _build_set() -> void:
-	Look.world(self, Color(.06, .05, .1), Color(.5, .42, .55), .65)
-	Look.sun(self, -60, 20, Color(.6, .6, .95), .4)
+	Look.world(self, Color(.06, .05, .1), Color(.62, .54, .66), .74)
+	Look.sun(self, -52, 24, Color(.72, .70, 1.0), .55)
 	Places.alley(self, int(Game.night.round))
 	Look.lamp(self, Vector3(-1.0, 2.9, -3.0), Color(1, .8, .5), 2.0, 8.0)
 	Look.lamp(self, Vector3(5.0, 3.0, -2.5), Color(.6, .85, 1), 1.2, 8.0)
@@ -240,9 +240,11 @@ func _on_event(e: String) -> void:
 			_say(int(p[1]), "DUCKED IT", Color.WHITE)
 			_tell("duck", "HE SAW THAT COMING: MIX IT UP")
 		"open":
-			_tell("open", "HE MISSED: HIT HIM NOW")
+			if not boss:
+				_tell("open", "HE MISSED: HIT HIM NOW")
 		"open_hit":
-			_say(int(p[1]), "WIDE OPEN!", Ui.YELLOW)
+			if not boss or not f.guarding():
+				_say(int(p[1]), "WIDE OPEN!", Ui.YELLOW)
 		"fake":
 			_tell("fake", "HE FAKED IT: WAIT FOR THE RING TO FILL")
 		"guard_broken":
@@ -416,7 +418,7 @@ func _sync(dt: float) -> void:
 	_cam_focus = c if _cam_focus == Vector3.ZERO else _cam_focus.lerp(c, minf(1, dt * 3))
 	shake = maxf(0, shake - dt)
 	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * .25
-	cam.position = _cam_focus + Vector3(0, 4.6, 8.2) + jitter
+	cam.position = _cam_focus + Vector3(0, 3.7, 6.7) + jitter
 	cam.look_at(_cam_focus + Vector3(0, .9, 0))
 	bars.queue_redraw()
 
@@ -540,7 +542,7 @@ func _end() -> void:
 	await Kept.wait(self)  # the card says what happened, so it's really saved first
 	if not is_inside_tree():
 		return
-	var said: String = Game.line(("boss_" if boss else "fight_") + ("win" if won else "lose"))
+	var said: String = Game.line("boss_win" if won else "boss_lose") if boss else Game.line("fight_win/%d" % (int(Game.night.round) - 1)) if won else Game.line("fight_lose")
 	if boss and not won:
 		Ui.card(ui, "LIGHTS OUT", said, [["ONE MORE GO", func(): main.night_goes_on(), Ui.RED], ["CALL IT A NIGHT", func():
 			Game.call_it()

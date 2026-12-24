@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b23l1j3axg4wp"
-path="res://.godot/imported/food_truck_food_truck_swatches.png-ae2d23374241df9114e1bca033de2989.ctex"
+uid="uid://cd64nxwck4s0q"
+path="res://.godot/imported/the_expo_skin.jpg-6b89ffa89116feda04227e0e97901909.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "0552754b5efb732d0deedcf4c2e4a45a"
+"md5": "c3cd2efcce335bcb5d0e6c22afa09bb4"
 }
 
 [deps]
 
-source_file="res://models/props/wrr/food_truck_food_truck_swatches.png"
-dest_files=["res://.godot/imported/food_truck_food_truck_swatches.png-ae2d23374241df9114e1bca033de2989.ctex"]
+source_file="res://models/cast/the_expo_skin.jpg"
+dest_files=["res://.godot/imported/the_expo_skin.jpg-6b89ffa89116feda04227e0e97901909.ctex"]
 
 [params]
 

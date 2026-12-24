@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dospprbenfimi"
-path="res://.godot/imported/frying-pan.glb-531b2f7600ef4e5b6dff786702f29c59.scn"
+uid="uid://dk6cvk102t526"
+path="res://.godot/imported/the_expo.glb-6a9fa43cd567d7cde960a80c99666d07.scn"
 
 [deps]
 
-source_file="res://models/props/kenney/food/frying-pan.glb"
-dest_files=["res://.godot/imported/frying-pan.glb-531b2f7600ef4e5b6dff786702f29c59.scn"]
+source_file="res://models/cast/the_expo.glb"
+dest_files=["res://.godot/imported/the_expo.glb-6a9fa43cd567d7cde960a80c99666d07.scn"]
 
 [params]
 

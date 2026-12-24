@@ -79,7 +79,10 @@ static func is_boss(rec: Dictionary) -> bool:
 
 ## A record read from disk: whole numbers come back as decimals. {} if it isn't one of ours.
 static func read(text: String) -> Dictionary:
-	var d = JSON.parse_string(text)
+	var j := JSON.new()
+	if j.parse(text) != OK:
+		return {}
+	var d = j.data
 	if typeof(d) != TYPE_DICTIONARY or int(d.get("v", 0)) != 1:
 		return {}
 	for k in ["v", "seed", "round", "boss_tries"]:

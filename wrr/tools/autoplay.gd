@@ -281,7 +281,10 @@ func seg_pause() -> void:
 	check(has_button("CONTINUE") and not get_tree().paused, "QUIT is the title, with the night still on")
 
 ## tools/web_save_check.mjs plays this in a real browser and kills it. WEB lines tell it when.
-func seg_web_kill() -> void:
+func seg_web_lost() -> void:
+	await seg_web_kill(false)
+
+func seg_web_kill(won := true) -> void:
 	Game.new_night()
 	Game.night.seed = 5
 	Game.turn = {"grade": "A", "rating": .9, "pads": 6, "move": "counter"}
@@ -290,7 +293,7 @@ func seg_web_kill() -> void:
 	await wait(3.0)
 	print("WEB FIGHT")
 	await wait(1.0)
-	main.current.f.result = "win"
+	main.current.f.result = "win" if won else "lose"
 	while not has_button("CONTINUE"):
 		await frames(1)
 	print("WEB KO")

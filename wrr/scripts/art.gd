@@ -19,6 +19,8 @@ static func actor(parent: Node3D, id: String, outline_px := 2.6) -> Node3D:
 	var a: Node3D = load("res://rig_actor.gd").make(parent, c.model, float(c.height), c.get("clips", ""))
 	Look.skin(a, outline_px, null, CAST_GAIN if str(c.model).begins_with("cast/") else 1.0)
 	a.name = id.capitalize()
+	if id == "the_expo":
+		ExpoGear.give(a)
 	return a
 
 ## Duff in the shape he's in: `level` 0 is the start of the night, Night.ROUNDS is closing time.

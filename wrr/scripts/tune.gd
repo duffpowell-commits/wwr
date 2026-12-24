@@ -129,8 +129,8 @@ static func ease(losses: int) -> float:
 	return mini(losses, 3) * EASE_STEP
 
 # --- The last man: he calls the order, you hit it in that order (scripts/expo_rules.gd) ---
-const EXPO_HP := 380.0
-const EXPO_DMG := 13.0
+const EXPO_HP := 520.0
+const EXPO_DMG := 9.0
 const ORDER_LEAK := 0.25            ## what a right call still does to him while his guard is up
 const BREAK_TIME := 3.6             ## seconds his guard stays broken once the order's filled
 const ORDER_LENGTH := [3, 3, 4]     ## calls on the ticket: at full health, two thirds, one third

@@ -83,11 +83,11 @@
       "AGAIN! FASTER!"
     ]
   },
-  "fight_win": [
-    "You're standing. They're looking at the sky and thinking about tipping.",
-    "They're down. You check your teeth. You've got the set.",
-    "It's quiet out back. Somebody's cake is on the dumpster."
-  ],
+  "fight_win": {
+    "0": "They're down, and so is the bill. Forty dollars, in ones, from two different shoes.",
+    "1": "The party's over. Somebody's cake is on the dumpster and nobody wants to say whose.",
+    "2": "You're standing. The Critic is looking at the sky and thinking about a second star."
+  },
   "fight_lose": [
     "You wake up on the bread racks. Sonny's holding a steak on your eye. He wants the steak back.",
     "You come to with a mop under your head. It's the clean one."
@@ -97,7 +97,7 @@
   "shape": {
     "1": "SONNY: Your back's off the ground. That's a start.",
     "2": "SONNY: Look at that. There's a neck in there.",
-    "3": "SONNY: There he is. Lock the front. Somebody from Platter Town's out back asking for you."
+    "3": "SONNY: There he is. Lock the front. Somebody from Platter Town's out back, asking for you."
   },
   "grade": {
     "A+": "SONNY: I had a whole speech for when you quit. Now I've got to throw out a good speech.",

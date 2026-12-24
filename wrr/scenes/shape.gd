@@ -67,6 +67,7 @@ func _done() -> void:
 	var line := Ui.label(ui, Game.line("shape/%d" % Game.level()), 24, Color.WHITE, 9)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.custom_minimum_size = Vector2(ui.size.x * .42, 0)
+	line.set_deferred("size", line.custom_minimum_size)
 	line.position = Vector2(ui.size.x * .52, 330)
 	var b := Ui.button(ui, next, main.night_goes_on, Ui.RED, 28)
 	b.position = Vector2(ui.size.x * .52, ui.size.y - 92)
