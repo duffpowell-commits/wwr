@@ -78,6 +78,11 @@ func fist() -> Vector3:
 	var sk: Skeleton3D = duff.skeleton
 	return sk.global_transform * (sk.get_bone_global_pose(sk.find_bone("RightHand")) * Vector3(0, 9, 0))
 
+## What to draw for this moment of the fight. The frame the punch lands on is always drawn at contact, even when a slow phone
+## jumps straight past the stop and into the way out.
+func moment(seconds: float) -> float:
+	return HIT if _landing else seconds
+
 ## `seconds` into the move, by the fight's clock. `dt` is what has gone by for the fire.
 func step(seconds: float, dt: float) -> void:
 	at = seconds

@@ -2833,25 +2833,30 @@ func seg_corner() -> void:
 		check(st.corner.her.current == "idle", "%s: then she settles" % enc)
 
 ## RED RIGHT HAND in a real fight, once with men left standing and once as the last punch of the night.
+func red_hand_fight(last: bool) -> Node:
+	Game.new_game()
+	main.goto("street", {"enc": "dine_dash"})
+	var st: Node = await wait_scene("Street")
+	st.bot_driven = true
+	await press("PUT 'EM UP")
+	await wait(.3)
+	st.f.duff.pos = Vector2(-1.1, .8)
+	for i in st.f.foes.size():
+		st.f.foes[i].pos = Vector2(.2, .8) if i == 0 else Vector2(3.6 + i, -1.6)
+		st.f.foes[i].state = "held" if i == 0 or not last else "ko"
+		st.f.foes[i].t = 60.0
+		if i > 0 and last: st.f.foes[i].hp = 0.0
+	st.f.foes[0].hp = 30.0 if last else 200.0
+	st.f.duff.state = "idle"
+	st.f.duff.face = Vector2(1, 0)
+	st.f.duff.heat = 100.0
+	await frames(2)
+	return st
+
 func seg_red_hand() -> void:
 	for last in [false, true]:
-		Game.new_game()
-		main.goto("street", {"enc": "dine_dash"})
-		var st: Node = await wait_scene("Street")
-		st.bot_driven = true
-		await press("PUT 'EM UP")
-		await wait(.3)
-		st.f.duff.pos = Vector2(-1.1, .8)
-		for i in st.f.foes.size():
-			st.f.foes[i].pos = Vector2(.2, .8) if i == 0 else Vector2(3.6 + i, -1.6)
-			st.f.foes[i].state = "held" if i == 0 or not last else "ko"
-			st.f.foes[i].t = 60.0
-			if i > 0 and last: st.f.foes[i].hp = 0.0
-		st.f.duff.face = Vector2(1, 0)
-		st.f.duff.heat = 100.0
+		var st: Node = await red_hand_fight(last)
 		var hp: float = st.f.duff.hp
-		st.f.foes[0].hp = 30.0 if last else 200.0
-		await frames(2)
 		st.press("finisher")
 		check(is_instance_valid(st.red_hand) and st.red_hand.fire != null, "full HEAT and bare hands: his fist takes fire")
 		var saw := {"low": false, "streak": false, "burst": false}
@@ -2875,6 +2880,27 @@ func seg_red_hand() -> void:
 				await wait(.1)
 			check(has_button("CONTINUE"), "then the K.O. card")
 			await shot("red_hand_ko")
+	for last in [false, true]:  # Codex on #66: frames so slow that one of them jumps from the dash clean past the stop
+		var st: Node = await red_hand_fight(last)
+		st.set_process(false)
+		st.press("finisher")
+		while Tune.FINISH_TIME - st.f.duff.t < RedRightHand.HIT - .02:
+			st._process(minf(.05, RedRightHand.HIT - .01 - (Tune.FINISH_TIME - st.f.duff.t)))
+		st.hitstop = 0.0
+		st._process(.3)
+		var hand: RedRightHand = st.red_hand
+		check(is_instance_valid(hand) and hand.at == RedRightHand.HIT and is_instance_valid(hand.burst), "one .3 s frame over the hit: he's drawn at contact, not on his way out")
+		if is_instance_valid(hand) and is_instance_valid(hand.burst):
+			var gap: Vector3 = hand.burst.global_position - hand.fist()
+			check(absf(gap.length() - .3) < .001, "the burst is on that very fist, just in front of it (%.3f m)" % gap.length())
+			check(absf(Vector2(st.duff.position.x, st.duff.position.z).distance_to(st.f.duff.pos + st.f.duff.face * RedRightHand.travel(RedRightHand.HIT, hand.far))) < .001, "and he's drawn at the end of the dash")
+		if last:
+			await wait(2.6)  # past the card's own timer, with the move still not over
+			check(st.over and is_instance_valid(st.red_hand) and not has_button("CONTINUE"), "no K.O. card while he's still throwing it")
+			st.set_process(true)
+			while not has_button("CONTINUE"):
+				await frames(1)
+			check(st.red_hand == null, "the card comes after the punch is done")
 
 func seg_pause() -> void:
 	var menu: PauseMenu = main.pause_menu

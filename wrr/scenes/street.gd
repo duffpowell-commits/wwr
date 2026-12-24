@@ -427,7 +427,8 @@ func _sync(dt: float) -> void:
 		duff.turn_to(yaw)
 	if red_hand:
 		var at: float = red_hand.at + dt if over else Tune.FINISH_TIME - float(d.t)  # the fight's clock stops when it's won: he still follows through
-		if d.state == "finisher" and at < Tune.FINISH_TIME:
+		at = red_hand.moment(at)
+		if (d.state == "finisher" or at == RedRightHand.HIT) and at < Tune.FINISH_TIME:
 			var seen: Vector2 = (d.pos + d.face * RedRightHand.travel(at, red_hand.far)).clamp(Tune.ARENA.position, Tune.ARENA.end)
 			duff.position = Vector3(seen.x, 0, seen.y)
 			red_hand.step(at, dt)
@@ -653,6 +654,8 @@ func _end() -> void:
 	if data.has("quest"):
 		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
 	await get_tree().create_timer(1.6).timeout
+	while red_hand:  # he finishes the punch first, however slow the frames
+		await get_tree().process_frame
 	await Kept.wait(self)  # the card says what he won, so it's really his first
 	if not is_inside_tree():
 		return
