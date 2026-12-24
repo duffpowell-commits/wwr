@@ -557,10 +557,13 @@ func from_dict(d: Dictionary) -> void:
 	for m in d.get("pending_moments", []):
 		pending_moments.append(int(m))
 
+var saved_text := ""  ## what the newest save says. Kept waits until the browser has exactly this
+
 func save_game() -> void:
+	saved_text = JSON.stringify(to_dict(), "\t")
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(to_dict(), "\t"))
+		f.store_string(saved_text)
 
 func has_save() -> bool:
 	return FileAccess.file_exists(save_path)
