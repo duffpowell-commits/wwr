@@ -34,7 +34,7 @@ the offices, the civic-center stage, the Landlord's roof, the milestone photo se
 |---|---|---|
 | `portraits/*` | name plates only | Sonny, Madison, Brittany, Octavia (+ bosses) for dialogue cards |
 | fridge photos | real captures of the scene, plain white frame | a frame texture / polaroid style |
-| `title_card` | a staged render of the cast (`tools/title_art.tscn` -> `models/title/title.jpg`) behind the code-drawn logo | painted key art and a logo, if wanted |
+| `title_card` | a staged render of the cast (`tools/title_art.tscn` -> `models/title/`, sideways and upright) behind the code-drawn logo | painted key art and a logo, if wanted |
 | UI | code-drawn comic panels and round thumb buttons | button/panel skins, icons for LIGHT/HEAVY/DODGE/GRAB/FINISH/TAG |
 | city map | code-drawn grid (`scenes/city.gd`) | an illustrated city map with five districts |
 | studio card | text only | the approved 3i'd Fox Studios publisher card |

@@ -75,6 +75,14 @@ static func bin(root: Node3D, col: Color) -> void:
 	k.box(Vector3(.92, .02, .76), Vector3(0, .895, 0), "steel", Color(.42, .44, .52), Vector3.ZERO, .004, "flat")
 	k.done(root, 1.3)
 
+## A counter's back and sides in its station's colour: with the drawers turned to the cook, these are what we see.
+static func counter_panels(root: Node3D, col: Color) -> void:
+	var k := SetKit.new()
+	k.box(Vector3(.84, .56, .03), Vector3(0, .44, -.47), "paint", col, Vector3.ZERO, .012)
+	for s in [-1, 1]:
+		k.box(Vector3(.03, .56, .74), Vector3(s * .47, .44, 0), "paint", col, Vector3.ZERO, .012)
+	k.done(root, 1.3)
+
 static func trash(root: Node3D) -> void:
 	var k := SetKit.new()
 	k.lathe([Vector2(.001, 0), Vector2(.36, 0), Vector2(.38, .05), Vector2(.46, .86), Vector2(.50, .86), Vector2(.50, .93), Vector2(.43, .93), Vector2(.40, .62), Vector2(.001, .62)], Vector3.ZERO, "paint", Color(.52, .74, .60), Vector3.ZERO, 18)

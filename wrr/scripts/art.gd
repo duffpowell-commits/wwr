@@ -25,7 +25,7 @@ static func actor(parent: Node3D, id: String, outline_px := 2.6) -> Node3D:
 		parent.add_child(a)
 	else:
 		a = load("res://rig_actor.gd").make(parent, c.get("model", id), float(c.get("height", 1.78)), c.get("clips", ""))
-		Look.skin(a, outline_px, load(c.skin) if c.has("skin") else null, CAST_GAIN if str(c.model).begins_with("cast/") else 1.0)
+		Look.skin(a, outline_px, load(c.skin) if c.has("skin") else null, (CAST_GAIN if str(c.model).begins_with("cast/") else 1.0) * float(c.get("gain", 1.0)))
 	a.name = id.capitalize()
 	return a
 

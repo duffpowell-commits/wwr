@@ -15,13 +15,26 @@ var enc: Dictionary
 var f: FightRules
 var duff: Node3D
 var madison: Node3D
+var with_madison := false  ## she can tag in here
 var foe_actors: Array = []
 var weapon_nodes: Array = []
 var cam: Camera3D
 var ui: Control
 var bars: Control
+var foe_bars := {}  ## foe index -> where his bar was drawn this frame (FoeBars.step)
+var bar_layout := FoeBars.new()
+var bar_dt := 0.0    ## how long the last frame really took, slow motion taken out: bars keep an eye's time, not the fight's
+var _bars_at := -1.0
 var stick
 var btn := {}
+const BLOCK_BLUE := Color(.25, .6, 1.0)
+const RING := {"windup": Ui.RED, "guard": BLOCK_BLUE, "fake": Color(.95, .9, .85), "open": Ui.YELLOW}  ## growing red = a swing's coming, still blue = blocking, shrinking white = he pulled it, wide yellow = he missed, hit him
+const DASH := 6.0
+const HAIR := .45  ## how far hair or a hat goes up past the face, in heads. Measured on every model: .1 to .36 (only the birthday crown goes further), and the ink round it
+const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
+var shouts: Array = [null, null]  ## the words up now, top row and under it
+var said: Array = []  ## words up by one man's head: {"who", "word", "col", "age", "off", "rect" (this frame)}
+var told := {}  ## the first time each trick turns up in a fight, it gets explained
 var started := false
 var over := false
 var shake := 0.0
@@ -35,8 +48,14 @@ var _cam_focus := Vector3.ZERO
 
 func _ready() -> void:
 	enc = Encounters.get_fight(data.get("enc", "bus_stop"))
+	with_madison = Buffs.joins(data.get("enc", "bus_stop"), enc.madison, Game.bond)
+	var help := Buffs.total(Game.buffs, Game.day)
+	help["hearts"] = Game.hearts()
+	help["ramp"] = Tune.fight_ramp(Game.day)
+	help["tough"] = Tune.tough(Game.day)
+	help["ease"] = Tune.ease(Game.losses)
 	f = FightRules.new(enc.foes, enc.weapons, Game.strength, Game.day * 131 + 7 + Game.run_seed, Game.moves,
-		enc.madison, Game.fight_power(), Game.perks)
+		with_madison, Game.fight_power(), Game.perks, help)
 	_build_set(enc.set)
 	duff = Art.actor(self, "duff", 3.0)
 	for spec in enc.foes:
@@ -44,6 +63,8 @@ func _ready() -> void:
 		if spec.get("boss", false):
 			a.scale = Vector3.ONE * Tune.BOSS_SCALE
 		a.player.seek(fmod(foe_actors.size() * 1.37, 4.0), true)  # they don't all breathe in step
+		if enc.set == "nightmare":
+			Look.back_light(a, Color(.62, .58, 1.0))  # moonlight behind them: two of them are shadows on a dark rug
 		foe_actors.append(a)
 		var torus := TorusMesh.new()
 		torus.inner_radius = .5
@@ -51,7 +72,7 @@ func _ready() -> void:
 		var r := Look.mesh(self, torus, Vector3.ZERO, Ui.RED, false, false)
 		r.visible = false
 		rings.append(r)
-	if enc.madison:
+	if with_madison:
 		madison = Art.actor(self, "madison", 3.0)
 		madison.visible = false
 	cam = Camera3D.new()
@@ -59,9 +80,14 @@ func _ready() -> void:
 	add_child(cam)
 	_build_ui()
 	_sync(0.0)
-	var how := "LIGHT for combos, HEAVY knocks down, DODGE rolls through a swing (watch the red ring), GRAB picks up what's lying around. Fill HEAT and FINISH lights up."
-	if enc.madison:
+	var how := "RED ring: a swing's coming, so DODGE. If he misses his ring turns YELLOW: hit him then, it hurts more. BLUE ring: he's blocking, and HEAVY breaks it. Two HEAVYs running and he ducks. GRAB picks things up, and FINISH lights up when HEAT is full."
+	if f.ramp > Tune.FAKE_FROM + .1:  # he knows the rings by now. What's new is what the town has learned
+		how = "They've got new tricks. Some fake a swing and throw it when you've rolled, so wait for the ring to fill. Some swing twice, so dodge twice. Hit them when the ring turns YELLOW."
+	if with_madison:
 		how += " Fill TAG and Madison jumps in."
+	var on := Buffs.summary(Game.buffs, Game.day, Buffs.FIGHT)
+	if on != "":
+		how += "\n" + on
 	if not Game.moves.is_empty():
 		how += "\nYour moves: " + ", ".join(Game.moves.map(func(m): return Moves.by_id(m).name))
 	Ui.card(ui, enc.title, "%d of them. One of you.\n\n%s" % [enc.foes.size(), how],
@@ -140,8 +166,17 @@ func _build_set(kind: String) -> void:
 		node.position = Vector3(w.pos.x, .04, w.pos.y)
 		if w.kind == "chair":
 			node.rotation_degrees.y = 30
+		_mark_pickup(node)
 		add_child(node)
 		weapon_nodes.append(node)
+
+## A thin pale ring on the floor round anything Duff can grab. It hides with the weapon when he picks it up.
+func _mark_pickup(node: Node3D) -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = .40
+	torus.outer_radius = .46
+	var r := Look.mesh(node, torus, Vector3(0, -.02, 0), Color(1, .93, .62), false, false)
+	r.name = "Pickup"
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
@@ -160,7 +195,7 @@ func _build_ui() -> void:
 		["grab", "GRAB", Ui.GREEN, 44, Vector2(230, 222)],
 		["finisher", "FINISH", Ui.PLUM, 50, Vector2(360, 140)],
 	]
-	if enc.madison:
+	if with_madison:
 		specs.append(["tag", "TAG", Color(.95, .45, .7), 44, Vector2(350, 268)])
 	for s in specs:
 		var b = Pad.new()
@@ -199,22 +234,23 @@ func _animate_duff(action: String, kind: String) -> void:
 			Game.sfx("roll")
 		"grab":
 			Game.sfx("pickup")
-			Ui.toast(ui, "GOT THE %s!" % f.duff.weapon.name, Ui.GREEN.lightened(.3), .8, .3)
+			_shout("GOT THE %s!" % f.duff.weapon.name, Ui.GREEN.lightened(.3), .8)
 		"finisher":
 			duff.strike("kick", Tune.FINISH_TIME)
 			Game.sfx("achievement")
-			Ui.toast(ui, f.last_finisher + "!", Ui.PLUM.lightened(.4), 1.0, .2)
+			_shout(f.last_finisher + "!", Ui.PLUM.lightened(.4), 1.0)
 			Engine.time_scale = .45
 			get_tree().create_timer(.35, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 		"tag":
 			Game.sfx("achievement", 1.2)
-			Ui.toast(ui, Game.line("tag_in"), Color(1, .7, .85), 1.4, .2)
+			_shout(Game.line("tag_in"), Color(1, .7, .85), 1.4)
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
 		return
 	if hitstop > 0:
 		hitstop -= dt
+		bars.queue_redraw()  # heads still move while the punch lands
 		return
 	var move: Vector2 = bot_move if bot_driven else stick.value
 	if started and not over:
@@ -236,6 +272,8 @@ func _on_event(e: String) -> void:
 		"hit":
 			var i := int(p[1])
 			var a: Node3D = foe_actors[i]
+			if p.size() > 3:
+				return  # "blocked" says it
 			var big := int(p[2]) >= 15
 			Game.sfx("hit", randf_range(.9, 1.15))
 			_pow(a.position + Vector3(0, 1.6, 0), big)
@@ -245,7 +283,7 @@ func _on_event(e: String) -> void:
 			var i := int(p[1])
 			foe_actors[i].strike("ko")
 			Game.sfx("sting_ko")
-			Ui.toast(ui, "%s IS DOWN!" % enc.foes[i].name, Ui.YELLOW, 1.0, .3)
+			_shout("%s IS DOWN!" % enc.foes[i].name, Ui.YELLOW, 1.0)
 		"finisher_hit":
 			var i := int(p[1])
 			foe_actors[i].strike("flyup")
@@ -253,7 +291,7 @@ func _on_event(e: String) -> void:
 			hitstop = .12
 			_pow(foe_actors[i].position + Vector3(0, 1.8, 0), true)
 		"move":
-			Ui.toast(ui, MOVE_NAMES.get(p[1], ""), Ui.YELLOW, .7, .36)
+			_shout(MOVE_NAMES.get(p[1], ""), Ui.YELLOW, .7)
 		"duff_hurt":
 			duff.strike("hit", Tune.DUFF_HURT_TIME)
 			Game.sfx("hurt")
@@ -261,20 +299,39 @@ func _on_event(e: String) -> void:
 		"windup":
 			Game.sfx("tele", 1.3)
 		"dodged":
-			Ui.toast(ui, "SLIPPED IT!", Ui.TEAL.lightened(.4), .7, .34)
+			_shout("SLIPPED IT!", Ui.TEAL.lightened(.4), .7)
+		"blocked":
+			_say(int(p[1]), "BLOCKED", BLOCK_BLUE.lightened(.45))
+			Game.sfx("bonk", 1.3)
+			_tell("block", "HIS HANDS ARE UP: HEAVY BREAKS IT")
+		"ducked":
+			foe_actors[int(p[1])].strike("dodge", Tune.DUCK_TIME)
+			_say(int(p[1]), "DUCKED IT", Color.WHITE)
+			_tell("duck", "HE SAW THAT COMING: MIX IT UP")
+		"open":
+			_tell("open", "HE MISSED: HIT HIM NOW")
+		"open_hit":
+			_say(int(p[1]), "WIDE OPEN!", Ui.YELLOW)
+		"fake":
+			_tell("fake", "HE FAKED IT: WAIT FOR THE RING TO FILL")
+		"guard_broken":
+			_say(int(p[1]), "BROKEN!", Ui.YELLOW)
+			hitstop = .07
+		"steady":
+			_say(int(p[1]), "BRACED", Color.WHITE)
 		"weapon_break":
 			Game.sfx("bonk")
-			Ui.toast(ui, "IT BROKE", Color.WHITE, .9, .3)
+			_shout("IT BROKE", Color.WHITE, .9)
 		"screech":
 			Game.sfx("tele", 2.0)
-			Ui.toast(ui, "SCREEEECH!", Color(.6, .9, 1), .6, .4)
+			_shout("SCREEEECH!", Color(.6, .9, 1), .6)
 		"tag_in":
 			madison.visible = true
 			madison.position = Vector3(f.ally.pos.x, 0, f.ally.pos.y)
 			madison.strike("taunt", 1.0)
 		"tag_out":
 			madison.visible = false
-			Ui.toast(ui, "MADISON TAGS OUT", Color(1, .7, .85), .9, .3)
+			_shout("MADISON TAGS OUT", Color(1, .7, .85), .9)
 		"ally_swing":
 			if madison:
 				madison.strike("throw" if p[1] == "bag" else "jab", .6)
@@ -282,9 +339,51 @@ func _on_event(e: String) -> void:
 		"lose":
 			duff.play("ko", true)
 
+func _tell(what: String, words: String) -> void:
+	if not told.has(what):
+		told[what] = true
+		_shout(words, Ui.TEAL.lightened(.4), 1.8, 1)
+
+## What just happened goes in the top row, a new trick explained in the one under it. One at a time in each, or they
+## print over each other.
+func _shout(words: String, col: Color, seconds: float, row := 0) -> void:
+	if is_instance_valid(shouts[row]):
+		shouts[row].queue_free()
+	shouts[row] = Ui.toast_in(ui, words, col, seconds, FightWords.row(ui.size.x, row))
+
+## What just happened to your punch, in a word up by his head: drawn with the health bars, so it can keep clear of them.
+func _say(who: int, word: String, col: Color) -> void:
+	said = said.filter(func(s): return s.who != who)  # one at a time
+	said.append({"who": who, "word": word, "col": col, "age": 0.0, "off": Vector2.INF, "rect": Rect2()})
+
+func _draw_said(dt: float) -> void:
+	for s in said:
+		s.age += dt if s.off != Vector2.INF else 0.0  # its first frame always shows
+	said = said.filter(func(s): return s.age < FightWords.SAID_FOR)
+	var taken := _keep_off() + foe_bars.values().map(func(b): return b.rect.grow(FightWords.SAID_INK))
+	var heads := {}
+	for a in foe_actors + [duff] + ([madison] if is_instance_valid(madison) and madison.visible else []):
+		var face := face_on_screen(a)
+		heads[a] = FoeBars._hair(face, body_on_screen(a, face))  # up to the top of his hair
+	for s in said:
+		var a: Node3D = foe_actors[s.who]
+		var size := FightWords.said_size(s.word)
+		var others: Array = heads.keys().filter(func(o): return o != a).map(func(o): return heads[o])
+		s.off = FightWords.said_spot(size, heads[a], s.off, taken, others)
+		s.rect = FightWords.said_rect(size, heads[a], s.off)
+		taken.append(s.rect)
+		var at: Vector2 = s.rect.position + Vector2(FightWords.SAID_INK, s.rect.size.y - FightWords.SAID_INK - 1)
+		var alpha: float = clampf((FightWords.SAID_FOR - s.age) / .3, 0, 1)
+		bars.draw_string_outline(FightWords.FONT, at, s.word, HORIZONTAL_ALIGNMENT_LEFT, -1, FightWords.SAID, int(FightWords.SAID_INK * 2), Color(Ui.INK, alpha))
+		bars.draw_string(FightWords.FONT, at, s.word, HORIZONTAL_ALIGNMENT_LEFT, -1, FightWords.SAID, Color(s.col, alpha))
+
+var _splash: Label3D  ## the POW! that's up now
 func _pow(at: Vector3, big: bool) -> void:
+	if is_instance_valid(_splash):
+		_splash.queue_free()  # one at a time, or a flurry piles them up on each other and on everybody's face
 	var l := Look.label(self, POW[randi() % POW.size()], at + Vector3(randf_range(-.3, .3), 0, .3), 90 if big else 64,
 		Ui.YELLOW if big else Color.WHITE)
+	_splash = l
 	l.rotation_degrees.z = randf_range(-14, 14)
 	l.no_depth_test = true
 	var tw := l.create_tween()
@@ -316,8 +415,14 @@ func _sync(dt: float) -> void:
 			a.turn_to(atan2(-fo.face.x, -fo.face.y))
 		match fo.state:
 			"windup":
-				if a.current != "jab":
-					a.strike("jab", Tune.FOE_WINDUP + Tune.FOE_STRIKE_TIME)
+				if a.current != "jab" or fo.t >= float(fo.wind) - dt:  # or the second swing of a one-two
+					a.strike("jab", float(fo.wind) + Tune.FOE_STRIKE_TIME)
+			"fake":
+				if not a.current.begins_with("hold:"):
+					a.hold("jab", GUARD_POSE)
+			"guard":
+				if not a.current.begins_with("hold:"):
+					a.hold("jab", GUARD_POSE)
 			"hurt":
 				if a.current != "hit":
 					a.strike("hit", Tune.FOE_HURT)
@@ -327,11 +432,15 @@ func _sync(dt: float) -> void:
 			"ko", "held":
 				pass
 			_:
-				a.move_at(speed if dt > 0 else 0.0)
-		rings[i].visible = fo.state == "windup"
+				if fo.get("ducked", 0.0) <= 0:
+					a.move_at(speed if dt > 0 else 0.0)
+		var sign: String = "open" if f.is_open(fo) else fo.state
+		rings[i].visible = RING.has(sign)
 		if rings[i].visible:
 			rings[i].position = target + Vector3(0, .04, 0)
-			rings[i].scale = Vector3.ONE * (1.0 + (1.0 - fo.t / Tune.FOE_WINDUP) * .4)
+			var size: float = {"guard": .85, "open": 1.25, "fake": 1.1 - .5 * (1.0 - fo.t / Tune.FAKE_PAUSE)}.get(sign, 0.0)
+			rings[i].scale = Vector3.ONE * (size if size > 0 else 1.0 + (1.0 - fo.t / float(fo.wind)) * .4)
+			(rings[i].material_override as ShaderMaterial).set_shader_parameter("albedo", RING[sign])
 	if madison and not f.ally.is_empty():
 		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y)
 		var ms := madison.position.distance_to(mp) / maxf(dt, .001)
@@ -388,25 +497,110 @@ func _sync(dt: float) -> void:
 func _draw_bars() -> void:
 	var d: Dictionary = f.duff
 	var w := 300.0
-	_bar(Vector2(16, 14), w, 26, d.hp / Tune.DUFF_HP, Ui.GREEN, "DUFF")
+	_bar(Vector2(16, 14), w, 26, d.hp / f.max_hp, Ui.GREEN, "DUFF")
 	_bar(Vector2(16, 48), w * .8, 16, d.heat / 100.0, Ui.PLUM.lightened(.25) if d.heat >= 100 else Ui.YELLOW, "HEAT")
 	if f.ally_ready:
 		var tag_frac: float = 0.0 if f.ally_used and f.ally.is_empty() else (f.ally.t / Tune.ALLY_TIME if not f.ally.is_empty() else d.tag / 100.0)
 		_bar(Vector2(16, 74), w * .8, 16, tag_frac, Color(.95, .45, .7), "TAG" if f.ally.is_empty() else "MADISON")
-	for i in f.foes.size():
-		var fo: Dictionary = f.foes[i]
-		if fo.state == "ko":
+	var now := Game.real_time()
+	bar_dt = now - _bars_at if _bars_at >= 0 else 0.0
+	_bars_at = now
+	foe_bars = lay_out_foe_bars(bar_dt)
+	for i in foe_bars:
+		var b: Dictionary = foe_bars[i]
+		if b.line.is_empty():
 			continue
-		var head: Vector3 = foe_actors[i].position + Vector3(0, 2.15, 0)
-		if cam.is_position_behind(head):
-			continue
-		var sp := cam.unproject_position(head)
-		_bar(sp - Vector2(50, 0), 100, 12, fo.hp / fo.max, Ui.RED, "")
+		for part in ([b.line] if not b.behind else _dashes(b.line)):
+			bars.draw_line(part[0], part[1], Color(Ui.INK, b.alpha), FoeBars.LINE)
+			bars.draw_line(part[0], part[1], Color(1, .9, .82, b.alpha), 3.0)
+		if b.behind:  # the man behind this head, not the head itself: dashes and a hollow ring, where his own would be a line and a pin
+			bars.draw_arc(b.line[1], FoeBars.LINE, 0, TAU, 20, Color(Ui.INK, b.alpha), FoeBars.LINE)
+			bars.draw_arc(b.line[1], FoeBars.LINE, 0, TAU, 20, Color(1, .9, .82, b.alpha), 2.0)
+		else:
+			bars.draw_circle(b.line[1], FoeBars.PIN, Color(Ui.INK, b.alpha))  # and a pin where it meets his head
+			bars.draw_circle(b.line[1], FoeBars.LINE * .45, Color(1, .9, .82, b.alpha))
+	for i in foe_bars:
+		var b: Dictionary = foe_bars[i]
+		var r: Rect2 = b.rect.grow(-FoeBars.EDGE)
+		_bar(r.position, r.size.x, r.size.y, f.foes[i].hp / f.foes[i].max, Ui.RED, "", FoeBars.EDGE, b.alpha)
+	_draw_said(bar_dt)
 
-func _bar(at: Vector2, w: float, h: float, frac: float, col: Color, text: String) -> void:
-	bars.draw_rect(Rect2(at - Vector2(4, 4), Vector2(w + 8, h + 8)), Ui.INK)
-	bars.draw_rect(Rect2(at, Vector2(w, h)), Color(.25, .2, .25))
-	bars.draw_rect(Rect2(at, Vector2(w * clampf(frac, 0, 1), h)), col)
+static func _dashes(l: Array) -> Array:
+	var out := []
+	var long: float = l[0].distance_to(l[1])
+	var at := 0.0
+	while at < long:
+		out.append([l[0].lerp(l[1], at / long), l[0].lerp(l[1], minf(long, at + DASH) / long)])
+		at += DASH * 2
+	return out
+
+## Foe index -> his bar this frame, clear of everybody's face and plainly his.
+func lay_out_foe_bars(dt: float) -> Dictionary:
+	var foes := []
+	var others := []
+	var deep := []  # how far each of those is from the camera
+	for i in f.foes.size():
+		var a: Node3D = foe_actors[i]
+		if f.foes[i].state == "ko" or cam.is_position_behind(a.position):
+			others.append(face_on_screen(a))  # the ones on the floor have faces too
+			deep.append(how_deep(a))
+			continue
+		# hangs from where his head is when he stands, so it doesn't bob with every step
+		var top := cam.unproject_position(a.position + Vector3(0, _crown(a), 0)) - Vector2(0, FoeBars.GAP)
+		var head := face_on_screen(a)
+		foes.append({"id": i, "top": top, "face": head, "body": body_on_screen(a, head), "deep": how_deep(a), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
+	var ours := []
+	for other in [duff, madison]:
+		if is_instance_valid(other) and other.visible:
+			var head := face_on_screen(other)
+			others.append(head)
+			deep.append(how_deep(other))
+			ours.append(body_on_screen(other, head))
+	return bar_layout.step(foes, others, _keep_off(), dt, ours, deep)
+
+var _crowns := {}
+func _crown(a: Node3D) -> float:
+	if not _crowns.has(a):
+		var sk: Skeleton3D = a.skeleton
+		var neck: Vector3 = a.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_rest(sk.find_bone("Head")).origin)
+		_crowns[a] = (neck.y + .28) * a.scale.y
+	return _crowns[a]
+
+## Duff's own bars in the corner, the words beside them, the thumb controls, and everything past the edges of the screen.
+func _keep_off() -> Array:
+	var s := bars.size
+	var out := [FightWords.DUFFS_BARS, FightWords.room(s.x), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000), Rect2(-500, s.y, s.x + 1000, 500)]
+	out.append(stick.get_rect().grow(-30))
+	for id in btn:
+		out.append(btn[id].get_rect())
+	return out
+
+## Roughly what all of him covers: from the top of his hair, which sticks out of the square his face fills, to the floor he
+## stands on, and a bit wider than his head.
+func body_on_screen(a: Node3D, head: Rect2) -> Rect2:
+	var floor_y := cam.unproject_position(a.position).y
+	var hair := head.position.y - head.size.y * HAIR
+	return Rect2(head.get_center().x - head.size.x * .8, hair, head.size.x * 1.6, maxf(0, floor_y - hair))
+
+## How far into the picture his head is: of two in one place, the lower one is in front.
+func how_deep(a: Node3D) -> float:
+	return -(cam.global_transform.affine_inverse() * _head(a)).z
+
+func _head(a: Node3D) -> Vector3:
+	var sk: Skeleton3D = a.skeleton
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, .11, 0) * a.scale.y
+
+## The square on screen that someone's head fills, chin to crown, standing or lying down.
+func face_on_screen(a: Node3D) -> Rect2:
+	var at := _head(a)
+	var mid := cam.unproject_position(at)
+	var half: float = mid.distance_to(cam.unproject_position(at + cam.global_transform.basis.x * .17 * a.scale.y))
+	return Rect2(mid - Vector2.ONE * half, Vector2.ONE * half * 2)
+
+func _bar(at: Vector2, w: float, h: float, frac: float, col: Color, text: String, edge := 4.0, alpha := 1.0) -> void:
+	bars.draw_rect(Rect2(at, Vector2(w, h)).grow(edge), Color(Ui.INK, alpha))
+	bars.draw_rect(Rect2(at, Vector2(w, h)), Color(.25, .2, .25, alpha))
+	bars.draw_rect(Rect2(at, Vector2(w * clampf(frac, 0, 1), h)), Color(col, alpha))
 	if text != "":
 		bars.draw_string_outline(Ui.FONT, at + Vector2(8, h - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * .9), 5, Ui.INK)
 		bars.draw_string(Ui.FONT, at + Vector2(8, h - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * .9), Color.WHITE)
@@ -422,7 +616,7 @@ func _end() -> void:
 	await get_tree().create_timer(1.6).timeout
 	if not is_inside_tree():
 		return
-	var body := Game.line("fight_win" if won else "fight_lose")
+	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line("fight_lose")
 	body += "\n\nStrength %d. Cash %s (untouched). Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)]
 	var next := Moves.next_teachable(Game.moves, Game.strength)
 	if won and not next.is_empty():

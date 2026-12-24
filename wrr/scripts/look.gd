@@ -7,6 +7,8 @@ const StudioLook = preload("res://scripts/studio_look.gd")
 const INK := preload("res://shaders/ink_outline.gdshader")
 const INK_COLOR := Color(0.05, 0.035, 0.06)
 const FONT := preload("res://fonts/Baloo2-ExtraBold.ttf")
+const INK_BEHIND := .06  ## metres: keeps the ink to the silhouette, out of eyes, noses and hair. Duff, Dec 22: "Yeah clear up the faces"
+const SKIN_SHARP := 1.5  ## see `sharp` in toon.gdshader: keeps hair-coloured scratches off a dark shirt seen from afar
 const HULL := 0.035  ## outline width on props, metres
 
 static var _hull_mat: StandardMaterial3D
@@ -14,14 +16,16 @@ static var _hull_mat: StandardMaterial3D
 static var lite := false
 static var _ink_mats := {}
 
-static func ink(width_px := 2.6) -> ShaderMaterial:
-	if not _ink_mats.has(width_px):
+static func ink(width_px := 2.6, behind := 0.0) -> ShaderMaterial:
+	var key := Vector2(width_px, behind)
+	if not _ink_mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = INK
 		m.set_shader_parameter("color", INK_COLOR)
 		m.set_shader_parameter("width_px", width_px)
-		_ink_mats[width_px] = m
-	return _ink_mats[width_px]
+		m.set_shader_parameter("behind", behind)
+		_ink_mats[key] = m
+	return _ink_mats[key]
 
 static func toon(color: Color, tex: Texture2D = null, lit := true) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -85,8 +89,9 @@ static func flat(parent: Node, size: Vector2, pos: Vector3, color: Color) -> Mes
 	return mesh(parent, p, pos, color, false)
 
 ## Turn a Meshy character's own materials into cel shading + ink outline.
-## `gain` brightens the painted texture (the hand-built cast: Art.CAST_GAIN).
-static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null, gain := 1.0) -> void:
+## `gain` brightens the painted texture (the hand-built cast: Art.CAST_GAIN). `ink_behind` (metres) keeps the outline
+## to the silhouette, for faces small enough on screen that ink in the creases would fill them in.
+static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null, gain := 1.0, ink_behind := INK_BEHIND) -> void:
 	for mi in actor.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.get_surface_override_material_count():
@@ -97,8 +102,17 @@ static func skin(actor: Node3D, width_px := 2.6, tex_override: Texture2D = null,
 				tex = (src as StandardMaterial3D).albedo_texture
 				col = (src as StandardMaterial3D).albedo_color
 			var t := toon(Color(col.r * gain, col.g * gain, col.b * gain), tex_override if tex_override else tex)
-			t.next_pass = ink(width_px)
+			t.set_shader_parameter("sharp", SKIN_SHARP)
+			t.next_pass = ink(width_px, ink_behind)
 			m.set_surface_override_material(i, t)
+
+## A coloured light round a fighter's edge, for sets dark enough to swallow a dark coat.
+static func back_light(actor: Node3D, col: Color) -> void:
+	for mi in actor.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).get_surface_override_material_count():
+			var m := (mi as MeshInstance3D).get_surface_override_material(i)
+			if m is ShaderMaterial:
+				(m as ShaderMaterial).set_shader_parameter("back_light", col)
 
 ## A CC0 pack model (models/props/<pack>/) placed in a set, in the WRR look: every surface becomes a
 ## toon material in the model's own colour or texture, with the ink outline (skipped in LITE mode,
@@ -291,7 +305,7 @@ static func octavia_model(parent: Node, stage: String, pos: Vector3, lying := fa
 		body.rotation.y = PI  # glTF faces +Z; the game's characters face -Z
 	var b := _box_in(body, n)
 	body.position -= Vector3(b.get_center().x, b.position.y, b.get_center().z)
-	skin(body, 2.2)
+	skin(body, 2.2, null, 1.0, .06)  # her features are finer than the ink is wide
 	return n
 
 ## Bounding box of every mesh under `node`, in the space of its ancestor `space` (no scene tree needed).

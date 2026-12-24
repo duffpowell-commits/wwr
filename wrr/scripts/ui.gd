@@ -129,8 +129,34 @@ static func toast(root: Control, text: String, color := YELLOW, seconds := 2.2, 
 	var l := label(root, text, 30, color, 10)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.size = Vector2(root.size.x * .8, 0)
-	l.position = Vector2(root.size.x * .1, root.size.y * y)
+	_back(l)
+	var edge := FightWords.MARGIN * 2
+	var words := FONT.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, root.size.x * .8 - edge, 30)
+	var box := Vector2(minf(words.x + edge + 2, root.size.x * .8), 0)
+	l.size = box
+	l.set_deferred("size", box)  # a new label is still as wide as its text on one line: it wraps from the next moment on
+	var tall := words.y + (roundi(words.y / FONT.get_height(30)) - 1) * l.get_theme_constant("line_spacing")
+	l.position = Vector2((root.size.x - box.x) / 2, root.size.y * y if y >= 0 else root.size.y * (1 + y) - tall)
+	return _come_and_go(l, seconds)
+
+## Solid dark behind the letters, so a sign or a room's own label can't show through them.
+static func _back(l: Label) -> void:
+	var back := box_style(INK, 0, 8, 0)
+	back.set_content_margin_all(0)
+	back.content_margin_left = FightWords.MARGIN
+	back.content_margin_right = FightWords.MARGIN
+	l.add_theme_stylebox_override("normal", back)
+
+## The same, on one line inside `room`: in the middle of the screen if it can be, and smaller if it has to be.
+static func toast_in(root: Control, text: String, color: Color, seconds: float, room: Rect2) -> Label:
+	var l := label(root, text, FightWords.line_size(text, room.size.x), color, 10)
+	_back(l)
+	l.size = l.get_combined_minimum_size()
+	l.position.x = clampf((root.size.x - l.size.x) / 2, room.position.x, maxf(room.position.x, room.end.x - l.size.x))
+	l.position.y = room.position.y + (room.size.y - l.size.y) / 2
+	return _come_and_go(l, seconds)
+
+static func _come_and_go(l: Label, seconds: float) -> Label:
 	var tw := l.create_tween()
 	l.scale = Vector2(.8, .8)
 	l.pivot_offset = l.size / 2

@@ -6,7 +6,12 @@ var main: Node
 var data := {}
 var ui: Control
 var roll: Label
+var column: Control  ## what the credits pass through
 var rolling := false
+var cam: Camera3D
+var family: Array = []  ## Duff, Octavia, Madison: they keep the left of the screen, words keep the right
+var card: PanelContainer
+const WORDS_FROM := .43  ## share of the screen's width where the words may start
 
 func _ready() -> void:
 	Look.world(self, Color(.55, .78, .98), Color(.85, .85, .85), .55)
@@ -20,12 +25,16 @@ func _ready() -> void:
 	madison.face(-PI * .9)
 	var kid := Look.kid(self, "college", Vector3(0, 0, 0))
 	kid.rotation_degrees.y = 180
-	var cam := Camera3D.new()
-	cam.fov = 45
+	family = [duff, kid, madison]
+	cam = Camera3D.new()
+	cam.keep_aspect = Camera3D.KEEP_WIDTH  # so the three of them take the same share of every screen's width
+	cam.fov = 84
+	cam.h_offset = 2.45
 	cam.position = Vector3(0, 1.7, 6.5)
 	add_child(cam)
 	cam.look_at(Vector3(0, 1.4, -1))
 	ui = Ui.layer(self)
+	ui.resized.connect(_place_words)
 	Game.music("mus_edm_home")
 	Game.note("Credits: Octavia's first day of college (day %d)." % Game.day)
 	_pages()
@@ -48,7 +57,58 @@ func _show(cards: Array, i: int) -> void:
 		_roll()
 		return
 	var c: Array = cards[i]
-	Ui.card(ui, c[0], c[1], [["NEXT", func(): _show(cards, i + 1)]], c[2])
+	card = Ui.card(ui, c[0], c[1], [["NEXT", func(): _show(cards, i + 1)]], c[2])
+	(card.get_parent() as ColorRect).color.a = .12  # everybody stays lit
+	_place_card()
+
+## The card sits in the words' side of the screen, whatever its shape, and never on the family.
+func _place_card() -> void:
+	if not is_instance_valid(card):
+		return
+	var side := words_side()
+	var wide := minf(620, side.size.x)
+	card.custom_minimum_size = Vector2(wide, 0)
+	var labels := card.find_children("*", "Label", true, false)
+	for l in labels:
+		(l as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		(l as Label).custom_minimum_size = Vector2(wide - 40, 0)
+	(labels[0] as Label).add_theme_font_size_override("font_size", 36 if wide >= 620 else 31)
+	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	card.reset_size()
+	card.position = side.position + (side.size - card.size) / 2
+
+## The screen changed shape: whatever words are up move with it. The names keep their place in the roll.
+func _place_words() -> void:
+	_place_card()
+	if column == null:
+		return
+	var side := words_side()
+	var passed := column.size.y - roll.position.y  # how far up they've come
+	column.position = side.position
+	column.size = side.size - Vector2(0, 84)  # stop short of the button
+	roll.size = Vector2(side.size.x, 0)
+	roll.position = Vector2(0, column.size.y - passed)
+
+func words_side() -> Rect2:
+	var full := ui.size
+	return Rect2(full.x * WORDS_FROM, 0, full.x * (.98 - WORDS_FROM), full.y)
+
+## Where each of the family is on screen, hair to boots.
+func family_on_screen() -> Array:
+	return family.map(func(who):
+		var points := []
+		for sk in who.find_children("*", "Skeleton3D", true, false):
+			for i in sk.get_bone_count():
+				var at: Vector3 = sk.global_transform * sk.get_bone_global_pose(i).origin
+				points += [at + Vector3(-.14, -.08, 0), at + Vector3(.14, .22, 0)]
+		if points.is_empty():  # Octavia's grown-up models have no bones
+			for mi in who.find_children("*", "MeshInstance3D", true, false):
+				for i in 8:
+					points.append(mi.global_transform * (mi.get_aabb() as AABB).get_endpoint(i))
+		var out := Rect2(cam.unproject_position(points[0]), Vector2.ZERO)
+		for q in points:
+			out = out.expand(cam.unproject_position(q))
+		return out)
 
 func _roll() -> void:
 	Game.sfx("win")
@@ -62,12 +122,17 @@ func _roll() -> void:
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, .55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.anchor_left = WORDS_FROM
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(dim)
-	roll = Ui.label(ui, "\n".join(lines), 30, Color.WHITE, 8)
+	column = Control.new()
+	column.clip_contents = true
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(column)
+	roll = Ui.label(column, "\n".join(lines), 30, Color.WHITE, 8)
 	roll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	roll.size = Vector2(ui.size.x, 0)
-	roll.position = Vector2(0, ui.size.y)
+	roll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_place_words()
 	rolling = true
 	var keep := Ui.button(ui, "KEEP PLAYING", _done, Ui.TEAL, 24)
 	keep.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
