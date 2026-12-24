@@ -591,14 +591,19 @@ func save_game() -> bool:
 		saved_path = save_path
 	return not save_failed
 
-func _swap_in(text: String) -> bool:
-	var part := save_path + ".part"
+## The last good save, written once more as it was, so a browser that lost its copy makes another (scripts/kept.gd).
+func save_again() -> void:
+	if saved_text != "" and FileAccess.file_exists(saved_path):
+		_swap_in(saved_text, saved_path)
+
+func _swap_in(text: String, to := save_path) -> bool:
+	var part := to + ".part"
 	var f := FileAccess.open(part, FileAccess.WRITE)
 	if f == null:
 		return false
 	var whole := f.store_string(text)
 	f.close()
-	return whole and FileAccess.get_file_as_string(part) == text and DirAccess.rename_absolute(ProjectSettings.globalize_path(part), ProjectSettings.globalize_path(save_path)) == OK
+	return whole and FileAccess.get_file_as_string(part) == text and DirAccess.rename_absolute(ProjectSettings.globalize_path(part), ProjectSettings.globalize_path(to)) == OK
 
 func has_save() -> bool:
 	return FileAccess.file_exists(save_path)
