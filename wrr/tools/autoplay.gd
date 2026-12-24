@@ -2292,6 +2292,9 @@ func check_save_refused() -> void:
 ## Vig on #34: a browser too slow to keep the win inside the time he's given. No K.O. until it's in, unless he says go on, and
 ## then the screen keeps saying it isn't saved. `stand_in` answers for the browser.
 func check_browser_slow() -> void:
+	var gone := Node.new()
+	check(await Kept.wait(gone) == Kept.LATE, "asked from a screen he has already left: no error, nothing held")
+	gone.free()
 	var kept_it := [false]
 	Kept.web = true
 	Kept.stand_in = func(): return kept_it[0]
