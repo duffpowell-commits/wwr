@@ -923,35 +923,28 @@ func test_saves_are_kept() -> void:
 
 ## His special (wwr issue 40): down on his fist, in behind it, stopped at arm's length, and the same punch as before for damage.
 func test_red_right_hand() -> void:
-	var foes := [{"name": "A", "model": "tab_dodger", "pos": Vector2(1.0, 0), "hp": 500.0}, {"name": "B", "model": "tab_dodger", "pos": Vector2(6.0, 2.0), "hp": 500.0}]
+	var foes := [{"name": "A", "model": "tab_dodger", "pos": Vector2(1.7, 0), "hp": 500.0}, {"name": "B", "model": "tab_dodger", "pos": Vector2(3.7, 0), "hp": 500.0}]
 	var f := FightRules.new(foes, [], 0, 5)
+	f.foes[1].state = "held"
+	f.foes[1].t = 60.0
 	f.duff.pos = Vector2(0, 0)
 	f.duff.heat = 100.0
 	check(f.finisher_name() == "RED RIGHT HAND" and f.finisher(), "bare hands and full HEAT: RED RIGHT HAND")
-	var farthest := 0.0
 	var hit_at := -1.0
-	var gap := 0.0
 	var t := 0.0
+	var moved := false
 	while f.duff.state == "finisher" and t < 3.0:
-		if hit_at < 0:
-			gap = f.foes[0].pos.distance_to(f.duff.pos)  # the hit itself knocks him away
-			farthest = maxf(farthest, gap)
 		f.step(1.0 / 60.0, Vector2.ZERO)
 		t += 1.0 / 60.0
+		moved = moved or f.duff.pos != Vector2.ZERO
 		if hit_at < 0 and f.take_events().any(func(e): return e.begins_with("finisher_hit")):
 			hit_at = t
-	check(farthest > 1.5 and gap < 1.4, "he drops back to come in: %.2f m off, lands at %.2f" % [farthest, gap])
+	check(not moved and f.foes[1].state == "held", "only the picture dashes: the fight has him where he was, and a man 3.7 m off doesn't flinch")
 	check(absf(hit_at - RedRightHand.HIT) < .03 and is_equal_approx(500.0 - f.foes[0].hp, Tune.FINISH_DMG), "it lands when the picture says, for the same %d" % int(500.0 - f.foes[0].hp))
-	var w := FightRules.new(foes, [], 0, 5)
-	w.duff.pos = Vector2(Tune.ARENA.position.x, 0)
-	w.foes[0].pos = w.duff.pos + Vector2(.7, 0)
-	w.duff.heat = 100.0
-	w.finisher()
-	var inside := true
-	while w.duff.state == "finisher":
-		w.step(1.0 / 60.0, Vector2.ZERO)
-		inside = inside and w.duff.pos.x >= Tune.ARENA.position.x
-	check(inside, "with his back to the wall he doesn't go through it")
+	for far in [.6, 1.0, 1.3, Tune.FINISH_RANGE]:
+		var gap: float = far - RedRightHand.travel(RedRightHand.HIT, far)
+		var most: float = far - RedRightHand.travel(RedRightHand.COIL, far)
+		check(is_equal_approx(gap, RedRightHand.REACH) and is_equal_approx(most, RedRightHand.BACK) and is_zero_approx(RedRightHand.travel(Tune.FINISH_TIME, far)) and is_zero_approx(RedRightHand.travel(0, far)), "%.1f m off: back to %.1f, in to %.1f, and home at the end" % [far, most, gap])
 	var clip: Animation = (load("res://models/duff_clips.res") as AnimationLibrary).get_animation(RedRightHand.CLIP)
 	check(is_equal_approx(clip.length, 28 / 30.0), "28 frames at 30 a second")
 	check(RedRightHand.frame_at(RedRightHand.HIT) == 14.0 and RedRightHand.frame_at(Tune.FINISH_TIME) == 28.0, "the stop is on the hit and the last frame on the end")

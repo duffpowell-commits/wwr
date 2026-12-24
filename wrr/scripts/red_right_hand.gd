@@ -6,9 +6,12 @@ extends Node3D
 
 const CLIP := "red_right_hand"
 const HIT := Tune.FINISH_TIME * .65  ## when the fight lands it (fight_rules.gd)
+const COIL := .45       ## seconds he's down on his fist before the dash
+const BACK := 1.8       ## he drops back to this far off if the man's closer,
+const REACH := 1.3      ## and the dash stops this far off: an arm's length
 ## second into the move -> frame of the clip. The coil holds while the fire takes, then the dash, the stop and the way out
 ## run at the clip's own speed or near it.
-const BEATS := [[0.0, 0.0], [.24, 5.6], [Tune.RED_COIL, 6.0], [HIT, 14.0], [HIT + .135, 18.0], [Tune.FINISH_TIME, 28.0]]
+const BEATS := [[0.0, 0.0], [.24, 5.6], [COIL, 6.0], [HIT, 14.0], [HIT + .135, 18.0], [Tune.FINISH_TIME, 28.0]]
 const FLAME := .72        ## metres across the flame's card: the fire on it is about one and a half fists
 const STREAK_FOR := .16   ## seconds the streak hangs behind him
 const BURST_FOR := .30
@@ -22,9 +25,13 @@ var burst: MeshInstance3D
 var trail: Array = []  ## [where his fist was, seconds ago]
 var burst_age := -1.0
 var at := 0.0          ## seconds into the move
+var far := REACH
+var _landing := false
 
-static func start(parent: Node3D, who: Node3D) -> RedRightHand:
+## `far`: how far off the man is as it starts.
+static func start(parent: Node3D, who: Node3D, far := REACH) -> RedRightHand:
 	var r := RedRightHand.new()
+	r.far = far
 	r.name = "RedRightHand"
 	parent.add_child(r)
 	r.duff = who
@@ -55,6 +62,18 @@ static func frame_at(seconds: float) -> float:
 			return lerpf(BEATS[i][1], BEATS[i + 1][1], (seconds - BEATS[i][0]) / (BEATS[i + 1][0] - BEATS[i][0]))
 	return BEATS[-1][1]
 
+## How far ahead of his spot in the fight he's drawn: back for the coil, in for the punch, and home again as he straightens
+## up. Only the picture moves. The fight (fight_rules.gd) has him where he was, so who he reaches and who reaches him is as
+## it always was.
+static func travel(seconds: float, far_off: float) -> float:
+	var back := -maxf(BACK - far_off, 0.0)
+	var there := far_off - REACH
+	if seconds <= COIL:
+		return back * smoothstep(0.0, COIL * .6, seconds)
+	if seconds <= HIT + .135:
+		return lerpf(back, there, ease(clampf((seconds - COIL) / (HIT - COIL), 0, 1), .7))
+	return there * (1.0 - smoothstep(HIT + .135, Tune.FINISH_TIME, seconds))
+
 func fist() -> Vector3:
 	var sk: Skeleton3D = duff.skeleton
 	return sk.global_transform * (sk.get_bone_global_pose(sk.find_bone("RightHand")) * Vector3(0, 9, 0))
@@ -84,17 +103,23 @@ func step(seconds: float, dt: float) -> void:
 	if frame > 6.5 and frame < 17.0 and dt > 0:
 		trail.push_front([here - to_cam * .22, 0.0])  # behind his arm, so it never covers the ink on it
 	_draw_streak(cam)
-	if burst_age >= 0:
+	if _landing:
+		_landing = false
+		_open(here, to_cam)
+	elif burst_age >= 0:
 		burst_age += dt / BURST_FOR
 		burst.visible = burst_age < 1
 		(burst.material_override as ShaderMaterial).set_shader_parameter("age", minf(burst_age, 1))
 
-## It lands: the burst opens at his fist.
+## It lands. The burst opens in the next step, once he's drawn where the punch really got to: on a slow frame his hand is
+## still half a dash behind when the fight says so.
 func land() -> void:
+	_landing = true
+
+func _open(where: Vector3, to_cam: Vector3) -> void:
 	burst = _card(2.1)
 	(burst.material_override as ShaderMaterial).set_shader_parameter("ring", true)
-	var cam := get_viewport().get_camera_3d()
-	burst.global_position = fist() + ((cam.global_position - fist()).normalized() * .3 if cam else Vector3.ZERO)
+	burst.global_position = where + to_cam * .3
 	burst_age = 0.0
 
 ## Two flat bands, crimson with a red-orange heart, that narrow to nothing where he came from.

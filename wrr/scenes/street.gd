@@ -251,7 +251,7 @@ func _animate_duff(action: String, kind: String) -> void:
 			_shout("GOT THE %s!" % f.duff.weapon.name, Ui.GREEN.lightened(.3), .8)
 		"finisher":
 			if f.last_finisher == "RED RIGHT HAND":
-				red_hand = RedRightHand.start(self, duff)
+				red_hand = RedRightHand.start(self, duff, f.duff.pos.distance_to(f.foes[f.duff.target].pos))
 			else:
 				duff.strike("kick", Tune.FINISH_TIME)
 			Game.sfx("achievement")
@@ -428,6 +428,8 @@ func _sync(dt: float) -> void:
 	if red_hand:
 		var at: float = red_hand.at + dt if over else Tune.FINISH_TIME - float(d.t)  # the fight's clock stops when it's won: he still follows through
 		if d.state == "finisher" and at < Tune.FINISH_TIME:
+			var seen: Vector2 = (d.pos + d.face * RedRightHand.travel(at, red_hand.far)).clamp(Tune.ARENA.position, Tune.ARENA.end)
+			duff.position = Vector3(seen.x, 0, seen.y)
 			red_hand.step(at, dt)
 		else:
 			red_hand.queue_free()

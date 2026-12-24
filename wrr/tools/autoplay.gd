@@ -2855,14 +2855,18 @@ func seg_red_hand() -> void:
 		st.press("finisher")
 		check(is_instance_valid(st.red_hand) and st.red_hand.fire != null, "full HEAT and bare hands: his fist takes fire")
 		var saw := {"low": false, "streak": false, "burst": false}
+		var off := 9.0
 		var stand: float = st.duff.skeleton.get_bone_global_rest(0).origin.y
 		for i in 600:
 			if not is_instance_valid(st.red_hand): break
 			saw.low = saw.low or st.duff.skeleton.get_bone_global_pose(0).origin.y < stand * .85
 			saw.streak = saw.streak or st.red_hand.trail.size() > 1
-			saw.burst = saw.burst or is_instance_valid(st.red_hand.burst)
+			if is_instance_valid(st.red_hand.burst) and not saw.burst:
+				saw.burst = true
+				off = Vector2(st.red_hand.burst.global_position.x - st.red_hand.fist().x, st.red_hand.burst.global_position.y - st.red_hand.fist().y).length()
 			await frames(1)
 		check(not is_instance_valid(st.red_hand) and saw.values().all(func(v): return v), "he drops, comes in on a streak, it bursts, and the fire's out %s" % saw)
+		check(off < .45, "the burst is on his fist, however slow the frames (%.2f m)" % off)
 		check(st.f.duff.hp == hp, "nobody touches him in it")
 		if last:
 			check(st.over and st.f.result == "win", "as the last punch it still plays to the end")
