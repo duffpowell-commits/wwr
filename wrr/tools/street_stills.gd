@@ -6,19 +6,22 @@ extends Node
 ## as a player sees it), <enc>_game.png (the fight camera at the start, HUD hidden) and <enc>_wide.png
 ## (a camera pulled back to show the whole set). Prints "STREET STILLS PASS <n>".
 
-const FIGHTS := ["bus_stop", "bus_seat", "dine_dash", "porch_pirate"]
+const FIGHTS := ["bus_stop", "bus_seat", "dine_dash", "porch_pirate", "league_10"]
 
 var saved := 0
 
 func _ready() -> void:
 	var out := "user://street_stills"
+	var only := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
+		if a.begins_with("--fights="):
+			only = Array(a.get_slice("=", 1).split(","))
 	DirAccess.make_dir_recursive_absolute(out)
 	Game.save_path = "user://street_stills_save.json"
 	Game.new_game()
-	for id in FIGHTS:
+	for id in only if not only.is_empty() else FIGHTS:
 		var st = load("res://scenes/street.gd").new()
 		st.set("main", self)
 		st.set("data", {"enc": id})

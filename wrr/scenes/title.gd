@@ -6,12 +6,14 @@ extends Control
 
 const WIDE_FROM := 1.6  ## screen shapes at least this wide get the sideways shot
 const MARGIN := 36.0
+const LOGO := 350.0  ## how tall the logo is at scale 1
 
 var main: Node
 var data := {}
 var art: TextureRect
 var shade: Control
 var words: VBoxContainer
+var logo: TextureRect  ## the gold tattoo letters (Duff's pick, Nov 27)
 var row: HBoxContainer
 var settings: Button
 var studio: Label
@@ -36,8 +38,7 @@ func _ready() -> void:
 	words = VBoxContainer.new()
 	words.add_theme_constant_override("separation", 8)
 	root.add_child(words)
-	_word("WASH, RINSE,", 70, Color.WHITE, 18)
-	_word("REGRET", 110, Ui.RED, 22).rotation_degrees = -3
+	logo = Ui.picture(words, load(Art.data().title_card.logo))
 	_word("Raise a kid on burger money. Fight whoever sends one back.", 22, Color.WHITE, 8)
 	row = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -78,6 +79,7 @@ func _scale_words(k: float) -> void:
 			w[0].add_theme_constant_override("outline_size", int(w[2] * k))
 		else:
 			w[0].custom_minimum_size = Vector2(150, 64) * k
+	logo.custom_minimum_size = logo.texture.get_size() * (LOGO * k / logo.texture.get_size().y)
 	row.add_theme_constant_override("separation", int(24 * k))
 	words.reset_size()
 	row.reset_size()
@@ -140,6 +142,7 @@ func _start_over(start: Callable, what: String) -> void:
 		start.call()
 		Game.set_slot("morning")
 		main.goto("home")
+		Ui.ticket(main)
 	if not Game.has_save():
 		go.call()
 		return

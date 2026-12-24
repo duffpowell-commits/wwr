@@ -347,7 +347,7 @@ static func pit(k: SetKit, parent: Node) -> void:
 	# the crowd, three deep, somebody's kid on a crate, somebody's fist up
 	for i in 26:
 		var x := -9.6 + i * .76
-		if absf(absf(x) - 7.6) < .7:
+		if absf(absf(x) - 7.6) < .7 or absf(x - Corner.SPOT.x) < Corner.ROOM:  # the pillars, and Brittany's corner
 			continue
 		var row := i % 3
 		P.watcher(k, Vector3(x, .02 + row * .16, -3.95 - row * .34), 1.52 + .10 * ((i * 7) % 5), Color(.30, .25, .34).lightened(.05 * ((i * 5) % 4)) if row > 0 else [Color(.40, .24, .27), Color(.24, .31, .38), Color(.38, .33, .24), Color(.29, .24, .37)][i % 4], (i * 5) % 7 == 0, 1 if (i * 3) % 8 == 0 else 0)

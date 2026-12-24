@@ -86,6 +86,44 @@ static func button(parent: Node, text: String, on_press: Callable, color := YELL
 	parent.add_child(b)
 	return b
 
+## A picture at the size its custom_minimum_size gives it, whole.
+static func picture(parent: Node, tex: Texture2D) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
+	return r
+
+## The order ticket with the game's name on it, slapped down as a new game starts. Taps go straight through it.
+static func ticket(parent: Node) -> CanvasLayer:
+	var top := CanvasLayer.new()
+	top.layer = 60
+	parent.add_child(top)
+	var room := Control.new()
+	room.set_anchors_preset(Control.PRESET_FULL_RECT)
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(room)
+	var t := picture(room, load(Art.data().title_card.ticket))
+	var full := room.get_viewport_rect().size
+	t.size = t.texture.get_size() * minf(full.x * .8 / t.texture.get_size().x, full.y * .64 / t.texture.get_size().y)
+	t.position = Vector2((full.x - t.size.x) / 2, full.y * .97 - t.size.y - full.y * .06)  # under the morning's first line
+	t.pivot_offset = t.size / 2
+	t.rotation_degrees = -14
+	t.scale = Vector2.ONE * 1.9
+	t.modulate.a = 0
+	var tw := t.create_tween()
+	tw.tween_property(t, "modulate:a", 1.0, .08)
+	tw.parallel().tween_property(t, "scale", Vector2.ONE, .16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(t, "rotation_degrees", -4.0, .16)
+	tw.tween_callback(func(): top.get_node("/root/Game").sfx("bonk", .7))
+	tw.tween_interval(1.1)
+	tw.tween_property(t, "position:y", full.y + 40, .3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	tw.tween_callback(top.queue_free)
+	return top
+
 ## A comic panel in the middle of the screen: a title, body text and buttons.
 ## `buttons` is an Array of [text, Callable] or [text, Callable, Color].
 ## Whoever's talking in it has their portrait beside the words: `who`, or worked out from the words (Art.speaker).
