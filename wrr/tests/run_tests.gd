@@ -94,6 +94,7 @@ func _init() -> void:
 	test_m6()
 	test_save_boundaries()
 	test_no_sleep_runs_out()
+	test_saves_are_kept()
 	test_names_guard()
 	test_quest_falcors_fleas()
 	test_side_quest_rules("falcors_fleas")
@@ -880,6 +881,27 @@ func _reload(g):
 	h.save_path = g.save_path
 	check(h.load_game(), "the save opens")
 	return h
+
+## Vig on #34: a win was gone when the browser was killed on the K.O. card. tools/web_save_check.mjs plays that in a real one.
+func test_saves_are_kept() -> void:
+	var g = _fresh("user://test_save_kept.json")
+	g.cash = 41.0
+	g.save_game()
+	check(FileAccess.get_file_as_string(g.save_path) == g.saved_text and not FileAccess.file_exists(g.save_path + ".part"), "a save is swapped in whole, with nothing left beside it")
+	var good: String = g.saved_text
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(g.save_path + ".part"))  # the next one can't be written
+	g.cash = 5.0
+	g.save_game()
+	check(FileAccess.get_file_as_string(g.save_path) == good and g.saved_text != good, "a save that can't be written leaves the last good one alone, and isn't taken for kept")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path + ".part"))
+	var h = _reload(g)
+	check(h.cash == 41.0, "and the good one still opens")
+	h.free()
+	g.delete_save()
+	g.free()
+	var kept := load("res://scripts/kept.gd")
+	check(kept.said_yes(3.0, 3) and not kept.said_yes(2, 3) and not kept.said_yes(0, 3) and not kept.said_yes(null, 3), "only the newest save's own yes counts")
+	check(kept.GIVE_UP_MS <= 8000 and kept.AGAIN_MS <= 1000, "a browser that never answers holds a result up 8 seconds once, then a second at most")
 
 ## Codex on #62: NO SLEEP runs out with Octavia's age, so quitting its fight can't promise another night.
 func test_no_sleep_runs_out() -> void:

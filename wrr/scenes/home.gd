@@ -222,7 +222,9 @@ func _build_ui() -> void:
 	_refresh_picker()
 	var quit := Ui.button(ui, "SAVE & QUIT", func():
 		Game.save_game()
-		main.goto("title"), Ui.PLUM, 18)
+		await Kept.wait(self)
+		if is_inside_tree():
+			main.goto("title"), Ui.PLUM, 18)
 	quit.custom_minimum_size = Vector2(120, 44)
 	quit.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	phone_btn = Ui.button(ui, "PHONE", open_phone, Ui.TEAL, 18)

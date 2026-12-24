@@ -113,9 +113,14 @@ func _finish(reward: Dictionary, pages: Array) -> void:
 	var lines := Game.finish_step(data.id, reward)
 	if Quests.done(Game, data.id):
 		lines.append("QUEST COMPLETE: " + q.name)
-	_pages(pages, _home.bind(lines))
+	await Kept.wait(self)
+	if is_inside_tree():
+		_pages(pages, _home.bind(lines))
 
 func _home(lines: Array) -> void:
+	await Kept.wait(self)
+	if not is_inside_tree():
+		return
 	Game.sfx("achievement" if not lines.is_empty() else "whoosh")
 	var body := "\n".join(lines) if not lines.is_empty() else "Nothing for the jar tonight."
 	Ui.card(root, "HEADING HOME", body, [["HOME", _go_home, Ui.TEAL]], Ui.TEAL)
