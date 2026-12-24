@@ -5,6 +5,7 @@
 //   CHROME=...               node tools/web_save_check.mjs cook DIR      a cook-off lost on the cooking, slow, killed on its first page
 //   CHROME=...               node tools/web_save_check.mjs late DIR      14 s longer: he's told and held, and the K.O. card comes by itself once it's in
 //   CHROME=...               node tools/web_save_check.mjs stalled DIR   storage that never answers: held, told, and only GO ON ANYWAY gets him the card
+//   CHROME=...               node tools/web_save_check.mjs again DIR     he goes on without one win being kept, then wins again: the second is held too, and kept once
 // THROTTLE=8 runs the page at an eighth of this machine's speed.
 // Needs playwright (npm i playwright, outside the repo). Prints WEB SAVE PASS or what went wrong. DIR is the export.
 import { createRequire } from 'module';
@@ -22,7 +23,7 @@ const server = http.createServer((q, r) => {
   if (!fs.existsSync(file)) return r.writeHead(404).end();
   r.writeHead(200, { 'Content-Type': types[path.extname(name)] || 'application/octet-stream', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' });
   if (name !== 'index.html') return fs.createReadStream(file).pipe(r);
-  const args = q.url.includes('play') ? '[]' : '["--","--autoplay","--segments=' + (what === 'cook' ? 'web_cook' : 'web_kill') + '"]';
+  const args = q.url.includes('play') ? '[]' : '["--","--autoplay","--segments=' + ({ cook: 'web_cook', again: 'web_again' }[what] || 'web_kill') + '"]';
   r.end(fs.readFileSync(file, 'utf8').replace('"args":[]', `"args":${args}`));
 });
 await new Promise((r) => server.listen(0, r));
@@ -38,7 +39,7 @@ const open = async (page) => {
     const cursor = IDBIndex.prototype.openKeyCursor;
     IDBIndex.prototype.openKeyCursor = function (...a) {
       const q = cursor.apply(this, a), out = {};
-      q.onsuccess = (e) => { if (e.target.result || !window.wrrSlow) out.onsuccess(e); else setTimeout(() => out.onsuccess({ target: { result: null } }), late); };
+      q.onsuccess = (e) => { if (e.target.result || !window.wrrSlow) out.onsuccess(e); else setTimeout(() => out.onsuccess({ target: { result: null } }), window.wrrLate || late); };
       q.onerror = (e) => out.onerror && out.onerror(e);
       return out;
     };
@@ -58,11 +59,19 @@ await open('/index.html');
 await said(/^WEB FIGHT/, process.env.THROTTLE ? 600000 : 100000);
 if (what === 'stalled') await p.evaluate(() => { IDBFactory.prototype.open = () => ({}); });
 if (['slow', 'cook', 'late'].includes(what)) await p.evaluate(() => { window.wrrSlow = true; });
+if (what === 'again') {
+  await p.evaluate(() => { window.wrrSlow = true; window.wrrLate = 25000; });
+  const first = await said(/^WEB FIRST KO/, 90000);
+  if (!lines.some((x) => /^WEB HELD/.test(x[1]))) bad.push('the first win was never held');
+  await p.evaluate(() => { window.wrrLate = 6000; });
+  lines = lines.filter((x) => x[0] > first[0]);
+  await said(/^WEB FIGHT/, 100000);
+}
 const ended = await said(/Street fight won|Cook-off lost/, 60000);
 const ko = await said(/^WEB KO/, 60000);
 const held = lines.find((x) => /^WEB HELD/.test(x[1]));
 console.log(`K.O. card ${ko[0] - ended[0]} ms after the fight ended${held ? `, told ${held[0] - ended[0]} ms after it` : ''}`);
-if (['late', 'stalled'].includes(what) && !(held && held[0] < ko[0])) bad.push('it never held him back and told him');
+if (['late', 'stalled', 'again'].includes(what) && !(held && held[0] < ko[0])) bad.push('it never held him back and told him');
 if (what !== 'stalled') {
   await kill();
   console.log(`killed ${Date.now() - ko[0] - 1000} ms after the card`);
