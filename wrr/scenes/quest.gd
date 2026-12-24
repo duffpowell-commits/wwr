@@ -1,6 +1,6 @@
 extends Control
 ## One step of a quest: its pages, a choice if it has one, a fight if it has one, then the reward.
-## data: {id, phase: "start" (default) | "after_fight", outcome (after a choice's fight)}
+## data: {id, phase: "start" (default) | "after_fight" | "after_cook", quest: the fight's own notes (Quests.settle)}
 
 var main: Node
 var data := {}
@@ -82,17 +82,16 @@ func _picture(out: Dictionary) -> void:
 ## What a choice led to: its pages in front of where it happens, then its fight or its reward.
 func _outcome(out: Dictionary, reward: Dictionary) -> void:
 	_picture(out)
-	_pages(_clean(out.get("pages", [])), func():
-		if out.has("fight"):
-			_fight(out.fight, reward, out)  # a choice's fight ends the step win or lose
-		else:
-			_finish(reward, []))
+	if out.has("fight"):  # a choice's fight ends the step win or lose
+		_pages(_clean(out.get("pages", [])), func(): _fight(out.fight, reward, out))
+	else:
+		_finish(reward, _clean(out.get("pages", [])))
 
 func _fight(enc_id: String, choice_reward: Dictionary, out := {}) -> void:
+	var fight := {"id": data.id, "step": int(Game.quest_state.get(data.id, {"step": 0}).step), "from_choice": step.has("choice"), "reward": choice_reward, "out": out}
 	main.run([
-		{"scene": "street", "data": {"enc": enc_id}},
-		{"scene": "quest", "data": {"id": data.id, "phase": "after_fight", "choice_reward": choice_reward, "enc": enc_id,
-			"from_choice": step.has("choice"), "out": out}},
+		{"scene": "street", "data": {"enc": enc_id, "quest": fight}},
+		{"scene": "quest", "data": {"id": data.id, "phase": "after_fight", "enc": enc_id, "quest": fight}},
 	])
 
 func _after_cook() -> void:
@@ -103,29 +102,18 @@ func _after_cook() -> void:
 		Game.last_fight_won = false
 		_after_fight()
 
+## The fight's result is already saved (scenes/street.gd). A cook-off lost on the cooking has no fight to save it.
 func _after_fight() -> void:
-	if data.get("from_choice", false):
-		_pages(_clean(Quests.fight_pages(data.get("out", {}), Game.last_fight_won)), func(): _finish(data.get("choice_reward", {}), []))
-		return
-	if Game.last_fight_won:
-		var w: Dictionary = step.get("win", {})
-		_pages(_clean(w.get("pages", [])), func(): _finish(w.get("reward", {}), []))
-	else:
-		var l: Dictionary = step.get("lose", {})
-		_pages(_clean(l.get("pages", [])), func():
-			var lines := Game.give(l.get("reward", {}))
-			var st: Dictionary = Game.quest_state.get(data.id, {"step": 0, "next_day": 0})
-			st.next_day = Game.day + 1
-			Game.quest_state[data.id] = st
-			Game.note("Quest %s: lost the fight, try again." % data.id)
-			Game.save_game()
-			_home(lines))
+	var fight: Dictionary = data.get("quest", {"id": data.id, "step": int(Game.quest_state.get(data.id, {"step": 0}).step)})
+	var lines: Array = fight.lines if fight.has("lines") else Quests.settle(Game, fight, Game.last_fight_won)
+	_pages(_clean(Quests.after_pages(fight, Game.last_fight_won)), _home.bind(lines))
 
-func _finish(reward: Dictionary, _lines: Array) -> void:
+## The step is saved first, then its last pages are shown.
+func _finish(reward: Dictionary, pages: Array) -> void:
 	var lines := Game.finish_step(data.id, reward)
 	if Quests.done(Game, data.id):
 		lines.append("QUEST COMPLETE: " + q.name)
-	_home(lines)
+	_pages(pages, _home.bind(lines))
 
 func _home(lines: Array) -> void:
 	Game.sfx("achievement" if not lines.is_empty() else "whoosh")

@@ -78,6 +78,18 @@ func note(text: String) -> void:
 	print("LOG: " + line)
 
 # ---------------------------------------------------------------- the day
+## The game stands still while anybody holds it: the pause menu, a phone held upright. Each lets go of its own hold only.
+var _holds := {}
+func hold(who: String, on: bool) -> void:
+	if on:
+		_holds[who] = true
+	else:
+		_holds.erase(who)
+	get_tree().paused = not _holds.is_empty()
+
+func held() -> bool:
+	return not _holds.is_empty()
+
 func set_slot(s: String) -> void:
 	slot = s
 	activity_done = false

@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends CanvasLayer
 ## The pause button in the corner of a fight, a shift or a round with Sonny, and the menu behind it. The screen on
-## show says when it can be paused: `can_pause()`. Leaving the app pauses it too, and so does a phone's back button.
+## show says when it can be paused, `can_pause()`, and what quitting costs, `quit_note()`. Leaving the app pauses it too, and so does a phone's back button.
 
 const Pad = preload("res://scripts/pad_button.gd")
 const RADIUS := 25.0
@@ -31,12 +31,10 @@ static func spot(wide: float) -> Rect2:
 	return Rect2(wide - SPOT.x - RADIUS, SPOT.y - RADIUS, RADIUS * 2, RADIUS * 2)
 
 func ready_to_pause() -> bool:
-	return not open and not get_tree().paused and is_instance_valid(main.current) and main.current.has_method("can_pause") and main.current.can_pause()
+	return not open and is_instance_valid(main.current) and main.current.has_method("can_pause") and main.current.can_pause()
 
 func _process(_dt: float) -> void:
-	if open:
-		get_tree().paused = true  # turning the phone upright and back lets go of it
-	btn.visible = ready_to_pause()
+	btn.visible = ready_to_pause() and not Game.held()
 	btn.position = spot(root.size.x).position
 
 func pause() -> void:
@@ -44,7 +42,7 @@ func pause() -> void:
 		return
 	open = true
 	btn.visible = false
-	get_tree().paused = true
+	Game.hold("menu", true)
 	if "stick" in main.current and main.current.stick:
 		main.current.stick._drop()  # a thumb that lifts while everything stands still would never be heard
 	_track = Game._music_name
@@ -53,7 +51,7 @@ func pause() -> void:
 func _card() -> void:
 	var on := func(k: String, words: String) -> Array:
 		return ["%s: %s" % [words, "ON" if bool(Game.meta.get(k, false)) else "OFF"], _toggle.bind(k), Ui.TEAL]
-	var card := Ui.card(root, "PAUSED", "Quit, and CONTINUE goes back to before %s." % main.current.PAUSED_IN if not Game.trying else "Quit, and this try is over.",
+	var card := Ui.card(root, "PAUSED", "Quit, and this try is over." if Game.trying else main.current.quit_note(),
 		[["RESUME", resume], on.call("music", "MUSIC"), on.call("sfx", "SOUND"), ["QUIT", quit, Ui.PLUM]], Ui.RED)
 	card.get_parent().mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -68,7 +66,7 @@ func _toggle(k: String) -> void:
 
 func resume() -> void:
 	open = false
-	get_tree().paused = false
+	Game.hold("menu", false)
 
 func quit() -> void:
 	resume()
@@ -77,7 +75,7 @@ func quit() -> void:
 	main.goto("title")
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_P]:
+	if not main.turn_phone.visible and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_P]:
 		if open:
 			_shut_card()
 			resume()

@@ -180,9 +180,13 @@ func _mark_pickup(node: Node3D) -> void:
 	var r := Look.mesh(node, torus, Vector3(0, -.02, 0), Color(1, .93, .62), false, false)
 	r.name = "Pickup"
 
-const PAUSED_IN := "this fight"
 func can_pause() -> bool:
 	return started and not over
+
+func quit_note() -> String:
+	if data.has("quest"):
+		return Quests.QUIT_NOTE
+	return "Quit, and CONTINUE opens at home. This fight won't come back." if Game.slot == "evening" else "Quit, and CONTINUE starts this fight over."
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
@@ -622,6 +626,8 @@ func _end() -> void:
 	if won:
 		duff.strike("toss", 1.4)
 	Game.fight_over(won, data.get("enc", "bus_stop"))
+	if data.has("quest"):
+		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
 	await get_tree().create_timer(1.6).timeout
 	if not is_inside_tree():
 		return
