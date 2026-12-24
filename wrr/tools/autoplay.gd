@@ -239,8 +239,37 @@ func play_fight(tag: String) -> Dictionary:
 	await press("CONTINUE")
 	return out
 
+## NEW GAME from the title. Over a save it asks first.
+func start_over() -> void:
+	await press("NEW GAME")
+	if has_button("START OVER"):
+		await press("START OVER")
+
+## NEW GAME and NEW GAME+ never wipe a save on one tap.
+func ask_before_wiping() -> void:
+	Game.new_game()
+	Game.cash = 77.0
+	Game.save_game()
+	var mine := FileAccess.get_file_as_string(Game.save_path)
+	main.goto("title")
+	await wait(.5)
+	await press("NEW GAME")
+	check(main.current.name == "Title" and has_button("START OVER") and FileAccess.get_file_as_string(Game.save_path) == mine, "NEW GAME over a save asks first, and the save is untouched")
+	await shot("title_start_over")
+	if has_button("BACK"):
+		await press("BACK")
+	check(has_button("CONTINUE") and FileAccess.get_file_as_string(Game.save_path) == mine, "BACK leaves the save alone")
+	await press("CONTINUE")
+	check(is_equal_approx(Game.cash, 77.0), "CONTINUE is still the old game")
+	main.goto("title")
+	await wait(.5)
+	await start_over()
+	await wait(.5)
+	check(main.current.name == "Home" and Game.day == 1 and not is_equal_approx(Game.cash, 77.0), "START OVER starts a new game")
+
 ## The title on real screen shapes: Duff whole and in frame, the words clear of him, of the shop signs and of each other.
 func seg_title() -> void:
+	await ask_before_wiping()
 	for shape in [[844, 390], [2340, 1080], [1920, 1080], [2520, 1080], [390, 844], [1080, 2340], [1080, 1920], [1024, 768], [768, 1024]]:
 		var v := SubViewport.new()  # the game's canvas: 960 x 540, stretched to the screen's shape ("expand")
 		var k := minf(shape[0] / 960.0, shape[1] / 540.0)
@@ -878,7 +907,7 @@ func seg_text() -> void:
 		await wait(4.0)  # longer than it used to stay up
 		check(has_button("TEXT BACK") and has_button("NOT NOW"), "Brittany's text waits, with a way to answer it")
 		var box: Rect2 = home.phone.get_global_rect()
-		var clear: bool = not home.picker.chips.values().any(func(c): return c.get_global_rect().intersects(box)) and not home.top.get_global_rect().intersects(box) and not home.use_btn.get_rect().intersects(box) and not home.stick.get_rect().intersects(box)
+		var clear: bool = not home.picker.chips.values().any(func(c): return c.get_global_rect().intersects(box)) and not home.top.get_global_rect().intersects(box) and not home.phone_btn.get_global_rect().intersects(box) and not home.use_btn.get_rect().intersects(box) and not home.stick.get_rect().intersects(box)
 		check(clear and Rect2(Vector2.ZERO, home.ui.size).encloses(box), "it covers no chip, button, stick or top bar %s" % box)
 		if way == "NOT NOW":
 			await shot("text_up")
@@ -892,7 +921,7 @@ func seg_text() -> void:
 			for i in 30:
 				await wait(.1)
 				if not has_button("TEXT BACK"): break
-			check(not has_button("TEXT BACK") and not home.busy and home.tap_target == "" and Game.texts.is_empty(), "a finger on NOT NOW puts it away and moves nobody (still up %s, target '%s', busy %s, %d fps)" % [has_button("TEXT BACK"), home.tap_target, home.busy, Engine.get_frames_per_second()])
+			check(not has_button("TEXT BACK") and not home.busy and home.tap_target == "" and not Texts.answered(Game), "a finger on NOT NOW puts it away and moves nobody (still up %s, target '%s', busy %s, %d fps)" % [has_button("TEXT BACK"), home.tap_target, home.busy, Engine.get_frames_per_second()])
 			Game.end_day()
 		else:
 			await press("TEXT BACK")
@@ -900,9 +929,42 @@ func seg_text() -> void:
 			check(home.busy, "Duff stands still while he texts")
 			await press("IS IT LEGAL?")
 			await shot("text_answer")
-			await press("OK")
+			check(not has_button("NO.") and home.duffphone.page.find_children("*", "Label", true, false).any(func(l): return l.text == Game.lines.brittany_replies[1].back.trim_prefix("BRITTANY (text): ")), "his reply and her answer are both in the conversation")
+			await press("BACK")
+			await press("PUT AWAY")
 			check(not home.busy and int(Game.texts.get("brittany_idea", {}).get("reply", -1)) == 1 and Game.slot == "evening" and not Game.activity_done, "answered: the evening isn't spent")
 			check(not Game.quests.has("brittanys_big_idea"), "and her quest still waits for the jar's first $100")
+	# PHONE opened before the text comes: it lands in his hand, it's saved there and then, and it waits outside if he didn't look
+	for way in ["PUT AWAY", "MESSAGES"]:
+		Game.texts = {}
+		Game.set_slot("evening")
+		main.goto("home")
+		var home: Node = await wait_scene("Home")
+		await tap_at(home.phone_btn.get_global_rect().get_center())
+		check(is_instance_valid(home.duffphone) and not Texts.waiting(Game), "PHONE is open before her text comes")
+		var under: Vector2 = home.duffphone.page.find_children("*", "Button", true, false).filter(func(b): return b.text == "PUT AWAY")[0].get_global_rect().get_center()
+		if way == "MESSAGES":
+			await press("MESSAGES")
+		else:
+			touch(under, true)  # a finger already on a button when it comes
+		for i in 60:
+			await wait(.1)
+			if Texts.waiting(Game): break
+		await frames(3)
+		var kept = JSON.parse_string(FileAccess.get_file_as_string(Game.save_path))
+		check(Texts.waiting(Game) and kept.texts.has("brittany_idea"), "it comes in anyway, and it's in the save at once")
+		if way == "MESSAGES":
+			check(has_button("NO."), "with Messages open it shows up right there")
+			await press("BACK")
+		else:
+			check(home.duffphone.page.find_child("Badge", true, false) != null and home.duffphone.bubble.text == Game.line("glitch/text"), "a dot on MESSAGES, and Glitch says so: %s" % home.duffphone.bubble.text)
+		if way == "MESSAGES":
+			await press("PUT AWAY")
+		else:
+			touch(under, false)
+		await wait(.4)
+		check(not is_instance_valid(home.duffphone) and home.phone_btn.has_node("Badge") and has_button("TEXT BACK") == (way == "PUT AWAY") and not home.busy, "phone away: a dot on PHONE%s" % (", and her text is up, waiting" if way == "PUT AWAY" else ". He's read it, so it doesn't pop up too"))
+	Texts.reply(Game, 1)
 	Game.end_day()
 	Game.set_slot("evening")
 	Game.save_game()
@@ -911,6 +973,162 @@ func seg_text() -> void:
 	await wait_scene("Home")
 	await wait(4.5)
 	check(not has_button("TEXT BACK"), "she doesn't ask again once he's answered")
+
+## Duffphone by finger: opens, says true things, never the same twice running, holds the room still, spends nothing, closes clean.
+func seg_phone() -> void:
+	Game.new_game()
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	check(not has_button("PHONE"), "a brand-new player's first morning has no phone button yet")
+	Game.debug_jump(12)
+	Game.set_slot("evening")
+	Texts.arrive(Game)
+	Game.cash = 11.0
+	Game.losses = 1
+	main.goto("home")
+	home = await wait_scene("Home")
+	await wait(.4)
+	var before := JSON.stringify(Game.to_dict())
+	var area: Rect2 = home.phone_btn.get_global_rect()
+	check(not area.intersects(home.top.get_global_rect()) and not home.picker.chips.values().any(func(c): return c.get_global_rect().intersects(area)) and not area.intersects(home.stick.get_global_rect()) and Rect2(Vector2.ZERO, home.ui.size).encloses(area) and area.size.y >= 44 and home.phone_btn.has_node("Badge"), "PHONE sits clear of the top bar, with a dot for the waiting text %s" % area)
+	await shot("phone_button")
+	await tap_at(area.get_center())
+	check(is_instance_valid(home.duffphone) and home.busy and has_button("PUT AWAY"), "a finger on PHONE opens Duffphone")
+	await shot("phone_home")
+	var full := Rect2(Vector2.ZERO, home.ui.size)
+	var case_box := Rect2(home.duffphone.body.position, home.duffphone.SIZE * home.duffphone.body.scale)
+	check(full.encloses(case_box) and case_box.size.y > full.size.y * .75, "the whole phone is on the screen %s in %s" % [case_box, full.size])
+	var heard := []
+	var fits := true
+	for i in 6:
+		heard.append(home.duffphone.bubble.text)
+		var said: Label = home.duffphone.bubble
+		fits = fits and said.get_line_count() * said.get_line_height() <= 180
+		await press("WHAT ELSE?")
+	check(range(5).all(func(i): return heard[i] != heard[i + 1]) and fits, "Glitch never says the same thing twice running, and every line fits its bubble")
+	check(heard.any(func(t): return Economy.money(Game.bills_total() + Game.owed) in t and "$11" in t), "he has tonight's bills and the cash right: %s" % [heard])
+	var was: Vector2 = home.pos
+	touch(Vector2(150, home.ui.size.y - 150), true)  # where the stick is, behind the phone
+	await frames(2)
+	drag(Vector2(220, home.ui.size.y - 150))
+	await wait(.4)
+	touch(Vector2(220, home.ui.size.y - 150), false)
+	await wait(.2)
+	check(home.pos == was and home.stick._touch < 0, "the room stays still while the phone is out")
+	await press("MESSAGES")
+	check(has_button("NO.") and has_button("BACK"), "Messages has Brittany's text, with the replies under it")
+	await shot("phone_messages")
+	await press("BACK")
+	await tap_at(home.duffphone.page.find_children("*", "Button", true, false).filter(func(b): return b.text == "PUT AWAY")[0].get_global_rect().get_center())
+	await wait(.6)
+	check(not is_instance_valid(home.duffphone) and not home.busy and home.tap_target == "" and Game.slot == "evening", "PUT AWAY gives the room back, and nothing behind it was tapped")
+	check(JSON.stringify(Game.to_dict()) == before, "looking at the phone changes nothing in the save: no slot, no money")
+	# a thumb still down on the stick when the phone goes away: PUT AWAY pressed, the stick dragged, PUT AWAY let go
+	await wait(.6)
+	home.pos = was
+	await tap_at(home.phone_btn.get_global_rect().get_center())
+	var away: Vector2 = home.duffphone.page.find_children("*", "Button", true, false).filter(func(b): return b.text == "PUT AWAY")[0].get_global_rect().get_center()
+	var c := Vector2(150, home.ui.size.y - 150)
+	touch(away, true, 0)
+	await frames(2)
+	touch(c, true, 1)
+	await frames(2)
+	drag(c + Vector2(70, 0), 1)
+	await frames(2)
+	touch(away, false, 0)
+	await frames(4)
+	drag(c + Vector2(80, 0), 1)
+	await wait(.5)
+	check(not is_instance_valid(home.duffphone) and not home.busy and home.pos == was and home.stick.value == Vector2.ZERO, "the phone goes away with a thumb still dragging behind it: Duff doesn't walk off (%s, %s)" % [home.pos - was, home.stick.value])
+	touch(c + Vector2(80, 0), false, 1)
+	await frames(2)
+	touch(c, true, 1)
+	await frames(2)
+	drag(c + Vector2(80, 0), 1)
+	await wait(.4)
+	touch(c + Vector2(80, 0), false, 1)
+	await frames(2)
+	check(home.pos.distance_to(was) > .3, "a fresh press on the stick walks him again")
+	await _phone_shapes()
+	for shape in [[2340, 1080], [1920, 1080], [1024, 768]]:
+		var v := SubViewport.new()
+		var k := minf(shape[0] / 960.0, shape[1] / 540.0)
+		v.size = Vector2i(Vector2(shape[0], shape[1]) / k)
+		add_child(v)
+		var p: Control = load("res://scripts/duffphone.gd").new()
+		v.add_child(p)
+		p.show_home()
+		await frames(2)
+		check(Rect2(Vector2.ZERO, v.size).encloses(Rect2(p.body.position, p.SIZE * p.body.scale)) and p.body.scale.x > .8, "Duffphone fits a %dx%d screen" % shape)
+		v.free()
+
+## Real windows, not only sizes: every button on the phone answers a finger near each of its corners, and in a browser an
+## upright phone asks to be turned, with Duffphone still open and working when it's back.
+func _phone_shapes() -> void:
+	var was := get_window().size
+	for shape in [Vector2i(844, 390), Vector2i(1024, 768), Vector2i(960, 540)]:
+		get_window().size = shape
+		await wait(.3)
+		Game.texts = {"brittany_idea": {"day": Game.day}}
+		main.goto("home", {"quiet": true})
+		var home: Node = await wait_scene("Home")
+		await wait(.3)
+		var dead := []
+		var spots := func(b: Control) -> Array:
+			var r := b.get_global_rect().grow(-6)
+			return [r.get_center(), r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]
+		var find := func(t: String) -> Button: return home.duffphone.page.find_children("*", "Button", true, false).filter(func(b): return b.text == t)[0]
+		for i in 5:
+			await tap_at(spots.call(home.phone_btn)[i])
+			if not is_instance_valid(home.duffphone):
+				dead.append(["PHONE", i])
+				home.open_phone()
+				await frames(2)
+			var said: String = home.duffphone.bubble.text
+			await tap_at(spots.call(find.call("WHAT ELSE?"))[i])
+			if home.duffphone.bubble.text == said: dead.append(["WHAT ELSE?", i])
+			await tap_at(spots.call(find.call("MESSAGES"))[i])
+			if not home.duffphone.in_messages:
+				dead.append(["MESSAGES", i])
+				home.duffphone.show_messages()
+			await tap_at(spots.call(find.call("BACK"))[i])
+			if home.duffphone.in_messages:
+				dead.append(["BACK", i])
+				home.duffphone.show_home()
+			if i == 0:
+				main.turn_phone.on = true
+				get_window().size = Vector2i(shape.y, shape.x)
+				await wait(.4)
+				check(main.turn_phone.visible and get_tree().paused and is_instance_valid(home.duffphone), "%s turned upright in a browser: it asks you to turn, and Duffphone stays open behind it" % shape)
+				get_window().size = shape
+				await wait(.4)
+				main.turn_phone.on = false
+				var full := Rect2(Vector2.ZERO, home.ui.size)
+				check(not get_tree().paused and full.encloses(Rect2(home.duffphone.body.position, home.duffphone.SIZE * home.duffphone.body.scale)), "%s turned back: the whole phone is on the screen again" % shape)
+			await tap_at(spots.call(find.call("PUT AWAY"))[i])
+			await wait(.6)
+			if is_instance_valid(home.duffphone):
+				dead.append(["PUT AWAY", i])
+				home.duffphone.close()
+				await frames(2)
+		for n in 3:  # Brittany's replies
+			for i in 5:
+				Game.texts = {"brittany_idea": {"day": Game.day}}
+				home.open_phone(true)
+				await frames(3)
+				await tap_at(spots.call(find.call(Game.lines.brittany_replies[n].say))[i])
+				if int(Game.texts.brittany_idea.get("reply", -1)) != n: dead.append([Game.lines.brittany_replies[n].say, i])
+				home.duffphone.close()
+				await frames(2)
+		check(dead.is_empty() and Game.slot == "evening" and not Game.activity_done and home.tap_target == "", "%s: PHONE and every button on it answer a finger in the middle and at all four corners %s" % [shape, dead])
+	get_window().size = was
+	await wait(.3)
+
+func tap_at(at: Vector2) -> void:
+	touch(at, true)
+	await frames(3)
+	touch(at, false)
+	await wait(.4)
 
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
 func seg_stations() -> void:
@@ -951,7 +1169,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -1218,6 +1436,68 @@ func seg_life() -> void:
 func visible_buttons() -> Array:
 	return main.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled).map(func(b): return b.text)
 
+## Whoever talks has their portrait beside the words, on every card and shout they have, on every sideways screen shape.
+func seg_faces() -> void:
+	var was: int = Game.day
+	var cards := []  # [words, who should be there]
+	for q in Quests.data().quests:
+		for step in q.steps:
+			for pages in [step.get("pages", []), step.get("win", {}).get("pages", []), step.get("lose", {}).get("pages", [])]:
+				for p in pages: cards.append([p.body, "", ""])
+	for e in Family.events():
+		cards.append([e.body, e.get("who", ""), e.get("who", "madison" if e.id == "anniversary" else "")])
+	for id in Game.lines.fights: cards.append([Game.lines.fights[id].intro, "", ""])
+	for g in Game.lines.grade: cards.append([Game.lines.grade[g] + "\n\nServed 12 · Walked out 0 · Burnt 0\nEveryone served with 0:42 on the clock.\n\nPaid $120.\nTime bonus goes straight into Octavia's jar.", "", "sonny"])
+	cards.append([Game.lines.sonny_intro + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS.\n\nOCTAVIA: +25% tips\nMADISON: customers wait 20% longer\nOUT IN TOWN: +10% tips", "", "sonny"])
+	cards.append(["Tue Apr, Year 15. Octavia is 14 years old.\nShe's a teen now.\n\nHELPING YOU TODAY\nOCTAVIA: +20 health, +25% tips\nMADISON: +4 damage, customers wait 20% longer\nPUNCHING BAG: +1.5 damage", "octavia", "octavia"])
+	for shape in [Vector2i(844, 390), Vector2i(1024, 768), Vector2i(1280, 720)]:
+		var v := SubViewport.new()
+		v.size = Vector2i(Vector2(shape) / minf(shape.x / 960.0, shape.y / 540.0))
+		add_child(v)
+		var root := Control.new()
+		root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		root.theme = Ui.theme()
+		v.add_child(root)
+		var bad := []
+		var seen := {}
+		for c in cards:
+			var want: String = c[2]
+			for n in ["SONNY", "MADISON", "BRITTANY"]:
+				if want == "" and (n + ": " in c[0] or n + " DUTTON: " in c[0]): want = n.to_lower()
+			if want == "" and "Madison" in c[0] and "\"" in c[0]: want = "madison"
+			var card := Ui.card(root, "THE NINTH ROUND", c[0], [["NEXT", func(): pass]], Ui.RED, c[1])
+			await frames(2)
+			var face := card.find_child("Face", true, false) as TextureRect
+			var words: Label = card.find_children("*", "Label", true, false).filter(func(l): return l.text == c[0])[0]
+			var who: String = face.get_meta("who") if face else ""
+			seen[who] = seen.get(who, 0) + 1
+			if who != want: bad.append(["wants " + want, who, c[0]])
+			if not Rect2(Vector2.ZERO, v.size).encloses(card.get_global_rect()): bad.append(["off the screen", card.get_global_rect(), c[0]])
+			if words.size.x < 580: bad.append(["words squeezed", words.size, c[0]])
+			if face and (face.size != Vector2(Ui.FACE, Ui.FACE) or face.get_global_rect().intersects(words.get_global_rect())): bad.append(["face on the words", face.get_global_rect(), c[0]])
+			card.get_parent().free()
+		check(bad.is_empty() and seen.size() == 5, "%s: %d cards, each with the right face or none, all of it on the screen %s %s" % [shape, cards.size(), seen, bad])
+		var off := []
+		var shouts := 0
+		for t in Game.lines.sonny.values().reduce(func(a, x): return a + x, []) + ["TOMORROW: the grocery sale"]:
+			var l := Ui.toast(root, t)
+			await frames(2)
+			var face := l.get_node_or_null("Face") as TextureRect
+			if (face != null) != t.begins_with("SONNY"): off.append(["face", t])
+			if face:
+				shouts += 1
+				if not Rect2(Vector2.ZERO, v.size).encloses(Rect2(l.position + face.position, face.size)) or face.position.x + face.size.x > 0: off.append([l.position, face.position, t])
+			l.free()
+		check(shouts >= 9 and off.is_empty(), "%s: Sonny's face is beside each of his %d shouts, on the screen %s" % [shape, shouts, off])
+		v.free()
+	# the day card shows her at the age she is
+	var ages := {}
+	for day in [2, 19, 55, 95, 170]:
+		Game.day = day
+		ages[Cal.stage(day)] = Ui.face_of("octavia", 100).texture.resource_path.get_file()
+	Game.day = was
+	check(ages == {"baby": "octavia_baby.png", "toddler": "octavia_toddler.png", "kid": "octavia_adolescent.png", "big_kid": "octavia_adolescent.png", "teen": "octavia_teen.png"}, "Octavia's portrait grows up with her %s" % ages)
+
 ## Presses the first of `first` that's up, else whatever a card is offering.
 func press_any(first: Array) -> void:
 	for t in first:
@@ -1246,7 +1526,7 @@ func _run() -> void:
 		await seg_day()
 	else:
 		await wait(1.0)
-		await press("NEW GAME")
+		await start_over()
 		await wait(1.0)
 	for seg in segments:
 		if seg != "day":
@@ -1671,6 +1951,8 @@ func seg_replay() -> void:
 	await press("DONE")
 	var kept_moves := Array(Game.meta.get("ng_moves", []))
 	await press("NEW GAME+")
+	check(has_button("START OVER"), "NEW GAME+ asks before it wipes the calendar and the jar")
+	await press("START OVER")
 	await wait_scene("Home")
 	check(Game.day == 1 and Game.ng_level >= 1 and Game.moves == kept_moves and Game.fund == Tune.START_FUND,
 		"New Game+ starts day 1 with a fresh jar and the moves kept (%d moves, Strength %d)" % [Game.moves.size(), Game.strength])
@@ -1687,7 +1969,7 @@ func seg_replay() -> void:
 func seg_day() -> void:
 	await wait(1.0)
 	await shot("title")
-	await press("NEW GAME")
+	await start_over()
 	await wait(1.0)
 	var home: Node = main.current
 	check(home.name == "Home" and Game.slot == "morning" and Game.day == 1, "new game opens the apartment on day 1 morning")

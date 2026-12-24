@@ -18,6 +18,7 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	var own := OwnFiles.list()
+	test_sounds_exist()
 	test_calendar()
 	test_economy()
 	test_kitchen_bot_shift()
@@ -40,6 +41,7 @@ func _init() -> void:
 	test_m2_drill()
 	test_m2_moves_and_plan()
 	test_art_slots()
+	test_portraits()
 	test_octavia_models()
 	test_sonny_model()
 	test_octavia_placement()
@@ -71,6 +73,7 @@ func _init() -> void:
 	test_opening_bites()
 	test_no_gain_in_losing()
 	test_try_day_30()
+	test_duffphone()
 	test_octavia_ink()
 	test_m3_family()
 	test_m4_quests()
@@ -929,7 +932,54 @@ func test_art_slots() -> void:
 		if c.has("skin") and not ResourceLoader.exists(c.skin):
 			missing.append(c.skin)
 	check(missing.is_empty(), "every art slot points at a file that exists %s" % [missing])
-	check(Art.placeholders().size() >= 4, "placeholder art still to come is listed (%d slots: the portraits)" % Art.placeholders().size())
+	check(Art.placeholders().is_empty(), "no art slot is a placeholder any more %s" % [Art.placeholders()])
+
+## The four who talk have a portrait, Octavia's is the age she is, and every line shows the right person or nobody.
+## (On the cards themselves: autoplay, SEGMENTS=faces.)
+func test_portraits() -> void:
+	var small := []
+	for id in ["sonny", "madison", "brittany"]:
+		var t := Art.portrait(id)
+		if t == null or t.get_width() < 300 or t.get_width() != t.get_height():
+			small.append(id)
+	var ages := {}
+	for stage in Cal.STAGE_NAMES:
+		var t := Art.portrait("octavia", stage)
+		if t == null or t.get_width() < 300:
+			small.append(stage)
+		else:
+			ages[stage] = t.resource_path.get_file().get_basename()
+			var model: String = Art.character("octavia").ages[Art.character("octavia").stages[stage]]
+			if ages[stage] != model.get_file().get_basename():
+				small.append("%s is %s, her model is %s" % [stage, ages[stage], model])
+	check(small.is_empty() and ages.size() == 6 and ages.values().filter(func(a): return a == "octavia_teen").size() == 2,
+		"Sonny, Madison and Brittany have a portrait, and Octavia one for each of her %d stages, the same age as her model %s" % [ages.size(), small])
+	check(Art.portrait("vic") == null, "nobody else gets one by accident")
+	# who's talking, in every line the game has
+	var wrong := []
+	var said := {"sonny": 0, "madison": 0, "brittany": 0}
+	for text in _strings(JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))) + _strings(Quests.data()) + _strings(JSON.parse_string(FileAccess.get_file_as_string("res://data/family.json"))):
+		var who := Art.speaker(text)
+		if who != "":
+			said[who] += 1
+		for name_ in said:
+			if (name_.to_upper() + ":" in text or name_.to_upper() + " DUTTON:" in text or name_.to_upper() + " (text):" in text) and who != name_:
+				wrong.append([who, text])
+		if who == "madison" and not "MADISON:" in text and not "Madison" in text:
+			wrong.append([who, text])
+	check(wrong.is_empty() and said.sonny >= 20 and said.brittany >= 14 and said.madison >= 6, "every line of theirs shows the right one %s %s" % [said, wrong])
+	for quiet in ["VIC VARGAS: Same tickets, same clock.", "Coffee with Madison on the couch. Five minutes, no phones.", "2 of them. One of you.\nMADISON: +3 damage",
+			"MADISON: customers wait 20% longer", "SONNY'S GYM: +1", "Next up: BRITTANY'S BIG IDEA", "Sonny is watching."]:
+		check(Art.speaker(quiet) == "", "nobody's talking in \"%s\"" % quiet.replace("\n", " "))
+	check(Art.speaker("SONNY DUTTON: Get 'em out clean.\n\nMADISON: customers wait 20% longer") == "sonny", "Sonny's shift card stays his with Madison's buff on it")
+
+## Every string in a JSON value, notes left out.
+func _strings(v) -> Array:
+	match typeof(v):
+		TYPE_STRING: return [v]
+		TYPE_ARRAY: return v.reduce(func(a, x): return a + _strings(x), [])
+		TYPE_DICTIONARY: return v.keys().filter(func(k): return k != "_note").reduce(func(a, k): return a + _strings(v[k]), [])
+	return []
 
 ## Duff's rule: never the real restaurant's name or the real chef's name in this game.
 ## (This test file is skipped: it has to spell the patterns.)
@@ -1648,6 +1698,108 @@ func test_no_gain_in_losing() -> void:
 	fair.delete_save()
 	fair.free()
 	check(Tune.TIPS.F * 2 + Tune.TIPS.D + Tune.TIPS["A+"] < Tune.TIPS.C * 4, "and three bad shifts thrown for one great one pay less than four plain Cs")
+
+## Duffphone's rules: Glitch only says what's so, with the numbers right, and Messages remembers.
+func test_duffphone() -> void:
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json"))
+	var g: Node = _fresh_game()
+	g.lines = words
+	g.debug_jump(5)
+	var ids := func() -> Array: return Glitch.true_lines(g).map(func(l): return l[0])
+	g.set_slot("evening")
+	g.cash = 500.0
+	check(ids.call() == ["quiet"], "nothing going on: one quiet line %s" % [ids.call()])
+	g.cash = g.bills_total() - 1.0
+	var short: Array = Glitch.true_lines(g)[0]
+	check(short[0] == "short" and Economy.money(g.bills_total()) in short[1] and Economy.money(g.cash) in short[1] and not ids.call().has("quiet"), "a dollar short: he says so, with both numbers (%s)" % short[1])
+	g.owed = 12.0
+	check(Economy.money(g.bills_total() + 12.0) in Glitch.true_lines(g)[0][1], "what's still owed counts too")
+	g.owed = 0.0
+	g.cash = g.bills_total()
+	check(ids.call() == ["quiet"], "exactly enough is enough")
+	g.set_slot("shift")
+	var had: float = g.cash
+	g.get_paid("A+")
+	g.set_slot("evening")
+	var paid: Array = Glitch.true_lines(g).filter(func(l): return l[0] == "paid")
+	check(ids.call().has("a_plus") and paid.size() == 1 and Economy.money(g.cash - had) in paid[0][1], "after an A+ shift: the grade, and exactly what came in (%s)" % paid[0][1])
+	g.wage_bonus += 1.5  # a raise from a quest that same evening
+	var later: Array = Glitch.true_lines(g).filter(func(l): return l[0] == "paid")
+	check(later[0][1] == paid[0][1], "a raise that evening doesn't change what today's shift paid (%s)" % later[0][1])
+	g.save_game()
+	var again: Node = _reload(g)
+	again.lines = words
+	check(paid[0] in Glitch.true_lines(again), "and he still has it right after a reload")
+	var old: Dictionary = again.to_dict()
+	old.erase("last_pay")
+	again.from_dict(old)
+	check(not Glitch.true_lines(again).any(func(l): return l[0] == "paid"), "a save from before the pay was kept: he leaves it out, no guessing")
+	again.free()
+	g.perks.append("no_rent")
+	check(not ids.call().has("paid"), "no rent joke once there's no rent")
+	g.fight_over(false)
+	check(ids.call().has("loss"), "a lost fight gets the tip")
+	g.fight_over(true)
+	check(not ids.call().has("loss"), "and a win ends it")
+	Texts.arrive(g)
+	check(ids.call()[0] == "text" and not ids.call().has("quiet"), "a waiting text comes first, and it isn't quiet then")
+	var last := ""
+	var twice := false
+	for i in 20:
+		var said := Glitch.next(g, last)
+		twice = twice or said[0] == last
+		last = said[0]
+	check(not twice and Glitch.true_lines(g).size() > 1, "twenty taps: never the same line twice running")
+	var gave_away := []
+	for q in Quests.data().quests:
+		for id in g.lines.glitch:
+			if g.lines.glitch[id].findn(q.name) >= 0: gave_away.append(id)
+	check(gave_away.is_empty(), "no line names a quest")
+
+	# Messages
+	var m: Node = _fresh_game()
+	m.lines = words
+	check(Texts.thread(m).is_empty() and not Texts.waiting(m), "no texts to begin with")
+	m.set_slot("evening")
+	check(Texts.due(m), "Brittany's text is due in the evening")
+	Texts.arrive(m)
+	check(Texts.thread(m).size() == 1 and Texts.waiting(m) and Texts.due(m), "it's there, unanswered")
+	var quit: Node = _reload(m)
+	check(Texts.waiting(quit), "it was saved the moment it came: quitting right then doesn't lose it")
+	quit.free()
+	m.cash = 500.0
+	var says := func() -> Array: return Glitch.true_lines(m).map(func(l): return l[0])
+	m.day += 3
+	Texts.reply(m, 0)
+	check(says.call() == ["text"], "right after a reply, and her answer, he doesn't say nobody texted %s" % [says.call()])
+	m.day += 1
+	check(says.call() == ["quiet"], "the day after, nobody did %s" % [says.call()])
+	var dumb := []
+	for cash in [0.0, 500.0]:
+		for t in [{}, {"day": m.day}, {"day": m.day, "on": m.day, "reply": 0}, {"day": 2, "reply": 0}, {"day": 2}]:
+			for open in [false, true]:
+				m.cash = cash
+				m.texts = {"brittany_idea": t} if not t.is_empty() else {}
+				m.quests = ["brittanys_big_idea"] if open else []
+				if Glitch.true_lines(m).is_empty(): dumb.append([cash, t, open])
+	check(dumb.is_empty(), "he always has something true to say %s" % [dumb])
+	m.quests = []
+	for i in m.lines.brittany_replies.size():
+		m.texts = {}
+		Texts.reply(m, i)
+		var r: Node = _reload(m)
+		r.lines = words
+		var talk := Texts.thread(r)
+		check(talk.size() == 3 and talk[1].me and talk[1].text == m.lines.brittany_replies[i].say and not Texts.due(r) and not Texts.waiting(r) and not r.quests.has("brittanys_big_idea"), "reply %d is still there after a reload, and opens nothing" % (i + 1))
+		r.free()
+	m.texts = {"brittany_idea": {"day": 2.0, "reply": 1.0}}  # as the last app file saved it
+	check(Texts.thread(m).size() == 3, "a reply sent from the older build shows up")
+	m.texts = {"brittany_idea": {"day": 2.0}}
+	m.quests.append("brittanys_big_idea")
+	check(Texts.thread(m).size() == 1 and not Texts.waiting(m), "once her quest is open the old text stays, with nothing left to answer")
+	for n in [g, m]:
+		n.delete_save()
+		n.free()
 
 ## The test build's TRY DAY 30 has its own save, and the real one comes back untouched.
 func test_try_day_30() -> void:
@@ -2552,3 +2704,20 @@ func test_milestone_quest_cards() -> void:
 				no_where.append([m, id, where])
 	check(stale.is_empty(), "no milestone quest card says the quest opens in a later update %s" % [stale])
 	check(no_where.is_empty(), "each milestone quest card sends you to the GO OUT door and to where each quest really is %s" % [no_where])
+
+## Every sound and song the scenes ask for is in the game: a missing one plays nothing and says nothing.
+func test_sounds_exist() -> void:
+	var call_re := RegEx.create_from_string("(sfx|music)\\(([^\n]*)")
+	var name_re := RegEx.create_from_string("\"([a-z][a-z0-9_]+)\"")
+	var missing := []
+	var seen := {}
+	for path in _files("res://scenes", ["gd"]) + _files("res://scripts", ["gd"]):
+		for m in call_re.search_all(FileAccess.get_file_as_string(path)):
+			var first := name_re.search(m.get_string(2))
+			if first == null or not m.get_string(2).strip_edges().begins_with("\""):
+				continue
+			var file := "res://audio/%s.%s" % [first.get_string(1), "wav" if m.get_string(1) == "sfx" else "ogg"]
+			seen[file] = true
+			if not ResourceLoader.exists(file) and not missing.has("%s in %s" % [file, path]):
+				missing.append("%s in %s" % [file, path])
+	check(seen.size() > 8 and missing.is_empty(), "all %d sounds and songs the scenes play are there %s" % [seen.size(), missing])

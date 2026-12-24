@@ -22,6 +22,7 @@ var fights_won := 0
 var fights_lost := 0
 var last_grade := ""
 var last_tips := 0.0
+var last_pay := -1.0          ## the cash the last shift put in his pocket. -1 = a save from before it was kept
 var play_log: Array = []
 var moves: Array = []         ## learned moves (Sonny teaches them)
 var run_seed := 1             ## random days: each run draws its own days from this
@@ -54,6 +55,7 @@ func new_game() -> void:
 	fights_lost = 0
 	last_grade = ""
 	last_tips = 0.0
+	last_pay = -1.0
 	moves = []
 	events_seen = []
 	twist_day = 0
@@ -425,6 +427,7 @@ func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
 	last_grade = grade
 	bad_shifts = bad_shifts + 1 if grade in ["D", "F"] else 0
 	last_tips = p.tips
+	last_pay = p.wage + p.tips
 	if not done_today.has("paid"):
 		done_today.append("paid")
 	note("Shift grade %s: wage %s + tips %s + time bonus %s (to the jar, fund %s)." % [grade,
@@ -494,7 +497,7 @@ func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
-		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips,
+		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips, "last_pay": last_pay,
 		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "texts": texts, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
 		"credits_seen": credits_seen, "ng_level": ng_level, "done_today": done_today, "pending_moments": pending_moments}
@@ -519,6 +522,7 @@ func from_dict(d: Dictionary) -> void:
 	fights_lost = int(d.get("fights_lost", 0))
 	last_grade = str(d.get("last_grade", ""))
 	last_tips = float(d.get("last_tips", 0.0))
+	last_pay = float(d.get("last_pay", -1.0))
 	moves = Array(d.get("moves", []))
 	run_seed = int(d.get("run_seed", 1))
 	events_seen = Array(d.get("events_seen", []))

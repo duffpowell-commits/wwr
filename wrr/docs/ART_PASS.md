@@ -32,7 +32,7 @@ the offices, the civic-center stage, the Landlord's roof, the milestone photo se
 ## 2D (Foxboard)
 | Slot | Now | Needs |
 |---|---|---|
-| `portraits/*` | name plates only | Sonny, Madison, Brittany, Octavia (+ bosses) for dialogue cards |
+| `portraits/*` | DONE (Dec 23): Sonny, Madison, Brittany, and Octavia at four ages, rendered from their own models (`tools/portraits.tscn`, then `tools/portrait_tiles.py`), on cards, Sonny's shouts, Brittany's texts and the DAY card | bosses, Duff, more than one expression |
 | fridge photos | real captures of the scene, plain white frame | a frame texture / polaroid style |
 | `title_card` | a staged render of the cast (`tools/title_art.tscn` -> `models/title/`, sideways and upright) behind the code-drawn logo | painted key art and a logo, if wanted |
 | UI | code-drawn comic panels and round thumb buttons | button/panel skins, icons for LIGHT/HEAVY/DODGE/GRAB/FINISH/TAG |

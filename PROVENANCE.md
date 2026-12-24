@@ -4145,3 +4145,11 @@ town_3d/assets/launcher/app_icon_bg_432.png <- assets/launcher/app_icon_bg_432.p
 town_3d/assets/launcher/app_icon_fg_432.png <- assets/launcher/app_icon_fg_432.png
 town_3d/assets/launcher/app_icon_mono_432.png <- assets/launcher/app_icon_mono_432.png
 ```
+
+### duffpowell-commits/duffquest · PR #232 · Glitch's portrait
+
+[b5367beba54e43f166c171c10fe1a8dba72aa459](https://github.com/duffpowell-commits/duffquest/tree/b5367beba54e43f166c171c10fe1a8dba72aa459) · 1 cropped and enlarged from
+
+```text
+wrr/models/phone/glitch.png <- docs/art/wrr-concepts/interface-options.jpg (panel C, the fox in the circle)
+```

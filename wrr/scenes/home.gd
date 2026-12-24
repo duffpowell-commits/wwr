@@ -48,7 +48,11 @@ var _taps := {}  ## finger index -> press point, for presses outside the stick t
 var tap_time := 0.0
 var mark: Node3D  ## first morning only: points at the gym bag
 var asked_skip := false
+const Duffphone = preload("res://scripts/duffphone.gd")
+var duffphone: Control  ## Duffphone, while it's open
+var phone_btn: Button
 var _put_away := -9999
+var _buzzed := false  ## Brittany's text came while Duffphone was open
 var phone: Control  ## Brittany's text, up until he answers it or puts it away
 var picker: Control  ## what each pick buys, Madison's hearts, and the buffs already on
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
@@ -79,7 +83,7 @@ func _ready() -> void:
 	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
 	if not data.get("quiet", false):
 		Ui.toast(ui, Game.line(open.get(Game.slot, "morning_open")), Color.WHITE, 2.6, .13 if first_morning() else .25)  # under PHONE and Madison's hearts; before those exist, over START HERE
-		if Game.slot == "evening" and not Game.quests.has("brittanys_big_idea") and not Game.texts.has("brittany_idea"):
+		if Texts.due(Game):
 			get_tree().create_timer(3.2).timeout.connect(func():
 				if is_instance_valid(ui):
 					_phone_buzz())
@@ -114,8 +118,8 @@ func _family_event(e: Dictionary) -> void:
 				if e.has("photo"):
 					main.goto("milestone", {"event": e.id, "caption": e.photo, "title": e.title})
 				elif Game.moment_to_show() > 0:
-					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL), Ui.GREEN])
-	Ui.card(ui, e.title, e.body, buttons, Ui.PLUM)
+					main.goto("milestone", {"m": Game.moment_to_show()})]], Ui.TEAL, Art.speaker(c.line, e.get("who", ""))), Ui.GREEN])
+	Ui.card(ui, e.title, e.body, buttons, Ui.PLUM, e.get("who", ""))
 
 # ---------------------------------------------------------------- set
 func _build_room() -> void:
@@ -197,12 +201,14 @@ func _build_ui() -> void:
 	ui.add_child(stick)
 	stick.hold_at = func(p: Vector2) -> bool: return cam != null and target_at(p) != ""  # the gym bag and some chips sit in the stick zone
 	stick.on_tap = tap
+	stick.blocked = func() -> bool: return busy or jar_panel != null  # a phone, a card or the jar is up
 	stick.steer_started.connect(func(): _taps.clear())  # steering voids taps waiting outside the stick too
 	use_btn = Pad.new()
 	use_btn.setup("USE", Ui.YELLOW, 78)
 	use_btn.dock = Vector2(120, 120)
 	ui.add_child(use_btn)
 	use_btn.pressed.connect(use)
+	use_btn.blocked = stick.blocked
 	hint = Ui.label(ui, "", 22, Color.WHITE, 7)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	picker = Picker.new()
@@ -213,6 +219,12 @@ func _build_ui() -> void:
 		main.goto("title"), Ui.PLUM, 18)
 	quit.custom_minimum_size = Vector2(120, 44)
 	quit.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	phone_btn = Ui.button(ui, "PHONE", open_phone, Ui.TEAL, 18)
+	phone_btn.custom_minimum_size = Vector2(112, 48)
+	phone_btn.size = phone_btn.custom_minimum_size
+	phone_btn.position = Vector2(12, 72)  # under the top bar, which reaches right across a 16:9 phone late in the game
+	phone_btn.visible = not first_morning()  # one thing at a time on a brand-new player's first morning
+	_phone_dot()
 
 ## The chips stay away on a brand-new player's first morning (one thing to learn at a time) and once the slot is spent.
 func _refresh_picker() -> void:
@@ -350,21 +362,38 @@ func target_at(p: Vector2) -> String:
 
 ## Brittany texts. It stays up until it's answered or closed, and closed means she tries again tomorrow evening.
 func _phone_buzz() -> void:
+	if not Texts.due(Game):
+		return
+	var fresh := not Texts.waiting(Game)  # she tries again each evening: that one is in Messages already
+	Texts.arrive(Game)
+	_phone_dot()
+	Game.sfx("pickup", 1.4)
+	if is_instance_valid(duffphone):  # it's in his hand: it lands there, and waits outside if he puts the phone away without looking
+		if fresh:
+			duffphone.new_text()
+		_buzzed = true
+	else:
+		_show_text()
+
+func _show_text() -> void:
 	phone = PanelContainer.new()
 	phone.name = "BrittanyText"
 	phone.mouse_filter = Control.MOUSE_FILTER_STOP
 	phone.add_theme_stylebox_override("panel", Ui.box_style(Color(.1, .08, .12, .92), 4, 12, 0))
-	phone.position = Vector2(12, 66)
+	phone.position = Vector2(136, 66)  # beside the PHONE button it came in on
 	ui.add_child(phone)
 	var v := VBoxContainer.new()
 	phone.add_child(v)
-	Ui.label(v, Game.line("brittany_text"), 21, Ui.TEAL.lightened(.45), 6)
+	var said := HBoxContainer.new()
+	said.add_theme_constant_override("separation", 12)
+	v.add_child(said)
+	said.add_child(Ui.face_of("brittany", Ui.SMALL_FACE))
+	Ui.label(said, Game.line("brittany_text"), 21, Ui.TEAL.lightened(.45), 6)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
 	for b in [["TEXT BACK", _text_back, Ui.TEAL], ["NOT NOW", _put_phone_away, Ui.PLUM]]:
 		Ui.button(row, b[0], b[1], b[2], 20).custom_minimum_size = Vector2(130, 48)
-	Game.sfx("pickup", 1.4)
 
 func _put_phone_away() -> void:
 	_put_away = Time.get_ticks_msec()
@@ -373,16 +402,40 @@ func _put_phone_away() -> void:
 func _text_back() -> void:
 	if busy or jar_panel != null:
 		return
-	busy = true
 	phone.queue_free()
-	var picks := []
-	for i in Game.lines.brittany_replies.size():
-		var r: Dictionary = Game.lines.brittany_replies[i]
-		picks.append([r.say, func():
-			Game.texts["brittany_idea"] = {"day": Game.day, "reply": i}  # she's had her answer. The quest still opens with the jar's first $100
-			Game.save_game()
-			Ui.card(ui, "BRITTANY", r.back, [["OK", func(): busy = false, Ui.TEAL]], Ui.TEAL), Ui.TEAL])
-	Ui.card(ui, "TEXT BACK", Game.line("brittany_text"), picks, Ui.TEAL)
+	open_phone(true)
+
+## Duffphone in his hand. The room waits: no walking, no slot spent.
+func open_phone(messages := false) -> void:
+	if busy or jar_panel != null or is_instance_valid(duffphone):
+		return
+	busy = true
+	tap_target = ""
+	_taps.clear()  # a finger already down in the room means nothing any more
+	if is_instance_valid(phone):
+		phone.queue_free()
+	duffphone = Duffphone.new()
+	ui.add_child(duffphone)
+	duffphone.put_away.connect(func():
+		_put_away = Time.get_ticks_msec()
+		busy = false
+		_phone_dot()
+		if _buzzed and not duffphone.read and Texts.waiting(Game):
+			_show_text()
+		_buzzed = false)
+	Game.sfx("pickup", 1.2)
+	if messages:
+		duffphone.show_messages()
+	else:
+		duffphone.show_home()
+
+func _phone_dot() -> void:
+	var dot := phone_btn.get_node_or_null("Badge")
+	if dot:
+		dot.name = "Old"
+		dot.queue_free()
+	if Texts.waiting(Game):
+		Duffphone.badge(phone_btn, Vector2(104, 4))
 
 ## The usable spot whose object is under a screen point, or "".
 func spot_at(screen: Vector2) -> String:
@@ -512,7 +565,7 @@ func _activity(stat: String) -> void:
 ## A new heart: say plainly what it brought.
 func _heart_card() -> void:
 	var read := [false]
-	Ui.card(ui, "MADISON: HEART %d" % Game.hearts(), Buffs.heart_text(Game.hearts()), [["NICE", func(): read[0] = true]], Ui.PLUM)
+	Ui.card(ui, "MADISON: HEART %d" % Game.hearts(), Buffs.heart_text(Game.hearts()), [["NICE", func(): read[0] = true]], Ui.PLUM, "madison")
 	while not read[0] and is_inside_tree():
 		await get_tree().process_frame
 
@@ -532,7 +585,7 @@ func _sleep() -> void:
 	main.goto("story", {"pages": [
 		{"title": "BILLS", "body": body, "color": Ui.PLUM},
 		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
-			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL},
+			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia"},
 	], "next": "home", "bg": Color(.08, .08, .16)})
 
 ## Last night's picks, on the morning card.

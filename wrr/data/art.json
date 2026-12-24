@@ -89,13 +89,15 @@
     "_note": "lid, pan, chair, monitor: hand-built in scripts/prop_shapes.gd (PropShapes.weapon). Give one a 'scene' here to replace it."
   },
   "portraits": {
-    "sonny": {"placeholder": "no portrait yet: name plate only"},
-    "madison": {"placeholder": "no portrait yet: name plate only"},
-    "brittany": {"placeholder": "no portrait yet: name plate only"},
-    "octavia": {"placeholder": "no portrait yet"}
+    "_note": "Rendered from the game's own models (tools/portraits.tscn, then tools/portrait_tiles.py). Octavia's 'ages' go by characters.octavia.stages.",
+    "sonny": {"texture": "res://models/portraits/sonny.png"},
+    "madison": {"texture": "res://models/portraits/madison.png"},
+    "brittany": {"texture": "res://models/portraits/brittany.png"},
+    "octavia": {"ages": {"baby": "res://models/portraits/octavia_baby.png", "toddler": "res://models/portraits/octavia_toddler.png", "adolescent": "res://models/portraits/octavia_adolescent.png", "teen": "res://models/portraits/octavia_teen.png"}}
   },
   "photos": {
     "_note": "Fridge photos are real captures of the scene at each milestone (user://photo_<amount>.png). A 'frame' texture here would dress them."
   },
+  "phone": {"glitch": "res://models/phone/glitch.png"},
   "title_card": {"wide": "res://models/title/title_wide.jpg", "tall": "res://models/title/title_tall.jpg", "marks": "res://data/title_marks.json"}
 }
