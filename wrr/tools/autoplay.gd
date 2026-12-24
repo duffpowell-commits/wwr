@@ -2824,13 +2824,20 @@ func seg_corner() -> void:
 		check(st.corner.her.current == "jab", "%s: she throws a big one with him" % enc)
 		st.set_process(false)  # nothing else happens while she does
 		st.corner.react("ko:0")
-		check(st.corner.her.current == "taunt", "%s: and lets it out when a man goes down" % enc)
-		await wait(.8)
+		var up := 0.0
+		var sk: Skeleton3D = st.corner.her.skeleton
+		var at := {}  # read as the skeleton finishes: a modifier's arms are only there until the frame is drawn
+		sk.skeleton_updated.connect(func(): for b in ["LeftHand", "RightHand", "Head"]: at[b] = sk.get_bone_global_pose(sk.find_bone(b)).origin.y)
+		for i in 60:
+			up = maxf(up, st.corner.her.position.y)
+			if up > .2 and st.corner.cheering(): break
+			await get_tree().process_frame
+		check(up > .2 and minf(at.LeftHand, at.RightHand) > at.Head, "%s: and lets it out when a man goes down: jumping, both hands over her head (%.2f)" % [enc, up])
 		await shot("corner_%s_ko" % enc)
 		for i in 80:
-			if st.corner.her.current == "idle": break
+			if st.corner._busy <= 0 or not st.corner._jump.is_running(): break
 			await wait(.1)
-		check(st.corner.her.current == "idle", "%s: then she settles" % enc)
+		check(not st.corner.cheering() and is_zero_approx(st.corner.her.position.y), "%s: then she settles, feet on the floor" % enc)
 
 ## RED RIGHT HAND in a real fight, once with men left standing and once as the last punch of the night.
 func red_hand_fight(last: bool) -> Node:
