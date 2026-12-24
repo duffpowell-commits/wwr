@@ -2483,7 +2483,7 @@ func seg_falcors_fleas() -> void:
 	for i in 2:
 		await press("NEXT")
 	await wait(.3)
-	var offered := main.current.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).map(func(b): return [b.text, b.disabled])
+	var offered: Array = main.current.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).map(func(b): return [b.text, b.disabled])
 	check(offered == [["THE GOOD DROPS ($18.49)", true], ["BATH AND THE FLEA COMB", false]], "with $18 the drops are out of reach and the bath isn't %s" % [offered])
 	for won in [true, false]:
 		for where in ["the K.O. card", "the page after it"]:
