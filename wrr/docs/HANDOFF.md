@@ -5,6 +5,38 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Today's combined jam build (Dec 23, 2026, on #60)
+Duff: "I wanted wrr complete". On top of the match pass:
+- **The way to work** (`main.way_to_work`): closing the game on the bus keeps the commute's fight and Sonny's pads (`done_today` "to_gym", "trained"). Check: `SEGMENTS=resume`.
+- **Big money has commas** (`Economy.money`).
+- **#52** (the truck's name, the carts' noses) and **#36** ($10,000 and $25,000 fridge photos, `SEGMENTS=big_jar`). `backdrops` with the truck were rendered again.
+- **The script:** the 214 lines Vig passed on Dec 23 (`/mnt/project-files/wrr/script/`). 40 more wait for Vig's pass. Script notes that need code (landlord notes after he's beaten, one fare line) aren't in yet.
+- Not in: #33, #34, boss music.
+
+## Match pass: fights where the story says, screens in the game's look, Octavia moves (Dec 23, 2026, draft)
+Duff asked for "the wrong places" fixed and "everything matched". Set dressing and pictures only: no fight, kitchen, money or quest rule changed.
+- **Places:** `places_tower.gd` (lobby, lawyers), `places_lots.gd` (store lot, daycare lot, a reusable `car()` and `cart()`), `places_strip.gd`,
+  `places_attic.gd`, `places_kitchen.gd` (the inspector), `places_events.gd` (the 7:05 bus, Vic's street, the cook-off, the garage sale with and
+  without the crib). `Places.dress` builds them and `Places.light` lights them. `Encounters` says which fight goes where. `Places.W` is 22 now and
+  floors run to z 9, so the camera never sees past an edge.
+- **Rule that guards it:** `test_story_places` (the `STORY` table): each fight is in its place, and the thing its story talks about is really built
+  (`SetKit.mark`) and in the opening shot. `tools/place_cost.gd` prints surfaces, triangles and build time per place. Heaviest: the daycare lot (46,800
+  triangles, 297,000 drawn a frame with the cast) and the store lot (39,000; 301,000). The lunch-rush kitchen draws 290,000. Quick test look: `run_tests.gd -- --only=test_places,test_story_places`.
+- **Pictures behind cards:** `scripts/backdrops.gd` + `models/backdrops/` (48 stills and the city map). CHANGED A PLACE OR A MODEL? Run
+  `tools/backdrop_art.sh` (all, about a minute) or `tools/backdrop_art.sh id,id`. `Ui.card` dims less over them (`root` meta `dim`).
+- **City map:** `scenes/city.gd` over a still of `tools/town_model.gd`. Tap a district's sign, its quests open in the drawer. The bots use `pick_quest(id)`.
+- **Icon and opening screen:** `models/icon/`, made by the backdrop tool from Duff's own model; the studio's fox badge, unaltered, is the boot image.
+- **Octavia:** 21 bones per age (`tools/octavia/rig.py`), clips idle, wave, bounce, pose, hug, walk; `scripts/octavia_moves.gd` plays them at home, in photos
+  and in the college scene, where she hugs both parents. Shape and paint are byte-for-byte the approved models (a test holds
+  their hashes), but for one thing Duff picked on Dec 23: the baby's onesie is mint (`tools/octavia/onesie.py`), because the pink was so near her skin.
+- `tools/whole_run.sh` stalled on day 3 since Duffphone: the bot pressed the PHONE button under Madison's heart card. The bot skips it now.
+- **After a choice** the picture is the fight's, if the choice turned into one (`Backdrops.for_outcome`), on its page and on the way home. Short on fare,
+  the way to work is ON FOOT past the bus stop, and the 7:10 line stays off the card (`Backdrops.for_commute`).
+- **Looked at:** `docs/renders/match_pass/`: before and after, and every new place with the HUD on and with Duff at the left end, the right end and the front,
+  seen by a builder who made none of it. The prop test can't tell when a fighter or a button covers something; those pictures are the check for that.
+- **Known gaps:** no phone run yet (frame rate in the two lots first).
+  A morning he walks can still bring the fight on the bus. Her face and fingers don't move.
+
 ## Portraits and small breaks (Dec 23, 2026, on #59 after its review)
 - **Portraits** (Duff: "Yes, use them"): Sonny, Madison, Brittany, and Octavia at four ages, beside the words on every card where they talk
   (`Ui.card`'s `who`, or worked out by `Art.speaker`). Rebuild: `tools/portraits.tscn`, then `tools/portrait_tiles.py`. Checks: `test_portraits`, `SEGMENTS=faces`.
@@ -168,6 +200,17 @@ like the cast and skins her with the cast's toon + ink. `Look.baby` / `Look.kid`
 milestone and credits all show her; the primitives stay as the fallback if a model is missing.
 Home turns her 200 degrees to face the room. Stills: `tools/octavia_stills.tscn` (see its header).
 Tests: `test_octavia_models` (13 checks); autoplay `Octavia's baby model lies in the crib on day 1`.
+**She moves (Dec 23, 2026, branch `wrr-mp-octavia`).** `python3 tools/octavia/rig.py` adds 21 bones, weights and clips to the
+four GLBs (then `--import`); points, normals, UVs, triangles and texture stay byte for byte (`test_octavia_rig` holds their SHA-256).
+`body.py` = joints per age, `weights.py` = bone heat, hair by its paint, face rigid, `pose.py` + `clips.py` = the movements
+(baby idle; toddler idle/wave/bounce; adolescent idle/wave/pose; teen idle/wave/pose/hug/hug_right/walk).
+Game side: `scripts/octavia_moves.gd`, given to every Octavia by `Look.octavia_model` as her child `Moves` (`Look.OctaviaMoves.on(kid)`):
+`at_home(who)` waves or bounces now and then and when `who` walks up, `photo(after)` poses for the shutter, `goodbye(madison, duff)`
+is the college hugs. The cast has no hug clip, so `HugBack` (a SkeletonModifier3D) lays the parents' arms round her over their idle.
+Boxes and `_box_in` measure her at rest: a skinned mesh's box doesn't follow its bones. Each model came with a level cut
+(baby's chest, the others' neck) whose halves only touch: weights must agree across it or it opens.
+Look: `tools/octavia_motion.tscn` (clips and real scenes), sheets with `tools/octavia/sheet.py`. Checks: `test_octavia_rig`,
+`test_octavia_clips`, `test_octavia_scenes` (runs that tool with `--check` in a game of its own).
 Placement fix (Codex fix list, PR #43): crib and $100 bouncer built by `scripts/nursery.gd`. Crib: baby on the mattress top (.58, was .55). Bouncer: backrest reclined 35 degrees, head end up, face to camera, whole back on the slab, rear post. `test_octavia_placement` (10 checks: crib parent, contact, containment, face up; bouncer support, head raised, facing, no dip into base); autoplay day-1 crib-parent check. Tint is still Duff's call.
 
 ## Sonny's own body (Dec 21, 2026, branch `claude/wrr-sonny-3d-e7ht8c`, draft)

@@ -5,19 +5,22 @@ extends Control
 var main: Node
 var data := {}
 var root: Control
+var back: Control  ## the picture behind the cards
 var q: Dictionary
 var step: Dictionary
 
 func _ready() -> void:
 	q = Quests.get_quest(data.id)
 	step = Game.quest_step(data.id)
-	var back := Ui.layer(self, 0)
+	back = Ui.layer(self, 0)
 	var bg := ColorRect.new()
 	var c: Array = Quests.district(q.district).color
 	bg.color = Color(c[0], c[1], c[2]).darkened(.55)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	back.add_child(bg)
+	back.add_child(bg)  # shows only if the picture is missing
+	_picture({"fight": data.enc} if data.has("enc") else {})
 	root = Ui.layer(self)
+	root.set_meta("dim", .20)
 	Game.music("mus_edm_neighborhood")
 	await get_tree().process_frame
 	if data.get("phase", "start") == "after_fight":
@@ -70,6 +73,15 @@ func _choose(o: Dictionary) -> void:
 	var reward: Dictionary = out.get("reward", {}).duplicate()
 	if o.has("flag"):
 		reward["flag"] = o.flag
+	_outcome(out, reward)
+
+## The picture behind the cards: this step's own, or the fight's that a choice turned into (`out` has it).
+func _picture(out: Dictionary) -> void:
+	Backdrops.show(back, Backdrops.for_outcome(data.id, int(Game.quest_state.get(data.id, {"step": 0}).step), step, out))
+
+## What a choice led to: its pages in front of where it happens, then its fight or its reward.
+func _outcome(out: Dictionary, reward: Dictionary) -> void:
+	_picture(out)
 	_pages(_clean(out.get("pages", [])), func():
 		if out.has("fight"):
 			_fight(out.fight, reward)  # a choice's fight ends the step win or lose
@@ -79,13 +91,13 @@ func _choose(o: Dictionary) -> void:
 func _fight(enc_id: String, choice_reward: Dictionary) -> void:
 	main.run([
 		{"scene": "street", "data": {"enc": enc_id}},
-		{"scene": "quest", "data": {"id": data.id, "phase": "after_fight", "choice_reward": choice_reward,
+		{"scene": "quest", "data": {"id": data.id, "phase": "after_fight", "choice_reward": choice_reward, "enc": enc_id,
 			"from_choice": step.has("choice")}},
 	])
 
 func _after_cook() -> void:
 	if Economy.grade_at_least(Game.last_cook_grade, step.cook.get("need", "B")):
-		Ui.card(root, "THE JUDGES PICK YOU", "Grade %s. Vic doesn't take it well." % Game.last_cook_grade,
+		Ui.card(root, "THE JUDGES PICK YOU", "Grade %s. Vic would like a recount." % Game.last_cook_grade,
 			[["FIGHT", func(): _fight(step.fight, {}), Ui.RED]], Ui.RED)
 	else:
 		Game.last_fight_won = false
@@ -117,7 +129,7 @@ func _finish(reward: Dictionary, _lines: Array) -> void:
 
 func _home(lines: Array) -> void:
 	Game.sfx("achievement" if not lines.is_empty() else "whoosh")
-	var body := "\n".join(lines) if not lines.is_empty() else "Nothing gained tonight but the story."
+	var body := "\n".join(lines) if not lines.is_empty() else "Nothing for the jar tonight."
 	Ui.card(root, "HEADING HOME", body, [["HOME", _go_home, Ui.TEAL]], Ui.TEAL)
 
 func _go_home() -> void:

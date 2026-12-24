@@ -87,7 +87,7 @@ func _ready() -> void:
 	Game.music("mus_edm_kitchen")
 	var on := Buffs.summary(Game.buffs, Game.day, Buffs.SHIFT)
 	if data.get("mode", "") == "cookoff":
-		Ui.card(ui, "THE COOK-OFF", "VIC VARGAS: Same tickets, same clock, the neighborhood judges. Loser eats it.%s" % (
+		Ui.card(ui, "THE COOK-OFF", "VIC VARGAS: Same tickets, same clock. Just like the old days, except now everybody's watching me win.%s" % (
 			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
 			[["START SHIFT", _start, Ui.RED]], Ui.RED)
 	else:

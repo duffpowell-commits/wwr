@@ -22,10 +22,16 @@ var parts := {}            ## "surface|mode" -> {v, n, uv, c, i}
 var xf := Transform3D.IDENTITY
 var tint := Color.WHITE    ## multiplies every piece (night, sunset)
 var tris := 0
+var marks := {}            ## the things a story talks about ("crib", "judges") -> where they stand; tests look them up
 
 ## Work in a local space: k.at(Vector3(3, 0, -4), 30).box(...). Call at() with no arguments to go back.
 func at(pos := Vector3.ZERO, yaw_deg := 0.0, scale := 1.0) -> SetKit:
 	xf = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)).scaled(Vector3.ONE * scale), pos)
+	return self
+
+## Name the thing you just built, so a test can ask whether a place has it and whether the camera sees it.
+func mark(what: String, p: Vector3) -> SetKit:
+	marks[what] = xf * p
 	return self
 
 func _bucket(surf: String, mode: String) -> Dictionary:
@@ -297,6 +303,7 @@ func done(parent: Node, ink_px := 2.0, shadows := true) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "Place"
 	parent.add_child(holder)
+	holder.set_meta("marks", marks)
 	for key in parts:
 		var b: Dictionary = parts[key]
 		var arr := []

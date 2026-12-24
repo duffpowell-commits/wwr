@@ -5,25 +5,25 @@ const MILESTONE_REWARDS := {
 	100: {
 		"perk": "bus_pass",
 		"perk_name": "Monthly bus pass",
-		"perk_text": "The bus is free now. That's $5 a day back in the jar.",
+		"perk_text": "The bus is free now. You can have the window seat, if you can get to it.",
 		"quest": "brittanys_big_idea",
 		"quest_name": "Brittany's Big Idea",
-		"quest_text": "Brittany has a business plan. She says it's 'mostly legal'.",
+		"quest_text": "Brittany has a business plan. She says it's \"mostly legal,\" and she already bought the truck.",
 		"caption": "First $100. Octavia slept through the whole photo.",
 	},
 	500: {
 		"perk": "hand_wraps", "perk_name": "Sonny's old hand wraps",
-		"perk_text": "Sonny hands you his old wraps. 'Don't wash them. They're load-bearing.' Every punch hits a little harder.",
+		"perk_text": "Sonny gives you his old hand wraps. \"Don't wash those. There's a title fight in there.\" Every punch hits a bit harder.",
 		"quest": "the_league,coupon_wars,daycare_waitlist", "quest_name": "Eastside opens up",
-		"quest_text": "The bus goes to Eastside now: The Pit (The League), Price Pharaoh (Coupon Wars) and Little Lambs (Daycare Waitlist).",
+		"quest_text": "The bus goes to Eastside now. There's The Pit (The League), Price Pharaoh (Coupon Wars) and Little Lambs (Daycare Waitlist).",
 		"district": "eastside",
-		"caption": "$500. Octavia has opinions about the photo now.",
+		"caption": "$500. Octavia blinked. You kept it anyway.",
 	},
 	1000: {
 		"perk": "good_shoes", "perk_name": "Good shoes",
-		"perk_text": "Real shoes. Not from the gas station. Your dodge rolls are a little safer.",
+		"perk_text": "You finally replace your non-slips. Your dodge rolls are a little safer, and so is the walk-in.",
 		"quest": "gentrified,cutest_baby_pageant,the_rival", "quest_name": "Uptown opens up",
-		"quest_text": "The bus runs Uptown now: Flambé Nation is buying the block (Gentrified) and the civic center has a baby pageant. And across the street, Vic Vargas just opened a rival restaurant.",
+		"quest_text": "The bus goes Uptown now. Flambé Nation is buying up the block (Gentrified), and the civic center has a baby pageant. Across from work, Vic Vargas just opened his own place.",
 		"district": "uptown",
 		"caption": "$1,000. Four digits. Madison framed the receipt.",
 	},
@@ -39,7 +39,7 @@ const MILESTONE_REWARDS := {
 		"quest": "gig_night", "quest_name": "The Strip opens up",
 		"quest_text": "The Strip: delivery and rideshare nights where the customers rate you in person.",
 		"district": "strip",
-		"caption": "$5,000. A real number. Real college has real numbers.",
+		"caption": "$5,000. You looked up what college costs and closed the tab.",
 	},
 	10000: {
 		"perk": "", "perk_name": "", "perk_text": "",
@@ -121,7 +121,7 @@ static func goal_line(fund: float) -> String:
 static func reward(milestone: int) -> Dictionary:
 	return MILESTONE_REWARDS.get(milestone, {
 		"perk": "", "perk_name": "", "perk_text": "", "quest": "", "quest_name": "", "quest_text": "",
-		"caption": "$%d in the fund." % milestone,
+		"caption": "%s in the fund." % money(milestone),
 	})
 
 const GRADES := ["F", "D", "C", "B", "A", "A+"]
@@ -133,7 +133,11 @@ static func grade_at_least(g: String, need: String) -> bool:
 static func bump_grade(g: String, bump: bool) -> String:
 	return GRADES[mini(GRADES.find(g) + (1 if bump else 0), GRADES.size() - 1)]
 
+## "$22.50", "$100", "$10,000".
 static func money(v: float) -> String:
-	if is_equal_approx(v, roundf(v)):
-		return "$%d" % int(roundf(v))
-	return "$%.2f" % v
+	var whole := is_equal_approx(v, roundf(v))
+	var text := "%d" % int(roundf(v)) if whole else "%.2f" % v
+	var from := text.length() if whole else text.length() - 3
+	for i in range(from - 3, 1 if text.begins_with("-") else 0, -3):
+		text = text.insert(i, ",")
+	return "$" + text

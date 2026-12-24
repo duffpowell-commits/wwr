@@ -155,6 +155,8 @@ func _build_set(kind: String) -> void:
 			Places.dress(self, kind)
 			Look.lamp(self, Vector3(-3, 3.4, -2.5), Color(1, .8, .55), 1.8, 9.0)
 			Look.lamp(self, Vector3(5, 3.4, -1.5), Color(1, .86, .62), 1.6, 9.0)
+		_ when Places.light(self, kind):
+			Places.dress(self, kind)
 		_:
 			Look.world(self, Color(.05, .05, .12), Color(.35, .38, .62), .7)
 			Look.sun(self, -55, 30, Color(.55, .62, 1.0), .45)
