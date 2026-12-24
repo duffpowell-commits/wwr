@@ -898,6 +898,11 @@ func test_saves_are_kept() -> void:
 	check(h.cash == 41.0, "and the good one still opens")
 	check(g.save_game() and not g.save_failed and g.saved_text != good, "the next one that works clears it")
 	var where: String = g.save_path
+	good = g.saved_text
+	FileAccess.open(where, FileAccess.WRITE).store_string("gone wrong")
+	g.cash = 3.0
+	g.save_again()
+	check(FileAccess.get_file_as_string(where) == good, "a second copy is the last good save, word for word, not whatever he's doing now")
 	g.save_path = "user://test_save_is_a_folder"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(g.save_path + "/x"))
 	var before: String = g.saved_text
@@ -911,7 +916,7 @@ func test_saves_are_kept() -> void:
 	g.free()
 	var kept := load("res://scripts/kept.gd")
 	check(kept.said_yes(3.0, 3) and not kept.said_yes(2, 3) and not kept.said_yes(0, 3) and not kept.said_yes(null, 3), "only the newest save's own yes counts")
-	check(kept.GIVE_UP_MS <= 8000 and kept.AGAIN_MS <= 1000, "a browser that never answers holds a result up 8 seconds once, then a second at most")
+	check(kept.ASK_MS <= 8000 and kept.AGAIN_MS <= 1000, "a browser that never answers: he has the choice to go on within 8 seconds, and isn't asked again until it does")
 
 ## Codex on #62: NO SLEEP runs out with Octavia's age, so quitting its fight can't promise another night.
 func test_no_sleep_runs_out() -> void:
