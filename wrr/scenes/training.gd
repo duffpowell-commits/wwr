@@ -91,6 +91,12 @@ func _build_ui() -> void:
 		b.pressed.connect(press.bind(s[0]))
 		btn[s[0]] = b
 
+func can_pause() -> bool:
+	return started and not finished
+
+func quit_note() -> String:
+	return "Quit, and CONTINUE starts this round over."
+
 func press(action: String) -> void:
 	if not started or finished:
 		return
@@ -156,4 +162,7 @@ func _finish() -> void:
 		body = Game.line("sonny_training/fail")
 	body += "\n\nPads %d / %d. Strength %d." % [dr.hits, Tune.DRILL_COUNT, Game.strength]
 	Game.note("Training: %d/%d pads, learned %s." % [dr.hits, Tune.DRILL_COUNT, learned.get("id", "nothing")])
+	await Kept.wait(self)
+	if not is_inside_tree():
+		return
 	Ui.card(ui, title, body, [["TO THE KITCHEN", func(): main.advance(), Ui.TEAL]], Ui.GREEN.darkened(.2) if not learned.is_empty() else Ui.PLUM)

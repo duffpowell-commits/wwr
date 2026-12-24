@@ -810,6 +810,7 @@ func seg_picks() -> void:
 		await frames(2)
 		drag(down + Vector2(0, -60))
 		await wait(.3)
+		await frames(6)
 		var moved: bool = home.pos.distance_to(from) > .1 or home.stick._touch < 0
 		touch(down + Vector2(0, -60), false)
 		await frames(2)
@@ -968,7 +969,7 @@ func seg_text() -> void:
 	Game.end_day()
 	Game.set_slot("evening")
 	Game.save_game()
-	Game.load_game()
+	load_from_disk()
 	main.goto("home")
 	await wait_scene("Home")
 	await wait(4.5)
@@ -1128,6 +1129,7 @@ func tap_at(at: Vector2) -> void:
 	touch(at, true)
 	await frames(3)
 	touch(at, false)
+	await frames(2)  # the game hears the finger lift at the start of its next frame, however long this one takes
 	await wait(.4)
 
 ## Every station on the real kitchen screen: he walks up at an angle, taps USE, and he and the station end up face to face.
@@ -1169,7 +1171,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -1253,13 +1255,13 @@ func seg_first_time() -> void:
 	clock = kitchen.k.time
 	await wait(.6)
 	check(not main.turn_phone.visible and not get_tree().paused and kitchen.k.time > clock, "turned back: the shift carries on")
-	get_tree().paused = true  # already paused before the phone turns
+	Game.hold("test", true)  # already paused before the phone turns
 	get_window().size = Vector2i(390, 844)
 	await get_tree().create_timer(.4, true).timeout
 	get_window().size = was
 	await get_tree().create_timer(.4, true).timeout
 	check(not main.turn_phone.visible and get_tree().paused, "a game that was already paused stays paused after turning up and back")
-	get_tree().paused = false
+	Game.hold("test", false)
 	main.turn_phone.on = false
 	get_window().size = Vector2i(390, 844)
 	await get_tree().create_timer(.4, true).timeout
@@ -1323,6 +1325,9 @@ func seg_week() -> void:
 		home.use()
 		await wait(3.4)
 		if day == 4:  # the second evening with Madison: her first heart
+			for i in 40:  # on a slow machine the couch takes a little longer
+				if has_button("NICE"): break
+				await wait(.1)
 			check(has_button("NICE") and Game.hearts() == 1, "d4: her first heart gets its card")
 			await press("NICE")
 		await walk_to(home, home.SPOTS.bed.at, 10.0)
@@ -1809,7 +1814,7 @@ func seg_screens() -> void:
 					await frames(2)
 					var during := showing(Backdrops.for_fight(out.fight))
 					Game.last_fight_won = true
-					main.goto("quest", {"id": q.id, "phase": "after_fight", "from_choice": true, "choice_reward": {}, "enc": out.fight})
+					main.goto("quest", {"id": q.id, "phase": "after_fight", "enc": out.fight, "quest": {"id": q.id, "step": i, "from_choice": true, "reward": {}, "out": out, "lines": []}})
 					await frames(2)
 					if not (before and during and showing(Backdrops.for_fight(out.fight))): turns.append("%s %s" % [q.id, o.label])
 	check(turned == 4 and turns.is_empty(), "the %d choices that turn into a fight: the page before it and the way home show where it is %s" % [turned, turns])
@@ -2017,7 +2022,7 @@ func seg_endgame() -> void:
 	var kitchen: Node = await wait_scene("Kitchen", 10.0)
 	check(kitchen.name == "Kitchen" and kitchen.data.get("mode", "") == "cookoff", "The Rival: the cook-off is a real kitchen round")
 	await shot("m5_cookoff_intro")
-	await press("START SHIFT")
+	await press("START COOKING")
 	await run_shift(kitchen)
 	await wait(1.2)
 	await shot("m5_cookoff_judges")
@@ -2103,7 +2108,7 @@ func seg_replay() -> void:
 ## Closing the game between the bus and the kitchen: CONTINUE picks up what was still to come, and nothing twice.
 func seg_resume() -> void:
 	var reopen := func() -> void:
-		Game.load_game()
+		load_from_disk()
 		main.flow = []
 		main.resume()
 	Game.new_game()
@@ -2131,6 +2136,10 @@ func seg_resume() -> void:
 	check(main.current.name == "Kitchen", "no gym picked: CONTINUE opens the kitchen (%s)" % main.current.name)
 	await check_walk_to_work(false)
 	await check_walk_to_work(true)
+	for won in [true, false]:
+		for where in ["the K.O. card", "the page after it"]:
+			await check_quest_closed("brittanys_big_idea", won, where)
+			await check_quest_closed("coupon_wars", won, where)
 	for pass_holder in [false, true]:
 		Game.new_game()
 		Game.day = 2
@@ -2144,6 +2153,219 @@ func seg_resume() -> void:
 		check(showing("bus_seat") and is_equal_approx(Game.cash, 1.0), "%s: CONTINUE keeps the bus fight and charges nothing again" % route)
 		await press("FIGHT")
 		check(main.current.name == "Street" and main.current.enc.set == "bus", "%s: the fight stays inside the bus" % route)
+
+## Codex on #62: closing the game once a quest's fight is over, on its K.O. card or on a page after it, and opening it again. The
+## result is there once: the step, what it paid and what the fight itself gave.
+func check_quest_closed(qid: String, won: bool, where: String) -> void:
+	Game.new_game()
+	Game.run_seed = 1
+	Game.cash = 100.0
+	Game.quests = [qid]
+	Game.districts = ["downtown", "eastside"]
+	var step: Dictionary = Quests.get_quest(qid).steps[0]
+	var from_choice := step.has("choice")
+	Game.day = 6
+	while from_choice and not Quests.outcome(step.choice.options[0], Game.run_seed * 31 + Game.day * 7 + hash(qid)).has("fight"):
+		Game.day += 1
+	Game.set_slot("night")  # what the city map does on the way out
+	var before := {"fund": Game.fund, "strength": Game.strength, "fights": Game.fights_won + Game.fights_lost}
+	main.goto("quest", {"id": qid})
+	for i in 12:
+		if main.current.name == "Street":
+			break
+		if not Ui.press(main, "NEXT") and from_choice:
+			Ui.press(main, step.choice.options[0].label)
+		await wait(.35)
+	await press("PUT 'EM UP")
+	main.current.f.result = "win" if won else "lose"
+	for i in 40:
+		if has_button("CONTINUE"):
+			break
+		await wait(.1)
+	if where != "the K.O. card":
+		await press("CONTINUE")
+		await wait_scene("Quest")
+		check(has_button("NEXT"), "%s, %s: there's a page about it" % [qid, "won" if won else "lost"])
+	load_from_disk()
+	var paid: Dictionary = {} if from_choice else step.get("win" if won else "lose", {}).get("reward", {})
+	var want := int(won or from_choice)
+	var state: Dictionary = Game.quest_state.get(qid, {"step": 0, "next_day": 0})
+	check(int(state.step) == want and int(state.next_day) > Game.day and Game.fights_won + Game.fights_lost == before.fights + 1
+		and is_equal_approx(Game.fund, before.fund + float(paid.get("fund", 0))) and Game.strength == before.strength + int(won) + int(paid.get("strength", 0))
+		and is_equal_approx(Game.cash, 70.0 if from_choice else 100.0) and Game.slot == "night",
+		"%s, %s, closed on %s: the result is saved, and only once (step %d, next day %d of %d, jar %.0f, Strength %d, $%.0f)" % [qid, "won" if won else "lost", where, state.step, state.next_day, Game.day, Game.fund, Game.strength, Game.cash])
+	main.flow = []
+	main.resume()
+	await wait_scene("Home")
+
+## What was on disk when it closed. The live game is emptied first, so a save that doesn't open can't pass for one that did.
+func load_from_disk() -> void:
+	var path: String = Game.save_path
+	Game.save_path = "user://autoplay_blank.json"
+	Game.new_game()
+	Game.save_path = path
+	check(Game.load_game(), "the save opens")
+
+## Codex on #62: a save that can't be written. SAVE & QUIT stays home and says so, nothing he's done is lost, and trying again works.
+func check_save_refused() -> void:
+	Game.new_game()
+	Game.save_game()
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	var part := ProjectSettings.globalize_path(Game.save_path + ".part")
+	DirAccess.make_dir_absolute(part)
+	Game.cash = 77.0
+	home.save_and_quit()
+	home.save_and_quit()  # a second tap on top of the first
+	await wait(.4)
+	var cards := main.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and l.text == "NOT SAVED").size()
+	check(main.current == home and cards == 1 and has_button("TRY AGAIN") and is_equal_approx(Game.cash, 77.0), "SAVE & QUIT with nowhere to write: he stays home, told once, with his $77 (%d cards)" % cards)
+	await shot("not_saved")
+	await press("TRY AGAIN")
+	await wait(.4)
+	check(main.current == home and has_button("TRY AGAIN"), "still nowhere to write: still home")
+	DirAccess.remove_absolute(part)
+	await press("TRY AGAIN")
+	await wait_scene("Title")
+	load_from_disk()
+	check(is_equal_approx(Game.cash, 77.0), "with room again, it saves and quits")
+
+## Vig on #34: a browser too slow to keep the win inside the time he's given. No K.O. until it's in, unless he says go on, and
+## then the screen keeps saying it isn't saved. `stand_in` answers for the browser.
+func check_browser_slow() -> void:
+	var gone := Node.new()
+	check(await Kept.wait(gone) == Kept.LATE, "asked from a screen he has already left: no error, nothing held")
+	gone.free()
+	var kept_it := [false]
+	Kept.web = true
+	Kept.stand_in = func(): return kept_it[0]
+	await a_street_fight()
+	main.current.f.result = "win"
+	while not has_button("GO ON ANYWAY"):
+		await frames(1)
+		if has_button("CONTINUE"):
+			break
+	check(has_button("GO ON ANYWAY") and not has_button("CONTINUE"), "the browser hasn't kept the win: he's told, and there's no K.O. card")
+	await wait(.6)
+	await shot("still_saving")
+	await wait(3.0)
+	check(not has_button("CONTINUE"), "and it waits as long as he does")
+	kept_it[0] = true
+	await wait(.8)
+	check(has_button("CONTINUE") and not has_button("GO ON ANYWAY") and notes_up().is_empty() and RenderingServer.render_loop_enabled, "the moment it's kept: K.O., by itself, nothing left to warn about %s" % [notes_up()])
+	kept_it[0] = false
+	await press("CONTINUE")
+	while not has_button("GO ON ANYWAY"):  # the page after it waits for its own save
+		await frames(1)
+	await press("GO ON ANYWAY")
+	await wait(.5)
+	check(notes_up() == [Kept.NOT_YET], "he went on without it: the screen says it isn't saved %s" % [notes_up()])
+	main.goto("training")
+	await wait_scene("Training")
+	await wait(2.0)
+	check(notes_up() == [Kept.NOT_YET], "and still says it on the next screen")
+	await shot("not_saved_yet")
+	# Codex on #62: that was his choice about that one save. Every save after it asks for itself
+	Game.new_game()
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	home.save_and_quit()
+	await wait(2.5)
+	check(main.current == home and has_button("GO ON ANYWAY"), "storage still stuck, SAVE & QUIT: he's asked again and stays till he answers")
+	await press("GO ON ANYWAY")
+	await wait_scene("Title")
+	await a_street_fight()
+	main.current.f.result = "win"
+	await wait(5.0)
+	check(has_button("GO ON ANYWAY") and not has_button("CONTINUE"), "still stuck, another fight won: no K.O. on the strength of an old yes")
+	kept_it[0] = true
+	await wait(.8)
+	check(has_button("CONTINUE"), "and it comes when the save's in")
+	kept_it[0] = false
+	await press("CONTINUE")
+	while not has_button("GO ON ANYWAY"):
+		await frames(1)
+	await press("GO ON ANYWAY")
+	await wait(.4)
+	kept_it[0] = true
+	await wait(.6)
+	check(notes_up() == ["Saved."], "until it is %s" % [notes_up()])
+	Kept.stand_in = Callable()
+	Kept.web = OS.has_feature("web")
+
+func notes_up() -> Array:
+	return get_tree().get_nodes_in_group("kept").filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return l.get_child(0).text)
+
+## Not in the full run: tools/web_save_check.mjs plays this in a real browser and kills it on the K.O. card. WEB lines tell it when.
+func seg_web_again() -> void:
+	await a_street_fight()
+	print("WEB FIGHT")
+	await wait(1.0)
+	main.current.f.result = "win"
+	while not has_button("GO ON ANYWAY") and not has_button("CONTINUE"):
+		await frames(1)
+	if has_button("GO ON ANYWAY"):
+		print("WEB HELD")
+		await press("GO ON ANYWAY")
+	while not has_button("CONTINUE"):
+		await frames(1)
+	print("WEB FIRST KO")
+	await seg_web_kill(60000)
+
+func seg_web_kill(patience := 15000) -> void:
+	await a_street_fight()
+	print("WEB FIGHT")
+	await wait(1.0)
+	main.current.f.result = "win"
+	var held := 0
+	while not has_button("CONTINUE"):
+		if has_button("GO ON ANYWAY"):
+			if held == 0:
+				held = Time.get_ticks_msec()
+				print("WEB HELD")
+			elif Time.get_ticks_msec() - held > patience:  # the browser never answered, so he goes on without it
+				Ui.press(main, "GO ON ANYWAY")
+		await frames(1)
+	print("WEB KO")
+	print("WEB SAID " + "|".join(get_tree().get_nodes_in_group("kept").map(func(l): return l.get_child(0).text)))
+	await wait(600.0)
+
+## Into TRIPLE COUPON SATURDAY's first fight, on day 6.
+func a_street_fight() -> void:
+	Game.new_game()
+	Game.run_seed = 1
+	Game.cash = 100.0
+	Game.quests = ["coupon_wars"]
+	Game.districts = ["downtown", "eastside"]
+	Game.day = 6
+	Game.set_slot("night")
+	main.goto("quest", {"id": "coupon_wars"})
+	for i in 60:
+		if main.current.name == "Street":
+			break
+		Ui.press(main, "NEXT")
+		await wait(.35)
+	await press("PUT 'EM UP")
+	await wait(3.0)
+
+## A cook-off lost on the cooking, killed on its first page (tools/web_save_check.mjs cook).
+func seg_web_cook() -> void:
+	Game.new_game()
+	Game.quests = ["the_rival"]
+	Game.districts = ["downtown", "eastside"]
+	Game.quest_state = {"the_rival": {"step": 1, "next_day": 0}}
+	Game.day = 6
+	Game.set_slot("night")
+	Game.last_cook_grade = "D"
+	await wait(3.0)
+	print("WEB FIGHT")
+	await wait(1.0)
+	print("LOG: Cook-off lost.")
+	main.goto("quest", {"id": "the_rival", "phase": "after_cook"})
+	while not has_button("NEXT"):
+		await frames(1)
+	print("WEB KO")
+	await wait(600.0)
 
 ## Discard the live state and use the same title button that loads a save after reopening the game.
 func continue_from_disk() -> void:
@@ -2437,3 +2659,177 @@ func seg_big_jar() -> void:
 		await wait(.4)
 	await wait_scene("Home")
 	check(Game.photos.has("10000"), "the $10,000 photo hangs on the fridge")
+
+
+## The pause button: there while something runs, clear of everything else, and the thing really stands still behind it.
+func seg_pause() -> void:
+	var menu: PauseMenu = main.pause_menu
+	Game.new_game()
+	Game.cash = 40.0
+	Game.debug_jump(3)
+	main.goto("home")
+	var home: Node = await wait_scene("Home")
+	check(not menu.btn.visible, "no pause button at home: SAVE & QUIT is right there")
+	Game.set_slot("shift")
+	Game.cash = 40.0  # the morning's own twist may have paid him: SONNY'S IN A GOOD MOOD is $15
+	Game.save_game()
+	main.goto("kitchen")
+	var kitchen: Node = await wait_scene("Kitchen")
+	check(not menu.btn.visible, "no pause button before the shift starts")
+	await press("START SHIFT")
+	await wait(1.0)
+	var at := menu.btn.get_global_rect()
+	check(menu.btn.visible and Rect2(Vector2.ZERO, kitchen.ui.size).encloses(at) and _in_the_way(at, [kitchen.clock, kitchen.score_lbl, kitchen.rail, kitchen.stick, kitchen.use_btn]).is_empty(), "the shift's pause button is clear of its clock, tickets and thumbs %s" % at)
+	await shot("pause_button_shift")
+	if DisplayServer.get_name() != "headless":  # its two bars were painted under its own circle once: a blank white dot
+		var seen := get_viewport().get_texture().get_image()
+		var bar := Vector2i(win(at.get_center() + Vector2(-6.5, 0)))
+		var gap := Vector2i(win(at.get_center()))
+		check(seen.get_pixelv(bar).get_luminance() < .3 and seen.get_pixelv(gap).get_luminance() > .7, "it has its two bars on it (%.2f, %.2f between)" % [seen.get_pixelv(bar).get_luminance(), seen.get_pixelv(gap).get_luminance()])
+	touch(Vector2(150, kitchen.ui.size.y - 150), true, 0)  # one thumb on the stick, the other taps pause
+	drag(Vector2(230, kitchen.ui.size.y - 150))
+	await wait(.3)
+	check(kitchen.stick._touch == 0 and kitchen.stick.value.x > .5, "the first thumb is steering before the second finger comes down")
+	touch(at.get_center(), true, 1)
+	touch(at.get_center(), false, 1)
+	await wait(.3)
+	var clock: float = kitchen.k.time
+	var stood: Vector3 = kitchen.duff.position
+	touch(Vector2(230, kitchen.ui.size.y - 150), false, 0)
+	await wait(1.0)
+	check(menu.open and has_button("RESUME") and is_equal_approx(kitchen.k.time, clock) and kitchen.duff.position == stood, "a second finger pauses it: the clock and Duff stand still")
+	await shot("pause_menu_shift")
+	var sound := bool(Game.meta.sfx)
+	await press("SOUND: ON" if sound else "SOUND: OFF")
+	check(bool(Game.meta.sfx) != sound and menu.open and has_button("RESUME"), "sound can be switched from here, and the menu stays up")
+	await press("SOUND: OFF" if sound else "SOUND: ON")
+	var tune := Game._music_name
+	var music := bool(Game.meta.music)
+	await press("MUSIC: ON" if music else "MUSIC: OFF")
+	await press("MUSIC: OFF" if music else "MUSIC: ON")
+	check(bool(Game.meta.music) == music and Game._music_name == tune, "music off and on again plays the shift's own song (%s)" % tune)
+	await press("RESUME")
+	await wait(.6)
+	check(not menu.open and kitchen.k.time > clock and kitchen.stick._touch < 0 and menu.btn.visible, "RESUME carries on, and the thumb that lifted meanwhile isn't still steering")
+	menu.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await wait(.3)
+	check(menu.open, "a phone's back button pauses the shift")
+	menu.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await wait(.3)
+	check(not menu.open and not has_button("RESUME") and not get_tree().paused, "and a second one carries on")
+	await check_both_holds(menu, kitchen)
+	await tap_at(menu.btn.get_global_rect().get_center())
+	await wait(.2)
+	await press("QUIT")
+	await wait_scene("Title")
+	check(not get_tree().paused and not menu.btn.visible, "QUIT goes to the title, and the title isn't frozen")
+	await press("CONTINUE")
+	await wait(1.2)
+	check(Game.day == 3 and Game.slot == "shift" and is_equal_approx(Game.cash, 40.0), "CONTINUE is back before that shift (day %d %s, $%.2f)" % [Game.day, Game.slot, Game.cash])
+	for enc in ["dine_dash", "coupon_lot"]:
+		Game.bond = 10  # Madison tags in: her button is up too
+		main.goto("street", {"enc": enc})
+		var street: Node = await wait_scene("Street")
+		check(not menu.btn.visible, "%s: no pause button before the bell" % enc)
+		await press("PUT 'EM UP")
+		await wait(.8)
+		at = menu.btn.get_global_rect()
+		check(menu.btn.visible and _in_the_way(at, street.btn.values() + [street.stick]).is_empty() and not at.intersects(FightWords.room(street.ui.size.x)) and not at.intersects(FightWords.DUFFS_BARS), "%s: the pause button is clear of the words and every thumb button" % enc)
+		if enc == "dine_dash":
+			await shot("pause_button_fight")
+		await tap_at(at.get_center())
+		await wait(.3)
+		var t: float = street.f.time
+		var hp: float = street.f.duff.hp
+		await wait(1.2)
+		check(menu.open and is_equal_approx(street.f.time, t) and street.f.duff.hp == hp, "%s: nobody swings while it's paused" % enc)
+		if enc == "dine_dash":
+			await shot("pause_menu_fight")
+		await press("RESUME")
+		await wait(.5)
+		check(street.f.time > t, "%s: the fight carries on" % enc)
+	await check_save_refused()
+	await check_browser_slow()
+	await check_quit_last_night(menu)
+	main.goto("training")
+	var gym: Node = await wait_scene("Training")
+	await press("GLOVES ON")
+	await wait(.5)
+	at = menu.btn.get_global_rect()
+	check(menu.btn.visible and _in_the_way(at, gym.btn.values() + [gym.score]).is_empty(), "Sonny's round has one too, clear of the pads")
+	await tap_at(at.get_center())
+	await wait(.3)
+	check(menu.open, "and it pauses")
+	await press("QUIT")
+	await wait_scene("Title")
+
+## Codex on #62: day 24 is NO SLEEP's last night. Quitting that fight costs the step for good, and the card doesn't say otherwise.
+func check_quit_last_night(menu: PauseMenu) -> void:
+	Game.new_game()
+	Game.day = 24
+	Game.quests = ["no_sleep"]
+	Game.set_slot("night")  # what the city map does on the way out
+	main.goto("quest", {"id": "no_sleep"})
+	await wait_scene("Quest")
+	for i in 12:
+		if main.current.name == "Street":
+			break
+		Ui.press(main, "NEXT")
+		await wait(.35)
+	await press("PUT 'EM UP")
+	await wait(.8)
+	await tap_at(menu.btn.get_global_rect().get_center())
+	await wait(.3)
+	var said: Array = menu.root.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check(menu.open and said.has(Quests.QUIT_NOTE), "NO SLEEP's last night: the pause card says what quitting costs %s" % [said])
+	await press("QUIT")
+	await wait_scene("Title")
+	await continue_from_disk()
+	await wait_scene("Home")
+	check(Game.day == 24 and Game.slot == "night" and not Game.quest_state.has("no_sleep"), "quit, and that night is over with the step not done")
+	Game.end_day()
+	check(Game.day == 25 and Quests.board(Game)[0].blocked.begins_with("too late"), "and in the morning it's too late for it")
+
+## Codex on #62: the pause menu and "turn your phone" each let go of their own hold only, whichever came first.
+func check_both_holds(menu: PauseMenu, kitchen: Node) -> void:
+	var was := get_window().size
+	var turn := func(up: bool) -> void:
+		get_window().size = Vector2i(390, 844) if up else was
+	var key := func(code: Key) -> void:
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.keycode = code
+			e.pressed = down
+			Input.parse_input_event(e)
+	main.turn_phone.on = true
+	for first in ["the menu", "the phone"]:
+		var clock: float = kitchen.k.time
+		if first == "the menu":
+			menu.pause()
+			turn.call(true)
+		else:
+			turn.call(true)
+			await wait(.4)
+			menu.pause()  # what losing the app's focus does
+		await wait(.4)
+		clock = kitchen.k.time
+		var stood: Vector3 = kitchen.duff.position
+		check(main.turn_phone.visible and menu.open and get_tree().paused, "%s first: both hold the shift" % first)
+		for code in [KEY_P, KEY_ESCAPE]:
+			key.call(code)
+			await wait(.3)
+		check(main.turn_phone.visible and get_tree().paused and kitchen.k.time == clock and kitchen.duff.position == stood, "%s first: P and Esc don't start it behind TURN YOUR PHONE" % first)
+		menu.resume()
+		await wait(.3)
+		check(get_tree().paused and kitchen.k.time == clock, "%s first: even with the menu gone, the upright phone still holds it" % first)
+		menu.pause()
+		turn.call(false)
+		await wait(.6)
+		check(not main.turn_phone.visible and menu.open and get_tree().paused and kitchen.k.time == clock, "%s first: turned back, the menu still holds it" % first)
+		key.call(KEY_P)
+		await wait(.6)
+		check(not menu.open and not has_button("RESUME") and not get_tree().paused and kitchen.k.time > clock, "%s first: P carries on once the phone is level" % first)
+	main.turn_phone.on = false
+
+func _in_the_way(at: Rect2, things: Array) -> Array:
+	return things.filter(func(c): return (c as Control).get_global_rect().intersects(at)).map(func(c): return c.name)

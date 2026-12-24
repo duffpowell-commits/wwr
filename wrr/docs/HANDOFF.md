@@ -5,6 +5,21 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## After the jam: the pause button and the small breaks (Dec 23, 2026, on #61)
+- **Pause** (`scripts/pause_menu.gd`, a layer of its own in `main.gd`): a screen that can be paused has `can_pause()` and `quit_note()` (street, kitchen,
+  training). The button sits at `PauseMenu.spot()`, which the foes' bars keep off. Esc or P, a phone's back button (project setting `quit_on_go_back` is off,
+  so the back button is ours everywhere: it quits from any other screen, as before) and leaving the app (phone and browser builds) pause too.
+  QUIT goes to the title without saving. The menu says what that costs here (`quit_note()`): a shift or a commute fight starts over, a quest waits for
+  another night. Check: `SEGMENTS=pause`.
+- **Who holds the game still:** `Game.hold(who, on)`. The pause menu and "turn your phone" each let go of their own hold only. Never set `paused` yourself.
+- **A quest's result is saved the moment its fight ends** (`Quests.settle`, called from `scenes/street.gd`), before a word of it is shown. It used to be saved
+  after the last page, so closing the game on the K.O. card or a page after it lost the step and its reward, in every quest. Check: `SEGMENTS=resume`.
+- **LANDLORD NOTE** days stop once the fight on his roof is won (`Game.today`, `LANDLORD_BEATEN`).
+- **A choice's fight** (three of Brittany's schemes, the inspector's shakedown) says how it went: `won` and `lost` pages beside its `fight` in
+  `quests.json` (`Quests.fight_pages`). The eight lines are Claude's and wait on Vig's read.
+- The cook-off's button says START COOKING. People who leave are "Walked" on every screen.
+- **Still open from the Dec 23 count** (`/mnt/project-files/wrr/next-version.md`): boss music, thumb buttons over fighters at 320x180, the second half.
+
 ## Today's combined jam build (Dec 23, 2026, on #60)
 Duff: "I wanted wrr complete". On top of the match pass:
 - **The way to work** (`main.way_to_work`): closing the game on the bus keeps the commute's fight and Sonny's pads (`done_today` "to_gym", "trained"). Check: `SEGMENTS=resume`.

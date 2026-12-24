@@ -89,9 +89,12 @@ func _init() -> void:
 	test_octavia_scenes()
 	test_m3_family()
 	test_m4_quests()
+	test_small_breaks()
 	test_m5()
 	test_m6()
 	test_save_boundaries()
+	test_no_sleep_runs_out()
+	test_saves_are_kept()
 	test_names_guard()
 	test_food_states_read()
 	test_kaykit_wrr_atlas()
@@ -601,6 +604,52 @@ func _fresh(path: String):
 	g.new_game()
 	return g
 
+## The small breaks counted on Dec 23 (wrr/next-version.md): a landlord who keeps writing after he's beaten, and
+## fights a choice walks into that never said how they went.
+func test_small_breaks() -> void:
+	var g = _fresh("user://test_save_breaks.json")
+	g.day = 3
+	while Family.today(g.day, g.run_seed).id != "rent_hike":
+		g.day += 1
+	check(g.today().id == "rent_hike", "the landlord writes on day %d" % g.day)
+	g.quest_state["the_landlord"] = {"step": 2, "next_day": 0}
+	check(g.today().id == "rent_hike", "he still writes while he's up on his roof")
+	var with_note: float = g.bills_total()
+	g.quest_state["the_landlord"] = {"step": 3, "next_day": 0}
+	var without: float = g.bills_total()
+	check(g.today().id == "normal" and is_equal_approx(with_note - without, roundf(8.0 * g.price_mult())), "no more landlord notes, or their extra bill, once he's beaten (%s, %.2f)" % [g.today().id, with_note - without])
+	g.quest_state["the_landlord"] = {"step": 4, "next_day": 0}
+	check(g.today().id == "normal", "nor after the deed")
+	g.free()
+	var silent := []
+	var told := 0
+	for q in Quests.data().quests:
+		for st in q.steps:
+			for o in st.get("choice", {}).get("options", []):
+				for out in o.get("outcomes", [o]):
+					if not out.has("fight"):
+						continue
+					for how in ["won", "lost"]:
+						var pages: Array = Quests.fight_pages(out, how == "won")
+						told += 1
+						if pages.is_empty() or str(pages[0].get("body", "")).length() < 20 or str(pages[0].body).length() > 130:
+							silent.append("%s, %s: %s" % [q.name, st.title, how])
+	var says := {  # each result beside the outcome it belongs to: the right one, not just any one
+		"IT DID NOT WORK": ["agree to call it even", "can't get their money back"], "TO THE CURB": ["stopped asking you", "You're down twenty bucks"],
+		"DOWNLINE": ["Everybody limps home", "You go down in a puddle"], "NO": ["lid won't close", "They leave you out by the bags"]}
+	var wrong := []
+	for q in Quests.data().quests:
+		for st in q.steps:
+			for o in st.get("choice", {}).get("options", []):
+				for out in o.get("outcomes", [o]):
+					if out.has("fight"):
+						var pair: Array = says.get(out.pages[0].title, ["(no such outcome)", "(no such outcome)"])
+						for i in 2:
+							if not pair[i] in str((Quests.fight_pages(out, i == 0) + [{}])[0].get("body", "")):
+								wrong.append([out.pages[0].title, ["won", "lost"][i]])
+	check(wrong.is_empty(), "each of them says the result that belongs to it %s" % [wrong])
+	check(told == 8 and silent.is_empty(), "every fight a choice walks into says how it went, won or lost (%d) %s" % [told, silent])
+
 func test_m4_quests() -> void:
 	var g = _fresh("user://test_save4.json")
 	check(Quests.board(g).is_empty(), "no quests on the board before the jar's first milestone")
@@ -819,8 +868,59 @@ func _reload(g):
 	var h = load("res://scripts/game.gd").new()
 	h.meta_path = "user://test_meta.json"
 	h.save_path = g.save_path
-	h.load_game()
+	check(h.load_game(), "the save opens")
 	return h
+
+## Vig on #34: a win was gone when the browser was killed on the K.O. card. tools/web_save_check.mjs plays that in a real one.
+func test_saves_are_kept() -> void:
+	var g = _fresh("user://test_save_kept.json")
+	g.cash = 41.0
+	g.save_game()
+	check(FileAccess.get_file_as_string(g.save_path) == g.saved_text and not FileAccess.file_exists(g.save_path + ".part"), "a save is swapped in whole, with nothing left beside it")
+	var good: String = g.saved_text
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(g.save_path + ".part"))  # the next one can't be written
+	g.cash = 5.0
+	g.save_game()
+	check(g.save_failed and FileAccess.get_file_as_string(g.save_path) == good and g.saved_text == good, "a save that can't be written leaves the last good one alone, and says it failed")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path + ".part"))
+	var h = _reload(g)
+	check(h.cash == 41.0, "and the good one still opens")
+	check(g.save_game() and not g.save_failed and g.saved_text != good, "the next one that works clears it")
+	var where: String = g.save_path
+	good = g.saved_text
+	FileAccess.open(where, FileAccess.WRITE).store_string("gone wrong")
+	g.cash = 3.0
+	g.save_again()
+	check(FileAccess.get_file_as_string(where) == good, "a second copy is the last good save, word for word, not whatever he's doing now")
+	g.save_path = "user://test_save_is_a_folder"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(g.save_path + "/x"))
+	var before: String = g.saved_text
+	g.cash = 9.0
+	check(not g.save_game() and g.save_failed and g.saved_text == before and g.saved_path == where, "written, but it couldn't take the old one's place: that's a failure too")
+	for p in ["/x", "", ".part"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path + p))
+	g.save_path = where
+	h.free()
+	g.delete_save()
+	g.free()
+	var kept := load("res://scripts/kept.gd")
+	check(kept.said_yes(3.0, 3) and not kept.said_yes(2, 3) and not kept.said_yes(0, 3) and not kept.said_yes(null, 3), "only the newest save's own yes counts")
+	check(kept.ASK_MS <= 8000 and kept.AGAIN_MS <= 1000, "a browser that never answers: he has the choice to go on within 8 seconds, and isn't asked again until it does")
+
+## Codex on #62: NO SLEEP runs out with Octavia's age, so quitting its fight can't promise another night.
+func test_no_sleep_runs_out() -> void:
+	var g = _fresh("user://test_save_no_sleep.json")
+	g.quests = ["no_sleep"]
+	for i in Quests.get_quest("no_sleep").steps.size():
+		g.quest_state = {"no_sleep": {"step": i, "next_day": 0}}
+		g.day = 24  # Octavia is 29 months
+		var last: String = Quests.board(g)[0].blocked
+		g.day = 25
+		check(last == "" and Quests.board(g)[0].blocked.begins_with("too late"), "NO SLEEP, step %d: day 24 is its last night" % (i + 1))
+	for word in ["another", "wait", "later", "tomorrow"]:
+		check(not Quests.QUIT_NOTE.contains(word), "quitting a quest's fight promises no %s" % word)
+	g.delete_save()
+	g.free()
 
 ## Codex review (Dec 16) found five save boundaries that could pay twice, lose a fare, skip a
 ## milestone, lose a photo or give an evening back. Each is pinned here.
@@ -867,7 +967,7 @@ func test_save_boundaries() -> void:
 	var o = load("res://scripts/game.gd").new()
 	o.meta_path = "user://test_meta.json"
 	o.save_path = "user://test_save9.json"
-	o.load_game()
+	check(o.load_game(), "the older save opens")
 	check(o.milestones == [100] and o.perks.has("bus_pass") and o.pending_moments == [100], "an older save that passed $100 without the milestone gets it on load")
 	o.delete_save()
 	o.free()
@@ -910,7 +1010,7 @@ func test_save_boundaries() -> void:
 	var quests_before: Array = a.quests.duplicate()
 	check(a.photo_taken(100, "100", "user://test_photo_100b.png"), "same game: the retry saves the photo")
 	a.save_game()
-	a.load_game()
+	check(a.load_game(), "the save opens")
 	check(a.photos.size() == 1 and a.pending_moments.is_empty() and a.milestones == [100] and a.perks == perks_before
 		and a.quests == quests_before, "the retry keeps one photo, clears the queue and grants nothing twice")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_photo_100b.png"))

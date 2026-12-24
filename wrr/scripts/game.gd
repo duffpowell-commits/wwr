@@ -78,6 +78,18 @@ func note(text: String) -> void:
 	print("LOG: " + line)
 
 # ---------------------------------------------------------------- the day
+## The game stands still while anybody holds it: the pause menu, a phone held upright. Each lets go of its own hold only.
+var _holds := {}
+func hold(who: String, on: bool) -> void:
+	if on:
+		_holds[who] = true
+	else:
+		_holds.erase(who)
+	get_tree().paused = not _holds.is_empty()
+
+func held() -> bool:
+	return not _holds.is_empty()
+
 func set_slot(s: String) -> void:
 	slot = s
 	activity_done = false
@@ -233,7 +245,12 @@ func pay_bus() -> float:
 	return fare
 
 func today() -> Dictionary:
-	return Family.today(day, run_seed)
+	var t := Family.today(day, run_seed)
+	if t.id == "rent_hike" and int(quest_state.get("the_landlord", {}).get("step", 0)) >= LANDLORD_BEATEN:
+		return Family.day_types()[0]  # nobody's left to push a note under the door
+	return t
+
+const LANDLORD_BEATEN := 3  ## the_landlord's step once the fight on his roof is won
 
 ## Tonight's bills as lines (name, amount): this run's prices, Octavia's age, today's twist, perks.
 func bill_lines() -> Array:
@@ -557,10 +574,37 @@ func from_dict(d: Dictionary) -> void:
 	for m in d.get("pending_moments", []):
 		pending_moments.append(int(m))
 
-func save_game() -> void:
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(to_dict(), "\t"))
+var saved_text := ""  ## the last save that really went to disk, as written, and where. Kept waits until the browser has exactly this
+var saved_path := ""
+var save_no := 0  ## counts every try, so a choice about one save can't pass for a choice about the next
+var save_failed := false  ## the newest try didn't make it to disk, so what's on screen is ahead of what's kept
+
+## Written beside the old save and swapped in whole, so a full phone or a crash halfway leaves the last good one alone.
+## True once the new one is in place.
+func save_game() -> bool:
+	save_no += 1
+	var text := JSON.stringify(to_dict(), "\t")
+	save_failed = not _swap_in(text)
+	if save_failed:
+		note("The save didn't go through.")
+	else:
+		saved_text = text
+		saved_path = save_path
+	return not save_failed
+
+## The last good save, written once more as it was, so a browser that lost its copy makes another (scripts/kept.gd).
+func save_again() -> void:
+	if saved_text != "" and FileAccess.file_exists(saved_path):
+		_swap_in(saved_text, saved_path)
+
+func _swap_in(text: String, to := save_path) -> bool:
+	var part := to + ".part"
+	var f := FileAccess.open(part, FileAccess.WRITE)
+	if f == null:
+		return false
+	var whole := f.store_string(text)
+	f.close()
+	return whole and FileAccess.get_file_as_string(part) == text and DirAccess.rename_absolute(ProjectSettings.globalize_path(part), ProjectSettings.globalize_path(to)) == OK
 
 func has_save() -> bool:
 	return FileAccess.file_exists(save_path)

@@ -180,6 +180,14 @@ func _mark_pickup(node: Node3D) -> void:
 	var r := Look.mesh(node, torus, Vector3(0, -.02, 0), Color(1, .93, .62), false, false)
 	r.name = "Pickup"
 
+func can_pause() -> bool:
+	return started and not over
+
+func quit_note() -> String:
+	if data.has("quest"):
+		return Quests.QUIT_NOTE
+	return "Quit, and CONTINUE opens at home. This fight won't come back." if Game.slot == "evening" else "Quit, and CONTINUE starts this fight over."
+
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
 	ui = Ui.layer(self)
@@ -575,6 +583,7 @@ func _keep_off() -> Array:
 	var s := bars.size
 	var out := [FightWords.DUFFS_BARS, FightWords.room(s.x), Rect2(-500, -500, s.x + 1000, 500), Rect2(-500, -500, 500, s.y + 1000), Rect2(s.x, -500, 500, s.y + 1000), Rect2(-500, s.y, s.x + 1000, 500)]
 	out.append(stick.get_rect().grow(-30))
+	out.append(PauseMenu.spot(s.x))
 	for id in btn:
 		out.append(btn[id].get_rect())
 	return out
@@ -617,7 +626,10 @@ func _end() -> void:
 	if won:
 		duff.strike("toss", 1.4)
 	Game.fight_over(won, data.get("enc", "bus_stop"))
+	if data.has("quest"):
+		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
 	await get_tree().create_timer(1.6).timeout
+	await Kept.wait(self)  # the card says what he won, so it's really his first
 	if not is_inside_tree():
 		return
 	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line("fight_lose")
