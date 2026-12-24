@@ -2202,6 +2202,21 @@ func load_from_disk() -> void:
 	check(Game.load_game(), "the save opens")
 
 ## Not in the full run: tools/web_save_check.mjs plays this in a real browser and kills it on the K.O. card. WEB lines tell it when.
+func seg_web_again() -> void:
+	await a_street_fight()
+	print("WEB FIGHT")
+	await wait(1.0)
+	main.current.f.result = "win"
+	while not has_button("GO ON ANYWAY") and not has_button("CONTINUE"):
+		await frames(1)
+	if has_button("GO ON ANYWAY"):
+		print("WEB HELD")
+		await press("GO ON ANYWAY")
+	while not has_button("CONTINUE"):
+		await frames(1)
+	print("WEB FIRST KO")
+	await seg_web_kill()
+
 func seg_web_kill() -> void:
 	await a_street_fight()
 	print("WEB FIGHT")

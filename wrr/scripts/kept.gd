@@ -7,7 +7,7 @@ class_name Kept
 enum { YES, LATE, FAILED, NEVER }  ## kept; not yet, and he went on; the file itself wasn't written; a browser that keeps nothing
 
 const ASK_MS := 8000           ## by the clock: after this long he's told, and it's his choice to stay or go on. It never goes on without him
-const AGAIN_MS := 1000         ## once he has gone on, the next results wait only this long, until the browser answers again
+const AGAIN_MS := 1000         ## once he has gone on, the next save's card comes this soon, until the browser answers again
 const RETRY_MS := 5000         ## no answer in this long and the file is written once more, so the browser copies it again
 const SAY_AFTER_MS := 700
 const DRAW_MS := 400           ## once SAVING is up it draws only this often: on a slow phone the drawing is what holds the copying up
@@ -17,7 +17,8 @@ const WORDS := {LATE: "Your browser hasn't kept that yet. Stay on this page and 
 	FAILED: "That didn't save. You may be out of space.", NEVER: "This browser doesn't keep saves. Close the page and tonight's gone."}
 
 static var web := OS.has_feature("web")
-static var gave_up := false
+static var gave_up := false  ## he went on once and nothing has landed since: the card needn't take eight seconds to say so again
+static var _waived := -1     ## the one save he said go on about (Game.save_no). The next save is a new question
 static var said_never := false
 static var stand_in := Callable()  ## tests answer for the browser with this: is the newest save in there yet?
 static var _id := 0
@@ -51,13 +52,15 @@ const ASK := """(function (file, want, id, giveUp) {
 })(%s, %s, %d, %d);"""
 
 ## YES once the newest save is kept. Until then nothing is called finished: past ASK_MS a card says so and waits with him, and
-## goes away by itself the moment the save's in. LATE and FAILED only ever mean he was told and chose to go on, and a line at
-## the foot of the screen keeps saying it until a save does land. `offer`: false for a caller with its own card for FAILED.
+## goes away by itself the moment the save's in. LATE and FAILED only ever mean he was told about this save and chose to go on: the
+## next save asks for itself. A line at the foot of the screen keeps saying it until a save does land. `offer`: false for a caller with its own card for FAILED.
 static func wait(on: Node, offer := true) -> int:
 	if not on.is_inside_tree():
 		return LATE  # he left that screen first, so there's nobody to tell and nothing to hold back
 	var tree := on.get_tree()
 	var g := tree.root.get_node("Game")
+	if g.save_no == _waived and not _landed(g):
+		return FAILED if g.save_failed else LATE  # he has answered for this very save
 	while g.save_failed:
 		if not offer:
 			return FAILED
@@ -67,6 +70,7 @@ static func wait(on: Node, offer := true) -> int:
 			await tree.process_frame
 		card.queue_free()
 		if said[0] == "GO ON ANYWAY":
+			_waived = g.save_no
 			_watch(tree, g)
 			return FAILED
 		g.save_game()
@@ -84,11 +88,9 @@ static func wait(on: Node, offer := true) -> int:
 	var asking := false
 	while not _landed(g) and answer[0] == "":
 		var ms := Time.get_ticks_msec() - from
-		if gave_up and ms > AGAIN_MS:
-			break
 		if up == null and ms > SAY_AFTER_MS:
 			up = _say(tree, SAVING)
-		elif not asking and not gave_up and ms > ASK_MS:
+		elif not asking and ms > (AGAIN_MS if gave_up else ASK_MS):
 			asking = true
 			up.queue_free()
 			up = _card(tree, "STILL SAVING", WORDS[LATE], ["GO ON ANYWAY"], answer)
@@ -105,6 +107,7 @@ static func wait(on: Node, offer := true) -> int:
 	if _landed(g):
 		return YES
 	gave_up = true
+	_waived = g.save_no
 	_watch(tree, g)
 	return LATE
 
