@@ -660,7 +660,7 @@ func save_and_quit() -> void:
 		return  # one tap is plenty, and it stays shut while the card below is up
 	quit_btn.disabled = true
 	Game.save_game()
-	var kept: int = await Kept.wait(self)
+	var kept: int = await Kept.wait(self, false)  # a failed one gets the card below
 	if not is_inside_tree():
 		return
 	if kept in [Kept.YES, Kept.LATE]:

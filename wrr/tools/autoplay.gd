@@ -2227,8 +2227,68 @@ func check_save_refused() -> void:
 	load_from_disk()
 	check(is_equal_approx(Game.cash, 77.0), "with room again, it saves and quits")
 
+## Vig on #34: a browser too slow to keep the win inside the time he's given. No K.O. until it's in, unless he says go on, and
+## then the screen keeps saying it isn't saved. `stand_in` answers for the browser.
+func check_browser_slow() -> void:
+	var kept_it := [false]
+	Kept.web = true
+	Kept.stand_in = func(): return kept_it[0]
+	await a_street_fight()
+	main.current.f.result = "win"
+	while not has_button("GO ON ANYWAY"):
+		await frames(1)
+		if has_button("CONTINUE"):
+			break
+	check(has_button("GO ON ANYWAY") and not has_button("CONTINUE"), "the browser hasn't kept the win: he's told, and there's no K.O. card")
+	await wait(.6)
+	await shot("still_saving")
+	await wait(3.0)
+	check(not has_button("CONTINUE"), "and it waits as long as he does")
+	kept_it[0] = true
+	await wait(.8)
+	check(has_button("CONTINUE") and not has_button("GO ON ANYWAY") and notes_up().is_empty() and RenderingServer.render_loop_enabled, "the moment it's kept: K.O., by itself, nothing left to warn about %s" % [notes_up()])
+	kept_it[0] = false
+	await press("CONTINUE")
+	while not has_button("GO ON ANYWAY"):  # the page after it waits for its own save
+		await frames(1)
+	await press("GO ON ANYWAY")
+	await wait(.5)
+	check(notes_up() == [Kept.NOT_YET], "he went on without it: the screen says it isn't saved %s" % [notes_up()])
+	main.goto("training")
+	await wait_scene("Training")
+	await wait(2.0)
+	check(notes_up() == [Kept.NOT_YET], "and still says it on the next screen")
+	await shot("not_saved_yet")
+	kept_it[0] = true
+	await wait(.6)
+	check(notes_up() == ["Saved."], "until it is %s" % [notes_up()])
+	Kept.stand_in = Callable()
+	Kept.web = OS.has_feature("web")
+
+func notes_up() -> Array:
+	return get_tree().get_nodes_in_group("kept").filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return l.get_child(0).text)
+
 ## Not in the full run: tools/web_save_check.mjs plays this in a real browser and kills it on the K.O. card. WEB lines tell it when.
 func seg_web_kill() -> void:
+	await a_street_fight()
+	print("WEB FIGHT")
+	await wait(1.0)
+	main.current.f.result = "win"
+	var held := 0
+	while not has_button("CONTINUE"):
+		if has_button("GO ON ANYWAY"):
+			if held == 0:
+				held = Time.get_ticks_msec()
+				print("WEB HELD")
+			elif Time.get_ticks_msec() - held > 15000:  # the browser never answered, so he goes on without it
+				Ui.press(main, "GO ON ANYWAY")
+		await frames(1)
+	print("WEB KO")
+	print("WEB SAID " + "|".join(get_tree().get_nodes_in_group("kept").map(func(l): return l.get_child(0).text)))
+	await wait(600.0)
+
+## Into TRIPLE COUPON SATURDAY's first fight, on day 6.
+func a_street_fight() -> void:
 	Game.new_game()
 	Game.run_seed = 1
 	Game.cash = 100.0
@@ -2244,14 +2304,6 @@ func seg_web_kill() -> void:
 		await wait(.35)
 	await press("PUT 'EM UP")
 	await wait(3.0)
-	print("WEB FIGHT")
-	await wait(1.0)
-	main.current.f.result = "win"
-	while not has_button("CONTINUE"):
-		await frames(1)
-	print("WEB KO")
-	print("WEB SAID " + "|".join(get_tree().get_nodes_in_group("kept").map(func(l): return l.get_child(0).text)))
-	await wait(600.0)
 
 ## A cook-off lost on the cooking, killed on its first page (tools/web_save_check.mjs cook).
 func seg_web_cook() -> void:
@@ -2649,6 +2701,7 @@ func seg_pause() -> void:
 		await wait(.5)
 		check(street.f.time > t, "%s: the fight carries on" % enc)
 	await check_save_refused()
+	await check_browser_slow()
 	await check_quit_last_night(menu)
 	main.goto("training")
 	var gym: Node = await wait_scene("Training")
