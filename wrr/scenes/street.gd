@@ -617,6 +617,8 @@ func _end() -> void:
 	if won:
 		duff.strike("toss", 1.4)
 	Game.fight_over(won, data.get("enc", "bus_stop"))
+	if data.has("quest"):
+		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
 	await get_tree().create_timer(1.6).timeout
 	if not is_inside_tree():
 		return

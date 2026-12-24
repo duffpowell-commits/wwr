@@ -2131,6 +2131,10 @@ func seg_resume() -> void:
 	check(main.current.name == "Kitchen", "no gym picked: CONTINUE opens the kitchen (%s)" % main.current.name)
 	await check_walk_to_work(false)
 	await check_walk_to_work(true)
+	for won in [true, false]:
+		for where in ["the K.O. card", "the page after it"]:
+			await check_quest_closed("brittanys_big_idea", won, where)
+			await check_quest_closed("coupon_wars", won, where)
 	for pass_holder in [false, true]:
 		Game.new_game()
 		Game.day = 2
@@ -2144,6 +2148,58 @@ func seg_resume() -> void:
 		check(showing("bus_seat") and is_equal_approx(Game.cash, 1.0), "%s: CONTINUE keeps the bus fight and charges nothing again" % route)
 		await press("FIGHT")
 		check(main.current.name == "Street" and main.current.enc.set == "bus", "%s: the fight stays inside the bus" % route)
+
+## Codex on #62: closing the game once a quest's fight is over, on its K.O. card or on a page after it, and opening it again. The
+## result is there once: the step, what it paid and what the fight itself gave.
+func check_quest_closed(qid: String, won: bool, where: String) -> void:
+	Game.new_game()
+	Game.run_seed = 1
+	Game.cash = 100.0
+	Game.quests = [qid]
+	Game.districts = ["downtown", "eastside"]
+	var step: Dictionary = Quests.get_quest(qid).steps[0]
+	var from_choice := step.has("choice")
+	Game.day = 6
+	while from_choice and not Quests.outcome(step.choice.options[0], Game.run_seed * 31 + Game.day * 7 + hash(qid)).has("fight"):
+		Game.day += 1
+	Game.set_slot("night")  # what the city map does on the way out
+	var before := {"fund": Game.fund, "strength": Game.strength, "fights": Game.fights_won + Game.fights_lost}
+	main.goto("quest", {"id": qid})
+	for i in 12:
+		if main.current.name == "Street":
+			break
+		if not Ui.press(main, "NEXT") and from_choice:
+			Ui.press(main, step.choice.options[0].label)
+		await wait(.35)
+	await press("PUT 'EM UP")
+	main.current.f.result = "win" if won else "lose"
+	for i in 40:
+		if has_button("CONTINUE"):
+			break
+		await wait(.1)
+	if where != "the K.O. card":
+		await press("CONTINUE")
+		await wait_scene("Quest")
+		check(has_button("HOME" if from_choice else "NEXT"), "%s, %s: there's a page about it" % [qid, "won" if won else "lost"])
+	load_from_disk()
+	var paid: Dictionary = {} if from_choice else step.get("win" if won else "lose", {}).get("reward", {})
+	var want := int(won or from_choice)
+	var state: Dictionary = Game.quest_state.get(qid, {"step": 0, "next_day": 0})
+	check(int(state.step) == want and int(state.next_day) > Game.day and Game.fights_won + Game.fights_lost == before.fights + 1
+		and is_equal_approx(Game.fund, before.fund + float(paid.get("fund", 0))) and Game.strength == before.strength + int(won) + int(paid.get("strength", 0))
+		and is_equal_approx(Game.cash, 70.0 if from_choice else 100.0) and Game.slot == "night",
+		"%s, %s, closed on %s: the result is saved, and only once (step %d, next day %d of %d, jar %.0f, Strength %d, $%.0f)" % [qid, "won" if won else "lost", where, state.step, state.next_day, Game.day, Game.fund, Game.strength, Game.cash])
+	main.flow = []
+	main.resume()
+	await wait_scene("Home")
+
+## What was on disk when it closed. The live game is emptied first, so a save that doesn't open can't pass for one that did.
+func load_from_disk() -> void:
+	var path: String = Game.save_path
+	Game.save_path = "user://autoplay_blank.json"
+	Game.new_game()
+	Game.save_path = path
+	check(Game.load_game(), "the save opens")
 
 ## Discard the live state and use the same title button that loads a save after reopening the game.
 func continue_from_disk() -> void:
