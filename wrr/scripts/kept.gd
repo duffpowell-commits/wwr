@@ -54,6 +54,8 @@ const ASK := """(function (file, want, id, giveUp) {
 ## goes away by itself the moment the save's in. LATE and FAILED only ever mean he was told and chose to go on, and a line at
 ## the foot of the screen keeps saying it until a save does land. `offer`: false for a caller with its own card for FAILED.
 static func wait(on: Node, offer := true) -> int:
+	if not on.is_inside_tree():
+		return LATE  # he left that screen first, so there's nobody to tell and nothing to hold back
 	var tree := on.get_tree()
 	var g := tree.root.get_node("Game")
 	while g.save_failed:
