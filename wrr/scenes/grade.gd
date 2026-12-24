@@ -28,7 +28,7 @@ func _ready() -> void:
 	var g := Night.grade(s)
 	Game.sfx("win" if g in ["A+", "A", "B"] else "sting_ko")
 	if g.begins_with("A"):
-		duff.strike("toss", 1.4)
+		ArmsUp.cheer(duff)
 	var won: int = Game.night.rounds.filter(func(r): return r.won).size()
 	var body := "%s\n\nRushes %s · Pads %d of %d\nFights won: %d of %d\n%s" % [Game.line("grade/" + g),
 		" ".join(Game.night.rounds.map(func(r): return r.rush)), Game.night.rounds.reduce(func(n, r): return n + r.pads, 0), Night.PADS * Night.ROUNDS,

@@ -11,6 +11,7 @@ once it runs: its own project name, save folder, save file and app id.
 - The night itself: `scripts/night.gd` (rounds, what each part is worth, Sonny's grade), `scripts/main.gd`, `scripts/game.gd`, one small save
 - Duff shaping up: his back, his middle, his feet and his fists (`scripts/posture.gd`, `Night.SHAPES`, `scenes/shape.gd`)
 - The Expo: rules (`scripts/expo_rules.gd`), his ticket (`scripts/order_slip.gd`), headset and tickets (`scripts/expo_gear.gd`), clothes (`tools/expo_skin.py`, painted over a body from the big game)
+- His win pose (`scripts/arms_up.gd`)
 - Title, shape and grade screens, the menu for each round, who's out back and how tough they are, every line in `data/lines.json`
 
 ## From the big game
@@ -25,6 +26,6 @@ Sources and licences: `models/props/SOURCES.md`, `audio/SOURCES.md`. Fonts: Balo
 
 ## Check it
 - Rules: `tools/test.sh` -> `TESTS PASS`
-- The night, played by a bot with pictures: `SEGMENTS=night,lose,resume,pause tools/autoplay.sh out` -> `AUTOPLAY PASS`
+- The night, played by a bot with pictures: `SEGMENTS=night,lose,resume,pause,cards tools/autoplay.sh out` -> `AUTOPLAY PASS`
 - How hard it is, for five kinds of player: `godot --headless --path . --script tools/balance.gd -- 60`
 - A real browser, killed on the K.O. card: `tools/web_save_check.mjs` -> `WEB SAVE PASS`

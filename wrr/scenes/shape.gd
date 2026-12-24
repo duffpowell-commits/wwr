@@ -60,24 +60,24 @@ func _done() -> void:
 	var next: String = ["", "ROUND TWO", "ROUND THREE", "GO SEE WHO IT IS"][Game.level()]
 	var stamp := Ui.label(ui, now.name, 72, Ui.YELLOW, 20)
 	stamp.rotation_degrees = -4
-	stamp.position = Vector2(ui.size.x * .52, 40)
+	stamp.position = Vector2(ui.size.x * .52, 46)
 	stamp.pivot_offset = stamp.get_combined_minimum_size() / 2
 	stamp.scale = Vector2.ONE * 2.2
 	create_tween().tween_property(stamp, "scale", Vector2.ONE, .16)
-	var line := Ui.label(ui, Game.line("shape/%d" % Game.level()), 24, Color.WHITE, 9)
+	var line := Ui.label(ui, Game.line("shape/%d" % Game.level()), 22, Color.WHITE, 9)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.custom_minimum_size = Vector2(ui.size.x * .42, 0)
 	line.set_deferred("size", line.custom_minimum_size)
-	line.position = Vector2(ui.size.x * .52, 330)
+	line.position = Vector2(ui.size.x * .52, 306)
 	var b := Ui.button(ui, next, main.night_goes_on, Ui.RED, 28)
-	b.position = Vector2(ui.size.x * .52, ui.size.y - 92)
+	b.position = Vector2(ui.size.x * .52, ui.size.y - 88)
 
 func _draw_bars() -> void:
-	var at := Vector2(ui.size.x * .52, 148)
+	var at := Vector2(ui.size.x * .52, 152)
 	for i in BARS.size():
 		var old := _share(BARS[i][1], was)
 		var full := lerpf(old, _share(BARS[i][1], now), _k())
-		var r := Rect2(at + Vector2(110, i * 56), Vector2(ui.size.x * .42 - 110, 32))
+		var r := Rect2(at + Vector2(110, i * 50), Vector2(ui.size.x * .42 - 110, 32))
 		bars.draw_string_outline(Ui.FONT, r.position + Vector2(-110, 27), BARS[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 9, Ui.INK)
 		bars.draw_string(Ui.FONT, r.position + Vector2(-110, 27), BARS[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
 		bars.draw_rect(r.grow(5), Ui.INK)

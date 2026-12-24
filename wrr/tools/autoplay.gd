@@ -8,7 +8,7 @@ var out_dir := "user://autoplay"
 var main: Node
 var fails := 0
 var shot_n := 0
-var segments := ["night", "lose", "resume", "pause"]
+var segments := ["night", "lose", "resume", "pause", "cards"]
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -184,6 +184,35 @@ func seg_night() -> void:
 	await wait_scene("Title")
 	check(not has_button("CONTINUE"), "locked up: nothing to continue")
 	await shot("title_after")
+
+## The screens between rounds and the grade, without playing up to them: nothing sits on anything else.
+func seg_cards() -> void:
+	Game.new_night()
+	for r in Night.ROUNDS:
+		Game.night = Night.close_round(Game.night, {"grade": "A", "rating": .9, "pads": 7, "move": ""}, true)
+		main.goto("shape")
+		var sc: Node = await wait_scene("Shape")
+		await wait(2.8)
+		var line: Control
+		var on: Control
+		for c in sc.ui.get_children():
+			if c is Label and c.text.begins_with("SONNY"): line = c
+			if c is BaseButton: on = c
+		check(line.position.y + line.get_minimum_size().y <= on.position.y, "round %d: Sonny's line clears the button (%d, %d)" % [r + 1, line.position.y + line.get_minimum_size().y, on.position.y])
+		await shot("shape_%d" % (r + 1))
+	Game.night.boss_won = true
+	Game.night.stage = "over"
+	Game.night["best"] = {"score": Night.score(Game.night), "grade": Night.grade(Night.score(Game.night))}
+	main.goto("grade")
+	var g: Node = await wait_scene("Grade")
+	var duff: Node3D
+	for c in g.get_children():
+		if c.has_meta("posture"): duff = c
+	var at := {}  # read as the skeleton finishes: a modifier's arms are only there until the frame is drawn
+	duff.skeleton.skeleton_updated.connect(func(): for b in ["LeftHand", "RightHand", "Head"]: at[b] = duff.skeleton.get_bone_global_pose(duff.skeleton.find_bone(b)).origin.y)
+	await wait(1.6)
+	check(Night.grade(Night.score(Game.night)).begins_with("A") and minf(at.LeftHand, at.RightHand) > at.Head, "a good night ends with both his fists in the air")
+	await shot("grade_a")
 
 ## Lose everything: nobody gets stuck, and the night still ends in a grade.
 func seg_lose() -> void:
