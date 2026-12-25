@@ -9,7 +9,7 @@ const MILESTONE_REWARDS := {
 		"quest": "brittanys_big_idea",
 		"quest_name": "Brittany's Big Idea",
 		"quest_text": "Brittany has a business plan. She says it's \"mostly legal,\" and she already bought the truck.",
-		"caption": "First $100. Octavia slept through the whole photo.",
+		"caption": "First $100. You count it twice.",
 	},
 	500: {
 		"perk": "hand_wraps", "perk_name": "Sonny's old hand wraps",
@@ -30,14 +30,14 @@ const MILESTONE_REWARDS := {
 	2500: {
 		"perk": "", "perk_name": "", "perk_text": "",
 		"quest": "the_landlord,garage_sale_gauntlet,the_inspector", "quest_name": "Old Town opens up",
-		"quest_text": "Old Town: the Landlord's tower and the weekend garage sales. And a crooked inspector just walked into The Ninth Round.",
+		"quest_text": "Old Town's open: the Landlord's tower, and garage sales every weekend. Also, there's a health inspector at work, and he's smiling.",
 		"district": "oldtown",
-		"caption": "$2,500. Octavia counted it. Twice. She's a natural.",
+		"caption": "$2,500. One of Octavia's nickels is in there somewhere.",
 	},
 	5000: {
 		"perk": "", "perk_name": "", "perk_text": "",
 		"quest": "gig_night", "quest_name": "The Strip opens up",
-		"quest_text": "The Strip: delivery and rideshare nights where the customers rate you in person.",
+		"quest_text": "The bus goes to The Strip now. You can run food or drive people home, and they'll rate you in person.",
 		"district": "strip",
 		"caption": "$5,000. You looked up what college costs and closed the tab.",
 	},

@@ -6,7 +6,7 @@ const LIST := [
 	{"id": "haymaker", "name": "HAYMAKER", "req": 1,
 		"how": "LIGHT, LIGHT, then HEAVY. He'll see the first two coming."},
 	{"id": "sweep", "name": "STREET SWEEPER", "req": 2,
-		"how": "HEAVY with two or more around you hits all of them."},
+		"how": "When HEAVY says SWEEP, hit it. It gets everybody in reach."},
 ]
 
 static func by_id(id: String) -> Dictionary:
