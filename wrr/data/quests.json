@@ -76,7 +76,7 @@
                     "pages": [
                       {
                         "title": "IT WORKED?!",
-                        "body": "Twelve burgers, nine fights, one very good night. Your cut goes straight in the jar."
+                        "body": "You sell out before the main event's over. Your cut goes in the jar. Brittany wants to know why you only brought twelve patties."
                       }
                     ],
                     "reward": {
@@ -266,7 +266,7 @@
                 "pages": [
                   {
                     "title": "PARTNERS",
-                    "body": "It actually works. Brittany puts the first check in Octavia's jar herself. Don't tell anybody."
+                    "body": "The first check clears, and Brittany puts it in Octavia's jar herself. \"Keep that quiet, okay?\""
                   }
                 ],
                 "reward": {
@@ -336,7 +336,7 @@
           "pages": [
             {
               "title": "THE LEAGUE",
-              "body": "Rank 7 is a set of twins and their cousin. BRITTANY: They tag in. You can't. Hit them before they hug."
+              "body": "Number seven is a pair of twins and their cousin. BRITTANY: They all get in at once. I asked if I could get in too, and the guy looked at my juice box."
             }
           ],
           "fight": "league_7",
@@ -401,7 +401,7 @@
           "pages": [
             {
               "title": "TITLE FIGHT",
-              "body": "Octavia's birthday. The cake's at home. The Champ is in the ring. BRITTANY: Win fast. The candles are already lit."
+              "body": "Octavia's birthday. She's at home in the crown, and the Champ's in the ring. BRITTANY: Make it quick. I told her you'd be back before she takes it off."
             }
           ],
           "fight": "league_title",
@@ -409,7 +409,7 @@
             "pages": [
               {
                 "title": "CHAMPION",
-                "body": "You win the belt and make it home before the candles burn down. Octavia blows them out. The belt goes on the fridge next to the photos."
+                "body": "You win the belt and get home while she's still got the crown on. She tries the belt on, too. It goes on the fridge with the photos."
               }
             ],
             "reward": {
@@ -423,7 +423,7 @@
             "pages": [
               {
                 "title": "NEXT YEAR",
-                "body": "You lose, but you make it home for cake. Octavia doesn't care about belts. Next birthday, the Champ gets another shot at you."
+                "body": "You lose, but you're home before the crown comes off. She lets you wear it for a minute. The Champ's got you down for next year."
               }
             ],
             "reward": {
@@ -514,7 +514,7 @@
             "pages": [
               {
                 "title": "DETHRONED",
-                "body": "The Queen hands over her binder. A lifetime of savings. You give half of it back. You're not a monster."
+                "body": "The Queen hands over the binder. It's in alphabetical order. You let her keep the soup coupons."
               }
             ],
             "reward": {
@@ -547,7 +547,7 @@
           "pages": [
             {
               "title": "DAYCARE WAITLIST",
-              "body": "Little Lambs Academy. Organic snacks, a French teacher, a waitlist longer than Duff's rap sheet. The tour guide is armed with a clipboard."
+              "body": "Little Lambs Academy has organic snacks, a French teacher and a two-year waitlist. The tour guide never asks how old Octavia is, just if she's got any experience."
             }
           ],
           "choice": {
@@ -596,7 +596,7 @@
             "pages": [
               {
                 "title": "MOVING UP",
-                "body": "Number 3 on the list. The other parents choose a different daycare. Quickly."
+                "body": "The lawyer withdraws all three applications from the floor. By morning, so has almost everybody else. You're number 3."
               }
             ],
             "reward": {
@@ -678,7 +678,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "The shadows win. Octavia was up anyway, so she saw the whole thing."
               }
             ]
           },
@@ -692,7 +692,7 @@
           "pages": [
             {
               "title": "NO SLEEP",
-              "body": "Night nine. The ceiling fan has a face now. It wants to fight. So does the giant sheep from the mobile."
+              "body": "The ceiling fan comes down to talk. It brought a sheep off the baby's mobile, and the sheep is bigger than you remember."
             }
           ],
           "fight": "nosleep_2",
@@ -712,7 +712,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "You try counting sheep. There's only the one, and it's sitting on you."
               }
             ]
           },
@@ -747,7 +747,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "Not tonight. Try again tomorrow."
+                "body": "The Sandman puts one of you to sleep. Octavia's still up."
               }
             ]
           },
@@ -773,7 +773,7 @@
           "pages": [
             {
               "title": "THE RIVAL",
-              "body": "Vic Vargas: VARGAS VORACIOUS, right across the street. He hired away the dishwasher, both servers and Sonny's cat. His new crew is waiting outside."
+              "body": "Vic Vargas, your old line partner, opened VARGAS VORACIOUS across from the original Ninth Round. He took the dishwasher, both servers and the cat. The staff's waiting out front."
             }
           ],
           "fight": "rival_crew",
@@ -781,7 +781,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "His crew limps back across the street. Sonny gets the cat back."
+                "body": "They limp back inside Vic's. The cat comes home on its own and acts like nothing happened."
               }
             ],
             "reward": {
@@ -828,7 +828,7 @@
             "pages": [
               {
                 "title": "COOK-OFF",
-                "body": "The brawl goes his way. Next Saturday, same street."
+                "body": "You don't get the lunch crowd. Vic's out there handing them shirts. He'll take you on again tomorrow."
               }
             ]
           }
@@ -927,7 +927,7 @@
           "pages": [
             {
               "title": "GRANDMA'S RECIPE",
-              "body": "Grandma's attic. Boxes, dust, and the cousins, who definitely knew it was up here."
+              "body": "Cousin Dale's already up here with his wife and the other Cousin Dale. They've been through the Christmas boxes twice."
             }
           ],
           "fight": "cousins",
@@ -1096,7 +1096,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The collector leaves with a fat lip and a note: 'Balance reduced. Mr. Silk respects a hard head.'"
+                "body": "The tracksuit writes you a receipt with his good hand. It says PAID FOR NOW. He's going to tell Mr. Silk about your head."
               }
             ],
             "reward": {
@@ -1127,7 +1127,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "The clown honks his horn in defeat. Balance down again."
+                "body": "Boffo sits on your step and lets the air out of a balloon. You get another receipt. His mom says you have a lovely home."
               }
             ],
             "reward": {
@@ -1255,7 +1255,7 @@
           "pages": [
             {
               "title": "GENTRIFIED",
-              "body": "Opening night of Flambé Nation across from The Ninth Round. Blaze Bellamy waits in the walk-in freezer. 'Let's settle this cold.'"
+              "body": "Opening night at Flambé Nation. Blaze Bellamy, the TV chef who owns it, is waiting in the walk-in freezer. \"From the top,\" he says, and looks around for a camera."
             }
           ],
           "fight": "gent_ceo",
@@ -1336,7 +1336,7 @@
           "pages": [
             {
               "title": "CUTEST BABY PAGEANT",
-              "body": "The Cutest Baby Pageant, preliminary round. Octavia is cute. The other parents are terrifying."
+              "body": "The Cutest Baby Pageant, first round. You turn in Octavia's best baby photo. The family next to you brought their own choreographer."
             }
           ],
           "fight": "pageant_prelims",
@@ -1344,7 +1344,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Octavia advances. She bites a judge. The judges love it."
+                "body": "Octavia's in the finals. One judge circled the look on her face and wrote \"spirited.\""
               }
             ],
             "reward": {
@@ -1374,7 +1374,7 @@
             "pages": [
               {
                 "title": "WON",
-                "body": "Octavia wins Cutest Baby. The prize goes in the jar. The sash goes on the fridge."
+                "body": "Octavia's photo wins Cutest Baby. The prize money goes in the jar. The stage grandpa asks to see the scores."
               }
             ],
             "reward": {
@@ -1579,7 +1579,7 @@
           "pages": [
             {
               "title": "GARAGE SALE GAUNTLET",
-              "body": "The old crib. A collector's item, apparently. Four bidders, one crib, zero manners."
+              "body": "Now the crib. Four people say they saw it first. One's your neighbor, who's been looking at it through the window since you brought it home."
             }
           ],
           "fight": "garage_2",
@@ -1668,7 +1668,7 @@
             "pages": [
               {
                 "title": "NOT YET",
-                "body": "You ride home in the back seat. The backseat driver drove. He'll need a ride again tomorrow."
+                "body": "You ride home in the back seat. The backseat driver drove. They'll need a ride again tomorrow."
               }
             ]
           }

@@ -1,7 +1,7 @@
 {
   "_note": "PLACEHOLDER writing by Claude for Milestone 1, to be replaced by the WRR writing pass. Madison's lines were OK'd by Duff on Dec 21, 2026; any new Madison line still needs his OK.",
-  "morning_open": "Morning. The alarm goes off, and then your shoulder does.",
-  "morning_spent": "Morning's spent. The bus doesn't wait and neither does rent.",
+  "morning_open": "Morning. The alarm goes off, then your shoulder.",
+  "morning_spent": "That's your whole morning. Find your shoes and get to work.",
   "evening_open": "Home. You hold a bag of frozen peas on your knuckles. Dinner is also the peas.",
   "evening_spent": "That's the evening gone. There's still the night, if you can stay up.",
   "night_open": "It's late. You've got one more thing in you, then bed.",
@@ -16,7 +16,7 @@
     "night:strength": "You work the bag in your socks so nobody wakes up. It sounds like you're moving a couch.",
     "morning:training": "You go in early to train. Sonny's already in the ring. Nobody's ever seen him climb in."
   },
-  "bus_to_work": "The 7:10 to The Ninth Round. Two guys fight over the window seat. The driver referees.",
+  "bus_to_work": "The 7:10 pulls up with two people already fighting over the window seat.",
   "sonny_intro": "SONNY DUTTON: Tickets don't punch back. Get 'em out clean and the tips come in.",
   "sonny": {
     "served": [
@@ -26,7 +26,7 @@
       "SONNY: Ding ding."
     ],
     "missed": [
-      "SONNY: Table walked. Don't let 'em walk.",
+      "SONNY: You lost a table. Clear it.",
       "SONNY: They left a one-star and a challenge."
     ],
     "burnt": [
@@ -38,7 +38,7 @@
     ]
   },
   "grade": {
-    "A+": "SONNY: Perfect round. Don't let it go to your head. Let it go to the jar.",
+    "A+": "SONNY: No complaints. I had a few ready, too. Go home.",
     "A": "SONNY: Good shift. Don't make me say it twice.",
     "B": "SONNY: Plates were good. Feet were slow. Same as your boxing.",
     "C": "SONNY: You made it to the bell. Barely counts, but it counts.",
@@ -63,7 +63,7 @@
     {"say": "NO.", "back": "BRITTANY (text): I said don't say no YET. Get that jar to $100, then come by my garage downtown."}
   ],
   "jar": "Octavia's college fund. The jar on the fridge.",
-  "bills": "Bills came in while you slept. They always do.",
+  "bills": "The bills are on the mat. They've never once gotten lost.",
   "milestone_open": "MONEY in the jar. Madison grabs the camera. \"Get on her left, hun. That's her dimple side.\"",
   "milestone_cheese": "Everybody say \"tuition\"!",
   "fights": {
@@ -71,7 +71,7 @@
       "intro": "A guy sent his burger back three times today. Now he's at the bus stop with two friends, and he'd like to send back the cook."
     },
     "bus_seat": {
-      "intro": "The window seat guys have fought each other every morning for a year. Today they stop, look at each other, and then look at you.",
+      "intro": "The same two people have fought over the window seat every morning for a year. Today they stop, look at each other, and then look at you.",
       "walk_intro": "Two guys are arguing on the sidewalk. They stop when you try to walk past. Both turn to face you."
     },
     "dine_dash": {
@@ -83,10 +83,10 @@
   },
   "tag_in": ["MADISON: Down but never out."],
   "sonny_training": {
-    "intro": "SONNY DUTTON: You fight like you cook. Fast and sloppy. Hit the pads when I call it: JAB, HOOK, SLIP.",
+    "intro": "SONNY DUTTON: I call it, you hit it. JAB, HOOK, SLIP. SLIP means move your head.",
     "pass": "SONNY: That one's yours now. Don't waste it on some guy over a parking spot.",
     "fail": "SONNY: That was mostly you hugging the pads. Come back tomorrow.",
-    "nothing": "SONNY: Nothing new till you've bled a little more. Go win some fights. Go cook.",
+    "nothing": "SONNY: Good rounds. Nothing new today. Go cook.",
     "hit": [
       "SONNY: Good!",
       "SONNY: Again!",

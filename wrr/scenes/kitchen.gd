@@ -367,7 +367,7 @@ func _on_event(e: String) -> void:
 		"ticket":
 			Game.sfx("tele", 1.4)
 		"squeeze":
-			Ui.toast(ui, "HERE COMES THE RUSH", Ui.RED.lightened(.2), 1.6, .32)
+			Ui.toast(ui, "WATCH THE RAIL. HERE COMES THE RUSH.", Ui.RED.lightened(.2), 1.6, .32)
 			Game.sfx("tele", .9)
 		"cooked":
 			Game.sfx("pickup", 1.6)
@@ -455,7 +455,7 @@ func _finish() -> void:
 		if is_inside_tree():
 			Ui.card(ui, "JUDGES: " + judged, "Served %d · Walked %d · Burnt %d%s%s" % [k.served, k.missed, k.burnt,
 				("\n" + early) if early != "" else "",
-				"\nGrandma's recipe bumps you a grade." if Game.flags.has("grandmas_recipe") else ""],
+				"\nThe judges counted Grandma's recipe." if Game.flags.has("grandmas_recipe") else ""],
 				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
 		return
 	var p := Game.get_paid(g, Economy.time_bonus(secs))
