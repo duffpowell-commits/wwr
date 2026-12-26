@@ -19,6 +19,7 @@ var buff_dmg := 0.0   ## today's buffs (Buffs)
 var max_hp := Tune.DUFF_HP
 var soft := 0.0       ## after losses in a row (Tune.ease): softer hits, less health, fewer at once, longer breaks
 var ramp := 0.0       ## how far the town has got harder (Tune.ramp): quicker swings, a second one behind it, three at once
+var on_ramp := 1.0    ## yellow-ring hit window only, days 1–2
 var hearts := 0       ## Madison's: her TAG starts fuller and she hits harder
 var moves: Array = []
 var foe_power := 1.0      ## New Game+ and harder days scale foe damage and health
@@ -30,6 +31,7 @@ var perks: Array = []
 
 func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value := 1, known_moves: Array = [],
 		madison := false, power := 1.0, perk_list: Array = [], help := {}) -> void:
+	on_ramp = Tune.on_ramp_window(int(help.get("day", 3)))
 	buff_dmg = help.get("dmg", 0.0)
 	hearts = int(help.get("hearts", 0))
 	ramp = help.get("ramp", 0.0) * (1.0 - 2.0 * float(help.get("ease", 0.0)))
@@ -573,7 +575,7 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 					events.append("foe_whiff:%d" % i)
 				f["missed"] = not hit_him and not f.get("again", false)
 				if f.missed:
-					f.t += lerpf(Tune.OPEN_TIME, Tune.RAMP_OPEN, ramp)
+					f.t = (f.t + lerpf(Tune.OPEN_TIME, Tune.RAMP_OPEN, ramp)) * on_ramp
 					events.append("open:%d" % i)
 		"strike":
 			f.t -= dt

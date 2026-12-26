@@ -12,8 +12,10 @@ var hits := 0
 var misses := 0
 var events: Array = []
 var rng := RandomNumberGenerator.new()
+var window := Tune.DRILL_WINDOW
 
-func _init(seed_value := 1, count := Tune.DRILL_COUNT) -> void:
+func _init(seed_value := 1, count := Tune.DRILL_COUNT, day := 3) -> void:
+	window = Tune.DRILL_WINDOW * Tune.on_ramp_window(day)
 	rng.seed = seed_value
 	var keys := CALLS.keys()
 	for i in count:
@@ -29,13 +31,13 @@ func current() -> String:
 
 ## 1 at the start of a call, 0 when it runs out.
 func left() -> float:
-	return clampf(1.0 - t / Tune.DRILL_WINDOW, 0.0, 1.0)
+	return clampf(1.0 - t / window, 0.0, 1.0)
 
 func step(dt: float) -> void:
 	if done():
 		return
 	t += dt
-	if t >= Tune.DRILL_WINDOW:
+	if t >= window:
 		_next(false)
 
 func press(action: String) -> String:

@@ -24,7 +24,7 @@ var btn := {}
 var learned := {}
 
 func _ready() -> void:
-	dr = DrillRules.new(Game.day * 31 + Game.run_seed)
+	dr = DrillRules.new(Game.day * 31 + Game.run_seed, Tune.DRILL_COUNT, Game.day)
 	Look.world(self, Color(.1, .08, .1), Color(.75, .7, .72), .6)
 	Look.sun(self, -55, -30, Color(1, .95, .88), 1.0)
 	Look.lamp(self, Vector3(0, 3.6, 0), Color(1, .9, .7), 1.4, 8)

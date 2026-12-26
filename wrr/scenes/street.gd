@@ -49,9 +49,10 @@ var bot_driven := false
 var _cam_focus := Vector3.ZERO
 
 func _ready() -> void:
-	enc = Encounters.get_fight(data.get("enc", "bus_stop"), data.get("on_foot", false))
+	enc = Encounters.get_fight(data.get("enc", "bus_stop"), data.get("on_foot", false), Game.day)
 	with_madison = Buffs.joins(data.get("enc", "bus_stop"), enc.madison, Game.bond)
 	var help := Buffs.total(Game.buffs, Game.day)
+	help["day"] = Game.day
 	help["hearts"] = Game.hearts()
 	help["ramp"] = Tune.fight_ramp(Game.day)
 	help["tough"] = Tune.tough(Game.day)

@@ -94,7 +94,7 @@ func _ready() -> void:
 			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
 			[["START COOKING", _start, Ui.RED]], Ui.RED)
 	else:
-		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on),
+		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Stand inside the yellow grill marking. Take food when READY, before it burns. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on),
 			[["START SHIFT", _start, Ui.RED]], Ui.RED)
 
 func _start() -> void:
@@ -103,8 +103,28 @@ func _start() -> void:
 	Game.note("Shift starts (%d s)." % int(k.length))
 
 # ---------------------------------------------------------------- set
+## The lines are generated from the exact same rectangle as reach detection, not a guessed spot.
+func _mark_grill_zone() -> void:
+	var z := Tune.GRILL_ZONE
+	var centre := z.get_center()
+	var mark_root := Node3D.new()
+	mark_root.name = "GrillWorkZone"
+	add_child(mark_root)
+	var stripe := .07
+	for edge in [
+		[Vector2(z.size.x, stripe), Vector2(centre.x, z.position.y + stripe / 2)],
+		[Vector2(z.size.x, stripe), Vector2(centre.x, z.end.y - stripe / 2)],
+		[Vector2(stripe, z.size.y), Vector2(z.position.x + stripe / 2, centre.y)],
+		[Vector2(stripe, z.size.y), Vector2(z.end.x - stripe / 2, centre.y)]
+	]:
+		var plane := PlaneMesh.new()
+		plane.size = edge[0]
+		var line := Look.mesh(mark_root, plane, Vector3(edge[1].x, .025, edge[1].y), Ui.YELLOW, false, false)
+		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func _build_set() -> void:
 	Rooms.kitchen(self)
+	_mark_grill_zone()
 	var meal: Array = FoodLook.MODEL["dinner"]  # staff meal on the bar
 	Look.model(self, meal[0], Vector3(-4.35, .93, -3.6), 0, meal[1], FoodLook.palette("dinner"), 1.6, true)
 	for id in k.stations:
@@ -150,11 +170,19 @@ func _build_set() -> void:
 		if not first:
 			name_lbl.modulate.a = 0.0
 			name_lbl.outline_modulate.a = 0.0
-		var bg := Look.box(root, Vector3(.9, .08, .02), Vector3(0, h + 1.1, 0), Color(.1, .1, .1), false)
-		var bar := Look.box(root, Vector3(.86, .06, .03), Vector3(0, h + 1.1, .01), Ui.GREEN, false)
+		var pan: bool = s.kind in ["grill", "fryer"]
+		var bar_w := 1.3 if pan else .86
+		var bar_h := h + .42 if pan else h + 1.1
+		var bg := Look.box(root, Vector3(bar_w + .08, .18 if pan else .08, .04), Vector3(0, bar_h, 0), Color(.1, .1, .1), false)
+		var bar := Look.box(root, Vector3(bar_w, .13 if pan else .06, .03), Vector3(0, bar_h, .04), Ui.GREEN, false)
 		bg.visible = false
 		bar.visible = false
-		station_nodes[id] = {"root": root, "body": body, "item_key": "", "item": null, "bar_bg": bg, "bar": bar, "name": name_lbl}
+		var status: Label3D = null
+		if pan:
+			status = Look.label(root, "", Vector3(0, h + 1.15, 0), 52, Color.WHITE)
+			status.name = "CookStatus"
+			status.visible = false
+		station_nodes[id] = {"root": root, "body": body, "item_key": "", "item": null, "bar_bg": bg, "bar": bar, "bar_w": bar_w, "name": name_lbl, "status": status}
 	var torus := TorusMesh.new()
 	torus.inner_radius = .55
 	torus.outer_radius = .68
@@ -490,8 +518,9 @@ func _process(dt: float) -> void:
 	score_lbl.text = "SERVED %d   WALKED %d" % [k.served, k.missed]
 	var near := k.nearest_station()
 	var h := k.hint()
-	use_btn.set_label(h.replace(" ", "\n") if h.length() > 6 else (h if h != "" else "USE"))
-	use_btn.set_enabled(h != "")
+	var label := k.use_label()
+	use_btn.set_label(label.replace(" ", "\n") if label.length() > 6 else label)
+	use_btn.set_enabled(started and not finished and h != "")
 	ring.visible = near != ""
 	if near != "":
 		var p: Vector2 = k._reach_point(k.stations[near].pos)
@@ -582,20 +611,23 @@ func _sync_stations() -> void:
 		var frac := -1.0
 		var col := Ui.GREEN
 		if s.kind == "grill" or s.kind == "fryer":
-			var cook: float = Tune.GRILL_COOK if s.kind == "grill" else Tune.FRYER_COOK
-			var burn: float = Tune.GRILL_BURN if s.kind == "grill" else Tune.FRYER_BURN
-			if s.item.ends_with("_raw"):
-				frac = s.t / cook
-			elif s.item != "" and not s.item.ends_with("_burnt"):
-				frac = 1.0 - (s.t - cook) / (burn - cook)
-				col = Ui.YELLOW if frac > .4 else Ui.RED
+			var state := k.cook_state(id)
+			sn.status.visible = state.phase != "empty"
+			sn.status.text = state.label
+			if state.phase != "empty":
+				frac = state.frac
+				match state.phase:
+					"cooking": col = Ui.TEAL
+					"ready": col = Ui.GREEN
+					"warning", "burnt": col = Ui.RED
+				sn.status.modulate = col if state.phase != "cooking" else Color.WHITE
 		elif s.kind == "board" and s.item == "lettuce_raw":
 			frac = s.chop
 		sn.bar_bg.visible = frac >= 0
 		sn.bar.visible = frac >= 0
 		if frac >= 0:
 			sn.bar.scale.x = clampf(frac, .02, 1.0)
-			sn.bar.position.x = -.43 * (1.0 - clampf(frac, .02, 1.0))
+			sn.bar.position.x = -float(sn.bar_w) * .5 * (1.0 - clampf(frac, .02, 1.0))
 			(sn.bar.material_override as ShaderMaterial).set_shader_parameter("albedo", col)
 
 func _finish() -> void:
