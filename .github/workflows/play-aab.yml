@@ -1,0 +1,259 @@
+name: Play AAB (frozen RC)
+
+# Export-format only. Existing signed APK and web workflows remain unchanged.
+# This receipt is for the Dec 25 frozen RC; a later RC needs an authorized new pin.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["wrr/export_presets.cfg", ".github/workflows/play-aab.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: play-aab-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8-stable
+  RC: 76bc9c9ae32e7b5b16bf4d66478e70a2a70de5ee
+  AAB: wrr-play-0.6.3-m6-10.aab
+  BUNDLETOOL_VERSION: "1.18.3"
+
+jobs:
+  play-aab:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'gpt/wrr-play-aab')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 8
+          persist-credentials: false
+      - name: Verify frozen content and preserve existing presets
+        run: |
+          set -euo pipefail
+          git cat-file -e "$RC^{commit}" 2>/dev/null || git fetch --depth=1 origin "$RC"
+          git diff --name-only "$RC" HEAD
+          python3 - <<'PY'
+          import os, pathlib, subprocess
+          rc = os.environ["RC"]
+          changed = set(subprocess.check_output(["git", "diff", "--name-only", rc, "HEAD"], text=True).splitlines())
+          expected = {"wrr/export_presets.cfg", ".github/workflows/play-aab.yml"}
+          if changed != expected:
+              raise SystemExit(f"Frozen-content scope violation: {changed}")
+          old = subprocess.check_output(["git", "show", rc + ":wrr/export_presets.cfg"])
+          new = pathlib.Path("wrr/export_presets.cfg").read_bytes()
+          if not new.startswith(old) or not new[len(old):].lstrip().startswith(b"[preset.2]\n"):
+              raise SystemExit("Existing Android/Web presets changed")
+          print("Frozen content verified; exact build head:", subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
+          PY
+          grep -q '^config/features=.*"4\.8"' wrr/project.godot
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK 36 and tools
+        run: |
+          set -euo pipefail
+          if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ] || [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+            if [ -z "$SDKMANAGER" ]; then
+              SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -1 || true)"
+            fi
+            [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ] || { echo "::error::Android 36 SDK packages are missing and sdkmanager is unavailable"; exit 1; }
+            "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          echo "Verified installed Android API 36 + Build Tools 36.0.0"
+      - name: Install Godot 4.8 and stock export templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          sudo mv "$RUNNER_TEMP/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --version | grep -E '^4\.8\.'
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/templates.tpz" "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/godot-tpl"
+          mkdir -p ~/.local/share/godot/export_templates
+          mv "$RUNNER_TEMP/godot-tpl/templates" ~/.local/share/godot/export_templates/4.8.stable
+          test -f ~/.local/share/godot/export_templates/4.8.stable/android_source.zip
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.8.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          TRES
+          cp ~/.config/godot/editor_settings-4.8.tres ~/.config/godot/editor_settings-4.tres
+      - name: Install pinned bundletool
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/bundletool.jar" "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+      - name: Download exact frozen APK for permission baseline
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51799945357
+          name: apk
+          path: ${{ runner.temp }}/rc-apk
+      - name: Verify frozen APK and read its permissions
+        run: |
+          set -euo pipefail
+          echo "1c5e6faee925bb2b8ff68551ae389eb7ab1e0834e0c494885d9f449558f2db0e  $RUNNER_TEMP/rc-apk/wrr.apk" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions "$RUNNER_TEMP/rc-apk/wrr.apk" > "$RUNNER_TEMP/rc-permissions.txt"
+          cat "$RUNNER_TEMP/rc-permissions.txt"
+      - name: Import frozen project
+        run: timeout 600 godot --headless --path wrr --import
+      - name: Release bundle — existing pinned studio upload signer
+        env:
+          KEYSTONE_PASS: ${{ secrets.KEYSTONE_PASS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$(printf '%s' "$KEYSTONE_PASS" | tr -d '[:space:]')" || { echo "::error::Missing existing signing secret; no AAB"; exit 1; }
+          test -f signing/keystone.keystore.enc
+          test -f signing/keystone.sha256
+          bash signing/unlock.sh
+          unset KEYSTONE_PASS
+          test -s debug.keystore
+          mv debug.keystore "$RUNNER_TEMP/wrr-upload.keystore"
+          # Same already-established credential route as the unchanged APK job.
+          # Read the existing alias/store credential, never introduce new plaintext credentials.
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/wrr-upload.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$(awk '/GODOT_ANDROID_KEYSTORE_DEBUG_USER:/ {print $2}' .github/workflows/build.yml)"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$(awk '/GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD:/ {print $2}' .github/workflows/build.yml)"
+          test -n "$GODOT_ANDROID_KEYSTORE_RELEASE_USER"
+          test -n "$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"
+          echo "::add-mask::$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"
+          mkdir -p build/play
+          godot --headless --path wrr --install-android-build-template --export-release "Android Play AAB" "$GITHUB_WORKSPACE/build/play/$AAB"
+          test -s "build/play/$AAB" || { echo "::error::No release AAB (SDK 36 must be supported)"; exit 1; }
+      - name: Remove unlocked upload key
+        if: always()
+        run: |
+          rm -f debug.keystore "$RUNNER_TEMP/wrr-upload.keystore"
+      - name: Verify bundle structure, signing and packaging
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          FILE="build/play/$AAB"
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$FILE"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$FILE" --module=base > build/play/manifest.xml
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump config --bundle="$FILE" > build/play/bundle-config.txt
+          grep -F PAGE_ALIGNMENT_16K build/play/bundle-config.txt || { echo "::error::Bundle does not request 16 KB ZIP page alignment"; exit 1; }
+          jarsigner -verify "$FILE" > "$RUNNER_TEMP/signature.txt"
+          grep -F 'jar verified.' "$RUNNER_TEMP/signature.txt"
+          if grep -qi 'unsigned entr' "$RUNNER_TEMP/signature.txt"; then
+            echo "::error::Unsigned entries in AAB"
+            exit 1
+          fi
+          keytool -printcert -jarfile "$FILE" > "$RUNNER_TEMP/signer.txt"
+          GOT=$(sed -n 's/^[[:space:]]*SHA256: //p' "$RUNNER_TEMP/signer.txt" | head -1 | tr -d '[:space:]:')
+          WANT=$(tr -d '[:space:]:' < signing/keystone.sha256)
+          [ -n "$GOT" ] && [ "$GOT" = "$WANT" ] || { echo "::error::AAB signer does not match pinned studio certificate"; exit 1; }
+          if grep -qi 'CN=Android Debug' "$RUNNER_TEMP/signer.txt"; then echo "::error::Debug certificate rejected"; exit 1; fi
+          echo "Verified pinned upload signer: $GOT"
+      - name: Verify artifact manifest and every native ELF LOAD segment; write receipt
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, subprocess, tempfile, xml.etree.ElementTree as ET, zipfile
+          out = pathlib.Path("build/play")
+          aab = out / os.environ["AAB"]
+          ns = "{http://schemas.android.com/apk/res/android}"
+          manifest = ET.parse(out / "manifest.xml").getroot()
+          sdk = manifest.find("uses-sdk")
+          identity = {
+              "package": manifest.get("package"),
+              "versionCode": int(manifest.get(ns + "versionCode")),
+              "versionName": manifest.get(ns + "versionName"),
+              "targetSdkVersion": int(sdk.get(ns + "targetSdkVersion")),
+              "minSdkVersion": int(sdk.get(ns + "minSdkVersion")),
+          }
+          print("Artifact identity:", identity)
+          if (identity["package"], identity["versionCode"], identity["versionName"]) != ("com.studio3idfox.wwr", 10, "0.6.3-m6"):
+              raise SystemExit("Incorrect package/version in artifact")
+          if identity["targetSdkVersion"] < 36:
+              raise SystemExit("Hard stop: actual manifest target API below 36")
+          app = manifest.find("application")
+          if app is None or app.get(ns + "debuggable", "false") != "false":
+              raise SystemExit("Artifact is debuggable")
+          def permissions(root):
+              return {e.get(ns + "name") for e in root if e.tag.split("}")[-1].startswith("uses-permission") and e.get(ns + "name")}
+          module_permissions = {"base": sorted(permissions(manifest))}
+          baseline = pathlib.Path(os.environ["RUNNER_TEMP"], "rc-permissions.txt").read_text()
+          rc_perms = sorted(set(re.findall(r"(?m)^uses-permission(?:-sdk-\d+)?:\s+name='([^']+)'", baseline)))
+          alignment = []
+          with zipfile.ZipFile(aab) as z, tempfile.TemporaryDirectory() as td:
+              modules = sorted(x.split("/")[0] for x in z.namelist() if re.fullmatch(r"[^/]+/manifest/AndroidManifest.xml", x))
+              if "base" not in modules or len(set(modules)) != len(modules):
+                  raise SystemExit(f"Missing base or duplicate module manifests: {modules}")
+              # Godot can generate an install-time asset pack; inspect every module rather than
+              # rejecting or silently ignoring its manifest.
+              for module in modules:
+                  if module == "base":
+                      continue
+                  if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", module):
+                      raise SystemExit(f"Unexpected module name: {module}")
+                  xml = subprocess.check_output(["java", "-jar", str(pathlib.Path(os.environ["RUNNER_TEMP"], "bundletool.jar")), "dump", "manifest", "--bundle=" + str(aab), "--module=" + module])
+                  (out / ("manifest-" + module + ".xml")).write_bytes(xml)
+                  module_permissions[module] = sorted(permissions(ET.fromstring(xml)))
+              sofiles = sorted(x for x in z.namelist() if re.fullmatch(r"[^/]+/lib/[^/]+/[^/]+\.so", x))
+              if not sofiles or not any("/arm64-v8a/" in x for x in sofiles):
+                  raise SystemExit("Missing native arm64 libs")
+              for name in sofiles:
+                  f = pathlib.Path(td) / "lib.so"
+                  f.write_bytes(z.read(name))
+                  loads = [l.split() for l in subprocess.check_output(["readelf", "-lW", str(f)], text=True).splitlines() if l.strip().startswith("LOAD ")]
+                  if not loads:
+                      raise SystemExit(f"No ELF LOAD segments: {name}")
+                  vals = [int(l[-1], 16) for l in loads]
+                  if not all(a >= 16384 and a & (a - 1) == 0 for a in vals) or not all(int(l[1], 16) % 16384 == int(l[2], 16) % 16384 for l in loads):
+                      raise SystemExit(f"Unaligned native library: {name}: {vals}")
+                  alignment.append({"library": name, "LOAD_align_bytes": vals})
+          perms = sorted(set().union(*map(set, module_permissions.values())))
+          added = sorted(set(perms) - set(rc_perms))
+          with aab.open("rb") as f:
+              digest = hashlib.file_digest(f, "sha256").hexdigest()
+          receipt = {
+              "filename": aab.name,
+              "bytes": aab.stat().st_size,
+              "sha256": digest,
+              "frozen_rc": os.environ["RC"],
+              "head_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "run_url": f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["GITHUB_RUN_ID"]}',
+              **identity,
+              "bundle_zip_alignment": "PAGE_ALIGNMENT_16K",
+              "elf_16kb_alignment": "PASS",
+              "native_libraries": alignment,
+              "signing": "Existing pinned studio signer unlocked in Actions; upload key for Play App Signing",
+              "key_holding_path": "signing/keystone.keystore.enc (existing encrypted key, unlocked via existing Actions secret)",
+              "signer_sha256": pathlib.Path("signing/keystone.sha256").read_text().strip(),
+              "permissions": perms,
+              "permissions_by_module": module_permissions,
+              "frozen_apk_permissions": rc_perms,
+              "added_permissions": added,
+              "package_note": "New Play identity differs from the existing sideload APK; permanent after first Play upload.",
+          }
+          if added:
+              print("::warning::Added AAB permissions relative to frozen APK: " + ", ".join(added))
+          result = json.dumps(receipt, indent=2)
+          (out / "receipt.json").write_text(result + "\n")
+          print(result)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("## Frozen WRR AAB receipt\n\n```json\n" + result + "\n```\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrr-play-aab
+          path: build/play/
+          if-no-files-found: error
