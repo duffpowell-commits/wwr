@@ -1191,7 +1191,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner", "red_hand"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner", "red_hand", "batch1"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -3080,3 +3080,136 @@ func check_both_holds(menu: PauseMenu, kitchen: Node) -> void:
 
 func _in_the_way(at: Rect2, things: Array) -> Array:
 	return things.filter(func(c): return (c as Control).get_global_rect().intersects(at)).map(func(c): return c.name)
+
+## Closed-test batch 1: normal-input checks, including a Day-1 burger without the shift bot.
+func _batch1_walk_kitchen(kitchen: Node, at: Vector2) -> bool:
+	var c: Vector2 = kitchen.stick.global_position + kitchen.stick.size / 2
+	touch(c, true, 0)
+	var t := 0.0
+	while kitchen.k.chef.distance_to(at) > .23 and t < 10.0 and not kitchen.finished:
+		var d: Vector2 = (at - kitchen.k.chef).normalized()
+		drag(c + d * 80, 0)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	touch(c, false, 0)
+	await frames(3)
+	return kitchen.k.chef.distance_to(at) <= .3 and kitchen.stick._touch < 0
+
+func _batch1_use_kitchen(kitchen: Node, id: String, want: String) -> bool:
+	var at: Vector2 = kitchen.k._reach_point(kitchen.k.stations[id].pos)
+	if id == "grill":
+		at = Tune.GRILL_ZONE.get_center()  # deliberately not the old single working point
+	var there := await _batch1_walk_kitchen(kitchen, at)
+	check(there and kitchen.k.nearest_station() == id and not main.pause_menu.open, "normal stick walk/lift reaches %s" % id)
+	if not there or not kitchen.use_btn.enabled:
+		return false
+	await tap_at(centre(kitchen.use_btn))
+	return kitchen.k.held == want
+
+func _batch1_key_use() -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_E
+	e.pressed = true
+	Input.parse_input_event(e)
+	await frames(2)
+	e = InputEventKey.new()
+	e.physical_keycode = KEY_E
+	e.pressed = false
+	Input.parse_input_event(e)
+	await frames(2)
+
+func _batch1_release_no_pause(scene: Node) -> void:
+	var c: Vector2 = scene.stick.global_position + scene.stick.size / 2
+	touch(c, true)
+	drag(c + Vector2(70, 0))
+	await frames(4)
+	touch(c + Vector2(70, 0), false)
+	# Simulate the focus-loss notifications some web/mobile wrappers emit on touch release.
+	main.pause_menu.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	main.pause_menu.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	await frames(3)
+	check(not main.pause_menu.open and not Game.held() and scene.stick._touch < 0,
+		"%s: lifting the stick (even with focus loss) cannot open PAUSED" % scene.name)
+
+func seg_batch1() -> void:
+	var was := get_window().size
+	get_window().size = Vector2i(844, 390)
+	Game.meta.finished = 0
+	Game.new_game()
+	Game.set_slot("shift")
+	main.goto("kitchen")
+	var kitchen: Node = await wait_scene("Kitchen")
+	await press("START SHIFT")
+	await _batch1_release_no_pause(kitchen)
+	check(kitchen.has_node("GrillWorkZone"), "grill marking exists on the real kitchen screen")
+	check(await _batch1_use_kitchen(kitchen, "crate_patty", "patty_raw"), "Day 1: take raw patty with touch USE")
+	check(await _batch1_use_kitchen(kitchen, "grill", ""), "Day 1: cook patty from the middle of the marked zone")
+	check(kitchen.use_btn.text == "COOKING" and not kitchen.use_btn.enabled and kitchen.station_nodes.grill.bar.visible,
+		"Day 1: cooking is visibly in progress and USE cannot remove raw food")
+	await shot("batch1_cooking")
+	# Stay at the grill: wait for READY and observe the warning before the actual normal-input pickup.
+	var limit := 0.0
+	while kitchen.k.cook_state("grill").phase == "cooking" and limit < 10.0:
+		await wait(.1)
+		limit += .1
+	check(kitchen.k.cook_state("grill").phase == "ready" and kitchen.use_btn.enabled,
+		"Day 1: READY lights the cooked pickup")
+	await shot("batch1_ready")
+	limit = 0.0
+	while kitchen.k.cook_state("grill").phase == "ready" and limit < 10.0:
+		await wait(.1)
+		limit += .1
+	check(kitchen.station_nodes.grill.status.text.begins_with("BURNS IN"), "Day 1: warning is shown before burn")
+	await shot("batch1_warning")
+	await tap_at(centre(kitchen.use_btn))
+	check(kitchen.k.held == "patty", "Day 1: still take cooked patty during warning")
+	check(await _batch1_use_kitchen(kitchen, "plate_a", ""), "Day 1: plate cooked patty")
+	check(await _batch1_use_kitchen(kitchen, "crate_bun", "bun"), "Day 1: get bun")
+	check(await _batch1_use_kitchen(kitchen, "plate_a", ""), "Day 1: plate bun")
+	check(await _batch1_use_kitchen(kitchen, "plate_a", "plate"), "Day 1: pick up completed burger")
+	check(await _batch1_use_kitchen(kitchen, "pass", ""), "Day 1: serve burger at pass")
+	check(kitchen.k.served >= 1 and kitchen.k.burnt == 0 and kitchen.k.wrong == 0,
+		"Day 1: scripted normal touch input served %d actual customer(s)" % kitchen.k.served)
+	await shot("batch1_served")
+
+	# Each fixture has the same action when pressed with E, USE, or a tap on the object.
+	for fixture in [["jar", "evening"], ["door", "morning"], ["bed", "night"]]:
+		for route in ["E", "USE", "tap"]:
+			Game.new_game()
+			Game.meta.finished = 1
+			Game.set_slot(fixture[1])
+			main.goto("home", {"quiet": true})
+			var home: Node = await wait_scene("Home")
+			await walk_to(home, home.SPOTS[fixture[0]].at)
+			check(home.near == fixture[0] and home.use_btn.enabled, "%s in reach for %s" % [fixture[0], route])
+			match route:
+				"E":
+					await _batch1_key_use()
+				"USE":
+					await tap_at(centre(home.use_btn))
+				"tap":
+					var look: Vector2 = home.SPOTS[fixture[0]].look
+					var screen: Vector2 = home.cam.unproject_position(Vector3(look.x, .9, look.y))
+					await tap_at(screen)
+			await wait(.8)
+			match fixture[0]:
+				"jar":
+					check(is_instance_valid(home.jar_panel), "fridge jar opens via %s" % route)
+				"door":
+					check(Game.slot == "shift" and main.current.name != "Home", "door leaves for work via %s" % route)
+				"bed":
+					check(Game.day == 2 and Game.slot == "morning", "bed sleeps via %s" % route)
+
+	Game.new_game()
+	for day in [2, 3]:
+		Game.debug_jump(day)
+		main.goto("street", {"enc": "dine_dash"})
+		var street: Node = await wait_scene("Street")
+		check(street.f.foes.size() == (3 if day == 2 else 5) and street.foe_actors.size() == street.f.foes.size(),
+			"Day %d: Dine and Dash real scene and rule roster agree" % day)
+		await press("PUT 'EM UP")
+		await _batch1_release_no_pause(street)
+		await tap_at(centre(main.pause_menu.btn))
+		check(main.pause_menu.open, "Day %d: deliberate pause still works" % day)
+		await press("RESUME")
+	get_window().size = was

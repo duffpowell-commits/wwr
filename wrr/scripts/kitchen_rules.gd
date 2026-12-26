@@ -149,6 +149,10 @@ func _new_ticket() -> void:
 
 ## Station the chef can use right now ("" if none in reach). Nearest wins.
 func nearest_station() -> String:
+	# Every point inside the visible grill marking selects the grill, including the clamped floor edge.
+	var zone := Tune.GRILL_ZONE
+	if chef.x >= zone.position.x and chef.x <= zone.end.x and chef.y >= zone.position.y and chef.y <= zone.end.y:
+		return "grill"
 	var best := ""
 	var best_d := Tune.REACH
 	for id in stations:
@@ -184,7 +188,23 @@ func _square_up(dt: float) -> void:
 func stepping_over() -> bool:
 	return working != "" and chef.distance_to(_reach_point(stations[working].pos)) > .02
 
-## What USE would do now, for the button label.
+## Shared by the station HUD and USE label. The timers still use the original cook/burn values.
+func cook_state(id: String) -> Dictionary:
+	var s: Dictionary = stations[id]
+	var cook: float = Tune.GRILL_COOK if id == "grill" else Tune.FRYER_COOK
+	var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
+	if s.item == "":
+		return {"phase": "empty", "frac": 0.0, "label": ""}
+	if s.item.ends_with("_raw"):
+		return {"phase": "cooking", "frac": clampf(s.t / cook, 0.0, 1.0), "label": "COOKING %ds" % ceili(maxf(0, cook - s.t))}
+	if s.item.ends_with("_burnt"):
+		return {"phase": "burnt", "frac": 0.0, "label": "BURNT"}
+	var left := maxf(0, burn - float(s.t))
+	var warning := left <= Tune.COOK_BURN_WARNING
+	return {"phase": "warning" if warning else "ready", "frac": clampf(left / (burn - cook), 0.0, 1.0),
+		"label": ("BURNS IN %ds" if warning else "READY %ds") % ceili(left)}
+
+## What USE would actually do now. Cooking cannot be interrupted by an accidental tap.
 func hint() -> String:
 	var id := nearest_station()
 	if id == "":
@@ -194,10 +214,10 @@ func hint() -> String:
 		"crate":
 			return "GRAB " + ITEM_NAMES[s.gives] if held == "" else ""
 		"grill", "fryer":
-			if held == "" and s.item != "":
-				return "TAKE " + ITEM_NAMES[s.item]
+			if held == "" and s.item != "" and not s.item.ends_with("_raw"):
+				return "TAKE " + ("COOKED " if not s.item.ends_with("_burnt") else "") + ITEM_NAMES[s.item]
 			if held != "" and s.item == "" and held == ("patty_raw" if s.kind == "grill" else "fries_raw"):
-				return "COOK"
+				return "COOK " + ("PATTY" if s.kind == "grill" else "FRIES")
 		"board":
 			if held == "lettuce_raw" and s.item == "":
 				return "PUT DOWN"
@@ -220,6 +240,20 @@ func hint() -> String:
 				return "TOSS"
 	return ""
 
+## The disabled button still states why there's nothing to take at a cooking station.
+func use_label() -> String:
+	var h := hint()
+	if h != "":
+		return h
+	var id := nearest_station()
+	if id in ["grill", "fryer"]:
+		var phase: String = cook_state(id).phase
+		if phase == "cooking":
+			return "COOKING"
+		if phase == "ready" or phase == "warning" or phase == "burnt":
+			return "HANDS FULL"
+	return "USE"
+
 ## The USE button. Returns what happened ("" = nothing).
 func interact() -> String:
 	if done():
@@ -241,7 +275,7 @@ func interact() -> String:
 				s.t = 0.0
 				held = ""
 				r = "cook:" + id
-			elif held == "" and s.item != "":
+			elif held == "" and s.item != "" and not s.item.ends_with("_raw"):
 				held = s.item
 				s.item = ""
 				r = "take:" + held

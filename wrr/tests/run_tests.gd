@@ -30,6 +30,7 @@ func _init() -> void:
 	test_economy()
 	test_kitchen_bot_shift()
 	test_kitchen_burn_and_wrong()
+	test_batch1_rules()
 	test_kitchen_expiry()
 	test_kitchen_all_served_ends_early()
 	test_time_bonus_owner_rules()
@@ -3445,3 +3446,6 @@ func test_icon_and_boot() -> void:
 		"opening screen: the studio badge is there, wide enough to stand clear of a phone's edges (%s)" % boot)
 	check(int(ProjectSettings.get_setting("application/boot_splash/minimum_display_time", 0)) >= 1000 and bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)),
 		"opening screen: it stays up long enough to read")
+
+func test_batch1_rules() -> void:
+	preload("res://tests/batch1_rules.gd").run(check)

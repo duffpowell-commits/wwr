@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends CanvasLayer
 ## The pause button in the corner of a fight, a shift or a round with Sonny, and the menu behind it. The screen on
-## show says when it can be paused, `can_pause()`, and what quitting costs, `quit_note()`. Leaving the app pauses it too, and so does a phone's back button.
+## show says when it can be paused, `can_pause()`, and what quitting costs, `quit_note()`. Suspending the native app pauses it too, as does a phone's back button.
 
 const Pad = preload("res://scripts/pad_button.gd")
 const RADIUS := 25.0
@@ -92,8 +92,10 @@ func _shut_card() -> void:
 
 func _notification(what: int) -> void:
 	match what:
-		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-			if (OS.has_feature("web") or OS.has_feature("mobile")) and is_inside_tree():
+		NOTIFICATION_APPLICATION_PAUSED:
+			# A focus-out is not a suspend: browsers can lose focus during ordinary touch gestures.
+			# Only a native mobile app actually moving to the background auto-pauses.
+			if OS.has_feature("mobile") and not OS.has_feature("web") and is_inside_tree():
 				pause()
 		NOTIFICATION_WM_GO_BACK_REQUEST:  # project.godot leaves the back button to us
 			if open:

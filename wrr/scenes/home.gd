@@ -56,6 +56,8 @@ var _put_away := -9999
 var _buzzed := false  ## Brittany's text came while Duffphone was open
 var phone: Control  ## Brittany's text, up until he answers it or puts it away
 var picker: Control  ## what each pick buys, Madison's hearts, and the buffs already on
+const HOME_USE_REACH := 1.15
+const HOME_FIXTURE_REACH := 1.5  ## bed, jar, door: both the prop and its walk-to point
 const TAP_REACH := 70.0  ## px around a spot's object (on screen) that counts as tapping it
 
 func _ready() -> void:
@@ -296,18 +298,12 @@ func _process(dt: float) -> void:
 	cam.position = cam.position.lerp(target + Vector3(0, 6.2, 7.0), 1.0 if cam.position == Vector3.ZERO else minf(1, dt * 4))
 	cam.look_at(target)
 	# nearest spot
-	near = ""
-	var best := 1.15
-	for id in SPOTS:
-		var d: float = SPOTS[id].at.distance_to(pos)
-		if d < best and action(id)[0] != "":
-			best = d
-			near = id
+	near = nearest_spot()
 	picker.light(near)
 	picker.visible = not busy and jar_panel == null
 	if is_instance_valid(phone):
 		phone.visible = picker.visible
-	if near != "" and not busy:
+	if near != "" and not busy and jar_panel == null:
 		var a := action(near)
 		use_btn.set_label(a[0])
 		use_btn.set_enabled(true)
@@ -323,9 +319,9 @@ func _process(dt: float) -> void:
 	hint.size = Vector2(ui.size.x, 30)
 	hint.position = Vector2(0, ui.size.y - 46)
 	if tap_target != "" and SPOTS[tap_target].at.distance_to(pos) <= .2:
-		near = tap_target
+		var id := tap_target
 		tap_target = ""
-		use()
+		use(id)
 	elif Input.is_action_just_pressed("use"):
 		use()
 
@@ -505,11 +501,35 @@ func _hint_text() -> String:
 			return "One last thing for tomorrow, or straight to bed."
 	return ""
 
-func use() -> void:
-	if busy or near == "" or jar_panel != null:
+## Both HUD/keyboard and tap resolve a live, reachable action, not last frame's highlighted spot.
+func spot_distance(id: String) -> float:
+	var d: float = SPOTS[id].at.distance_to(pos)
+	if id in ["bed", "jar", "door"]:
+		d = minf(d, SPOTS[id].look.distance_to(pos))
+	return d
+
+func spot_reach(id: String) -> float:
+	return HOME_FIXTURE_REACH if id in ["bed", "jar", "door"] else HOME_USE_REACH
+
+func nearest_spot() -> String:
+	var found := ""
+	var best := INF
+	for id in SPOTS:
+		var d := spot_distance(id)
+		if d <= spot_reach(id) and d < best and action(id)[0] != "":
+			found = id
+			best = d
+	return found
+
+func use(id := "") -> void:
+	if busy or jar_panel != null:
 		return
-	var a := action(near)
-	var look: Vector2 = SPOTS[near].look
+	var target := nearest_spot() if id == "" else id
+	if target == "" or action(target)[0] == "" or spot_distance(target) > spot_reach(target):
+		return
+	tap_target = ""
+	var a := action(target)
+	var look: Vector2 = SPOTS[target].look
 	duff.face(atan2(-(look.x - pos.x), -(look.y - pos.y)))
 	match a[1]:
 		"jar":

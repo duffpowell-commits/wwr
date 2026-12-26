@@ -75,7 +75,8 @@
       "walk_intro": "Two guys are arguing on the sidewalk. They stop when you try to walk past. Both turn to face you."
     },
     "dine_dash": {
-      "intro": "Table nine walked on the check, all five of them. Sonny hands you a frying pan. \"Go ask nice.\" (The check never comes out of your pay.)"
+      "intro": "Table nine walked on the check, all five of them. Sonny hands you a frying pan. \"Go ask nice.\" (The check never comes out of your pay.)",
+      "intro_first": "Table nine walked on the check, all three of them. Sonny hands you a frying pan. \"Go ask nice.\" (The check never comes out of your pay.)"
     },
     "porch_pirate": {
       "intro": "Someone's walking off with Octavia's diaper delivery. Madison already has her shoes on. \"Nope. That box is HERS.\""

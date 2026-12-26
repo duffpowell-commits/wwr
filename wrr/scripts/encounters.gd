@@ -169,7 +169,7 @@ const SLOTS_XY := [Vector2(2.8, 0.2), Vector2(4.0, -1.6), Vector2(4.4, 1.6), Vec
 
 static var _built := {}
 
-static func get_fight(id: String, on_foot := false) -> Dictionary:
+static func get_fight(id: String, on_foot := false, day := 3) -> Dictionary:
 	if id == "bus_seat" and on_foot:
 		# Change the presentation only. The roster, weapon and encounter ID are the same.
 		return get_fight(id).merged({"set": "street_day", "title": "SIDEWALK SHOWDOWN",
@@ -179,6 +179,11 @@ static func get_fight(id: String, on_foot := false) -> Dictionary:
 			_built[id] = LIST[id].duplicate(true)
 			for f in _built[id].foes:
 				f.hp = roundf(f.hp * Tune.FOE_TOUGH)
+		# The planned first Dine and Dash is on day 2. Never trim the cached later roster.
+		if id == "dine_dash" and day == 2:
+			var first: Dictionary = _built[id].duplicate(true)
+			first.foes = first.foes.slice(0, 3)
+			return first
 		return _built[id]
 	if M5.has(id):
 		if not _built.has(id):

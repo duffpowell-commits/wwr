@@ -38,6 +38,8 @@ const FRYER_BURN := 13.0
 const CHOP_PER_TAP := 0.25
 const CHEF_SPEED := 4.0
 const REACH := 1.45
+const GRILL_ZONE := Rect2(1.85, -2.2, 1.55, 1.7)  ## marked working area, stops short of the fryer
+const COOK_BURN_WARNING := 3.0  ## seconds of explicit warning before either pan burns
 const GRADE_CUTS := [[0.95, "A+"], [0.85, "A"], [0.70, "B"], [0.50, "C"], [0.30, "D"]]
 const BURN_PENALTY := 0.03
 const TIME_BONUS_CAP := 10.0  ## Duff's ruling (Dec 18): the time bonus never pays more than $10
@@ -129,6 +131,7 @@ const TAG_FINISH_SPLASH := 20.0
 # --- M2: Sonny's pad drill ---
 const DRILL_COUNT := 12
 const DRILL_WINDOW := 1.05        ## seconds to hit each call
+const ON_RAMP_WINDOW := 1.5      ## days 1 and 2 only: pad and yellow-ring timing
 const DRILL_GAP := 0.3
 const DRILL_PASS := 8             ## hits out of DRILL_COUNT to learn a move
 
@@ -210,6 +213,9 @@ const RAMP_MAIN_EVENT := 4         ## and the three-part plate gets ordered this
 const RAMP_RENT := 7.0             ## a day's rent goes up by this much
 const UPKEEP := 12.0               ## owning the building ends the rent, not the plumbing
 const RAMP_GROCERIES := 8.0        ## and food for a growing kid turns up on the bills
+
+static func on_ramp_window(day: int) -> float:
+	return ON_RAMP_WINDOW if day >= 1 and day <= 2 else 1.0
 
 static func ramp(day: int) -> float:
 	var d := clampf(day - RAMP_FROM, 0.0, RAMP_DAYS)
