@@ -187,15 +187,26 @@ jobs:
           app = manifest.find("application")
           if app is None or app.get(ns + "debuggable", "false") != "false":
               raise SystemExit("Artifact is debuggable")
-          perms = sorted({e.get(ns + "name") for e in manifest if e.tag.split("}")[-1].startswith("uses-permission") and e.get(ns + "name")})
+          def permissions(root):
+              return {e.get(ns + "name") for e in root if e.tag.split("}")[-1].startswith("uses-permission") and e.get(ns + "name")}
+          module_permissions = {"base": sorted(permissions(manifest))}
           baseline = pathlib.Path(os.environ["RUNNER_TEMP"], "rc-permissions.txt").read_text()
           rc_perms = sorted(set(re.findall(r"(?m)^uses-permission(?:-sdk-\d+)?:\s+name='([^']+)'", baseline)))
-          added = sorted(set(perms) - set(rc_perms))
           alignment = []
           with zipfile.ZipFile(aab) as z, tempfile.TemporaryDirectory() as td:
-              modules = [x for x in z.namelist() if re.fullmatch(r"[^/]+/manifest/AndroidManifest.xml", x)]
-              if modules != ["base/manifest/AndroidManifest.xml"]:
-                  raise SystemExit(f"Unexpected modules; permission baseline cannot be certified: {modules}")
+              modules = sorted(x.split("/")[0] for x in z.namelist() if re.fullmatch(r"[^/]+/manifest/AndroidManifest.xml", x))
+              if "base" not in modules or len(set(modules)) != len(modules):
+                  raise SystemExit(f"Missing base or duplicate module manifests: {modules}")
+              # Godot can generate an install-time asset pack; inspect every module rather than
+              # rejecting or silently ignoring its manifest.
+              for module in modules:
+                  if module == "base":
+                      continue
+                  if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", module):
+                      raise SystemExit(f"Unexpected module name: {module}")
+                  xml = subprocess.check_output(["java", "-jar", str(pathlib.Path(os.environ["RUNNER_TEMP"], "bundletool.jar")), "dump", "manifest", "--bundle=" + str(aab), "--module=" + module])
+                  (out / ("manifest-" + module + ".xml")).write_bytes(xml)
+                  module_permissions[module] = sorted(permissions(ET.fromstring(xml)))
               sofiles = sorted(x for x in z.namelist() if re.fullmatch(r"[^/]+/lib/[^/]+/[^/]+\.so", x))
               if not sofiles or not any("/arm64-v8a/" in x for x in sofiles):
                   raise SystemExit("Missing native arm64 libs")
@@ -209,6 +220,8 @@ jobs:
                   if not all(a >= 16384 and a & (a - 1) == 0 for a in vals) or not all(int(l[1], 16) % 16384 == int(l[2], 16) % 16384 for l in loads):
                       raise SystemExit(f"Unaligned native library: {name}: {vals}")
                   alignment.append({"library": name, "LOAD_align_bytes": vals})
+          perms = sorted(set().union(*map(set, module_permissions.values())))
+          added = sorted(set(perms) - set(rc_perms))
           with aab.open("rb") as f:
               digest = hashlib.file_digest(f, "sha256").hexdigest()
           receipt = {
@@ -226,6 +239,7 @@ jobs:
               "key_holding_path": "signing/keystone.keystore.enc (existing encrypted key, unlocked via existing Actions secret)",
               "signer_sha256": pathlib.Path("signing/keystone.sha256").read_text().strip(),
               "permissions": perms,
+              "permissions_by_module": module_permissions,
               "frozen_apk_permissions": rc_perms,
               "added_permissions": added,
               "package_note": "New Play identity differs from the existing sideload APK; permanent after first Play upload.",
