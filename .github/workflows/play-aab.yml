@@ -62,9 +62,17 @@ jobs:
       - name: Install Android SDK 36 and tools
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ] || [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+            if [ -z "$SDKMANAGER" ]; then
+              SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -1 || true)"
+            fi
+            [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ] || { echo "::error::Android 36 SDK packages are missing and sdkmanager is unavailable"; exit 1; }
+            "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
+          fi
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          echo "Verified installed Android API 36 + Build Tools 36.0.0"
       - name: Install Godot 4.8 and stock export templates
         run: |
           set -euo pipefail
