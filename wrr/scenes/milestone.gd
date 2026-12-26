@@ -33,7 +33,10 @@ func _ready() -> void:
 	# Octavia between them: in her bouncer seat as a baby, standing after
 	var stage := Cal.stage(Game.day)
 	if stage == "baby":
-		Nursery.bouncer(self, Vector3(0, 0, .6))
+		if m == 100:
+			Nursery.photo_bouncer(self, Vector3(0, 0, .6))
+		else:
+			Nursery.bouncer(self, Vector3(0, 0, .6))
 	else:
 		var kid := Look.kid(self, stage, Vector3(0, 0, .45))
 		kid.rotation_degrees.y = 180
