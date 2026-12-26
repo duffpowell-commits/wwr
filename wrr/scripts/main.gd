@@ -86,9 +86,11 @@ func advance() -> void:
 
 func fight_steps(id: String, walked_to_work := false) -> Array:
 	var on_foot := id == "bus_seat" and walked_to_work
-	var e := Encounters.get_fight(id, on_foot)
+	var e := Encounters.get_fight(id, on_foot, Game.day)
 	var night: bool = e.set in ["street_night", "alley", "doorstep"]
 	var intro := "walk_intro" if on_foot else "intro"
+	if id == "dine_dash" and e.foes.size() == 3:
+		intro = "intro_first"
 	return [
 		{"scene": "story", "data": {"pages": [{"title": e.title, "body": Game.line("fights/%s/%s" % [id, intro]), "button": "FIGHT", "color": Ui.RED}],
 			"backdrop": "walk_to_work" if on_foot else Backdrops.for_fight(id), "advance": true, "music": "mus_edm_night" if night else "mus_edm_neighborhood",
