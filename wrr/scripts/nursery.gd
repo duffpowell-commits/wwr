@@ -56,3 +56,60 @@ static func bouncer(parent: Node3D, at: Vector3) -> Node3D:
 	var post_z := -BOUNCER_BACK.y * sin(tilt) - half * cos(tilt) + .06
 	Look.box(b, Vector3(.4, top_y - BOUNCER_BASE, .05), Vector3(0, (top_y + BOUNCER_BASE) / 2, post_z), col)
 	return b
+
+
+## The first fund photo uses the same bouncer in its more upright position.
+## The low seat and back pad support the baby; the old recline is kept for
+## other uses. This is a held pose on the existing baby skeleton.
+static func photo_bouncer(parent: Node3D, at: Vector3) -> Node3D:
+	var seat := Node3D.new()
+	seat.name = "Bouncer"
+	seat.position = at
+	parent.add_child(seat)
+	var baby := Look.octavia_model(seat, "baby", Vector3.ZERO)
+	var skeleton := baby.find_child("Skeleton3D", true, false) as Skeleton3D if baby else null
+	if skeleton == null:
+		seat.free()
+		return bouncer(parent, at)
+	var moves := Look.OctaviaMoves.on(baby)
+	if moves:
+		moves.player.stop()
+		baby.remove_child(moves)
+		moves.queue_free()
+	skeleton.reset_bone_poses()
+	var body := baby.get_child(0) as Node3D
+	body.rotation = Vector3(deg_to_rad(-12.0), 0, 0)
+	_aim_photo(skeleton, "LeftUpLeg", "LeftLeg", Vector3(.49, -.17, 1))
+	_aim_photo(skeleton, "RightUpLeg", "RightLeg", Vector3(-.43, -.20, 1))
+	_aim_photo(skeleton, "LeftLeg", "LeftFoot", Vector3(.19, -.51, 1))
+	_aim_photo(skeleton, "RightLeg", "RightFoot", Vector3(-.21, -.57, 1))
+	_aim_photo(skeleton, "LeftArm", "LeftForeArm", Vector3(.30, -1, .14))
+	_aim_photo(skeleton, "RightArm", "RightForeArm", Vector3(-.31, -1, .12))
+	_aim_photo(skeleton, "LeftForeArm", "LeftHand", Vector3(-.26, -.72, .62))
+	_aim_photo(skeleton, "RightForeArm", "RightHand", Vector3(.28, -.78, .51))
+	_aim_photo(skeleton, "Neck", "Head", Vector3(0, 1, .18))
+	var pelvis := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin
+	baby.global_position += seat.to_global(Vector3(0, .307, .018)) - pelvis
+
+	var teal := Color(.24, .44, .48)
+	Look.box(seat, Vector3(.6, BOUNCER_BASE, .62), Vector3(0, BOUNCER_BASE / 2, 0), teal)
+	Look.box(seat, Vector3(.39, .09, .25), Vector3(0, .165, -.01), teal.darkened(.12))
+	var cushion := Look.box(seat, Vector3(.43, .067, .174), Vector3(0, .2005, .017), teal)
+	cushion.name = "SeatCushion"
+	var back := Look.box(seat, Vector3(.46, .05, .25), Vector3(0, .382, -.109), teal)
+	back.name = "Backrest"
+	back.rotation_degrees.x = 82.0
+	Look.box(seat, Vector3(.32, .31, .052), Vector3(0, .275, -.157), teal.darkened(.12))
+	return seat
+
+
+## Aim a limb in the baby rig's rest-space axes while keeping its bone length,
+## local translation, weights and the original mesh intact.
+static func _aim_photo(skeleton: Skeleton3D, bone_name: String, next_name: String, direction: Vector3) -> void:
+	var current := skeleton.find_bone(bone_name)
+	var child := skeleton.find_bone(next_name)
+	var before := skeleton.get_bone_global_pose(current)
+	var axis := (skeleton.get_bone_global_pose(child).origin - before.origin).normalized()
+	var aim := Basis(Quaternion(axis, direction.normalized()))
+	var parent := skeleton.get_bone_global_pose(skeleton.get_bone_parent(current)).basis.orthonormalized()
+	skeleton.set_bone_pose_rotation(current, (parent.inverse() * aim * before.basis.orthonormalized()).get_rotation_quaternion())

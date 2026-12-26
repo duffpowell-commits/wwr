@@ -31,6 +31,8 @@ var main: Node
 var data := {}
 var k: KitchenRules
 var duff: Node3D
+var board_knife: Node3D
+var chop_pose := BoardPose.new()
 var cam: Camera3D
 var ui: Control
 var stick
@@ -69,6 +71,7 @@ func _ready() -> void:
 	first = Game.day == 1 and int(Game.meta.get("finished", 0)) == 0 and data.get("mode", "") != "cookoff"
 	_build_set()
 	duff = Art.actor(self, "duff")
+	chop_pose.bind(duff as RigActor, board_knife)
 	var sonny := Art.actor(self, "sonny")
 	sonny.position = Vector3(4.6, 0, -3.5)
 	sonny.face(atan2(.6, -1.0))
@@ -132,8 +135,8 @@ func _build_set() -> void:
 			"board":
 				Look.model(body, KK + "cuttingboard.gltf", Vector3(0, h, 0), 0, .5, WRR_ATLAS, 1.6, true)
 				# W9 KayKit knife lying on the board; the knife block stays Kenney's (KayKit has none)
-				var knife := Look.model(body, KK + "knife.gltf", Vector3(.05, h + .1, .05), 80, .3, WRR_ATLAS, 1.6, true)
-				knife.rotation_degrees.x = -90
+				board_knife = Look.model(body, KK + "knife.gltf", Vector3(.28, h + .092, .09), 0, .3, WRR_ATLAS, 1.6, true)
+				board_knife.rotation_degrees.x = -90
 				Look.model(body, FOOD + "knife-block.glb", Vector3(-.3, h, -.32), 20, .4, {}, 1.6, true)
 			"pass":
 				Rooms.pass_top(body, h)
@@ -271,6 +274,160 @@ func _refresh_rail() -> void:
 		rail.add_child(_ticket_card(tk))
 
 # ---------------------------------------------------------------- play
+# Local to this kitchen. SkeletonModifier3D runs after locomotion, restores the
+# animated bones after skinning, and leaves the hips and both feet alone.
+class BoardPose extends SkeletonModifier3D:
+	const GRIP := Vector3(0, .245, -.066)
+	const KNIFE_AXES := Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
+	var board: Node3D
+	var resting: Node3D
+	var held: Node3D
+	var stroke := -1.0
+	var lift := 0.0
+	var chopped := false
+	var settle := 0.0
+	var reach_time := 0.0
+	var lift_start := 0.0
+	var pickup := 0.0
+	var grip := GRIP
+	var unit := 1.0
+	var first_swing := false
+	var bones := {}
+
+	func bind(actor: RigActor, knife: Node3D) -> void:
+		active = false
+		resting = knife
+		board = knife.get_parent()
+		var sk := actor.skeleton
+		for bone in ["Spine02", "Spine01", "Spine", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand",
+				"RightShoulder", "RightArm", "RightForeArm", "RightHand"]:
+			bones[bone] = sk.find_bone(bone)
+		sk.add_child(self)
+		held = knife.duplicate()
+		held.visible = false
+		board.add_child(held)
+		actor.attach("RightHand", held, Transform3D.IDENTITY)
+		# RigActor's holder cancels model scale. Account for the GLB root units too.
+		unit = (held.get_parent() as Node3D).global_basis.get_scale().x
+		held.transform = Transform3D(KNIFE_AXES.scaled(Vector3.ONE * (.3 / unit)), GRIP / unit)
+
+	func swing() -> void:
+		first_swing = not held.visible
+		lift_start = lift
+		stroke = 0.0
+
+	func reset() -> void:
+		stroke = -1.0
+		reach_time = 0.0
+		settle = 0.0
+		lift = 0.0
+		pickup = 0.0
+		active = false
+		influence = 0.0
+		held.visible = false
+		resting.visible = true
+
+	func tick(dt: float, rules: KitchenRules, done: bool, actor: Node3D) -> void:
+		if not active and stroke < 0 and rules.working != "board":
+			return
+		var food: String = rules.stations.board.item
+		if done or food == "" or rules.working != "board" or rules.nearest_station() != "board":
+			reset()
+			return
+		if rules.stepping_over() or actor.global_basis.z.dot(board.global_basis.z) < .98:
+			if active:
+				reset()
+			return
+		# Prepare on placement. No knife swap or chopping motion until a real hit.
+		active = true
+		reach_time = minf(1, reach_time + dt / (.033 if stroke >= 0 else .18))
+		influence = smoothstep(0, 1, reach_time)
+		if stroke >= 0:
+			stroke = minf(stroke + dt, .25)
+			var start := .033 if first_swing else 0.0
+			var peak := .067 if first_swing else .05
+			var impact := .097 if first_swing else .085
+			if stroke < peak:
+				lift = lerpf(lift_start, 1, smoothstep(start, peak, stroke))
+			elif stroke < impact:
+				lift = 1.0 - pow((stroke - peak) / (impact - peak), 2)
+			else:
+				lift = .48 * smoothstep(.125, .235, stroke)
+			# Roll out of the matching flat pose once. Hold ready through pauses.
+			pickup = smoothstep(start, peak, stroke) if first_swing else 1.0
+			held.visible = reach_time >= 1
+			resting.visible = not held.visible
+		chopped = food == "lettuce"
+		settle = smoothstep(0, .085, stroke) if chopped else 0.0
+		grip = Vector3(0, .245, -.105).lerp(GRIP, pickup)
+		var axes := Basis.IDENTITY.slerp(KNIFE_AXES, pickup)
+		held.transform = Transform3D(axes.scaled(Vector3.ONE * (.3 / unit)), grip / unit)
+
+	# Duff's bones run along local +Y. Build an orthonormal frame without
+	# stretching either arm. The pole keeps each elbow low and outside the ribs.
+	func aim(sk: Skeleton3D, id: int, toward: Vector3) -> void:
+		var p := sk.get_bone_global_pose(id)
+		var y := toward.normalized()
+		var z := Vector3.LEFT.cross(y).normalized()
+		p.basis = Basis(y.cross(z), y, z)
+		sk.set_bone_global_pose(id, p)
+
+	func reach(sk: Skeleton3D, side: String, wrist: Vector3, palm: Basis, sign_x: float) -> void:
+		var arm: int = bones[side + "Arm"]
+		var fore: int = bones[side + "ForeArm"]
+		var hand: int = bones[side + "Hand"]
+		var shoulder := sk.get_bone_global_pose(arm).origin
+		var a := sk.get_bone_pose_position(fore).length()
+		var b := sk.get_bone_pose_position(hand).length()
+		var axis := (wrist - shoulder).normalized()
+		var dist := clampf(shoulder.distance_to(wrist), absf(a - b) + .01, a + b - .01)
+		var along := (a * a - b * b + dist * dist) / (2 * dist)
+		var pole := Vector3(sign_x * .78, -1, -.22).slide(axis).normalized()
+		var upper := axis * along + pole * sqrt(maxf(0, a * a - along * along))
+		aim(sk, arm, upper)
+		aim(sk, fore, axis * dist - upper)
+		if side == "Left":
+			# Share the palm-down rotation with the forearm.
+			var twist := sk.get_bone_global_pose(fore)
+			twist.basis = twist.basis * Basis(Vector3.UP, .78)
+			sk.set_bone_global_pose(fore, twist)
+		var p := sk.get_bone_global_pose(hand)
+		p.basis = palm
+		sk.set_bone_global_pose(hand, p)
+
+	func _process_modification() -> void:
+		var sk := get_skeleton()
+		# Unwind the idle twist and lean from the waist. Skeleton +Z faces the work.
+		for name_ in ["Spine02", "Spine01", "Spine"]:
+			var id: int = bones[name_]
+			var p := sk.get_bone_global_pose(id)
+			p.basis = Basis(Vector3.RIGHT, .59 - .08 * lift)
+			sk.set_bone_global_pose(id, p)
+		for side in ["Left", "Right"]:
+			var id: int = bones[side + "Shoulder"]
+			var p := sk.get_bone_global_pose(id)
+			var dir := Vector3(1 if side == "Left" else -1, -.12, .40).normalized()
+			p.basis = Basis(Quaternion(p.basis.y.normalized(), dir)) * p.basis
+			sk.set_bone_global_pose(id, p)
+		var frame := sk.global_basis.orthonormalized().inverse() * board.global_basis.orthonormalized()
+		var flat := Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)
+		var hand := frame * Basis(Vector3.RIGHT, .16 * lift) * flat
+		var contact := lerpf(1.262, 1.0483, settle)
+		var pivot := Vector3(.016 + .01 * lift, lerpf(contact, 1.407, lift), .068 + .035 * lift)
+		# Clear the crown before crossing over from the side of the board.
+		if pickup < 1:
+			pivot.x = lerpf(resting.position.x, pivot.x, smoothstep(.45, 1, pickup))
+			pivot.z = lerpf(resting.position.z, pivot.z, pickup)
+			pivot.y = lerpf(resting.position.y, 1.407, smoothstep(0, .72, pickup))
+		var wrist := sk.to_local(board.to_global(pivot) - sk.global_basis.orthonormalized() * (hand * grip))
+		reach(sk, "Right", wrist, hand, -1)
+		# Plant the inner palm on the far half of the crown. Only its height
+		# changes as the last tap replaces the head with chopped leaves.
+		var support := Vector3(-.173, 1.1283 if chopped else 1.321, .196)
+		var palm := frame * flat * Basis(Vector3.UP, PI / 2)
+		reach(sk, "Left", sk.to_local(board.to_global(support)), palm, 1)
+
+
 func press_use() -> void:
 	if not started or finished:
 		return
@@ -279,6 +436,7 @@ func press_use() -> void:
 		return
 	if r.begins_with("chop"):
 		Game.sfx("hit", 1.6)
+		chop_pose.swing()
 	elif r.begins_with("served"):
 		Game.sfx("cash")
 	elif r == "wrong":
@@ -323,6 +481,7 @@ func _process(dt: float) -> void:
 	duff.move_at(move.limit_length(1.0).length() * Tune.CHEF_SPEED if moving else Tune.CHEF_SPEED if over else 0.0)
 	_sync_held()
 	_sync_stations()
+	chop_pose.tick(dt, k, finished, duff)
 	_sync_names(dt)
 	_refresh_rail()
 	_coach()

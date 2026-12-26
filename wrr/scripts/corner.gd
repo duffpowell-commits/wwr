@@ -18,6 +18,7 @@ static func stand(parent: Node3D) -> Corner:
 	parent.add_child(c)
 	Look.model(c, "res://models/props/dojo/corner-stool.glb", Vector3(-.75, 0, .02), 20, 1.0, {"leather": Color(.44, .13, .11), "chrome": Color(.42, .44, .48), "leatherBlack": Color(.16, .14, .17)})
 	c.her = Art.actor(c, "brittany", 3.0)
+	c.her.use_scene_idle(preload("res://models/fight/brittany_corner_idle.tres"), &"corner")
 	c.her.player.seek(1.3, true)
 	var juice := juice_box()
 	c.add_child(juice)

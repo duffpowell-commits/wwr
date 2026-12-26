@@ -16,6 +16,7 @@ const DUFF_HEAD := .365
 var skeleton: Skeleton3D
 var player: AnimationPlayer
 var current := ""
+var idle_animation := "rig/idle"
 var locked := 0.0  ## seconds a one-shot keeps priority over locomotion
 var who := ""
 var ground := {}       ## clip -> metres a second its planted feet cover at speed 1 (measured from the clip)
@@ -176,11 +177,25 @@ func hold(clip: String, at: float) -> void:
 	player.speed_scale = 0.0
 	current = "hold:" + clip
 
+## Add a scene-specific idle on this actor only. The rig resource keeps all
+## original clips and the alias lets movement return to the scene idle.
+func use_scene_idle(animation: Animation, library: StringName) -> void:
+	if animation == null:
+		return
+	var local := AnimationLibrary.new()
+	local.add_animation("idle", animation)
+	if player.add_animation_library(library, local) != OK:
+		return
+	idle_animation = "%s/idle" % library
+	if current == "idle":
+		play("idle", true)
+
 func play(clip: String, restart := false) -> void:
 	if clip == current and not restart:
 		return
 	current = clip
-	player.play("rig/" + clip, BLEND if clip != "ko" else .06)
+	var animation := idle_animation if clip == "idle" else "rig/" + clip
+	player.play(animation, BLEND if clip != "ko" else .06)
 	if restart:
 		player.seek(0, true)
 

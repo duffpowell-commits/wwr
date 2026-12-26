@@ -2295,12 +2295,12 @@ func test_octavia_ink() -> void:
 	holder.free()
 
 ## Dec 23: Octavia moves. What each age can do, and the SHA-256 of the look Duff approved (points, normals, UVs,
-## triangles and painted picture of the four Meshy models as they came in on Dec 20): bones may never change it.
+## triangles and painted picture of the four v2 models approved by Duff on Dec 25 at 11:00 CT): bones may never change it.
 const OCTAVIA := {
-	"baby": {"clips": ["idle"], "look": "545725b607eef62e871b8b2a52b3392a06127b0055304839c9c2d69368d4a787"},
-	"toddler": {"clips": ["idle", "wave", "bounce"], "look": "0527459dd233a92be0d9e1a287032660dc9b38ebd150b23bcdf4bc3278f76060"},
-	"adolescent": {"clips": ["idle", "wave", "pose"], "look": "a8dfb42eabd391113a8051703935d83712156d817a781cde89f3404b3dd61f84"},
-	"teen": {"clips": ["idle", "wave", "pose", "hug", "hug_right", "walk"], "look": "e1ebbc8f263059d7d6fe064ca2f0268fdeaf7de27b2eda8cd8e15ec64c9a1432"},
+	"baby": {"clips": ["idle"], "look": "25e3ba66ee8f9e5b9ca83cb83662d1f8120d9e6c200a081225878f3899cc597b"},
+	"toddler": {"clips": ["idle", "wave", "bounce"], "look": "9a6f24ab3fe68f25995839692199fdfacdd157e8eca523abca63805c4b2f2aaa"},
+	"adolescent": {"clips": ["idle", "wave", "pose"], "look": "bc1626118b1bcd0b0121df582417b2d3db6a98a23bc0dfa091f5996c3f164fad"},
+	"teen": {"clips": ["idle", "wave", "pose", "hug", "hug_right", "walk"], "look": "8a2dc131d4f21e8f3983326b24d1016433baccb929d79081fc96d9b080ce3f02"},
 }
 const OCTAVIA_BONES := ["Hips", "Spine", "Chest", "Neck", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm",
 	"RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"]
