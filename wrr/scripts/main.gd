@@ -130,7 +130,10 @@ func after_shift() -> void:
 	var plan := Game.day_plan()
 	var steps := []
 	if plan.has("after_shift") and not Game.done_today.has("fight:" + plan.after_shift):
-		steps += fight_steps(plan.after_shift)
+		var fight := fight_steps(plan.after_shift)
+		if Game.can_leave_bus_stop():
+			fight[1].data["crosswalk_exit"] = true
+		steps += fight
 	if plan.has("evening") and not Game.done_today.has("fight:" + plan.evening):
 		var porch := fight_steps(plan.evening)
 		porch[0]["slot"] = "evening"

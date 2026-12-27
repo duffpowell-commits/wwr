@@ -504,6 +504,19 @@ func fight_over(won: bool, key := "") -> void:
 		"won" if won else "lost", strength, Economy.money(cash)])
 	save_game()
 
+## Optional exit from the repeat walk-home encounter. The stock marker is also read on Continue.
+func can_leave_bus_stop() -> bool:
+	return day > 2 and resume_target() == "after_shift" and day_plan().get("after_shift") == "bus_stop" \
+		and not done_today.has("fight:bus_stop")
+
+func leave_bus_stop() -> bool:
+	if not can_leave_bus_stop():
+		return false
+	done_today.append("fight:bus_stop")
+	note("Bus Stop Brawl escaped.")
+	save_game()
+	return true
+
 ## Move cash into Octavia's jar. Returns the milestones crossed (rewards already applied).
 func deposit(amount: float) -> Array:
 	amount = clampf(amount, 0.0, cash)

@@ -7,6 +7,8 @@ const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
 const Pad = preload("res://scripts/pad_button.gd")
 const POW := ["POW!", "WHAM!", "BAM!", "CRACK!", "THWACK!", "OOF!"]
+## The marked approach to the existing street crosswalk, inside the stock arena.
+const CROSSWALK_EXIT := Rect2(6.05, -2.85, 1.0, 1.95)
 const MOVE_NAMES := {"counter": "COUNTER!", "haymaker": "HAYMAKER!", "sweep": "STREET SWEEPER!"}
 
 var main: Node
@@ -47,6 +49,8 @@ var held_kind := ""
 var bot_move := Vector2.ZERO
 var bot_driven := false
 var _cam_focus := Vector3.ZERO
+var crosswalk_marker: Node3D
+var crosswalk_prompt: Label
 
 func _ready() -> void:
 	enc = Encounters.get_fight(data.get("enc", "bus_stop"), data.get("on_foot", false), Game.day)
@@ -84,6 +88,9 @@ func _ready() -> void:
 	cam.fov = 50
 	add_child(cam)
 	_build_ui()
+	if data.get("crosswalk_exit", false) and data.get("enc") == "bus_stop" \
+			and not data.has("quest") and Game.can_leave_bus_stop():
+		_mark_crosswalk_exit()
 	_sync(0.0)
 	var how := "RED ring: a swing's coming, so DODGE. If he misses his ring turns YELLOW: hit him then, it hurts more. BLUE ring: he's blocking, and HEAVY breaks it. Two HEAVYs running and he ducks. GRAB picks things up, and FINISH lights up when HEAT is full."
 	if f.ramp > Tune.FAKE_FROM + .1:  # he knows the rings by now. What's new is what the town has learned
@@ -98,6 +105,8 @@ func _ready() -> void:
 	Ui.card(ui, enc.title, "%d of them. One of you.\n\n%s" % [enc.foes.size(), how],
 		[["PUT 'EM UP", func():
 			started = true
+			if crosswalk_prompt:
+				crosswalk_prompt.show()
 			Game.sfx("tele"), Ui.RED]], Ui.RED)
 
 # ---------------------------------------------------------------- places
@@ -221,6 +230,23 @@ func _build_ui() -> void:
 		b.pressed.connect(press.bind(s[0]))
 		btn[s[0]] = b
 
+func _mark_crosswalk_exit() -> void:
+	crosswalk_marker = Node3D.new()
+	crosswalk_marker.name = "CrosswalkExit"
+	add_child(crosswalk_marker)
+	var center := CROSSWALK_EXIT.get_center()
+	crosswalk_marker.position = Vector3(center.x, .02, center.y)
+	for x in [-.34, 0.0, .34]:
+		var stripe := PlaneMesh.new()
+		stripe.size = Vector2(.17, CROSSWALK_EXIT.size.y)
+		Look.mesh(crosswalk_marker, stripe, Vector3(x, 0, 0), Ui.TEAL, false, false)
+	Look.label(crosswalk_marker, "EXIT", Vector3(0, .85, 0), 40, Color.WHITE)
+	crosswalk_prompt = Ui.label(ui, "OPTIONAL: WALK TO EXIT AT UPPER RIGHT", 24, Color.WHITE)
+	crosswalk_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	crosswalk_prompt.offset_top = 16
+	crosswalk_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosswalk_prompt.hide()
+
 func press(action: String) -> void:
 	if not started or over:
 		return
@@ -283,6 +309,8 @@ func _process(dt: float) -> void:
 			_on_event(e)
 		if f.result != "":
 			_end()
+		elif crosswalk_marker and CROSSWALK_EXIT.has_point(f.duff.pos) and Game.leave_bus_stop():
+			_end_escape()
 	_sync(dt)
 
 func _on_event(e: String) -> void:
@@ -645,8 +673,26 @@ func _bar(at: Vector2, w: float, h: float, frac: float, col: Color, text: String
 		bars.draw_string_outline(Ui.FONT, at + Vector2(8, h - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * .9), 5, Ui.INK)
 		bars.draw_string(Ui.FONT, at + Vector2(8, h - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * .9), Color.WHITE)
 
+func _hide_crosswalk_exit() -> void:
+	if crosswalk_marker:
+		crosswalk_marker.hide()
+		crosswalk_prompt.hide()
+
+func _end_escape() -> void:
+	over = true
+	_hide_crosswalk_exit()
+	f.duff.state = "idle"
+	await Kept.wait(self)
+	if not is_inside_tree():
+		return
+	Ui.card(ui, "ESCAPED", "You reached the crosswalk and left the encounter.",
+		[["CONTINUE", func():
+			if main.current == self:
+				main.advance(), Ui.TEAL]], Ui.TEAL)
+
 func _end() -> void:
 	over = true
+	_hide_crosswalk_exit()
 	Engine.time_scale = 1.0
 	var won := f.result == "win"
 	Game.sfx("win" if won else "sting_ko")
