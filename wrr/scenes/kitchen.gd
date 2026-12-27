@@ -728,6 +728,8 @@ func _sync_stations() -> void:
 			(sn.bar.material_override as ShaderMaterial).set_shader_parameter("albedo", col)
 
 func _finish() -> void:
+	if finished:
+		return
 	finished = true
 	var g := k.grade()
 	Game.sfx("win" if g in ["A+", "A", "B"] else "sting_ko")
@@ -746,7 +748,17 @@ func _finish() -> void:
 				"\nThe judges counted Grandma's recipe." if Game.flags.has("grandmas_recipe") else ""],
 				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
 		return
-	var p := Game.get_paid(g, Economy.time_bonus(secs))
+	var previous_career := Game.career_progress
+	var p := Game.get_paid(g, Economy.time_bonus(secs), k.served)
+	if p.is_empty():
+		_clock_out()
+		return
+	var title := "GRADE  " + g
+	if Game.career_progress > previous_career:
+		match Game.career_progress:
+			1: title += "  ·  FIRST SERVICE EARNED"
+			2: title += "  ·  TRUST 1/2"
+			3: title += "  ·  TRUST EARNED"
 	var body := "%s\n\nServed %d · Walked %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
 		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
 		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
@@ -764,7 +776,7 @@ func _finish() -> void:
 	await Kept.wait(self)
 	if not is_inside_tree():
 		return
-	Ui.card(ui, "GRADE  " + g, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
+	Ui.card(ui, title, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
 
 func _clock_out() -> void:
 	if Game.trying:

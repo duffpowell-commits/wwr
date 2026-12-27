@@ -3,6 +3,7 @@ extends Node
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
 const SAVE_VERSION := 7
+const CAREER_TRUST_SHIFTS := 2
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -21,6 +22,7 @@ var photos := {}             ## "100" -> user:// png path
 var fights_won := 0
 var fights_lost := 0
 var last_grade := ""
+var career_progress := 0  ## first service, then up to two distinct qualifying shifts
 var last_tips := 0.0
 var last_pay := -1.0          ## the cash the last shift put in his pocket. -1 = a save from before it was kept
 var play_log: Array = []
@@ -54,6 +56,7 @@ func new_game() -> void:
 	fights_won = 0
 	fights_lost = 0
 	last_grade = ""
+	career_progress = 0
 	last_tips = 0.0
 	last_pay = -1.0
 	moves = []
@@ -473,7 +476,18 @@ func choose_family(e: Dictionary, i: int) -> Dictionary:
 	save_game()
 	return c
 
-func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
+func career_summary() -> String:
+	if career_progress == 0:
+		return "Career: Serve one correct dish to earn First Service."
+	if career_progress <= CAREER_TRUST_SHIFTS:
+		return "Career: First service earned. Trust %d/%d (grade D or better)." % [
+			career_progress - 1, CAREER_TRUST_SHIFTS]
+	return "Career: Trusted kitchen hand."
+
+## Only a settled kitchen shift supplies its correct-service count.
+func get_paid(grade: String, time_bonus := 0.0, served := -1) -> Dictionary:
+	if served >= 0 and done_today.has("paid"):
+		return {}
 	var tips: float = Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
 		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0) * Buffs.total(buffs, day).tips
 	var p := Economy.pay(grade, tips, wage_bonus, time_bonus)
@@ -485,6 +499,10 @@ func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
 	last_pay = p.wage + p.tips
 	if not done_today.has("paid"):
 		done_today.append("paid")
+	if served > 0 and slot == "shift" and day > 2 and not trying and career_progress <= CAREER_TRUST_SHIFTS \
+			and (career_progress == 0 or Economy.grade_at_least(grade, "D")):
+		career_progress += 1
+		note(career_summary())
 	note("Shift grade %s: wage %s + tips %s + time bonus %s (to the jar, fund %s)." % [grade,
 		Economy.money(p.wage), Economy.money(p.tips), Economy.money(p.bonus), Economy.money(fund)])
 	save_game()
@@ -565,6 +583,7 @@ func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
+		"career_progress": career_progress,
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips, "last_pay": last_pay,
 		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "texts": texts, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
@@ -589,6 +608,7 @@ func from_dict(d: Dictionary) -> void:
 	fights_won = int(d.get("fights_won", 0))
 	fights_lost = int(d.get("fights_lost", 0))
 	last_grade = str(d.get("last_grade", ""))
+	career_progress = clampi(int(d.get("career_progress", 0)), 0, 1 + CAREER_TRUST_SHIFTS)
 	last_tips = float(d.get("last_tips", 0.0))
 	last_pay = float(d.get("last_pay", -1.0))
 	moves = Array(d.get("moves", []))

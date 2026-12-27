@@ -92,6 +92,8 @@ func show_home() -> void:
 	if Texts.waiting(Game):
 		badge(msg, Vector2(212, 8))
 	_button("PUT AWAY", close, Ui.PLUM, Rect2(540, 266, 230, 152)).add_theme_font_size_override("font_size", 30)
+	if Game.day > 2 and not Game.trying:
+		_label(Game.career_summary(), Vector2(54, 426), 20, Color(1, .9, .8), 6)
 
 ## A text came in while the phone was in his hand. The page isn't built again: a finger may be on one of its buttons.
 func new_text() -> void:
