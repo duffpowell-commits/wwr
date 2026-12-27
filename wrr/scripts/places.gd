@@ -6,13 +6,23 @@ class_name Places
 const P := preload("res://scripts/prop_shapes.gd")
 const W := 22.0   ## half the width of a place: far enough that the camera never sees past its ends
 const BACK := -5.2
+const SUMMER_BENCH := Vector3(4.35, .15, -4.30)  ## curb strip under the display window, clear of both doors
 
-static func dress(parent: Node3D, kind: String) -> Node3D:
+## This is calendar dressing only. Baked art and the opening days use the stock set.
+static func street_dressing(day: int) -> String:
+	if day <= 2:
+		return ""
+	match Cal.month(day):
+		5, 6, 7: return "summer"
+		11, 0, 1: return "winter"
+	return ""
+
+static func dress(parent: Node3D, kind: String, season := "") -> Node3D:
 	SetKit.forget()
 	var k := SetKit.new()
 	match kind:
-		"street_day": street(k, parent, false)
-		"street_night": street(k, parent, true)
+		"street_day": street(k, parent, false, season)
+		"street_night": street(k, parent, true, season)
 		"alley": alley(k, parent)
 		"doorstep": doorstep(k, parent)
 		"pit": pit(k, parent)
@@ -142,7 +152,7 @@ static func shop(k: SetKit, parent: Node, x: float, w: float, name_: String, wal
 		P.window(k, Vector3(x + w * (i + .5) / n, 4.55, f), Vector2(1.05, 1.45), trim, lit[(i + 1) % lit.size()] and night)
 	k.box(Vector3(w + .1, .30, .9), Vector3(c, 6.85, BACK), "paint", trim)
 
-static func street(k: SetKit, parent: Node, night: bool) -> void:
+static func street(k: SetKit, parent: Node, night: bool, season := "") -> void:
 	if night:
 		k.tint = Color(.80, .80, 1.0)
 	_curb(k)
@@ -152,9 +162,11 @@ static func street(k: SetKit, parent: Node, night: bool) -> void:
 			k.blot(q[2], q[3], Vector3(q[0], .007, q[1]), Color(.50, .56, .86), "steel", q[4], .3)
 	shop(k, parent, -18.6, 6.2, "PAWN & ORDER", "brick_dark", Color(1.3, 1.2, 1.25), Color(.50, .56, .50), Color(.30, .42, .34), P.MUSTARD, night, [false, true], true, .82, 2)
 	shop(k, parent, -12.4, 6.0, "SPIN CYCLE", "stucco", Color(.72, .92, .95), P.CREAM, Color(.26, .48, .56), P.CREAM, night, [true, false], true, .18, 1)
-	shop(k, parent, -6.4, 7.2, "THE NINTH ROUND", "brick", Color(1.1, 1.05, 1.0), Color(.30, .25, .25), Color(.62, .16, .14), P.MUSTARD, night, [true, true, false], true, .82, 0)
+	# The canvas comes down in winter. Glass, shop lighting, signs and doors stay put.
+	var canvas_out := season != "winter"
+	shop(k, parent, -6.4, 7.2, "THE NINTH ROUND", "brick", Color(1.1, 1.05, 1.0), Color(.30, .25, .25), Color(.62, .16, .14), P.MUSTARD, night, [true, true, false], canvas_out, .82, 0)
 	shop(k, parent, .8, 5.6, "TEETH · CASH ONLY", "brick_pale", Color(1.0, 1.0, 1.0), Color(.42, .30, .26), P.MUSTARD.darkened(.15), Color(.35, .12, .10), night, [false, true], false, .18, 0)
-	shop(k, parent, 6.4, 6.4, "HANK'S CUTS", "block", Color(1.0, .92, 1.02), Color(.72, .70, .72), Color(.42, .26, .46), P.CREAM, night, [false, false], true, .82, 3)
+	shop(k, parent, 6.4, 6.4, "HANK'S CUTS", "block", Color(1.0, .92, 1.02), Color(.72, .70, .72), Color(.42, .26, .46), P.CREAM, night, [false, false], canvas_out, .82, 3)
 	shop(k, parent, 12.8, 6.4, "WE BUY REGRETS", "brick", Color(.88, .92, 1.0), Color(.56, .50, .40), Color(.24, .27, .36), P.MUSTARD, night, [true, false], true, .82, 2)
 	var fn := sign_(k, parent, "FIGHT NIGHT EVERY NIGHT", Vector3(-2.8, 3.92, BACK + .52), Vector2(3.9, .52), Color(.62, .16, .14), P.MUSTARD * 1.1, Color(.30, .25, .25), 0, night)
 	fn.name = "FightNight"
@@ -171,6 +183,8 @@ static func street(k: SetKit, parent: Node, night: bool) -> void:
 	P.news_box(k, Vector3(-6.95 + .15, .15, -4.45), P.MUSTARD)
 	for x in [-11.3, -2.3, 1.2]:
 		P.meter(k, Vector3(x, .15, -3.75))
+	if season == "summer":
+		P.bench(k, SUMMER_BENCH, 1.6)
 	P.bus_shelter(k, Vector3(8.3, .15, -4.25))
 	P.trash_can(k, Vector3(6.2, .15, -4.0))
 	P.tree(k, Vector3(11.8, .15, -4.2), 3.4, Color(1.0, .92, .6), 4)

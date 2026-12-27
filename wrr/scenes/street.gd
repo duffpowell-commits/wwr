@@ -106,7 +106,7 @@ func _build_set(kind: String) -> void:
 		"street_day":
 			Look.world(self, Color(.55, .75, .95), Color(.85, .85, .9), .65)
 			Look.sun(self, -50, 30, Color(1, .95, .85), 1.1)
-			Places.dress(self, kind)
+			Places.dress(self, kind, Places.street_dressing(Game.day))
 		"alley":
 			Look.world(self, Color(.06, .05, .1), Color(.5, .42, .55), .65)
 			Look.sun(self, -60, 20, Color(.6, .6, .95), .4)
@@ -165,7 +165,8 @@ func _build_set(kind: String) -> void:
 		_:
 			Look.world(self, Color(.05, .05, .12), Color(.35, .38, .62), .7)
 			Look.sun(self, -55, 30, Color(.55, .62, 1.0), .45)
-			Places.dress(self, "street_night")
+			var season := Places.street_dressing(Game.day) if kind == "street_night" else ""
+			Places.dress(self, "street_night", season)
 			for x in [-6.4, 0.0, 6.4]:
 				Look.lamp(self, Vector3(x, 3.6, -2.6), Color(1, .82, .5), 2.0, 8.0)
 	for w in f.weapons:
