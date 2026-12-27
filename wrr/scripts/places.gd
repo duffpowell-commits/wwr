@@ -158,15 +158,18 @@ static func street(k: SetKit, parent: Node, night: bool, season := "") -> void:
 	_curb(k)
 	_road_marks(k)
 	if night:
-		for q in [[-5.6, -1.4, 1.2, .45, 3], [4.4, .8, 1.5, .5, 8], [.4, -2.7, 1.8, .32, 5]]:  # puddles
+		var puddles := [[4.4, .8, 1.5, .5, 8], [.4, -2.7, 1.8, .32, 5]]
+		# Only the western puddle lies outside the baked Bus Stop Brawl picture.
+		if season != "winter":
+			puddles.push_front([-5.6, -1.4, 1.2, .45, 3])
+		for q in puddles:
 			k.blot(q[2], q[3], Vector3(q[0], .007, q[1]), Color(.50, .56, .86), "steel", q[4], .3)
 	shop(k, parent, -18.6, 6.2, "PAWN & ORDER", "brick_dark", Color(1.3, 1.2, 1.25), Color(.50, .56, .50), Color(.30, .42, .34), P.MUSTARD, night, [false, true], true, .82, 2)
 	shop(k, parent, -12.4, 6.0, "SPIN CYCLE", "stucco", Color(.72, .92, .95), P.CREAM, Color(.26, .48, .56), P.CREAM, night, [true, false], true, .18, 1)
-	# The canvas comes down in winter. Glass, shop lighting, signs and doors stay put.
-	var canvas_out := season != "winter"
-	shop(k, parent, -6.4, 7.2, "THE NINTH ROUND", "brick", Color(1.1, 1.05, 1.0), Color(.30, .25, .25), Color(.62, .16, .14), P.MUSTARD, night, [true, true, false], canvas_out, .82, 0)
+	# Keep the storefront awnings aligned with the baked story art.
+	shop(k, parent, -6.4, 7.2, "THE NINTH ROUND", "brick", Color(1.1, 1.05, 1.0), Color(.30, .25, .25), Color(.62, .16, .14), P.MUSTARD, night, [true, true, false], true, .82, 0)
 	shop(k, parent, .8, 5.6, "TEETH · CASH ONLY", "brick_pale", Color(1.0, 1.0, 1.0), Color(.42, .30, .26), P.MUSTARD.darkened(.15), Color(.35, .12, .10), night, [false, true], false, .18, 0)
-	shop(k, parent, 6.4, 6.4, "HANK'S CUTS", "block", Color(1.0, .92, 1.02), Color(.72, .70, .72), Color(.42, .26, .46), P.CREAM, night, [false, false], canvas_out, .82, 3)
+	shop(k, parent, 6.4, 6.4, "HANK'S CUTS", "block", Color(1.0, .92, 1.02), Color(.72, .70, .72), Color(.42, .26, .46), P.CREAM, night, [false, false], true, .82, 3)
 	shop(k, parent, 12.8, 6.4, "WE BUY REGRETS", "brick", Color(.88, .92, 1.0), Color(.56, .50, .40), Color(.24, .27, .36), P.MUSTARD, night, [true, false], true, .82, 2)
 	var fn := sign_(k, parent, "FIGHT NIGHT EVERY NIGHT", Vector3(-2.8, 3.92, BACK + .52), Vector2(3.9, .52), Color(.62, .16, .14), P.MUSTARD * 1.1, Color(.30, .25, .25), 0, night)
 	fn.name = "FightNight"
