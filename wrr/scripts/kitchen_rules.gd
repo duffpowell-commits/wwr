@@ -21,6 +21,8 @@ const ITEM_NAMES := {
 ## Floor the chef walks on; stations sit on its edges.
 const FLOOR := Rect2(-3.4, -2.2, 6.8, 4.4)
 const CALLOUT_SECONDS := 30.0
+const TICKET_URGENT_AT := .7
+const DUTIES := ["prep", "grill", "expo", "closing"]
 const EQUIPMENT_POSITIONS := {"grill": Vector2(4.2, -1.3), "fryer": Vector2(4.2, 0.5)}
 
 var stations := {}
@@ -53,6 +55,8 @@ var incident := ""
 var incident_goal_met := false
 var incident_goal_offered := false
 var catering_issued := 0
+var duty := ""
+var duty_progress := 0
 
 ## One eligible shift per seven days, with ordinary shifts between incident days.
 ## Rotate the incident types without relying on save history or ticket RNG.
@@ -70,6 +74,12 @@ static func scheduled_incident(day: int, run_seed: int) -> String:
 			return "catering_rush"
 		_:
 			return "grill" if posmod(run_seed + week, 2) == 0 else "fryer"
+
+## Incident days occupy offsets zero through four. Duty is offered on offset six.
+static func scheduled_duty(day: int, run_seed: int) -> String:
+	if day < 3 or (day - 3) % 7 != 6:
+		return ""
+	return DUTIES[posmod(run_seed + (day - 3) / 7, DUTIES.size())]
 
 static func scheduled_reset(day: int, run_seed: int) -> String:
 	var id := scheduled_incident(day, run_seed)
@@ -362,6 +372,8 @@ func interact() -> String:
 				if s.chop >= 0.999:
 					s.item = "lettuce"
 					r = "chopped"
+					if duty == "prep":
+						duty_progress = 1
 			elif held == "" and s.item == "lettuce":
 				held = "lettuce"
 				s.item = ""
@@ -408,6 +420,10 @@ func _serve() -> String:
 	tickets.erase(best)
 	if best.get("incident_goal", false):
 		incident_goal_met = true
+	if duty == "grill" and "patty" in plate:
+		duty_progress = 1
+	elif duty == "expo" and best.age / best.patience <= TICKET_URGENT_AT:
+		duty_progress = mini(duty_progress + 1, 2)
 	served += 1
 	speed_bonus += clampf(1.0 - best.age / best.patience, 0.0, 1.0)
 	held = ""
@@ -432,6 +448,18 @@ func grade() -> String:
 ## Whole seconds left when the round ended early (what the clock showed), 0 otherwise.
 func time_bonus_seconds() -> int:
 	return int(floor(time_left_at_end)) if ended_early else 0
+
+func duty_goal_met() -> bool:
+	match duty:
+		"prep", "grill":
+			return duty_progress >= 1
+		"expo":
+			return duty_progress >= 2
+		"closing":
+			return (done() and served > 0 and held == "" and stations.grill.item == ""
+				and stations.fryer.item == "" and stations.board.item == ""
+				and stations.plate_a.plate.is_empty() and stations.plate_b.plate.is_empty())
+	return false
 
 func take_events() -> Array:
 	var out := events

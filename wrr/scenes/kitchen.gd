@@ -31,6 +31,14 @@ const INCIDENT_BRIEF := {
 	"catering_rush": "Catering rush. Look for catering fries during the rush. Optional goal: serve one catering ticket.",
 }
 
+const DUTY_LABELS := {"prep": "Prep", "grill": "Grill", "expo": "Expo", "closing": "Closing duty"}
+const DUTY_BRIEF := {
+	"prep": "Chop one head of lettuce at the board.",
+	"grill": "Cook a patty and serve a burger that uses it.",
+	"expo": "Serve two correct plates before their ticket bars turn red.",
+	"closing": "Serve an order and finish with hands, board, pans and plates empty.",
+}
+
 const NAME_FADE := .18  ## seconds for a station name to come up
 
 var main: Node
@@ -78,6 +86,8 @@ func _ready() -> void:
 		k.incident = KitchenRules.scheduled_incident(Game.day, Game.run_seed)
 		if KitchenRules.EQUIPMENT_POSITIONS.has(k.incident):
 			k.equipment_reset = k.incident
+		elif k.incident == "":
+			k.duty = KitchenRules.scheduled_duty(Game.day, Game.run_seed)
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
@@ -115,7 +125,16 @@ func _ready() -> void:
 			buttons.append(["USE BACKUP", _use_backup, Ui.TEAL])
 		elif INCIDENT_BRIEF.has(k.incident):
 			body += "\n\n" + INCIDENT_BRIEF[k.incident]
+		elif k.duty != "":
+			body += "\n\nOptional %s duty. %s" % [DUTY_LABELS[k.duty].to_lower() if k.duty != "closing" else "closing", DUTY_BRIEF[k.duty]]
+			buttons = [["TAKE DUTY", _start, Ui.RED], ["NORMAL SHIFT", _start_standard, Ui.TEAL]]
 		Ui.card(ui, "THE NINTH ROUND", body, buttons, Ui.RED)
+
+func _start_standard() -> void:
+	k.duty = ""
+	if incident_lbl != null:
+		incident_lbl.hide()
+	_start()
 
 func _use_backup() -> void:
 	k.recover_equipment_reset()
@@ -282,9 +301,11 @@ func _build_ui() -> void:
 	score_lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
 	score_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	score_lbl.offset_top = 58
-	if INCIDENT_LABELS.has(k.incident):
-		incident_lbl = Ui.label(ui, INCIDENT_LABELS[k.incident].to_upper(), 22, Ui.YELLOW, 7)
+	if INCIDENT_LABELS.has(k.incident) or k.duty != "":
+		var heading: String = INCIDENT_LABELS.get(k.incident, DUTY_LABELS.get(k.duty, ""))
+		incident_lbl = Ui.label(ui, heading.to_upper(), 22, Ui.YELLOW, 7)
 		incident_lbl.position = Vector2(14, 88)
+		incident_lbl.visible = k.duty == ""
 	stick = Stick.new()
 	ui.add_child(stick)
 	use_btn = Pad.new()
@@ -295,7 +316,7 @@ func _build_ui() -> void:
 
 func _ticket_card(tk: Dictionary) -> Control:
 	var p := PanelContainer.new()
-	var urgent: bool = tk.age / tk.patience > .7
+	var urgent: bool = tk.age / tk.patience > KitchenRules.TICKET_URGENT_AT
 	p.add_theme_stylebox_override("panel", Ui.box_style(Color(1, .85, .85) if urgent else Ui.PAPER, 4, 8, 4))
 	p.custom_minimum_size = Vector2(150, 0)
 	var v := VBoxContainer.new()
@@ -557,10 +578,17 @@ func _process(dt: float) -> void:
 	clock.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
 	score_lbl.text = "SERVED %d   WALKED %d" % [k.served, k.missed]
 	if incident_lbl != null:
-		var status := " · ONE AT A TIME" if k.callout_active() else ""
-		if k.incident_goal_met:
-			status += " · GOAL MET"
-		incident_lbl.text = INCIDENT_LABELS[k.incident].to_upper() + status
+		if k.duty != "":
+			incident_lbl.visible = started and not finished
+			var progress := " · GOAL MET" if k.duty_goal_met() else ""
+			if k.duty == "expo" and not k.duty_goal_met():
+				progress = " · %d/2 TIMELY PLATES" % k.duty_progress
+			incident_lbl.text = DUTY_LABELS[k.duty].to_upper() + progress
+		elif INCIDENT_LABELS.has(k.incident):
+			var status := " · ONE AT A TIME" if k.callout_active() else ""
+			if k.incident_goal_met:
+				status += " · GOAL MET"
+			incident_lbl.text = INCIDENT_LABELS[k.incident].to_upper() + status
 	var near := k.nearest_station()
 	var h := k.hint()
 	var label := k.use_label()
@@ -591,15 +619,15 @@ func _coach() -> void:
 	hint_lbl.position = Vector2(0, ui.size.y - 44)
 
 ## Kitchen notices share one lane. Keep each message readable for its full lifetime.
-func _queue_feedback(text: String, color: Color, duration: float) -> void:
-	pending_feedback.append({"text": text, "color": color, "duration": duration})
+func _queue_feedback(text: String, color: Color, duration: float, y := .32) -> void:
+	pending_feedback.append({"text": text, "color": color, "duration": duration, "y": y})
 	_show_next_feedback()
 
 func _show_next_feedback() -> void:
 	if is_instance_valid(feedback_label) or pending_feedback.is_empty():
 		return
 	var notice: Dictionary = pending_feedback.pop_front()
-	feedback_label = Ui.toast(ui, notice.text, notice.color, notice.duration, .32)
+	feedback_label = Ui.toast(ui, notice.text, notice.color, notice.duration, notice.y)
 	feedback_label.tree_exited.connect(_show_next_feedback.call_deferred)
 
 func _on_event(e: String) -> void:
@@ -608,7 +636,9 @@ func _on_event(e: String) -> void:
 		"served":
 			_queue_feedback(Game.line("sonny/served"), Ui.GREEN.lightened(.3), 1.2)
 		"missed":
-			_queue_feedback(Game.line("sonny/missed"), Ui.RED.lightened(.2), 1.6)
+			# Keep this long notice below the cooking-status labels.
+			var y := .65 if Game.day > 2 and data.get("mode", "") != "cookoff" else .32
+			_queue_feedback(Game.line("sonny/missed"), Ui.RED.lightened(.2), 1.6, y)
 			Game.sfx("hurt", .8)
 		"burnt":
 			_queue_feedback(Game.line("sonny/burnt"), Ui.RED.lightened(.2), 1.6)
@@ -725,6 +755,9 @@ func _finish() -> void:
 		if not k.incident_goal_offered:
 			result = "no goal ticket issued"
 		body += "\n%s: %s." % [INCIDENT_LABELS[k.incident], result]
+	elif k.duty != "":
+		var result := "met" if k.duty_goal_met() else "not met"
+		body += "\n%s duty %s. %s" % [DUTY_LABELS[k.duty] if k.duty != "closing" else "Closing", result, DUTY_BRIEF[k.duty]]
 	await get_tree().create_timer(.8).timeout
 	await Kept.wait(self)
 	if not is_inside_tree():
