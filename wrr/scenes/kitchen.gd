@@ -25,6 +25,12 @@ const BIN_COLORS := {"crate_bun": Color(.98, .74, .38), "crate_patty": Color(.86
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
+const INCIDENT_LABELS := {"staff_callout": "Staff callout", "catering_rush": "Catering rush"}
+const INCIDENT_BRIEF := {
+	"staff_callout": "Staff callout. One ticket at a time for the first 30 seconds. Optional goal: serve the opening ticket.",
+	"catering_rush": "Catering rush. Look for catering fries during the rush. Optional goal: serve one catering ticket.",
+}
+
 const NAME_FADE := .18  ## seconds for a station name to come up
 
 var main: Node
@@ -40,6 +46,7 @@ var use_btn
 var rail: HBoxContainer
 var clock: Label
 var score_lbl: Label
+var incident_lbl: Label
 var started := false
 var finished := false
 var held_node: Node3D
@@ -68,7 +75,9 @@ func _ready() -> void:
 	if data.get("mode", "") == "cookoff":
 		k.length = Tune.COOKOFF_SECONDS
 	else:
-		k.equipment_reset = KitchenRules.scheduled_reset(Game.day, Game.run_seed)
+		k.incident = KitchenRules.scheduled_incident(Game.day, Game.run_seed)
+		if KitchenRules.EQUIPMENT_POSITIONS.has(k.incident):
+			k.equipment_reset = k.incident
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
@@ -104,6 +113,8 @@ func _ready() -> void:
 		if k.equipment_reset != "":
 			body += "\n\nEquipment check: reset the %s before tickets start, or use the backup." % k.equipment_reset
 			buttons.append(["USE BACKUP", _use_backup, Ui.TEAL])
+		elif INCIDENT_BRIEF.has(k.incident):
+			body += "\n\n" + INCIDENT_BRIEF[k.incident]
 		Ui.card(ui, "THE NINTH ROUND", body, buttons, Ui.RED)
 
 func _use_backup() -> void:
@@ -271,6 +282,9 @@ func _build_ui() -> void:
 	score_lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
 	score_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	score_lbl.offset_top = 58
+	if INCIDENT_LABELS.has(k.incident):
+		incident_lbl = Ui.label(ui, INCIDENT_LABELS[k.incident].to_upper(), 22, Ui.YELLOW, 7)
+		incident_lbl.position = Vector2(14, 88)
 	stick = Stick.new()
 	ui.add_child(stick)
 	use_btn = Pad.new()
@@ -288,7 +302,10 @@ func _ticket_card(tk: Dictionary) -> Control:
 	v.add_theme_constant_override("separation", 0)
 	p.add_child(v)
 	var dish: Dictionary = KitchenRules.MENU[tk.dish]
-	var n := Ui.label(v, dish.name.to_upper(), 17, Ui.INK, 0)
+	var title: String = dish.name.to_upper()
+	if tk.get("incident_goal", false) and k.incident == "catering_rush":
+		title = "CATERING · " + title
+	var n := Ui.label(v, title, 17, Ui.INK, 0)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var parts := Ui.label(v, " + ".join(dish.needs.map(func(x): return x.to_upper())), 14, Ui.RED.darkened(.2), 0)
 	parts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -539,6 +556,11 @@ func _process(dt: float) -> void:
 	var left := k.time_left_at_end if k.ended_early else maxf(0, k.length - k.time)
 	clock.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
 	score_lbl.text = "SERVED %d   WALKED %d" % [k.served, k.missed]
+	if incident_lbl != null:
+		var status := " · ONE AT A TIME" if k.callout_active() else ""
+		if k.incident_goal_met:
+			status += " · GOAL MET"
+		incident_lbl.text = INCIDENT_LABELS[k.incident].to_upper() + status
 	var near := k.nearest_station()
 	var h := k.hint()
 	var label := k.use_label()
@@ -698,6 +720,11 @@ func _finish() -> void:
 		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
 	if k.reset_completed != "":
 		body += "\nEquipment check: %s reset." % k.reset_completed.capitalize()
+	elif INCIDENT_LABELS.has(k.incident):
+		var result := "optional goal met" if k.incident_goal_met else "optional goal not met"
+		if not k.incident_goal_offered:
+			result = "no goal ticket issued"
+		body += "\n%s: %s." % [INCIDENT_LABELS[k.incident], result]
 	await get_tree().create_timer(.8).timeout
 	await Kept.wait(self)
 	if not is_inside_tree():

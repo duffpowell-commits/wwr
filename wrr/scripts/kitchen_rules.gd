@@ -20,6 +20,7 @@ const ITEM_NAMES := {
 
 ## Floor the chef walks on; stations sit on its edges.
 const FLOOR := Rect2(-3.4, -2.2, 6.8, 4.4)
+const CALLOUT_SECONDS := 30.0
 const EQUIPMENT_POSITIONS := {"grill": Vector2(4.2, -1.3), "fryer": Vector2(4.2, 0.5)}
 
 var stations := {}
@@ -48,17 +49,34 @@ var ended_early := false    ## everyone served before the clock ran out
 var time_left_at_end := 0.0 ## seconds on the clock when it ended early
 var equipment_reset := ""
 var reset_completed := ""
+var incident := ""
+var incident_goal_met := false
+var incident_goal_offered := false
+var catering_issued := 0
 
-## Pick one preflight check per seven played days after the tutorial.
-## Derive it from the saved calendar and run seed, without touching ticket RNG.
-static func scheduled_reset(day: int, run_seed: int) -> String:
+## One eligible shift per seven days, with ordinary shifts between incident days.
+## Rotate the incident types without relying on save history or ticket RNG.
+static func scheduled_incident(day: int, run_seed: int) -> String:
 	if day < 3:
 		return ""
 	var week := (day - 3) / 7
 	var selected_day := posmod(run_seed * 37 + week * 11, 5)
 	if (day - 3) % 7 != selected_day:
 		return ""
-	return "grill" if posmod(run_seed + week, 2) == 0 else "fryer"
+	match posmod(run_seed / 2 + week, 3):
+		1:
+			return "staff_callout"
+		2:
+			return "catering_rush"
+		_:
+			return "grill" if posmod(run_seed + week, 2) == 0 else "fryer"
+
+static func scheduled_reset(day: int, run_seed: int) -> String:
+	var id := scheduled_incident(day, run_seed)
+	return id if EQUIPMENT_POSITIONS.has(id) else ""
+
+func callout_active() -> bool:
+	return incident == "staff_callout" and time < CALLOUT_SECONDS
 
 func _init(seed_value := 1) -> void:
 	rng.seed = seed_value
@@ -155,7 +173,8 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 				_new_ticket()
 		next_ticket_in = maxf(next_ticket_in, Tune.SQUEEZE_REST)
 		events.append("squeeze")
-	if next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END:
+	if (next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END
+			and not (callout_active() and not tickets.is_empty())):
 		if tickets.size() < Tune.RAIL_MAX:
 			_new_ticket()
 		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * every_mult * lerpf(1.0, Tune.RAMP_TICKET, ramp)
@@ -175,8 +194,19 @@ func _new_ticket() -> void:
 			if roll <= 0:
 				dish = k
 				break
+	# Catering replaces slots in the usual rush/arrival stream, never adding tickets.
+	# If the rush rail is full, fill the remaining catering slots on normal later arrivals.
+	var catering := incident == "catering_rush" and squeezed and catering_issued < Tune.SQUEEZE
+	if catering:
+		dish = "ringside"
+		catering_issued += 1
+	var ticket := {"id": ticket_serial + 1, "dish": dish, "age": 0.0,
+		"patience": Tune.TICKET_PATIENCE * patience_mult * lerpf(1.0, Tune.RAMP_PATIENCE, ramp)}
+	if catering or (incident == "staff_callout" and ticket_serial == 0):
+		ticket["incident_goal"] = true
+		incident_goal_offered = true
 	ticket_serial += 1
-	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE * patience_mult * lerpf(1.0, Tune.RAMP_PATIENCE, ramp)})
+	tickets.append(ticket)
 	events.append("ticket:" + dish)
 
 ## Station the chef can use right now ("" if none in reach). Nearest wins.
@@ -376,6 +406,8 @@ func _serve() -> String:
 		wrong += 1
 		return "wrong"
 	tickets.erase(best)
+	if best.get("incident_goal", false):
+		incident_goal_met = true
 	served += 1
 	speed_bonus += clampf(1.0 - best.age / best.patience, 0.0, 1.0)
 	held = ""
