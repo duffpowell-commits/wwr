@@ -63,4 +63,5 @@ func _page() -> void:
 	_i += 1
 	if p.has("backdrop"):
 		Backdrops.show(back, p.backdrop)
-	Ui.card(root, p.get("title", ""), p.get("body", ""), [[p.get("button", "NEXT"), _page]], p.get("color", Ui.RED), p.get("who", ""))
+	Ui.card(root, p.get("title", ""), p.get("body", ""), [[p.get("button", "NEXT"), _page]],
+		p.get("color", Ui.RED), p.get("who", ""), p.get("scroll_body", false))

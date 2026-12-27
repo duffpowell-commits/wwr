@@ -557,14 +557,18 @@ func use(id := "") -> void:
 
 func _offer_day_off() -> void:
 	busy = true
+	var choice_open := [true]
 	var family_label := "FAMILY OUTING" if Cal.stage(Game.day) == "kid" else "FAMILY TIME"
 	var body := "Rest gives +1 Bond. %s gives +1 Family. Both use the usual evening routine and skip shift pay. Bills are still due tonight.\n\nTake shift for the usual pay." % family_label.capitalize()
 	Ui.card(ui, "DAY OFF", body,
-		[["REST", _choose_day_off.bind("rest"), Ui.PLUM],
-		[family_label, _choose_day_off.bind("family"), Ui.TEAL],
-		["TAKE SHIFT", _choose_day_off.bind("shift"), Ui.RED]], Ui.PLUM)
+		[["REST", _choose_day_off.bind("rest", choice_open), Ui.PLUM],
+		[family_label, _choose_day_off.bind("family", choice_open), Ui.TEAL],
+		["TAKE SHIFT", _choose_day_off.bind("shift", choice_open), Ui.RED]], Ui.PLUM)
 
-func _choose_day_off(choice: String) -> void:
+func _choose_day_off(choice: String, choice_open: Array) -> void:
+	if not choice_open[0]:
+		return
+	choice_open[0] = false
 	if not Game.can_take_day_off():
 		busy = false
 		return
@@ -656,7 +660,7 @@ func _sleep() -> void:
 		body += " Still owed: %s." % Economy.money(s.owed)
 	body += "\nOctavia's fund: %s." % Economy.money(Game.fund)
 	main.goto("story", {"pages": [
-		{"title": "BILLS", "body": body, "color": Ui.PLUM, "backdrop": "home_bills"},
+		{"title": "BILLS", "body": body, "color": Ui.PLUM, "backdrop": "home_bills", "scroll_body": true},
 		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
 			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia", "backdrop": "home_morning"},
 	], "next": "home", "bg": Color(.08, .08, .16)})
