@@ -292,13 +292,14 @@ func use_label() -> String:
 func interact() -> String:
 	if done():
 		return ""
-	var id := nearest_station()
 	if equipment_reset != "":
-		if id != equipment_reset:
+		recover_equipment_reset()
+		if equipment_reset == "" or nearest_station() != equipment_reset:
 			return ""
 		reset_completed = equipment_reset
 		equipment_reset = ""
 		return "reset:" + reset_completed
+	var id := nearest_station()
 	if id == "":
 		return ""
 	var s: Dictionary = stations[id]

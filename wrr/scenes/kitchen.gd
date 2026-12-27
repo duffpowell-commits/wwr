@@ -56,6 +56,8 @@ var first := false  ## the first shift ever
 var coach: KitchenCoach  ## first shift ever: points at the next station until the player has the loop
 var mark: Node3D
 var hint_lbl: Label
+var feedback_label: Label
+var pending_feedback: Array[Dictionary] = []
 
 func _ready() -> void:
 	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
@@ -566,25 +568,37 @@ func _coach() -> void:
 	hint_lbl.size = Vector2(ui.size.x, 34)
 	hint_lbl.position = Vector2(0, ui.size.y - 44)
 
+## Kitchen notices share one lane. Keep each message readable for its full lifetime.
+func _queue_feedback(text: String, color: Color, duration: float) -> void:
+	pending_feedback.append({"text": text, "color": color, "duration": duration})
+	_show_next_feedback()
+
+func _show_next_feedback() -> void:
+	if is_instance_valid(feedback_label) or pending_feedback.is_empty():
+		return
+	var notice: Dictionary = pending_feedback.pop_front()
+	feedback_label = Ui.toast(ui, notice.text, notice.color, notice.duration, .32)
+	feedback_label.tree_exited.connect(_show_next_feedback.call_deferred)
+
 func _on_event(e: String) -> void:
 	var kind := e.get_slice(":", 0)
 	match kind:
 		"served":
-			Ui.toast(ui, Game.line("sonny/served"), Ui.GREEN.lightened(.3), 1.2, .32)
+			_queue_feedback(Game.line("sonny/served"), Ui.GREEN.lightened(.3), 1.2)
 		"missed":
-			Ui.toast(ui, Game.line("sonny/missed"), Ui.RED.lightened(.2), 1.6, .32)
+			_queue_feedback(Game.line("sonny/missed"), Ui.RED.lightened(.2), 1.6)
 			Game.sfx("hurt", .8)
 		"burnt":
-			Ui.toast(ui, Game.line("sonny/burnt"), Ui.RED.lightened(.2), 1.6, .32)
+			_queue_feedback(Game.line("sonny/burnt"), Ui.RED.lightened(.2), 1.6)
 			Game.sfx("bonk")
 		"wrong":
-			Ui.toast(ui, Game.line("sonny/wrong"), Ui.YELLOW, 1.2, .32)
+			_queue_feedback(Game.line("sonny/wrong"), Ui.YELLOW, 1.2)
 		"reset_backup":
-			Ui.toast(ui, "Equipment check skipped. Using the backup.", Ui.YELLOW, 1.6, .32)
+			_queue_feedback("Equipment check skipped. Using the backup.", Ui.YELLOW, 1.6)
 		"ticket":
 			Game.sfx("tele", 1.4)
 		"squeeze":
-			Ui.toast(ui, "WATCH THE RAIL. HERE COMES THE RUSH.", Ui.RED.lightened(.2), 1.6, .32)
+			_queue_feedback("WATCH THE RAIL. HERE COMES THE RUSH.", Ui.RED.lightened(.2), 1.6)
 			Game.sfx("tele", .9)
 		"cooked":
 			Game.sfx("pickup", 1.6)
