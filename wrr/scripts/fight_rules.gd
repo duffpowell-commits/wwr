@@ -25,6 +25,9 @@ var moves: Array = []
 var foe_power := 1.0      ## New Game+ and harder days scale foe damage and health
 var rng := RandomNumberGenerator.new()
 var result := ""  ## "", "win" or "lose"
+## Player walking for this step, sampled before opponents can move Duff.
+var walked_this_step := false
+var walk_end := Vector2.ZERO
 var gate := 0.0   ## nobody starts a swing before this time: a crowd takes turns, one hit after another, never two at once
 var last_finisher := ""
 var perks: Array = []
@@ -225,6 +228,7 @@ func _aim() -> void:
 
 # ---------------------------------------------------------------- tick
 func step(dt: float, move := Vector2.ZERO) -> void:
+	walked_this_step = false
 	if result != "":
 		return
 	time += dt
@@ -235,6 +239,7 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 	if ally_ready and not ally_used:
 		duff.tag = minf(100.0, duff.tag + Tune.TAG_PER_SEC * dt)
 	_tick_duff(dt, move)
+	walk_end = duff.pos
 	_tick_ally(dt)
 	var attackers := 0
 	for f in foes:
@@ -256,6 +261,7 @@ func _tick_duff(dt: float, move: Vector2) -> void:
 			if move.length() > .05:
 				var m := move.limit_length(1.0)
 				duff.pos += m * Tune.DUFF_SPEED * dt
+				walked_this_step = true
 				duff.face = m.normalized()
 				duff.state = "walk"
 			else:

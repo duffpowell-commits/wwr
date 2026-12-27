@@ -304,14 +304,20 @@ func _process(dt: float) -> void:
 				press(a)
 		if Input.is_key_pressed(KEY_T) and f.can_tag():
 			press("tag")
+		var before_walk: Vector2 = f.duff.pos
 		f.step(dt, move)
 		for e in f.take_events():
 			_on_event(e)
 		if f.result != "":
 			_end()
-		elif crosswalk_marker and CROSSWALK_EXIT.has_point(f.duff.pos) and Game.leave_bus_stop():
+		elif crosswalk_marker and _walked_to_crosswalk(before_walk, move) and Game.leave_bus_stop():
 			_end_escape()
 	_sync(dt)
+
+func _walked_to_crosswalk(before_walk: Vector2, move: Vector2) -> bool:
+	# From inside the stripes, only walking outward can confirm the exit.
+	return f.walked_this_step and CROSSWALK_EXIT.has_point(f.walk_end) and CROSSWALK_EXIT.has_point(f.duff.pos) \
+		and (not CROSSWALK_EXIT.has_point(before_walk) or move.x > .05)
 
 func _on_event(e: String) -> void:
 	var p := e.split(":")
