@@ -208,7 +208,8 @@ static func exists(id: String) -> bool:
 	return LIST.has(id) or M5.has(id)
 
 ## Which fight (if any) each part of the day brings. Day 1 is always the bus stop; day 2 shows the
-## morning, after-shift and doorstep fights; later days are drawn from the run's seed.
+## morning, after-shift and doorstep fights. Rotate the walk-home fight without repeating the
+## previous night's chain; the morning/doorstep draws still use the original run-seed stream.
 static func plan(day: int, run_seed := 0) -> Dictionary:
 	if day == 1:
 		return {"after_shift": "bus_stop"}
@@ -216,7 +217,8 @@ static func plan(day: int, run_seed := 0) -> Dictionary:
 		return {"morning": "bus_seat", "after_shift": "dine_dash", "evening": "porch_pirate"}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed * 7919 + day * 104729
-	var p := {"after_shift": ["bus_stop", "dine_dash"][rng.randi() % 2]}
+	rng.randi()  # keep the old seeded morning and doorstep results, including existing saves
+	var p := {"after_shift": "bus_stop" if day % 2 == 1 else "dine_dash"}
 	if rng.randf() < .35:
 		p["morning"] = "bus_seat"
 	if rng.randf() < .3:

@@ -150,7 +150,7 @@ func start_shift(train := false) -> float:
 			done_today.append("walked_to_work")
 		note("No bus fare. Walked to work.")
 	else:
-		cash -= fare
+		cash = Economy.round_money(cash - fare)
 		if fare > 0:
 			note("Bus fare %s." % Economy.money(fare))
 	slot = "shift"
@@ -229,6 +229,12 @@ func new_game_plus() -> void:
 
 func day_plan() -> Dictionary:
 	var p := Encounters.plan(day, run_seed)
+	# Old v7 saves can have already settled the other walk-home fight. Honor that marker
+	# rather than putting them into a second fight on Continue. No new saved fields.
+	for id in ["bus_stop", "dine_dash"]:
+		if done_today.has("fight:" + id):
+			p["after_shift"] = id
+			break
 	if Family.mod(today(), "fight", 0.0) > 0 and not p.has("evening"):
 		p["evening"] = "porch_pirate"
 	return p
@@ -239,7 +245,7 @@ func pay_bus() -> float:
 	if cash < fare:
 		note("No bus fare. Walked.")
 		return -1.0
-	cash -= fare
+	cash = Economy.round_money(cash - fare)
 	if fare > 0:
 		note("Bus fare %s." % Economy.money(fare))
 	return fare
@@ -275,7 +281,11 @@ func bills_total() -> float:
 	var t := 0.0
 	for b in bill_lines():
 		t += b.amount
-	return t
+	return Economy.round_money(t)
+
+## The jar and nightly settlement use the same actual bill lines, not the unscaled estimate.
+func spare() -> float:
+	return Economy.spare_after_bills(cash, bills_total(), owed, perks)
 
 # ---------------------------------------------------------------- quests (M4)
 func quest_step(id: String) -> Dictionary:
@@ -290,7 +300,7 @@ func give(r: Dictionary) -> Array:
 		var v = r[k]
 		match k:
 			"cash":
-				cash += float(v)
+				cash = Economy.round_money(cash + float(v))
 				lines.append("+%s cash" % Economy.money(float(v)))
 			"fund":
 				deposit_gift(float(v))
@@ -332,7 +342,7 @@ var pending_moments: Array = []
 
 ## Money that goes straight into the jar (quest payouts, family gifts). Milestones still count.
 func deposit_gift(amount: float) -> Array:
-	fund += amount
+	fund = Economy.round_money(fund + amount)
 	return catch_up_milestones()
 
 ## Every milestone the jar has reached that hasn't been given yet (lowest first), applied now.
@@ -405,9 +415,9 @@ func start_day() -> Dictionary:
 		twist_day = day
 		var c := Family.mod(t, "cash", 0.0)
 		if c != 0:
-			cash += c
+			cash = Economy.round_money(cash + c)
 		if perks.has("daycare"):
-			cash += Tune.DAYCARE_INCOME
+			cash = Economy.round_money(cash + Tune.DAYCARE_INCOME)
 			note("Madison's shift pay: %s." % Economy.money(Tune.DAYCARE_INCOME))
 		if t.id != "normal" or day > 2:
 			note("Today: %s." % t.title)
@@ -439,7 +449,7 @@ func choose_family(e: Dictionary, i: int) -> Dictionary:
 			"family": family += int(v)
 			"bond": bond += int(v)
 			"strength": strength += int(v)
-			"cash": cash = maxf(0.0, cash + float(v)) if float(v) < 0 else cash + float(v)
+			"cash": cash = maxf(0.0, Economy.round_money(cash + float(v)))
 			"fund": deposit_gift(float(v))
 	note("Family event %s: %s." % [e.id, c.label])
 	save_game()
@@ -449,12 +459,12 @@ func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
 	var tips: float = Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
 		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0) * Buffs.total(buffs, day).tips
 	var p := Economy.pay(grade, tips, wage_bonus, time_bonus)
-	cash += p.wage + p.tips  # the time bonus is not spendable cash: it goes straight into Octavia's jar
+	cash = Economy.round_money(cash + p.wage + p.tips)  # the time bonus still goes straight into Octavia's jar
 	p["crossed"] = deposit_gift(p.bonus) if p.bonus > 0 else []
 	last_grade = grade
 	bad_shifts = bad_shifts + 1 if grade in ["D", "F"] else 0
 	last_tips = p.tips
-	last_pay = p.wage + p.tips
+	last_pay = Economy.round_money(p.wage + p.tips)
 	if not done_today.has("paid"):
 		done_today.append("paid")
 	note("Shift grade %s: wage %s + tips %s + time bonus %s (to the jar, fund %s)." % [grade,
@@ -478,11 +488,11 @@ func fight_over(won: bool, key := "") -> void:
 
 ## Move cash into Octavia's jar. Returns the milestones crossed (rewards already applied).
 func deposit(amount: float) -> Array:
-	amount = clampf(amount, 0.0, cash)
+	amount = clampf(Economy.round_money(amount), 0.0, cash)
 	if amount <= 0:
 		return []
-	cash -= amount
-	fund += amount
+	cash = Economy.round_money(cash - amount)
+	fund = Economy.round_money(fund + amount)
 	note("Deposit %s. Fund %s." % [Economy.money(amount), Economy.money(fund)])
 	var crossed := catch_up_milestones()
 	save_game()
@@ -505,10 +515,10 @@ func _apply_milestone(m: int) -> void:
 
 ## Night: pay the bills, move the calendar on a day. Returns the summary for the card.
 func end_day() -> Dictionary:
-	var due := bills_total() + owed
-	var paid := minf(due, maxf(cash, 0.0))
-	cash -= paid
-	owed = due - paid
+	var due := Economy.round_money(bills_total() + owed)
+	var paid := minf(due, Economy.round_money(maxf(cash, 0.0)))
+	cash = Economy.round_money(cash - paid)
+	owed = Economy.round_money(due - paid)
 	var summary := {"day": day, "due": due, "paid": paid, "owed": owed, "cash": cash, "fund": fund}
 	note("Bills %s paid of %s. Owed %s." % [Economy.money(paid), Economy.money(due), Economy.money(owed)])
 	day += 1
@@ -698,6 +708,14 @@ func line(key: String) -> String:
 	if typeof(v) == TYPE_ARRAY:
 		return v[randi() % v.size()]
 	return str(v)
+
+## Two sets of home-evening copy, selected by the saved day; all other lines stay as written.
+func home_line(key: String) -> String:
+	if day % 2 == 0:
+		var alternate := line("evening_alt/" + key)
+		if alternate != "":
+			return alternate
+	return line(key)
 
 func sfx(name: String, pitch := 1.0) -> void:
 	if not bool(meta.get("sfx", true)) or not ResourceLoader.exists("res://audio/%s.wav" % name):
