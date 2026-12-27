@@ -344,7 +344,9 @@ func _ticket_card(tk: Dictionary) -> Control:
 func _refresh_rail() -> void:
 	var key := ""
 	for tk in k.tickets:
-		key += "%d:%d," % [tk.id, int(tk.age / tk.patience * 20)]
+		var age_ratio: float = tk.age / tk.patience
+		# The 5% bar cache must also refresh on the exact Expo urgency boundary.
+		key += "%d:%d:%d," % [tk.id, int(age_ratio * 20), int(age_ratio > KitchenRules.TICKET_URGENT_AT)]
 	if key == _rail_key:
 		return
 	_rail_key = key
