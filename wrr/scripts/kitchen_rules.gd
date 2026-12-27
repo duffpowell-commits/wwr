@@ -45,6 +45,19 @@ var every_mult := 1.0      ## today's twist: a rush brings tickets faster
 var squeezed := false       ## the shift's rush has come
 var ended_early := false    ## everyone served before the clock ran out
 var time_left_at_end := 0.0 ## seconds on the clock when it ended early
+var equipment_reset := ""
+var reset_completed := ""
+
+## Pick one preflight check per seven played days after the tutorial.
+## Derive it from the saved calendar and run seed, without touching ticket RNG.
+static func scheduled_reset(day: int, run_seed: int) -> String:
+	if day < 3:
+		return ""
+	var week := (day - 3) / 7
+	var selected_day := posmod(run_seed * 37 + week * 11, 5)
+	if (day - 3) % 7 != selected_day:
+		return ""
+	return "grill" if posmod(run_seed + week, 2) == 0 else "fryer"
 
 func _init(seed_value := 1) -> void:
 	rng.seed = seed_value
@@ -84,7 +97,6 @@ func _check_all_served() -> void:
 func step(dt: float, move := Vector2.ZERO) -> void:
 	if done():
 		return
-	time += dt
 	if move.length() > 0.05:
 		var m := move.limit_length(1.0)
 		working = ""
@@ -94,6 +106,9 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 		chef.y = clampf(chef.y, FLOOR.position.y, FLOOR.end.y)
 	else:
 		_square_up(dt)
+	if equipment_reset != "":
+		return
+	time += dt
 	for id in ["grill", "fryer"]:
 		var s: Dictionary = stations[id]
 		if s.item == "":
@@ -207,6 +222,8 @@ func cook_state(id: String) -> Dictionary:
 ## What USE would actually do now. Cooking cannot be interrupted by an accidental tap.
 func hint() -> String:
 	var id := nearest_station()
+	if equipment_reset != "":
+		return "RESET " + equipment_reset.to_upper() if id == equipment_reset else ""
 	if id == "":
 		return ""
 	var s: Dictionary = stations[id]
@@ -259,6 +276,12 @@ func interact() -> String:
 	if done():
 		return ""
 	var id := nearest_station()
+	if equipment_reset != "":
+		if id != equipment_reset:
+			return ""
+		reset_completed = equipment_reset
+		equipment_reset = ""
+		return "reset:" + reset_completed
 	if id == "":
 		return ""
 	var s: Dictionary = stations[id]

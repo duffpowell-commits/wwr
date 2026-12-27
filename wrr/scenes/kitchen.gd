@@ -65,6 +65,8 @@ func _ready() -> void:
 	k.every_mult = Family.mod(t, "every", 1.0)
 	if data.get("mode", "") == "cookoff":
 		k.length = Tune.COOKOFF_SECONDS
+	else:
+		k.equipment_reset = KitchenRules.scheduled_reset(Game.day, Game.run_seed)
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
@@ -83,6 +85,7 @@ func _ready() -> void:
 	_build_ui()
 	if first:
 		coach = KitchenCoach.new()
+	if coach != null or k.equipment_reset != "":
 		mark = load("res://scripts/coach_mark.gd").new()
 		add_child(mark)
 		hint_lbl = Ui.label(ui, "", 28, Ui.YELLOW, 10)
@@ -94,8 +97,16 @@ func _ready() -> void:
 			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
 			[["START COOKING", _start, Ui.RED]], Ui.RED)
 	else:
-		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Stand inside the yellow grill marking. Take food when READY, before it burns. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on),
-			[["START SHIFT", _start, Ui.RED]], Ui.RED)
+		var body := Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Stand inside the yellow grill marking. Take food when READY, before it burns. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on)
+		var buttons := [["START SHIFT", _start, Ui.RED]]
+		if k.equipment_reset != "":
+			body += "\n\nEquipment check: reset the %s before tickets start, or use the backup." % k.equipment_reset
+			buttons.append(["USE BACKUP", _use_backup, Ui.TEAL])
+		Ui.card(ui, "THE NINTH ROUND", body, buttons, Ui.RED)
+
+func _use_backup() -> void:
+	k.equipment_reset = ""
+	_start()
 
 func _start() -> void:
 	started = true
@@ -462,7 +473,9 @@ func press_use() -> void:
 	var r := k.interact()
 	if r == "":
 		return
-	if r.begins_with("chop"):
+	if r.begins_with("reset:"):
+		Game.sfx("tele")
+	elif r.begins_with("chop"):
 		Game.sfx("hit", 1.6)
 		chop_pose.swing()
 	elif r.begins_with("served"):
@@ -476,7 +489,13 @@ func _bot_steps(dt: float) -> void:
 	while dt > 0 and not k.done():
 		var h := minf(dt, 1.0 / 60)
 		dt -= h
-		var inp: Dictionary = bot.call(k)
+		var inp: Dictionary
+		if k.equipment_reset == "":
+			inp = bot.call(k)
+		else:
+			var at: Vector2 = k._reach_point(k.stations[k.equipment_reset].pos)
+			var in_reach := k.nearest_station() == k.equipment_reset
+			inp = {"move": Vector2.ZERO if in_reach else k.chef.direction_to(at), "use": in_reach}
 		bot_move = inp.move
 		k.step(h, inp.move)
 		_bot_cool -= h
@@ -527,9 +546,14 @@ func _process(dt: float) -> void:
 		ring.position = Vector3(p.x, .03, p.y)
 
 func _coach() -> void:
-	if coach == null:
+	if mark == null:
 		return
-	var p := coach.point(k) if started and not finished else {}
+	var p := {}
+	if started and not finished:
+		if k.equipment_reset != "":
+			p = {"station": k.equipment_reset, "text": "Reset the %s. Tickets are paused." % k.equipment_reset}
+		elif coach != null:
+			p = coach.point(k)
 	mark.visible = not p.is_empty()
 	hint_lbl.text = p.get("text", "")
 	if p.is_empty():
@@ -653,6 +677,8 @@ func _finish() -> void:
 	var body := "%s\n\nServed %d · Walked %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
 		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
 		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
+	if k.reset_completed != "":
+		body += "\nEquipment check: %s reset." % k.reset_completed.capitalize()
 	await get_tree().create_timer(.8).timeout
 	await Kept.wait(self)
 	if not is_inside_tree():
