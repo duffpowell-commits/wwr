@@ -508,7 +508,7 @@ func get_paid(grade: String, time_bonus := 0.0, served := -1, regular_result := 
 		note(career_summary())
 	if served >= 0 and slot == "shift" and not trying and KitchenRules.scheduled_regular(day, run_seed) \
 			and regular_result in ["visited", "served"]:
-		regular_history.append({"day": day, "favorite_served": regular_result == "served"})
+		regular_history.append({"day": day, "favorite_served": served > 0 and regular_result == "served"})
 		if regular_history.size() > REGULAR_HISTORY_LIMIT:
 			regular_history.pop_front()
 	note("Shift grade %s: wage %s + tips %s + time bonus %s (to the jar, fund %s)." % [grade,
@@ -591,7 +591,7 @@ func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
-		"career_progress": career_progress, "regular_history": regular_history,
+		"career_progress": career_progress, "regular_history": regular_history.duplicate(true),
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips, "last_pay": last_pay,
 		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "texts": texts, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
@@ -617,8 +617,8 @@ func from_dict(d: Dictionary) -> void:
 	fights_lost = int(d.get("fights_lost", 0))
 	last_grade = str(d.get("last_grade", ""))
 	career_progress = clampi(int(d.get("career_progress", 0)), 0, 1 + CAREER_TRUST_SHIFTS)
-	regular_history.clear()
 	var visits: Variant = d.get("regular_history", [])
+	regular_history = []
 	if visits is Array:
 		for visit in visits.slice(maxi(0, visits.size() - REGULAR_HISTORY_LIMIT)):
 			if visit is Dictionary and int(visit.get("day", 0)) > 2:
