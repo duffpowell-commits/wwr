@@ -24,6 +24,7 @@ static func run(check: Callable) -> void:
 	var full_moon := 0
 	for sd in range(100):
 		g.run_seed = sd
+		g.done_today = []
 		var previous := []
 		for d in range(1, Cal.college_day()):
 			g.day = d
@@ -37,6 +38,7 @@ static func run(check: Callable) -> void:
 			if chain == previous: repeats += 1
 			if p.get("morning", "") != old.get("morning", "") or chain[1] != porch: mismatches += 1
 			previous = chain
+			g.done_today = ["rotation:" + str(chain[0])]
 	check.call(repeats == 0, "21,000 seeded day plans: no consecutive identical evening chain")
 	check.call(mismatches == 0 and full_moon > 0, "rotation preserves seeded commute and doorstep draws, including full moon")
 	check.call(Encounters.plan(1) == old_plan(1, 0) and Encounters.plan(2) == old_plan(2, 0), "fixed opening days are unchanged")
@@ -92,8 +94,68 @@ static func run(check: Callable) -> void:
 	g.deposit(available)
 	var summary: Dictionary = g.end_day()
 	check.call(cents(summary.due) == due and cents(summary.paid) == due and cents(g.cash) == 0 and cents(g.owed) == 0, "jar SPARE and actual nightly settlement reconcile to the cent")
-	check.call(g.load_game() and g.day == 4 and g.slot == "morning" and g.done_today.is_empty() and g.day_plan().after_shift == "dine_dash", "next-day cold Continue clears only the daily markers")
+	check.call(g.load_game() and g.day == 4 and g.slot == "morning" and g.done_today == ["rotation:dine_dash"] and g.day_plan().after_shift == "bus_stop", "next-day cold Continue clears settlement markers but retains rotation history")
 	check.call(g.milestones.count(100) == 1 and g.perks.count("bus_pass") == 1, "milestone and bus pass are not repeated")
+	# Actual v7 save written by the base commit's Game.save_game() in Godot 4.8.
+	# Seed 6 plays Dine and Dash (five) -> Porch Pirates (three) on Day 3, both settled.
+	# The reviewed head offered exactly the same pair after end_day() and a cold load.
+	var fixture := FileAccess.get_file_as_string("res://tests/fixtures/legacy_rotation_seed6_v7.json")
+	var original: Dictionary = JSON.parse_string(fixture)
+	file = FileAccess.open(g.save_path, FileAccess.WRITE)
+	file.store_string(fixture)
+	file.close()
+	check.call(g.load_game() and JSON.parse_string(JSON.stringify(g.to_dict())) == original and g.day == 3 and g.run_seed == 6,
+		"base-generated seed-6 v7 fixture loads with unchanged fields, ledger and progress")
+	var first: Dictionary = g.day_plan()
+	check.call(first.after_shift == "dine_dash" and first.evening == "porch_pirate"
+		and g.done_today.has("paid") and g.done_today.has("fight:" + first.after_shift)
+		and g.done_today.has("fight:" + first.evening) and g.resume_target() == "home",
+		"both Day 3 fights and payroll remain settled; Continue goes home")
+	var old_cash: int = cents(g.cash)
+	var old_fund: int = cents(g.fund)
+	var old_wins: int = g.fights_won
+	var old_due: int = cents(g.bills_total() + g.owed)
+	var rollover: Dictionary = g.end_day()
+	check.call(cents(rollover.paid) == old_due and cents(g.cash) == old_cash - old_due
+		and cents(g.fund) == old_fund and g.fights_won == old_wins and g.last_pay == original.last_pay,
+		"migration rollover only settles the existing bills; no wage, jar or fight replay")
+	var cold = load("res://scripts/game.gd").new()
+	cold.save_path = g.save_path
+	check.call(cold.load_game() and cold.day == 4 and cold.slot == "morning"
+		and cold.done_today == ["rotation:dine_dash"] and cold.to_dict().keys().size() == original.keys().size()
+		and cold.to_dict().version == 7, "Day 4 cold Continue retains only rotation in the existing v7 marker array")
+	var second: Dictionary = cold.day_plan()
+	check.call(second.after_shift == "bus_stop" and second.evening == "porch_pirate"
+		and [first.after_shift, first.evening] != [second.after_shift, second.evening]
+		and Encounters.get_fight(first.after_shift, false, 3).foes.size() == 5
+		and Encounters.get_fight(second.after_shift, false, 4).foes.size() == 3,
+		"base seed 6: Day 3 Dine and Dash -> Porch Pirates differs from Day 4 Bus Stop Brawl -> Porch Pirates")
+	cold.fight_over(true, second.after_shift)
+	check.call(cold.load_game() and cold.day_plan() == second and cold.done_today.has("fight:" + second.after_shift),
+		"Day 4 mid-run Continue retains the chosen fight and settlement")
+	cold.end_day()
+	check.call(cold.load_game() and cold.day == 5 and cold.done_today == ["rotation:bus_stop"]
+		and cold.day_plan().after_shift == "dine_dash", "rotation phase survives the next rollover and cold Continue")
+	# Also cover a markerless pre-rotation save which is loaded at the start of Day 4,
+	# rather than while the Day 3 completion markers are still available.
+	var morning := original.duplicate(true)
+	morning["day"] = 4
+	morning["slot"] = "morning"
+	morning["done_today"] = []
+	cold.from_dict(morning)
+	check.call(cold.day_plan().after_shift == "bus_stop" and cold.done_today.is_empty(),
+		"markerless legacy morning infers yesterday's original seeded fight")
+	cold.new_game()
+	cold.run_seed = 6
+	var alternating := true
+	for d in range(1, 7):
+		var planned: Dictionary = cold.day_plan()
+		alternating = alternating and planned.after_shift == ("bus_stop" if d % 2 == 1 else "dine_dash")
+		cold.end_day()
+		alternating = alternating and cold.load_game()
+	check.call(alternating, "fresh six-day run retains original opening/parity through actual rollover and reload")
+	cold.free()
+
 	g.new_game()
 	g.day = 8
 	g.cash = 72.51

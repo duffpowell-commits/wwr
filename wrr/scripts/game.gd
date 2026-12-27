@@ -130,7 +130,7 @@ func do_activity(stat: String, next_slot := "", buff := "") -> void:
 		activity_done = false
 	save_game()
 
-var done_today: Array = []    ## saved day markers: "paid", "fight:<id>", "walked_to_work", "to_gym", "trained"
+var done_today: Array = []    ## saved markers: "paid", "fight:<id>", "walked_to_work", "to_gym", "trained", "rotation:<previous after_shift id>"
 
 ## Where a loaded save picks up: the kitchen, the walk home after payroll, or home.
 func resume_target() -> String:
@@ -229,6 +229,20 @@ func new_game_plus() -> void:
 
 func day_plan() -> Dictionary:
 	var p := Encounters.plan(day, run_seed)
+	if day > 2:
+		# The v7 marker array already persists across Continue. Unlike today's settlement
+		# markers, this one records yesterday's walk-home fight, so a migrated rotation
+		# keeps its phase even after today's settled fights are cleared.
+		var previous := ""
+		for id in ["bus_stop", "dine_dash"]:
+			if done_today.has("rotation:" + id):
+				previous = id
+				break
+		if previous == "":
+			# A pre-rotation v7 save at morning has no marker: recover yesterday's
+			# original seeded fight. Day 2 was always Dine and Dash.
+			previous = Encounters.legacy_after_shift(day - 1, run_seed)
+		p["after_shift"] = "dine_dash" if previous == "bus_stop" else "bus_stop"
 	# Old v7 saves can have already settled the other walk-home fight. Honor that marker
 	# rather than putting them into a second fight on Continue. No new saved fields.
 	for id in ["bus_stop", "dine_dash"]:
@@ -515,6 +529,8 @@ func _apply_milestone(m: int) -> void:
 
 ## Night: pay the bills, move the calendar on a day. Returns the summary for the card.
 func end_day() -> Dictionary:
+	# Resolve before advancing the day or clearing the settled markers.
+	var previous: String = day_plan().after_shift
 	var due := Economy.round_money(bills_total() + owed)
 	var paid := minf(due, Economy.round_money(maxf(cash, 0.0)))
 	cash = Economy.round_money(cash - paid)
@@ -524,7 +540,7 @@ func end_day() -> Dictionary:
 	day += 1
 	slot = "morning"
 	activity_done = false
-	done_today = []
+	done_today = ["rotation:" + previous]
 	note("Day %d begins: %s." % [day, Cal.label(day)])
 	save_game()
 	return summary
@@ -661,7 +677,7 @@ func debug_jump(to_day: int) -> void:
 	day = to_day
 	slot = "morning"
 	activity_done = false
-	done_today = []
+	done_today = ["rotation:" + str(Encounters.plan(day - 1, run_seed).after_shift)] if day > 1 else []
 	note("Jumped to day %d (%s, Octavia %s)." % [day, Cal.label(day), Cal.age_text(day)])
 	save_game()
 

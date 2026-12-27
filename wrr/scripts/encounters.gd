@@ -224,3 +224,13 @@ static func plan(day: int, run_seed := 0) -> Dictionary:
 	if rng.randf() < .3:
 		p["evening"] = "porch_pirate"
 	return p
+
+## Original pre-rotation v7 walk-home draw. Only used when a save lacks rotation history.
+static func legacy_after_shift(day: int, run_seed: int) -> String:
+	if day == 1:
+		return "bus_stop"
+	if day == 2:
+		return "dine_dash"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = run_seed * 7919 + day * 104729
+	return ["bus_stop", "dine_dash"][rng.randi() % 2]
