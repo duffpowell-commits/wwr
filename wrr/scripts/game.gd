@@ -138,6 +138,34 @@ func resume_target() -> String:
 		return "after_shift" if done_today.has("paid") else "kitchen"
 	return "home"
 
+## The unused day between the eligible incident window and station duty.
+## Work stays available, and an ordinary day off must leave bills and bus fare covered.
+func can_take_day_off() -> bool:
+	if slot != "morning" or activity_done or twist_day != day:
+		return false
+	if day < 3 or day >= Cal.college_day() or (day - 3) % 7 != 5:
+		return false
+	if cash < bills_total() + owed + Economy.bus_fare(perks) or not pending_moments.is_empty():
+		return false
+	# Rest can grant one Bond. Keep the evening free for events that point would open.
+	if event_day != day and not Family.event_for(day, bond + Tune.ACTIVITY_GAIN, events_seen).is_empty():
+		return false
+	var plan := day_plan()
+	return not plan.has("morning") and not plan.has("evening")
+
+## Run the normal evening routine once, with the night transition in the same save.
+func take_day_off(choice: String) -> bool:
+	var stat: String = {"rest": "bond", "family": "family"}.get(choice, "")
+	if stat == "" or not can_take_day_off():
+		return false
+	var before := to_dict().duplicate(true)
+	slot = "evening"
+	do_activity(stat, "night")
+	if save_failed:
+		from_dict(before)
+		return false
+	return true
+
 ## Leave for work: the fare and the slot change land in one save. With no money for the bus,
 ## Duff walks (cash never goes below zero). Returns the fare paid, or -1 for walking.
 ## `train` = by way of Sonny's gym: saved, so closing the game on the way doesn't lose the training.

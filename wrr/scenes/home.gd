@@ -243,7 +243,8 @@ func action(id: String) -> Array:
 	var spent := Game.activity_done
 	match [Game.slot, id]:
 		[_, "jar"]: return ["COLLEGE\nFUND", "jar", ""]
-		["morning", "door"]: return ["GO TO\nWORK", "leave", ""]
+		["morning", "door"]:
+			return ["DAY\nOFF", "day_off", ""] if Game.can_take_day_off() else ["GO TO\nWORK", "leave", ""]
 		["morning", "gym"]: return ["SONNY'S\nGYM", "spent" if spent else "train", ""]
 		["evening", "door"]: return (["GO\nOUT", "spent" if spent else "out", ""]) if not Game.quests.is_empty() else ["", "", ""]
 		["morning", "crib"]: return [_kid_label("morning"), "spent" if spent else "act", "family"]
@@ -540,6 +541,8 @@ func use(id := "") -> void:
 				return
 			Game.note("Leaves for work.")
 			main.leave_for_work(false)
+		"day_off":
+			_offer_day_off()
 		"train":
 			Game.note("Leaves early to train with Sonny.")
 			main.leave_for_work(true)
@@ -552,6 +555,54 @@ func use(id := "") -> void:
 		"sleep":
 			_sleep()
 
+func _offer_day_off() -> void:
+	busy = true
+	var family_label := "FAMILY OUTING" if Cal.stage(Game.day) == "kid" else "FAMILY TIME"
+	var body := "Rest gives +1 Bond. %s gives +1 Family. Both use the usual evening routine and skip shift pay. Bills are still due tonight.\n\nTake shift for the usual pay." % family_label.capitalize()
+	Ui.card(ui, "DAY OFF", body,
+		[["REST", _choose_day_off.bind("rest"), Ui.PLUM],
+		[family_label, _choose_day_off.bind("family"), Ui.TEAL],
+		["TAKE SHIFT", _choose_day_off.bind("shift"), Ui.RED]], Ui.PLUM)
+
+func _choose_day_off(choice: String) -> void:
+	if not Game.can_take_day_off():
+		busy = false
+		return
+	if choice == "shift":
+		main.leave_for_work(false)
+		return
+	var hearts := Game.hearts()
+	if not Game.take_day_off(choice):
+		busy = false
+		Ui.toast(ui, "Choice could not be saved. Try again.", Ui.YELLOW)
+		return
+	await Kept.wait(self)
+	if not is_inside_tree():
+		return
+	_relight()
+	_refresh_picker()
+	Ui.refresh_top(top)
+	var stat := "bond" if choice == "rest" else "family"
+	var title := "REST" if choice == "rest" else ("FAMILY OUTING" if Cal.stage(Game.day) == "kid" else "FAMILY TIME")
+	Ui.card(ui, title, _activity_line(stat, "evening") + "\n\nNo shift pay today. The usual bills are due at bedtime.",
+		[["CONTINUE", _finish_day_off.bind(hearts), Ui.TEAL]], Ui.PLUM)
+
+func _finish_day_off(previous_hearts: int) -> void:
+	if Game.hearts() > previous_hearts:
+		Game.sfx("achievement")
+		await _heart_card()
+	if is_inside_tree():
+		busy = false
+
+func _activity_line(stat: String, when: String) -> String:
+	var key := "activity/%s:%s" % [when, stat]
+	var stage := Cal.stage(Game.day)
+	if stat == "family" and stage != "baby":
+		var age_line := Game.line("family_time/%s/%s" % [stage, when])
+		if age_line != "":
+			return age_line
+	return Game.line(key)
+
 func _activity(stat: String) -> void:
 	busy = true
 	Game.sfx("pickup")
@@ -561,11 +612,7 @@ func _activity(stat: String) -> void:
 			if is_instance_valid(duff):
 				duff.strike("hook", .6)
 				Game.sfx("hit"))
-	var key := "activity/%s:%s" % [Game.slot, stat]
-	var stage := Cal.stage(Game.day)
-	if stat == "family" and stage != "baby" and Game.line("family_time/%s/%s" % [stage, Game.slot]) != "":
-		key = "family_time/%s/%s" % [stage, Game.slot]
-	Ui.toast(ui, Game.line(key), Color.WHITE, 2.4)
+	Ui.toast(ui, _activity_line(stat, Game.slot), Color.WHITE, 2.4)
 	var was := Game.slot
 	var hearts := Game.hearts()
 	Game.do_activity(stat, "night" if was == "evening" else "")  # the slot moves on in the same save
