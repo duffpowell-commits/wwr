@@ -4,6 +4,7 @@ extends Node
 
 const SAVE_VERSION := 7
 const CAREER_TRUST_SHIFTS := 2
+const REGULAR_HISTORY_LIMIT := 6
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -22,6 +23,7 @@ var photos := {}             ## "100" -> user:// png path
 var fights_won := 0
 var fights_lost := 0
 var last_grade := ""
+var regular_history: Array[Dictionary] = []
 var career_progress := 0  ## first service, then up to two distinct qualifying shifts
 var last_tips := 0.0
 var last_pay := -1.0          ## the cash the last shift put in his pocket. -1 = a save from before it was kept
@@ -57,6 +59,7 @@ func new_game() -> void:
 	fights_lost = 0
 	last_grade = ""
 	career_progress = 0
+	regular_history.clear()
 	last_tips = 0.0
 	last_pay = -1.0
 	moves = []
@@ -485,7 +488,7 @@ func career_summary() -> String:
 	return "Career: Trusted kitchen hand."
 
 ## Only a settled kitchen shift supplies its correct-service count.
-func get_paid(grade: String, time_bonus := 0.0, served := -1) -> Dictionary:
+func get_paid(grade: String, time_bonus := 0.0, served := -1, regular_result := "") -> Dictionary:
 	if served >= 0 and done_today.has("paid"):
 		return {}
 	var tips: float = Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
@@ -503,6 +506,11 @@ func get_paid(grade: String, time_bonus := 0.0, served := -1) -> Dictionary:
 			and (career_progress == 0 or Economy.grade_at_least(grade, "D")):
 		career_progress += 1
 		note(career_summary())
+	if served >= 0 and slot == "shift" and not trying and KitchenRules.scheduled_regular(day, run_seed) \
+			and regular_result in ["visited", "served"]:
+		regular_history.append({"day": day, "favorite_served": regular_result == "served"})
+		if regular_history.size() > REGULAR_HISTORY_LIMIT:
+			regular_history.pop_front()
 	note("Shift grade %s: wage %s + tips %s + time bonus %s (to the jar, fund %s)." % [grade,
 		Economy.money(p.wage), Economy.money(p.tips), Economy.money(p.bonus), Economy.money(fund)])
 	save_game()
@@ -583,7 +591,7 @@ func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
-		"career_progress": career_progress,
+		"career_progress": career_progress, "regular_history": regular_history,
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips, "last_pay": last_pay,
 		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "texts": texts, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
@@ -609,6 +617,12 @@ func from_dict(d: Dictionary) -> void:
 	fights_lost = int(d.get("fights_lost", 0))
 	last_grade = str(d.get("last_grade", ""))
 	career_progress = clampi(int(d.get("career_progress", 0)), 0, 1 + CAREER_TRUST_SHIFTS)
+	regular_history.clear()
+	var visits: Variant = d.get("regular_history", [])
+	if visits is Array:
+		for visit in visits.slice(maxi(0, visits.size() - REGULAR_HISTORY_LIMIT)):
+			if visit is Dictionary and int(visit.get("day", 0)) > 2:
+				regular_history.append({"day": int(visit.day), "favorite_served": bool(visit.get("favorite_served", false))})
 	last_tips = float(d.get("last_tips", 0.0))
 	last_pay = float(d.get("last_pay", -1.0))
 	moves = Array(d.get("moves", []))

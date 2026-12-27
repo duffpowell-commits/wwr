@@ -66,6 +66,8 @@ var bot_move := Vector2.ZERO
 var bot_driven := false   ## autoplay: the bot drives instead of the thumb
 var bot := Callable()  ## autoplay: asked for its next move 60 times a game second, so a slow test machine plays the same shift
 var _bot_cool := 0.0
+const REGULAR := Encounters.LIST.bus_stop.foes[0]
+var regular: Node3D
 var _rail_key := ""
 var first := false  ## the first shift ever
 var coach: KitchenCoach  ## first shift ever: points at the next station until the player has the loop
@@ -88,6 +90,8 @@ func _ready() -> void:
 			k.equipment_reset = k.incident
 		elif k.incident == "":
 			k.duty = KitchenRules.scheduled_duty(Game.day, Game.run_seed)
+			k.regular_scheduled = not Game.trying and Game.slot == "shift" \
+				and KitchenRules.scheduled_regular(Game.day, Game.run_seed)
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
@@ -322,6 +326,9 @@ func _ticket_card(tk: Dictionary) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	p.add_child(v)
+	if tk.get("regular", false):
+		var guest := Ui.label(v, REGULAR.name, 15, Ui.TEAL.darkened(.55), 0)
+		guest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var dish: Dictionary = KitchenRules.MENU[tk.dish]
 	var title: String = dish.name.to_upper()
 	if tk.get("incident_goal", false) and k.incident == "catering_rush":
@@ -354,6 +361,14 @@ func _refresh_rail() -> void:
 		c.queue_free()
 	for tk in k.tickets:
 		rail.add_child(_ticket_card(tk))
+	var guest_waiting := not finished and k.tickets.any(func(tk): return tk.get("regular", false))
+	if guest_waiting and regular == null:
+		regular = Art.actor(self, REGULAR.model)
+		regular.position = Vector3(4.0, 0, 2.75)  # customer side of the pass, outside the playable floor
+		regular.face(1.05)
+	elif not guest_waiting and regular != null:
+		regular.queue_free()
+		regular = null
 
 # ---------------------------------------------------------------- play
 # Local to this kitchen. SkeletonModifier3D runs after locomotion, restores the
@@ -731,6 +746,8 @@ func _finish() -> void:
 	if finished:
 		return
 	finished = true
+	if regular != null:
+		regular.hide()
 	var g := k.grade()
 	Game.sfx("win" if g in ["A+", "A", "B"] else "sting_ko")
 	var secs := k.time_bonus_seconds()
@@ -749,7 +766,7 @@ func _finish() -> void:
 				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
 		return
 	var previous_career := Game.career_progress
-	var p := Game.get_paid(g, Economy.time_bonus(secs), k.served)
+	var p := Game.get_paid(g, Economy.time_bonus(secs), k.served, k.regular_result)
 	if p.is_empty():
 		_clock_out()
 		return
@@ -772,6 +789,10 @@ func _finish() -> void:
 	elif k.duty != "":
 		var result := "met" if k.duty_goal_met() else "not met"
 		body += "\n%s duty %s. %s" % [DUTY_LABELS[k.duty] if k.duty != "closing" else "Closing", result, DUTY_BRIEF[k.duty]]
+	if not k.regular_result.is_empty():
+		var favorites := Game.regular_history.filter(func(visit): return visit.favorite_served).size()
+		var result := "Favorite served" if k.regular_result == "served" else "Favorite not served"
+		body += "\n%s · %d/%d recent visits" % [result, favorites, Game.regular_history.size()]
 	await get_tree().create_timer(.8).timeout
 	await Kept.wait(self)
 	if not is_inside_tree():

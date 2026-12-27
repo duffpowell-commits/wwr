@@ -36,6 +36,8 @@ var time := 0.0
 var next_ticket_in := 0.0
 var ticket_serial := 0
 var served := 0
+var regular_scheduled := false
+var regular_result := ""  ## empty, visited, or served
 var missed := 0
 var burnt := 0
 var wrong := 0
@@ -80,6 +82,11 @@ static func scheduled_duty(day: int, run_seed: int) -> String:
 	if day < 3 or (day - 3) % 7 != 6:
 		return ""
 	return DUTIES[posmod(run_seed + (day - 3) / 7, DUTIES.size())]
+
+## A seeded weekday at most once a week. Disruptions and duties take precedence.
+static func scheduled_regular(day: int, run_seed: int) -> bool:
+	return day > 2 and (day - 3) % 7 == posmod(run_seed, 5) \
+		and scheduled_incident(day, run_seed) == "" and scheduled_duty(day, run_seed) == ""
 
 static func scheduled_reset(day: int, run_seed: int) -> String:
 	var id := scheduled_incident(day, run_seed)
@@ -215,6 +222,11 @@ func _new_ticket() -> void:
 	if catering or (incident == "staff_callout" and ticket_serial == 0):
 		ticket["incident_goal"] = true
 		incident_goal_offered = true
+	# The stock opener is already a Knockout Burger. Identify its guest without
+	# changing the ticket sequence, any draws, or the number of orders.
+	if regular_scheduled and ticket_serial == 0:
+		ticket["regular"] = true
+		regular_result = "visited"
 	ticket_serial += 1
 	tickets.append(ticket)
 	events.append("ticket:" + dish)
@@ -418,6 +430,8 @@ func _serve() -> String:
 		wrong += 1
 		return "wrong"
 	tickets.erase(best)
+	if best.get("regular", false):
+		regular_result = "served"
 	if best.get("incident_goal", false):
 		incident_goal_met = true
 	if duty == "grill" and "patty" in plate:
