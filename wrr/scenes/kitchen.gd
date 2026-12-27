@@ -105,6 +105,7 @@ func _ready() -> void:
 		Ui.card(ui, "THE NINTH ROUND", body, buttons, Ui.RED)
 
 func _use_backup() -> void:
+	k.recover_equipment_reset()
 	k.equipment_reset = ""
 	_start()
 
@@ -486,6 +487,7 @@ func press_use() -> void:
 		Game.sfx("pickup", 1.2)
 
 func _bot_steps(dt: float) -> void:
+	k.recover_equipment_reset()
 	while dt > 0 and not k.done():
 		var h := minf(dt, 1.0 / 60)
 		dt -= h
@@ -554,11 +556,12 @@ func _coach() -> void:
 			p = {"station": k.equipment_reset, "text": "Reset the %s. Tickets are paused." % k.equipment_reset}
 		elif coach != null:
 			p = coach.point(k)
-	mark.visible = not p.is_empty()
-	hint_lbl.text = p.get("text", "")
-	if p.is_empty():
+	var target: Variant = k.stations.get(p.get("station", ""))
+	mark.visible = target is Dictionary and target.get("pos") is Vector2
+	hint_lbl.text = p.get("text", "") if mark.visible else ""
+	if not mark.visible:
 		return
-	var at: Vector2 = k.stations[p.station].pos
+	var at: Vector2 = target.pos
 	mark.point(Vector3(at.x, 1.95, at.y), k._reach_point(at), "")  # the words sit at the bottom, clear of the station names
 	hint_lbl.size = Vector2(ui.size.x, 34)
 	hint_lbl.position = Vector2(0, ui.size.y - 44)
@@ -576,6 +579,8 @@ func _on_event(e: String) -> void:
 			Game.sfx("bonk")
 		"wrong":
 			Ui.toast(ui, Game.line("sonny/wrong"), Ui.YELLOW, 1.2, .32)
+		"reset_backup":
+			Ui.toast(ui, "Equipment check skipped. Using the backup.", Ui.YELLOW, 1.6, .32)
 		"ticket":
 			Game.sfx("tele", 1.4)
 		"squeeze":

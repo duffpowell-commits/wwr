@@ -20,6 +20,7 @@ const ITEM_NAMES := {
 
 ## Floor the chef walks on; stations sit on its edges.
 const FLOOR := Rect2(-3.4, -2.2, 6.8, 4.4)
+const EQUIPMENT_POSITIONS := {"grill": Vector2(4.2, -1.3), "fryer": Vector2(4.2, 0.5)}
 
 var stations := {}
 var chef := Vector2(0, 0.6)
@@ -65,8 +66,8 @@ func _init(seed_value := 1) -> void:
 	_add("crate_patty", "crate", Vector2(-1.6, -3.0), "patty_raw")
 	_add("crate_fries", "crate", Vector2(-0.2, -3.0), "fries_raw")
 	_add("crate_lettuce", "crate", Vector2(1.2, -3.0), "lettuce_raw")
-	_add("grill", "grill", Vector2(4.2, -1.3), "")
-	_add("fryer", "fryer", Vector2(4.2, 0.5), "")
+	for id in EQUIPMENT_POSITIONS:
+		_add(id, id, EQUIPMENT_POSITIONS[id], "")
 	_add("board", "board", Vector2(-4.2, -0.6), "")
 	_add("trash", "trash", Vector2(-4.2, 1.6), "")
 	_add("plate_a", "plate", Vector2(-1.6, 3.0), "")
@@ -93,10 +94,26 @@ func _check_all_served() -> void:
 		time_left_at_end = length - time
 		events.append("all_served")
 
+## A missing or invalid pre-shift appliance uses the same stock station as a normal shift.
+func recover_equipment_reset() -> void:
+	if equipment_reset == "":
+		return
+	var station: Variant = stations.get(equipment_reset)
+	if (station is Dictionary and station.get("kind") == equipment_reset
+			and station.get("pos") == EQUIPMENT_POSITIONS.get(equipment_reset)
+			and station.get("item") is String and station.get("t") is float
+			and station.get("plate") is Array):
+		return
+	if EQUIPMENT_POSITIONS.has(equipment_reset):
+		_add(equipment_reset, equipment_reset, EQUIPMENT_POSITIONS[equipment_reset], "")
+	events.append("reset_backup")
+	equipment_reset = ""
+
 ## Advance the shift. `move` is the stick (length 0..1).
 func step(dt: float, move := Vector2.ZERO) -> void:
 	if done():
 		return
+	recover_equipment_reset()
 	if move.length() > 0.05:
 		var m := move.limit_length(1.0)
 		working = ""
