@@ -184,6 +184,12 @@ static func day_off(check: Callable) -> void:
 	g.run_seed = free[0][0]
 	g.debug_jump(free[0][1])
 	g.twist_day = g.day
+	g.pending_moments = [100]
+	var waits: bool = not g.can_take_day_off()
+	g.photo_failed = [100]
+	check.call(waits and g.can_take_day_off(), "a milestone comes before the day off, but a photo that won't save doesn't hide it for good")
+	g.pending_moments = []
+	g.photo_failed = []
 	g.cash = 1.0
 	check.call(g.can_take_day_off() and g.day_off_short() > 0 and g.take_day_off("rest"), "somebody who put it all in the jar can still take the day, and is told what tonight will be short")
 	var short: float = g.end_day().owed

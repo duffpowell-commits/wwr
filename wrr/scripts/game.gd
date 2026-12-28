@@ -151,7 +151,7 @@ func can_take_day_off() -> bool:
 		return false
 	if day < 3 or day >= Cal.college_day() or (day - 3) % 7 != 5:
 		return false
-	if not pending_moments.is_empty():
+	if moment_to_show() > 0:  # a milestone comes first. One whose photo wouldn't save doesn't: it could be waiting for good
 		return false
 	# Rest raises Bond. Keep the evening free for events that would open.
 	if event_day != day and not Family.event_for(day, bond + Tune.DAY_OFF_GAIN, events_seen).is_empty():
