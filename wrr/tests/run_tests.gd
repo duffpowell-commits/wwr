@@ -31,6 +31,7 @@ func _init() -> void:
 	test_kitchen_bot_shift()
 	test_kitchen_burn_and_wrong()
 	test_batch1_rules()
+	test_variety()
 	test_kitchen_expiry()
 	test_kitchen_all_served_ends_early()
 	test_time_bonus_owner_rules()
@@ -3449,3 +3450,6 @@ func test_icon_and_boot() -> void:
 
 func test_batch1_rules() -> void:
 	preload("res://tests/batch1_rules.gd").run(check)
+
+func test_variety() -> void:
+	load("res://tests/variety_rules.gd").run(check)

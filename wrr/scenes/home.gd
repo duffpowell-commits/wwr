@@ -559,7 +559,10 @@ func _offer_day_off() -> void:
 	busy = true
 	var choice_open := [true]
 	var family_label := "FAMILY OUTING" if Cal.stage(Game.day) == "kid" else "FAMILY TIME"
-	var body := "Rest gives +1 Bond. %s gives +1 Family. Both use the usual evening routine and skip shift pay. Bills are still due tonight.\n\nTake shift for the usual pay." % family_label.capitalize()
+	var body := "Rest gives +%d Bond. %s gives +%d Family. Either one takes the whole day, so there's no shift pay. Bills are still due tonight.\n\nTake shift for the usual pay." % [
+		Tune.DAY_OFF_GAIN, family_label.capitalize(), Tune.DAY_OFF_GAIN]
+	if Game.day_off_short() > 0:
+		body = body.replace("Bills are still due tonight.", "You'd be %s short on tonight's bills, and that carries over to tomorrow." % Economy.money(Game.day_off_short()))
 	Ui.card(ui, "DAY OFF", body,
 		[["REST", _choose_day_off.bind("rest", choice_open), Ui.PLUM],
 		[family_label, _choose_day_off.bind("family", choice_open), Ui.TEAL],

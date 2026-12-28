@@ -27,8 +27,8 @@ const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fr
 
 const INCIDENT_LABELS := {"staff_callout": "Staff callout", "catering_rush": "Catering rush"}
 const INCIDENT_BRIEF := {
-	"staff_callout": "Staff callout. One ticket at a time for the first 30 seconds. Optional goal: serve the opening ticket.",
-	"catering_rush": "Catering rush. Look for catering fries during the rush. Optional goal: serve one catering ticket.",
+	"staff_callout": "One ticket at a time for the first 30 seconds. Optional goal: serve the opening ticket.",
+	"catering_rush": "Look for catering fries during the rush. Optional goal: serve one catering ticket.",
 }
 
 const DUTY_LABELS := {"prep": "Prep", "grill": "Grill", "expo": "Expo", "closing": "Closing duty"}
@@ -122,17 +122,65 @@ func _ready() -> void:
 			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
 			[["START COOKING", _start, Ui.RED]], Ui.RED)
 	else:
-		var body := Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Stand inside the yellow grill marking. Take food when READY, before it burns. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on)
-		var buttons := [["START SHIFT", _start, Ui.RED]]
+		var body := Game.line("sonny_intro") + "\n\n"
+		var title := "THE NINTH ROUND"
+		var quiet: bool = k.incident == "" and k.duty == "" and not k.regular_scheduled and not Game.trying
+		var buttons := [["START SHIFT", _calls if quiet else _start, Ui.RED]]
+		# When something's different today that's the card's news, in place of how a kitchen works.
 		if k.equipment_reset != "":
-			body += "\n\nEquipment check: reset the %s before tickets start, or use the backup." % k.equipment_reset
+			title = "EQUIPMENT CHECK"
+			body += "Reset the %s before tickets start, or use the backup." % k.equipment_reset
 			buttons.append(["USE BACKUP", _use_backup, Ui.TEAL])
 		elif INCIDENT_BRIEF.has(k.incident):
-			body += "\n\n" + INCIDENT_BRIEF[k.incident]
+			title = INCIDENT_LABELS[k.incident].to_upper()
+			body += INCIDENT_BRIEF[k.incident]
 		elif k.duty != "":
-			body += "\n\nOptional %s duty. %s" % [DUTY_LABELS[k.duty].to_lower() if k.duty != "closing" else "closing", DUTY_BRIEF[k.duty]]
+			title = DUTY_LABELS[k.duty].to_upper() + ("" if k.duty == "closing" else " DUTY")
+			body += "Optional today. " + DUTY_BRIEF[k.duty]
 			buttons = [["TAKE DUTY", _start, Ui.RED], ["NORMAL SHIFT", _start_standard, Ui.TEAL]]
-		Ui.card(ui, "THE NINTH ROUND", body, buttons, Ui.RED)
+		else:
+			body += "Walk to a station and tap USE. Stand inside the yellow grill marking. Take food when READY, before it burns. Build the plate the ticket wants, then serve it at the PASS."
+		body += "" if on == "" else "\n\n" + on
+		Ui.card(ui, title, body, buttons, Ui.RED)
+
+var call_ := "usual"  ## what the shift lead called
+var cook: Node3D       ## the new cook, when they're in
+
+## A quiet shift: a shift lead sets the pace, a trainer places the new cook. Nobody else is asked anything.
+func _calls() -> void:
+	if Game.career_progress < Career.LEAD:
+		_place_cook()
+		return
+	var buttons := []
+	for id in ["slow", "usual", "pack"]:
+		buttons.append([Career.CALLS[id].name, func():
+			call_ = id
+			k.every_mult *= Career.CALLS[id].every
+			_place_cook(), [Ui.TEAL, Ui.YELLOW, Ui.RED][buttons.size()]])
+	Ui.card(ui, "YOU RUN THE SHIFT", "\n".join(["slow", "usual", "pack"].map(func(id): return "%s: %s" % [Career.CALLS[id].name, Career.CALLS[id].text])), buttons, Ui.PLUM)
+
+func _place_cook() -> void:
+	if Game.career_progress < Career.TRAINER:
+		_start()
+		return
+	var buttons := []
+	for id in ["board", "pans", ""]:
+		buttons.append([Career.HELP[id].name, func():
+			_help(id)
+			_start(), [Ui.TEAL, Ui.YELLOW, Ui.PLUM][buttons.size()]])
+	var left: int = Tune.HELPER_TRAINED - Game.cook_trained
+	var cost := "%d more shift%s and they're trained. Until then they cost you %d%% of your tips." % [left, "" if left == 1 else "s", roundi((1 - Tune.HELPER_CUT) * 100)] \
+		if left > 0 else "They're trained now, so they don't cost you any tips."
+	Ui.card(ui, "THE NEW COOK", "\n".join(["board", "pans", ""].map(func(id): return "%s: %s" % [Career.HELP[id].name, Career.HELP[id].text])) + "\n\n" + cost, buttons, Ui.TEAL)
+
+func _help(where: String) -> void:
+	k.helper = where
+	k.helper_chop = Career.chop_time(Game.cook_trained)
+	if where == "":
+		return
+	cook = Art.actor(self, Career.COOK)  # beside their station, off the floor he walks on
+	cook.position = {"board": Vector3(-4.3, 0, -1.75), "pans": Vector3(4.3, 0, 1.6)}[where]
+	cook.face(PI if where == "board" else 0.0)
 
 func _start_standard() -> void:
 	k.duty = ""
@@ -669,6 +717,8 @@ func _on_event(e: String) -> void:
 		"squeeze":
 			_queue_feedback("WATCH THE RAIL. HERE COMES THE RUSH.", Ui.RED.lightened(.2), 1.6)
 			Game.sfx("tele", .9)
+		"helped":
+			Game.sfx("pickup", 1.4)
 		"cooked":
 			Game.sfx("pickup", 1.6)
 		"all_served":
@@ -766,7 +816,8 @@ func _finish() -> void:
 				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
 		return
 	var previous_career := Game.career_progress
-	var p := Game.get_paid(g, Economy.time_bonus(secs), k.served, k.regular_result)
+	var p := Game.get_paid(g, Economy.time_bonus(secs), k.served, k.regular_result,
+		{"tips": Career.CALLS[call_].tips * Career.help_cut(k.helper, Game.cook_trained), "helper": k.helper})
 	if p.is_empty():
 		_clock_out()
 		return
@@ -775,7 +826,9 @@ func _finish() -> void:
 		match Game.career_progress:
 			1: title += "  ·  FIRST SERVICE EARNED"
 			2: title += "  ·  TRUST 1/2"
-			3: title += "  ·  TRUST EARNED"
+			Career.TRUSTED: title += "  ·  TRUST EARNED"
+			Career.TRAINER: title += "  ·  YOU'RE A TRAINER NOW"
+			Career.LEAD: title += "  ·  YOU'RE A SHIFT LEAD NOW"
 	var body := "%s\n\nServed %d · Walked %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
 		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
 		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
@@ -792,7 +845,7 @@ func _finish() -> void:
 	if not k.regular_result.is_empty():
 		var favorites := Game.regular_history.filter(func(visit): return visit.favorite_served).size()
 		var result := "Favorite served" if k.regular_result == "served" else "Favorite not served"
-		body += "\n%s · %d/%d recent visits" % [result, favorites, Game.regular_history.size()]
+		body += "\n%s: %s · %d/%d recent visits" % [REGULAR.name, result.to_lower(), favorites, Game.regular_history.size()]
 	await get_tree().create_timer(.8).timeout
 	await Kept.wait(self)
 	if not is_inside_tree():

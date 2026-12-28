@@ -59,6 +59,8 @@ var incident_goal_offered := false
 var catering_issued := 0
 var duty := ""
 var duty_progress := 0
+var helper := ""            ## where the new cook stands (Career.HELP): "", "board" or "pans"
+var helper_chop: float = Tune.HELPER_CHOP[0]
 
 ## One eligible shift per seven days, with ordinary shifts between incident days.
 ## Rotate the incident types without relying on save history or ticket RNG.
@@ -161,10 +163,15 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 	if equipment_reset != "":
 		return
 	time += dt
+	if helper == "board" and stations.board.item == "lettuce_raw":
+		stations.board.chop += dt / helper_chop
+		if stations.board.chop >= .999:
+			stations.board.item = "lettuce"
+			events.append("helped:board")
 	for id in ["grill", "fryer"]:
 		var s: Dictionary = stations[id]
-		if s.item == "":
-			continue
+		if s.item == "" or (helper == "pans" and not s.item.ends_with("_raw")):
+			continue  # nothing on it, or the new cook has an eye on it
 		s.t += dt
 		var cook: float = Tune.GRILL_COOK if id == "grill" else Tune.FRYER_COOK
 		var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
@@ -283,6 +290,8 @@ func cook_state(id: String) -> Dictionary:
 		return {"phase": "cooking", "frac": clampf(s.t / cook, 0.0, 1.0), "label": "COOKING %ds" % ceili(maxf(0, cook - s.t))}
 	if s.item.ends_with("_burnt"):
 		return {"phase": "burnt", "frac": 0.0, "label": "BURNT"}
+	if helper == "pans":
+		return {"phase": "ready", "frac": 1.0, "label": "READY"}  # nothing burns while they're watching
 	var left := maxf(0, burn - float(s.t))
 	var warning := left <= Tune.COOK_BURN_WARNING
 	return {"phase": "warning" if warning else "ready", "frac": clampf(left / (burn - cook), 0.0, 1.0),

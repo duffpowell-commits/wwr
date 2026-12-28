@@ -9,6 +9,7 @@ const Pad = preload("res://scripts/pad_button.gd")
 const POW := ["POW!", "WHAM!", "BAM!", "CRACK!", "THWACK!", "OOF!"]
 ## The marked approach to the existing street crosswalk, inside the stock arena.
 const CROSSWALK_EXIT := Rect2(6.05, -2.85, 1.0, 1.95)
+const TALK_POSE := .12  ## a moment in the jab clip with both hands up: he's making a point
 const MOVE_NAMES := {"counter": "COUNTER!", "haymaker": "HAYMAKER!", "sweep": "STREET SWEEPER!"}
 
 var main: Node
@@ -49,14 +50,16 @@ var held_kind := ""
 var bot_move := Vector2.ZERO
 var bot_driven := false
 var _cam_focus := Vector3.ZERO
+var ward: Node3D  ## whoever he's walking home (Encounters.vary)
 var crosswalk_marker: Node3D
 var crosswalk_prompt: Label
 
 func _ready() -> void:
-	enc = Encounters.get_fight(data.get("enc", "bus_stop"), data.get("on_foot", false), Game.day)
+	enc = Encounters.vary(Encounters.get_fight(data.get("enc", "bus_stop"), data.get("on_foot", false), Game.day), data.get("enc", "bus_stop"), data.get("kind", ""))
 	with_madison = Buffs.joins(data.get("enc", "bus_stop"), enc.madison, Game.bond)
 	var help := Buffs.total(Game.buffs, Game.day)
 	help["day"] = Game.day
+	help["mode"] = enc.get("mode", "")
 	help["hearts"] = Game.hearts()
 	help["ramp"] = Tune.fight_ramp(Game.day)
 	help["tough"] = Tune.tough(Game.day)
@@ -81,6 +84,8 @@ func _ready() -> void:
 		var r := Look.mesh(self, torus, Vector3.ZERO, Ui.RED, false, false)
 		r.visible = false
 		rings.append(r)
+	if enc.has("ward"):
+		ward = Art.actor(self, enc.ward, 3.0)
 	if with_madison:
 		madison = Art.actor(self, "madison", 3.0)
 		madison.visible = false
@@ -102,8 +107,10 @@ func _ready() -> void:
 		how += "\n" + on
 	if not Game.moves.is_empty():
 		how += "\nYour moves: " + ", ".join(Game.moves.map(func(m): return Moves.by_id(m).name))
-	Ui.card(ui, enc.title, "%d of them. One of you.\n\n%s" % [enc.foes.size(), how],
-		[["PUT 'EM UP", func():
+	if enc.has("how"):
+		how = enc.how + ("" if on == "" else "\n\n" + on)
+	Ui.card(ui, enc.title, how if enc.has("how") else "%d of them. One of you.\n\n%s" % [enc.foes.size(), how],
+		[[enc.get("button", "PUT 'EM UP"), func():
 			started = true
 			if crosswalk_prompt:
 				crosswalk_prompt.show()
@@ -229,6 +236,9 @@ func _build_ui() -> void:
 		ui.add_child(b)
 		b.pressed.connect(press.bind(s[0]))
 		btn[s[0]] = b
+	if f.mode == "talk":
+		for id in ["heavy", "grab", "finisher"]:
+			btn[id].hide()
 
 func _mark_crosswalk_exit() -> void:
 	crosswalk_marker = Node3D.new()
@@ -265,6 +275,9 @@ func press(action: String) -> void:
 
 func _animate_duff(action: String, kind: String) -> void:
 	match action:
+		"light" when kind == "TALK":
+			duff.hold("jab", TALK_POSE)
+			Game.sfx("tele", 1.1)
 		"light":
 			duff.strike("hook" if f.duff.combo == 3 or kind == "COUNTER" else "jab", Tune.LIGHT_TIME)
 			Game.sfx("swing", 1.2)
@@ -357,6 +370,21 @@ func _on_event(e: String) -> void:
 			shake = .2
 		"windup":
 			Game.sfx("tele", 1.3)
+		"talked":
+			var said := Game.draft("talk")
+			_shout(said if said != "" else "THAT HELPED", Ui.TEAL.lightened(.4), .9)
+			Game.sfx("pickup", .9)
+			if duff.current.begins_with("hold:"):
+				duff.play("idle", true)
+		"too_far":
+			_shout("THEY CAN'T HEAR YOU: GET CLOSER", Color.WHITE, 1.2)
+		"floored":
+			foe_actors[int(p[1])].strike("flail", Tune.WALK_FLOORED)
+			_shout("%s NEEDS A MINUTE" % enc.foes[int(p[1])].name, Ui.YELLOW, 1.0)
+		"ward_hurt":
+			ward.strike("hit", Tune.DUFF_HURT_TIME)
+			Game.sfx("hurt", 1.2)
+			_tell("ward", "THEY'RE ON THE INTERN: HIT THEM")
 		"dodged":
 			_shout("SLIPPED IT!", Ui.TEAL.lightened(.4), .7)
 		"blocked":
@@ -368,7 +396,8 @@ func _on_event(e: String) -> void:
 			_say(int(p[1]), "DUCKED IT", Color.WHITE)
 			_tell("duck", "HE SAW THAT COMING: MIX IT UP")
 		"open":
-			_tell("open", "HE MISSED: HIT HIM NOW")
+			if f.mode != "talk":
+				_tell("open", "HE MISSED: HIT HIM NOW")
 		"open_hit":
 			_say(int(p[1]), "WIDE OPEN!", Ui.YELLOW)
 		"fake":
@@ -498,7 +527,7 @@ func _sync(dt: float) -> void:
 				if a.current != "hit":
 					a.strike("hit", Tune.FOE_HURT)
 			"down":
-				if a.current not in ["flail", "flyup", "hit"]:
+				if a.current not in ["flail", "flyup", "hit"] and f.mode != "walk":
 					a.strike("flail", Tune.FOE_DOWN)
 			"ko", "held":
 				pass
@@ -506,7 +535,7 @@ func _sync(dt: float) -> void:
 				if fo.get("ducked", 0.0) <= 0:
 					a.move_at(speed if dt > 0 else 0.0)
 		var sign: String = "open" if f.is_open(fo) else fo.state
-		rings[i].visible = RING.has(sign)
+		rings[i].visible = RING.has(sign) and not (sign == "open" and f.mode == "talk")  # yellow means hit him, and here nobody does
 		if rings[i].visible:
 			rings[i].position = target + Vector3(0, .04, 0)
 			var size: float = {"guard": .85, "open": 1.25, "fake": 1.1 - .5 * (1.0 - fo.t / Tune.FAKE_PAUSE)}.get(sign, 0.0)
@@ -518,6 +547,11 @@ func _sync(dt: float) -> void:
 		madison.position = mp
 		madison.turn_to(atan2(-f.ally.face.x, -f.ally.face.y))
 		madison.move_at(ms)
+	if ward:
+		ward.position = Vector3(f.ward.pos.x, 0, f.ward.pos.y)
+		ward.turn_to(-PI / 2)
+		if ward.current != "hit" or not ward.player.is_playing():
+			ward.move_at(Tune.WALK_SPEED if f.ward.going and started and not over else 0.0)
 	for wi in f.weapons.size():
 		weapon_nodes[wi].visible = not f.weapons[wi].held
 	var kind: String = d.weapon.get("kind", "")
@@ -571,14 +605,19 @@ func _draw_bars() -> void:
 	var d: Dictionary = f.duff
 	var w := 300.0
 	_bar(Vector2(16, 14), w, 26, d.hp / f.max_hp, Ui.GREEN, "DUFF")
-	_bar(Vector2(16, 48), w * .8, 16, d.heat / 100.0, Ui.PLUM.lightened(.25) if d.heat >= 100 else Ui.YELLOW, "HEAT")
+	if f.mode == "talk":
+		_bar(Vector2(16, 48), w * .8, 26, f.temper / 100.0, Ui.RED, "THEIR TEMPER")
+	else:
+		_bar(Vector2(16, 48), w * .8, 16, d.heat / 100.0, Ui.PLUM.lightened(.25) if d.heat >= 100 else Ui.YELLOW, "HEAT")
 	if f.ally_ready:
 		var tag_frac: float = 0.0 if f.ally_used and f.ally.is_empty() else (f.ally.t / Tune.ALLY_TIME if not f.ally.is_empty() else d.tag / 100.0)
 		_bar(Vector2(16, 74), w * .8, 16, tag_frac, Color(.95, .45, .7), "TAG" if f.ally.is_empty() else "MADISON")
+	if ward:
+		_bar(Vector2(16, 74), w * .8, 20, f.ward.hp / f.ward.max, Ui.TEAL, "THE INTERN")
 	var now := Game.real_time()
 	bar_dt = now - _bars_at if _bars_at >= 0 else 0.0
 	_bars_at = now
-	foe_bars = lay_out_foe_bars(bar_dt)
+	foe_bars = lay_out_foe_bars(bar_dt) if f.mode != "talk" else {}  # nobody's health is the point
 	for i in foe_bars:
 		var b: Dictionary = foe_bars[i]
 		if b.line.is_empty():
@@ -623,7 +662,7 @@ func lay_out_foe_bars(dt: float) -> Dictionary:
 		var head := face_on_screen(a)
 		foes.append({"id": i, "top": top, "face": head, "body": body_on_screen(a, head), "deep": how_deep(a), "size": FoeBars.BOSS_SIZE if f.foes[i].boss else FoeBars.SIZE})
 	var ours := []
-	for other in [duff, madison]:
+	for other in [duff, madison, ward]:
 		if is_instance_valid(other) and other.visible:
 			var head := face_on_screen(other)
 			others.append(head)
@@ -713,10 +752,16 @@ func _end() -> void:
 	await Kept.wait(self)  # the card says what he won, so it's really his first
 	if not is_inside_tree():
 		return
+	var told_them: bool = f.mode != "" and won and f.foes.any(func(fo): return fo.state != "ko")
+	var lost_ward: bool = f.mode == "walk" and not won and f.duff.hp > 0
 	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line("fight_lose")
+	if told_them or lost_ward:  # nobody was knocked down, or it wasn't him who was
+		body = Game.draft("ends/" + ("talk" if f.mode == "talk" else "walk" if won else "walk_lost"))
+		if body == "":
+			body = {"talk": "They went home.", "walk": "The Intern made the bus."}[f.mode] if won else "The Intern ran back inside. Nobody's fired."
 	body += "\n\nStrength %d. Cash %s (untouched). Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)]
 	var next := Moves.next_teachable(Game.moves, Game.strength)
 	if won and not next.is_empty():
 		body += "\nSonny could teach you %s now." % next.name
-	Ui.card(ui, "K.O.!" if won else "LIGHTS OUT", body, [["CONTINUE", func(): main.advance(), Ui.TEAL]],
+	Ui.card(ui, ("ALL CALM" if f.mode == "talk" else "HOME SAFE") if told_them else "K.O.!" if won else "THEY GOT THROUGH" if lost_ward else "LIGHTS OUT", body, [["CONTINUE", func(): main.advance(), Ui.TEAL]],
 		Ui.GREEN.darkened(.2) if won else Ui.RED)

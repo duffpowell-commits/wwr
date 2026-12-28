@@ -114,6 +114,14 @@ static func fight(f: FightRules, skill := 1.0) -> Dictionary:
 			var roll := float(hash([i, int(f.time * 2)]) % 1000) / 1000.0
 			if roll < skill:
 				return {"move": (d.pos - foe.pos).normalized(), "action": "dodge"}
+	if f.mode == "talk":
+		var angry: Dictionary = f.foes[0]
+		for foe in f.foes:
+			if foe.pos.distance_to(d.pos) < angry.pos.distance_to(d.pos):
+				angry = foe
+		if angry.pos.distance_to(d.pos) > Tune.TALK_RANGE * .85:
+			return {"move": (angry.pos - d.pos).normalized(), "action": ""}
+		return {"move": Vector2.ZERO, "action": "light" if not f.foes.any(func(o): return o.state in ["windup", "fake"]) else ""}
 	if d.weapon.is_empty():
 		for w in f.weapons:
 			if not w.held and w.uses > 0 and w.pos.distance_to(d.pos) < 3.0:
@@ -127,9 +135,14 @@ static func fight(f: FightRules, skill := 1.0) -> Dictionary:
 	if near != null:
 		var off: Vector2 = near.pos - d.pos
 		return {"move": off.normalized(), "action": ""} if off.length() > Tune.LIGHT_RANGE * .85 else {"move": Vector2.ZERO, "action": "light" if d.combo in [1, 2] and d.combo_t > 0 else "heavy"}
+	var guards: Vector2 = f.ward.pos if f.mode == "walk" else d.pos  # whoever's nearest the one he's looking after
 	for foe in f.foes:
-		if foe.state != "ko" and (near == null or foe.pos.distance_to(d.pos) < near.pos.distance_to(d.pos)):
+		if f.mode == "walk" and foe.state == "down":
+			continue  # leave a man who's sitting it out alone
+		if foe.state != "ko" and (near == null or foe.pos.distance_to(guards) < near.pos.distance_to(guards)):
 			near = foe
+	if near == null and f.mode == "walk":
+		return {"move": (f.ward.pos + Vector2(1.4, .4) - d.pos).limit_length(1.0), "action": ""}
 	if near == null:
 		return {"move": Vector2.ZERO, "action": ""}
 	var gap: Vector2 = near.pos - d.pos

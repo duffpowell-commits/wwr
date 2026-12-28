@@ -84,18 +84,22 @@ func advance() -> void:
 		Game.set_slot(s.slot)
 	goto(s.scene, s.get("data", {}))
 
-func fight_steps(id: String, walked_to_work := false) -> Array:
+func fight_steps(id: String, walked_to_work := false, kind := "") -> Array:
 	var on_foot := id == "bus_seat" and walked_to_work
 	var e := Encounters.get_fight(id, on_foot, Game.day)
 	var night: bool = e.set in ["street_night", "alley", "doorstep"]
 	var intro := "walk_intro" if on_foot else "intro"
 	if id == "dine_dash" and e.foes.size() == 3:
 		intro = "intro_first"
+	e = Encounters.vary(e, id, kind)
+	var body := Game.line("fights/%s/%s" % [id, intro]) if kind == "" else Game.draft("fights/%s_%s" % [id, kind])
+	if body == "":
+		body = "%s and %s are waiting outside." % [e.foes[0].name.capitalize(), e.foes[1].name.capitalize()]
 	return [
-		{"scene": "story", "data": {"pages": [{"title": e.title, "body": Game.line("fights/%s/%s" % [id, intro]), "button": "FIGHT", "color": Ui.RED}],
+		{"scene": "story", "data": {"pages": [{"title": e.title, "body": body, "button": "FIGHT" if kind == "" else "GO", "color": Ui.RED}],
 			"backdrop": "walk_to_work" if on_foot else Backdrops.for_fight(id), "advance": true, "music": "mus_edm_night" if night else "mus_edm_neighborhood",
 			"bg": Color(.06, .06, .14) if night else Color(.12, .2, .3)}},
-		{"scene": "street", "data": {"enc": id, "on_foot": on_foot}},
+		{"scene": "street", "data": {"enc": id, "on_foot": on_foot, "kind": kind}},
 	]
 
 ## Morning: out the door (optionally via Sonny's gym), any commute fight, then the shift.
@@ -130,8 +134,9 @@ func after_shift() -> void:
 	var plan := Game.day_plan()
 	var steps := []
 	if plan.has("after_shift") and not Game.done_today.has("fight:" + plan.after_shift):
-		var fight := fight_steps(plan.after_shift)
-		if Game.can_leave_bus_stop():
+		var kind := "" if Game.trying else Encounters.variant(plan.after_shift, Game.day, Game.run_seed)
+		var fight := fight_steps(plan.after_shift, false, kind)
+		if kind == "" and Game.can_leave_bus_stop():
 			fight[1].data["crosswalk_exit"] = true
 		steps += fight
 	if plan.has("evening") and not Game.done_today.has("fight:" + plan.evening):

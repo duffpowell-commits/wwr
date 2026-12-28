@@ -31,6 +31,12 @@ var walk_end := Vector2.ZERO
 var gate := 0.0   ## nobody starts a swing before this time: a crowd takes turns, one hit after another, never two at once
 var last_finisher := ""
 var perks: Array = []
+## Not every fight is won by knocking everybody down (Encounters.vary):
+## "talk": no punches. TALK while nobody's swinging, dodge when they are, until their TEMPER is gone.
+## "walk": somebody's walking to the bus. Keep the crowd off them until they're there. Nobody stays down for long.
+var mode := ""
+var temper := 100.0
+var ward := {}
 
 func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value := 1, known_moves: Array = [],
 		madison := false, power := 1.0, perk_list: Array = [], help := {}) -> void:
@@ -60,6 +66,9 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 			"state": "approach", "t": 0.0, "cool": rng.randf_range(0.3, 1.5), "strafe": 1.0 if rng.randf() < .5 else -1.0,
 			"face": Vector2(-1, 0), "dmg": f.get("dmg", Tune.FOE_DMG) * Tune.FOE_HITS * (1.0 - soft), "speed": f.get("speed", Tune.FOE_SPEED),
 			"boss": f.get("boss", false)})
+	mode = help.get("mode", "")
+	if mode == "walk":
+		ward = {"pos": Tune.WALK_FROM, "hp": Tune.WALK_HP, "max": Tune.WALK_HP, "going": false}
 	for w in weapon_list:
 		var spec: Dictionary = Tune.WEAPONS.get(w.kind, Tune.WEAPONS.lid)
 		weapons.append({"kind": w.kind, "name": spec.name, "pos": w.pos, "uses": spec.uses, "held": false})
@@ -69,10 +78,12 @@ func knows(move: String) -> bool:
 
 # ---------------------------------------------------------------- Duff's buttons
 func busy() -> bool:
-	return duff.state in ["light", "heavy", "dodge", "finisher", "hurt", "down"]
+	return duff.state in ["light", "heavy", "dodge", "finisher", "hurt", "down", "talk"]
 
 ## What LIGHT / HEAVY would do right now (for the button labels).
 func light_name() -> String:
+	if mode == "talk":
+		return "TALK"
 	if knows("counter") and duff.counter_t > 0:
 		return "COUNTER"
 	return "LIGHT"
@@ -90,6 +101,8 @@ func foes_near(r: float) -> int:
 func light() -> bool:
 	if result != "" or busy():
 		return false
+	if mode == "talk":
+		return talk()
 	if light_name() == "COUNTER":
 		duff.swing = "counter"
 		duff.combo = 0
@@ -106,8 +119,17 @@ func light() -> bool:
 	_aim()
 	return true
 
+## Hands down, say something. It only counts if somebody's near enough to hear and nobody hits him before he's done.
+func talk() -> bool:
+	if foes_near(Tune.TALK_RANGE) == 0:
+		events.append("too_far")
+		return false
+	_start("talk", Tune.TALK_TIME)
+	_aim()
+	return true
+
 func heavy() -> bool:
-	if result != "" or busy():
+	if result != "" or busy() or mode == "talk":
 		return false
 	var n := heavy_name()
 	duff.swing = {"HAYMAKER": "haymaker", "SWEEP": "sweep"}.get(n, "heavy")
@@ -247,16 +269,39 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 			attackers += 1
 	for i in foes.size():
 		attackers = _tick_foe(i, dt, attackers)
+	_tick_ward(dt)
 	_separate()
-	if foes.all(func(f): return f.state == "ko"):
+	if foes.all(func(f): return f.state == "ko") or (mode == "talk" and temper <= 0) or (mode == "walk" and ward.pos.x >= Tune.WALK_TO):
 		result = "win"
 		events.append("win")
-	elif duff.hp <= 0:
+	elif duff.hp <= 0 or (mode == "walk" and ward.hp <= 0):
 		result = "lose"
 		events.append("lose")
 
+## They walk while the way ahead is clear, and stop when somebody's in it.
+func _tick_ward(dt: float) -> void:
+	if mode != "walk":
+		return
+	ward.going = not foes.any(func(f): return f.state not in ["ko", "down"] and f.pos.x > ward.pos.x - .3 and f.pos.distance_to(ward.pos) < Tune.WALK_STOPS)
+	if ward.going:
+		ward.pos.x += Tune.WALK_SPEED * dt
+
+## Who this one is after: the one walking home, unless Duff has just hit him or is standing in his way.
+func _after_ward(f: Dictionary) -> bool:
+	return mode == "walk" and f.get("cross", 0.0) <= 0 and f.pos.distance_to(duff.pos) > Tune.WALK_BLOCKS
+
+func _calm(by: float) -> void:
+	if mode == "talk":
+		temper = maxf(0.0, temper - by)
+
 func _tick_duff(dt: float, move: Vector2) -> void:
 	match duff.state:
+		"talk":
+			duff.t -= dt
+			if duff.t <= 0:
+				duff.state = "idle"
+				_calm(Tune.TALK_CALMS)
+				events.append("talked")
 		"idle", "walk":
 			if move.length() > .05:
 				var m := move.limit_length(1.0)
@@ -443,7 +488,14 @@ func _damage(i: int, dmg: float, kind: String) -> void:
 	if f.state == "ko":
 		return
 	f.hp = maxf(0.0, f.hp - dmg)
+	f["cross"] = Tune.WALK_CROSS
 	events.append("hit:%d:%d%s" % [i, int(dmg), ":blocked" if kind == "blocked" else ""])
+	if f.hp <= 0 and mode == "walk":  # out of it for a while, not for good: getting there is what wins
+		f.hp = f.max * Tune.WALK_COMEBACK
+		f.state = "down"
+		f.t = Tune.WALK_FLOORED
+		events.append("floored:%d" % i)
+		return
 	if f.hp <= 0:
 		f.state = "ko"
 		f.t = 0.0
@@ -514,7 +566,10 @@ func _tick_ally(dt: float) -> void:
 
 func _tick_foe(i: int, dt: float, attackers: int) -> int:
 	var f: Dictionary = foes[i]
-	var to: Vector2 = duff.pos - f.pos
+	f["cross"] = maxf(0.0, f.get("cross", 0.0) - dt)
+	if f.state not in ["windup", "strike", "fake"]:
+		f["on_ward"] = _after_ward(f)  # once he's swinging, he's swinging at who he picked
+	var to: Vector2 = (ward.pos if f.get("on_ward", false) else duff.pos) - f.pos
 	var d := to.length()
 	if d > .01 and f.state != "ko":
 		f.face = to / d
@@ -576,9 +631,10 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 				f.t = Tune.FOE_STRIKE_TIME
 				var hit_him := false
 				if d <= Tune.FOE_RANGE * 1.3:
-					hit_him = _hurt_duff(i)
+					hit_him = _hurt_ward(i) if f.get("on_ward", false) else _hurt_duff(i)
 				else:
 					events.append("foe_whiff:%d" % i)
+					_calm(Tune.MISS_CALMS)
 				f["missed"] = not hit_him and not f.get("again", false)
 				if f.missed:
 					f.t = (f.t + lerpf(Tune.OPEN_TIME, Tune.RAMP_OPEN, ramp)) * on_ramp
@@ -607,10 +663,16 @@ func _wind_up(i: int, t: float) -> void:
 func gap() -> float:
 	return lerpf(Tune.TURN_GAP, Tune.RAMP_GAP, ramp) * (1.0 + soft * 2.0)
 
+func _hurt_ward(i: int) -> bool:
+	ward.hp = maxf(0.0, ward.hp - float(foes[i].dmg))
+	events.append("ward_hurt:%d" % i)
+	return true
+
 ## True if it landed.
 func _hurt_duff(i: int) -> bool:
 	if duff.state in ["finisher", "down"] or (duff.iframe > 0 and duff.state != "hurt"):
 		events.append("dodged:%d" % i)
+		_calm(Tune.MISS_CALMS)
 		return false
 	if duff.iframe > 0:
 		return false  # he's still reeling from the last one: nobody gets hit twice in the same breath
