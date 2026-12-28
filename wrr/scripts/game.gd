@@ -156,8 +156,7 @@ func can_take_day_off() -> bool:
 	# Rest raises Bond. Keep the evening free for events that would open.
 	if event_day != day and not Family.event_for(day, bond + Tune.DAY_OFF_GAIN, events_seen).is_empty():
 		return false
-	var plan := day_plan()
-	return not plan.has("morning") and not plan.has("evening")
+	return not day_plan().has("evening")  # that one comes to the door. A fight on the bus only happens if he gets on it
 
 ## What tonight's bills would be short if he stays home. Money doesn't hide the choice: most mornings he has the bus fare and
 ## the rest is in the jar. What he can't cover carries over (end_day), and a shift clears it.

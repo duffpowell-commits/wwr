@@ -9,7 +9,7 @@ Plan: Duff's "Break the Monotony" doc (Dec 26, all seven approved). Rules tests:
 | 1 Shift incidents | One shift a week: staff callout, catering rush, or the grill or fryer needs a reset | `KitchenRules.scheduled_incident` | private build |
 | 2 Stations | One shift a week: prep, grill, expo or closing, each with its own goal; NORMAL SHIFT is always there | `scheduled_duty` | private build |
 | 3 Regulars | Sir Sends-It-Back's Knockout Burger, first ticket, with his last six visits | `scheduled_regular`, `Game.regular_history` | private build |
-| 4 Days off | Rest, family or work, one weekday a week with nobody due that evening | `Game.take_day_off` | private build. Here it gives +2, not +1, and being short on tonight's bills no longer hides it: the card says how short, and it carries over |
+| 4 Days off | Rest, family or work, one weekday a week with nobody due that evening | `Game.take_day_off` | private build. Here it gives +2, not +1, neither a fight on the bus he won't take nor being short on tonight's bills hides it: the card says how short, and it carries over |
 | 5 Neighborhood | Summer bench, winter puddles downtown | `Places.street_dressing` | private build |
 | 6 Other conflicts | Leave the bus stop brawl by the crosswalk (private build). TALK IT OUT and WALK THE INTERN OUT (new) | `Encounters.vary`, `FightRules.mode` | both |
 | 7 Career | First service and trust (private build), then TRAINER: a new cook; SHIFT LEAD: the pace of a quiet shift (new) | `Career`, `Game.career_progress` | both |
