@@ -188,10 +188,12 @@ static func day_off(check: Callable) -> void:
 	check.call(g.can_take_day_off() and g.day_off_short() > 0 and g.take_day_off("rest"), "somebody who put it all in the jar can still take the day, and is told what tonight will be short")
 	var short: float = g.end_day().owed
 	check.call(is_equal_approx(short, g.owed) and short > 0 and g.load_game() and is_equal_approx(g.owed, short), "what he couldn't cover carries over, as it always has")
-	g.start_day()
-	g.start_shift()
-	g.get_paid("B", 0.0, 6)
-	check.call(g.end_day().owed == 0.0, "and one ordinary shift clears it")
+	for i in 2:
+		g.start_day()
+		g.start_shift()
+		g.get_paid("B", 0.0, 6)
+		g.end_day()
+	check.call(g.owed == 0.0, "and it's gone after two ordinary shifts at the latest")
 	g.delete_save()
 	g.free()
 

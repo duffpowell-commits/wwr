@@ -170,7 +170,7 @@ func run_shift(kitchen: Node, mid_shot := "") -> void:
 	Engine.time_scale = 1.0
 
 ## Whatever the card before a shift says today: start it, take the duty, and as a trainer or a lead make the plain calls.
-const SHIFT_BUTTONS := ["START SHIFT", "TAKE DUTY", "THE USUAL", "NOT TODAY"]
+const SHIFT_BUTTONS := ["START SHIFT", "START COOKING", "TAKE DUTY", "THE USUAL", "NOT TODAY"]
 func open_shift(kitchen: Node) -> void:
 	for i in 60:
 		if kitchen.started:
@@ -2707,7 +2707,7 @@ func seg_day() -> void:
 	await play_fight("d2_busseat")
 	await play_kitchen("d2")
 	var dd: Dictionary = await play_fight("d2_dinedash")
-	check(dd.foes == 5, "the dine-and-dash crew is five strong")
+	check(dd.foes == 3, "day 2's dine-and-dash crew is three strong (#70)")
 	var pp: Dictionary = await play_fight("d2_porch")
 	check(pp.ally_used, "Madison tags in at the doorstep")
 	check(Game.strength >= 4, "every win makes Duff stronger (Strength %d)" % Game.strength)
@@ -3325,6 +3325,8 @@ func seg_variety() -> void:
 			await _card_fits(choice)
 			await press("CONTINUE")
 			await wait(.4)
+			if Ui.press(main, "NICE"):  # two at once is enough for a heart of hers
+				await wait(.4)
 			check(Game.slot == "night" and Game.cash == 200.0 and main.current == home and not home.busy, "%s: home, and it's night" % choice)
 	# C: the walk home that isn't a brawl
 	for kind in ["talk", "walk"]:
@@ -3398,3 +3400,39 @@ func seg_variety() -> void:
 	main.goto("home", {"quiet": true})
 	await wait_scene("Home")
 	get_window().size = was
+
+## A short film of what's new, for Duff: the new cook, a walk home talked down, and The Intern getting to the bus.
+## godot --write-movie out.avi --fixed-fps 30 --resolution 844x390 -- --autoplay=dir --segments=variety_film
+func seg_variety_film() -> void:
+	Game.show_drafts = true
+	Game.meta.finished = 1
+	Game.new_game()
+	Game.run_seed = 4
+	Game.career_progress = Career.LEAD
+	Game.cook_trained = Tune.HELPER_TRAINED
+	var kitchen: Node = await _variety_shift(_first_day(func(d): return d > 20 and KitchenRules.scheduled_incident(d, 4) == "" and KitchenRules.scheduled_duty(d, 4) == "" and not KitchenRules.scheduled_regular(d, 4)), Career.LEAD)
+	await wait(1.8)  # past the order ticket
+	await press("START SHIFT")
+	await wait(1.6)
+	await press("PACK THE PLACE")
+	await wait(1.8)
+	await press("ON THE BOARD")
+	kitchen.bot_driven = true
+	kitchen.bot = Bots.kitchen
+	await wait(7.0)
+	for kind in ["talk", "walk"]:
+		var place: String = {"talk": "dine_dash", "walk": "bus_stop"}[kind]
+		Game.strength = 14
+		main.goto("street", {"enc": place, "kind": kind})
+		var street: Node = await wait_scene("Street")
+		await wait(2.4)
+		await press(street.enc.button)
+		street.bot_driven = true
+		while not street.over:
+			var inp := Bots.fight(street.f, .85)
+			street.bot_move = inp.move
+			if inp.action != "":
+				street.press(inp.action)
+			await get_tree().process_frame
+		check(street.f.result == "win", "%s: won on film" % kind)
+		await wait(3.6)
