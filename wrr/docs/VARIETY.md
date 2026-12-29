@@ -20,8 +20,8 @@ Plan: Duff's "Break the Monotony" doc (Dec 26, all seven approved). Rules tests:
   and #71's rotation don't know the difference. No fight touches money.
 - A shift is paid once: `get_paid` with a service count returns nothing the second time.
 - Save version stays 7. New fields: `career_progress`, `regular_history`, `cook_trained`. A file without them opens with all three at rest.
-- **Words Duff hasn't read** aren't in this branch. `drafts` in `data/lines.json` is an empty place for them, and the screens use plain words until then.
-- No new art. The new cook is The Intern (`cast/the_intern`), who is already two other people's intern. Duff's OK is still needed for that.
+- **The walk-home words** are under `drafts` in `data/lines.json`, all eleven OK'd by Duff on Dec 29. With `ok` set to false the screens use plain words.
+- No new art. The new cook is The Intern (`cast/the_intern`), who is already two other people's intern. Duff said yes to that on Dec 29.
 
 ## Known gaps
 - Shift goals pay nothing. The plan allows an optional bonus; that's Duff's call.

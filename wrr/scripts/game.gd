@@ -787,8 +787,8 @@ func line(key: String) -> String:
 		return v[randi() % v.size()]
 	return str(v)
 
-## Words Duff hasn't read yet live under "drafts" in lines.json. They show once "ok" there is true, or in a test build;
-## until then the screen does without them.
+## The walk-home words, under "drafts" in lines.json. They show while "ok" there is true, or in a test build; without them the
+## screen uses plain words. New ones that Duff hasn't read go in with ok off.
 var show_drafts := OS.has_feature("test_build")
 func draft(key: String) -> String:
 	return line("drafts/" + key) if bool(lines.get("drafts", {}).get("ok", false)) or show_drafts else ""
