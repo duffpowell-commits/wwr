@@ -126,5 +126,21 @@
       "evening": "You mail her ramen and a frying pan. The card says the pan is for eggs.",
       "night": "You text her good night. She sends back the ceiling fan in her dorm. \"I don't trust it.\""
     }
+  },
+  "evening_alt": {
+    "evening_open": "Home. You take off your work shoes. Your feet are still clocked in.",
+    "evening_spent": "That was the evening. The clock somehow has one more round in it.",
+    "activity": {
+      "evening:family": "You make a face at Octavia. She makes one back. Hers gets the bigger laugh.",
+      "evening:strength": "You get a few rounds in on the bag. For once the bag has nothing to say about your cooking.",
+      "evening:bond": "You and Madison share the last of the couch. Neither of you feels like getting up for the remote."
+    },
+    "family_time": {
+      "toddler": {"evening": "Octavia brings you a fistful of blocks. You build a little house. She moves in by knocking off the roof."},
+      "kid": {"evening": "You draw a hopscotch grid with Octavia. She changes the rules halfway through, and somehow you still lose."},
+      "big_kid": {"evening": "You help Octavia with a school project. There's glue on the table, the floor, and neither of you can explain your sleeve."},
+      "teen": {"evening": "Octavia lets you hear the song she's been playing all week. You ask her to play it again."},
+      "college": {"evening": "Octavia sends a picture of dinner from school. You zoom in to see whether she salted it."}
+    }
   }
 }
