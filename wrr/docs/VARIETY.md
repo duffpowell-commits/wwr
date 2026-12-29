@@ -1,6 +1,6 @@
 # WRR variety: the seven ideas, on one build
 
-Base: the private variety build `44031556` (on main `44b8a0f2`), then this branch's own commits. PR #71 is not in here.
+Base: the private variety build `44031556` (on main `44b8a0f2`), then this branch's own commits, joined with PR #71 at `c4687c9e`, which merges first.
 Plan: Duff's "Break the Monotony" doc (Dec 26, all seven approved). Rules tests: `tests/variety_rules.gd`. Real screens:
 `SEGMENTS=variety tools/autoplay.sh`. Film: `--segments=variety_film` with `--write-movie`.
 
@@ -20,8 +20,8 @@ Plan: Duff's "Break the Monotony" doc (Dec 26, all seven approved). Rules tests:
   and #71's rotation don't know the difference. No fight touches money.
 - A shift is paid once: `get_paid` with a service count returns nothing the second time.
 - Save version stays 7. New fields: `career_progress`, `regular_history`, `cook_trained`. A file without them opens with all three at rest.
-- **Words Duff hasn't read** aren't in this branch. `drafts` in `data/lines.json` is an empty place for them, and the screens use plain words until then.
-- No new art. The new cook is The Intern (`cast/the_intern`), who is already two other people's intern. Duff's OK is still needed for that.
+- **The walk-home words** are under `drafts` in `data/lines.json`, all eleven OK'd by Duff on Dec 29. With `ok` set to false the screens use plain words.
+- No new art. The new cook is The Intern (`cast/the_intern`), who is already two other people's intern. Duff said yes to that on Dec 29.
 
 ## Known gaps
 - Shift goals pay nothing. The plan allows an optional bonus; that's Duff's call.
@@ -29,9 +29,8 @@ Plan: Duff's "Break the Monotony" doc (Dec 26, all seven approved). Rules tests:
 - On story cards the picture is the stock one for the place.
 - Not run on a phone. Frame rate with one more person on the street isn't measured there.
 
-## Joining PR #71 once it merges
-Merge main into this branch. Expected conflicts, all of them "both sides added something here": the end of `lines.json` (keep
-`evening_alt` and `drafts`), the end of `encounters.gd` (keep both functions), `game.gd` beside `line()` (keep `draft` and `home_line`) and in
-`get_paid` (keep #71's `round_money` around this branch's sums), `home.gd` `_activity_line` (return `Game.home_line(key)`), and the test list.
-#71's own test compares a whole save with an old file, so it needs the three new fields allowed for at their starting values.
-This join was made and tested privately on Dec 28; the walk home checks in `tests/variety_rules.gd` switch themselves on when #71 is there.
+## PR #71 is joined in
+#71's own code is unchanged. Both sides had added to the same places, and both were kept: the end of `lines.json` (`evening_alt` and
+`drafts`), the end of `encounters.gd`, `game.gd` beside `line()` (`draft` and `home_line`) and in `get_paid` (#71's `round_money` around
+this branch's sums), `home.gd` `_activity_line`, and the test list. #71's test compares a whole save with an old file, so it allows for
+the three new fields at their starting values. The walk home checks in `tests/variety_rules.gd` switch themselves on when #71 is there.

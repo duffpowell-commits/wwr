@@ -360,11 +360,9 @@ static func career(check: Callable) -> void:
 	d.cook_trained = -4
 	g.from_dict(d)
 	check.call(g.career_progress == Career.LEAD and g.cook_trained == 0, "nonsense in a save is brought back in range")
-	check.call(g.draft("ends/talk") == "" and g.lines.drafts.keys() == ["_note", "ok"] and g.lines.drafts.ok == false, "words Duff hasn't read aren't in the game's files")
-	g.lines = {"drafts": {"ok": false, "talk": "Hi."}}
-	check.call(g.draft("talk") == "", "and they'd stay off the screen until ok is true")
-	g.lines.drafts.ok = true
-	check.call(g.draft("talk") == "Hi." and g.draft("ends/walk") == "", "then they show, and a missing one leaves the plain words")
+	check.call(g.lines.drafts.ok == true and ["talk", "fights/bus_stop_talk", "fights/bus_stop_walk", "fights/dine_dash_talk", "fights/dine_dash_walk", "ends/talk", "ends/walk", "ends/walk_lost"].all(func(key): return g.draft(key) != ""), "every walk home has its own words, the ones Duff said yes to")
+	g.lines.drafts.ok = false
+	check.call(g.draft("ends/talk") == "", "with ok off, the screens go back to plain words")
 	g.delete_save()
 	g.free()
 

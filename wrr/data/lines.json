@@ -144,7 +144,19 @@
     }
   },
   "drafts": {
-    "_note": "Room for the new walk-home words. They go in here once Duff has read them, with ok set to true (Game.draft). Until then the screens use plain words.",
-    "ok": false
+    "_note": "The walk-home words (Game.draft). Duff said yes to all eleven on Dec 29, 2026. Set ok to false to go back to plain words.",
+    "ok": true,
+    "talk": ["DUFF: Okay. I hear you.", "DUFF: Breathe with me.", "DUFF: Nobody wins at a bus stop.", "DUFF: You're not wrong. You're loud."],
+    "fights": {
+      "bus_stop_talk": "The burger guy's back, and so is the folder of coupons. Parking Lot Pete is only here to watch. Sonny leans out the door. \"Use your words. We're out of ice.\"",
+      "dine_dash_talk": "Table nine came back, and nobody's running. Two of them want to tell you about it. The other two want to hear it.",
+      "bus_stop_walk": "The Intern's bus stop is the same as the burger guy's. The Intern asks if you're heading that way. You are now.",
+      "dine_dash_walk": "The Intern took out the trash and table nine was behind the dumpster. Now The Intern would like some company."
+    },
+    "ends": {
+      "talk": "They go home. One of them says sorry to the parking meter. You haven't been this tired since the last fight.",
+      "walk": "The Intern makes the bus and waves the whole way down the block. You wave back with the hand that still works.",
+      "walk_lost": "The Intern runs back inside and finishes the shift from under the prep table. Nobody blames anybody."
+    }
   }
 }
