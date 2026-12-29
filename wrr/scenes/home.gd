@@ -85,7 +85,7 @@ func _ready() -> void:
 	_relight()
 	var open := {"morning": "morning_open", "evening": "evening_open", "night": "night_open"}
 	if not data.get("quiet", false):
-		var line := Game.line(open.get(Game.slot, "morning_open"))
+		var line := Game.home_line(open.get(Game.slot, "morning_open"))
 		if first_morning():  # one row, however long the line is: START HERE is right under it
 			Ui.toast_in(ui, line, Color.WHITE, 2.6, Rect2(20, ui.size.y * .13, ui.size.x - 40, 46))
 		else:
@@ -549,7 +549,8 @@ func use(id := "") -> void:
 		"out":
 			main.goto("city")
 		"spent":
-			Ui.toast(ui, Game.line("morning_spent" if Game.slot == "morning" else "evening_spent"), Color.WHITE, 2.0)
+			var key := "morning_spent" if Game.slot == "morning" else "evening_spent"
+			Ui.toast(ui, Game.home_line(key) if Game.slot == "evening" else Game.line(key), Color.WHITE, 2.0)
 		"act":
 			_activity(a[2])
 		"sleep":
@@ -604,11 +605,9 @@ func _finish_day_off(previous_hearts: int) -> void:
 func _activity_line(stat: String, when: String) -> String:
 	var key := "activity/%s:%s" % [when, stat]
 	var stage := Cal.stage(Game.day)
-	if stat == "family" and stage != "baby":
-		var age_line := Game.line("family_time/%s/%s" % [stage, when])
-		if age_line != "":
-			return age_line
-	return Game.line(key)
+	if stat == "family" and stage != "baby" and Game.line("family_time/%s/%s" % [stage, when]) != "":
+		key = "family_time/%s/%s" % [stage, when]
+	return Game.home_line(key)  # both sets of evening words, day by day
 
 func _activity(stat: String) -> void:
 	busy = true
@@ -635,7 +634,7 @@ func _activity(stat: String) -> void:
 	busy = false
 	match was:
 		"evening":
-			Ui.toast(ui, Game.line("evening_spent"), Color.WHITE, 2.0)
+			Ui.toast(ui, Game.home_line("evening_spent"), Color.WHITE, 2.0)
 			_relight()
 		"night":
 			_sleep()
@@ -653,10 +652,13 @@ func _sleep() -> void:
 	busy = true
 	Game.sfx("whoosh", .8)
 	var bill_list := Game.bill_lines()
+	var carried := Game.owed
 	var s := Game.end_day()
 	var lines := []
 	for b in bill_list:
 		lines.append("%s: %s" % [b.name, Economy.money(b.amount)])
+	if carried > 0:
+		lines.append("Carried over: %s" % Economy.money(carried))
 	var body := Game.line("bills") + "\n\n" + "\n".join(lines)
 	body += "\n\nPaid %s. Cash left %s." % [Economy.money(s.paid), Economy.money(Game.cash)]
 	if s.owed > 0:
@@ -709,7 +711,7 @@ func _jar_info() -> void:
 
 ## What can go in the jar and still cover tonight's bills and tomorrow's bus.
 func spare() -> float:
-	return maxf(0.0, Game.cash - Game.bills_total() - Game.owed - Economy.bus_fare(Game.perks))
+	return Game.spare()
 
 func _deposit(amount: float) -> void:
 	var crossed := Game.deposit(amount)

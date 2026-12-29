@@ -31,6 +31,7 @@ func _init() -> void:
 	test_kitchen_bot_shift()
 	test_kitchen_burn_and_wrong()
 	test_batch1_rules()
+	test_additions_rules()
 	test_variety()
 	test_kitchen_expiry()
 	test_kitchen_all_served_ends_early()
@@ -130,7 +131,7 @@ func test_economy() -> void:
 	var said := [0.0, 22.5, 999.0, 1000.0, 1234.5, 25000.0, 1234567.0, -40.0, -1500.0].map(func(v): return Economy.money(v))
 	check(said == ["$0", "$22.50", "$999", "$1,000", "$1,234.50", "$25,000", "$1,234,567", "$-40", "$-1,500"], "big money has commas %s" % [said])
 	var p := Economy.pay("A")
-	check(is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"]), "pay = wage + tips")
+	check(is_equal_approx(p.total, (Tune.WAGE + Tune.GRADE_WAGE_PREMIUM["A"]) * Tune.SHIFT_HOURS + Tune.TIPS["A"]), "pay = wage + tips")
 	check(Economy.pay("F").tips == 0.0, "an F earns no tips")
 	check(Economy.milestones_crossed(62, 120) == [100], "crossing $100 is a milestone")
 	check(Economy.milestones_crossed(100, 140) == [], "no milestone twice")
@@ -253,7 +254,7 @@ func test_kitchen_all_served_ends_early() -> void:
 	# The bonus is money, paid with the shift.
 	var p := Economy.pay("A", 1.0, 0.0, Economy.time_bonus(3))
 	check(is_equal_approx(p.bonus, 3 * Tune.TIME_BONUS_PER_SECOND)
-		and is_equal_approx(p.total, Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"] + 3 * Tune.TIME_BONUS_PER_SECOND),
+		and is_equal_approx(p.total, (Tune.WAGE + Tune.GRADE_WAGE_PREMIUM["A"]) * Tune.SHIFT_HOURS + Tune.TIPS["A"] + 3 * Tune.TIME_BONUS_PER_SECOND),
 		"early end: pay = wage + tips + time bonus")
 	check(Economy.pay("A").bonus == 0.0, "early end: no early finish, no bonus")
 
@@ -282,8 +283,8 @@ func test_time_bonus_owner_rules() -> void:
 	g.get_paid("A", 2.0)
 	check(g.milestones.count(100) == 1, "time bonus: a milestone already given is not given again")
 	check(Economy.pay_line(Economy.pay("A")) == "Wage %s + tips %s + time bonus $0 = %s" % [
-		Economy.money(Tune.WAGE * Tune.SHIFT_HOURS), Economy.money(Tune.TIPS["A"]),
-		Economy.money(Tune.WAGE * Tune.SHIFT_HOURS + Tune.TIPS["A"])],
+		Economy.money((Tune.WAGE + Tune.GRADE_WAGE_PREMIUM["A"]) * Tune.SHIFT_HOURS), Economy.money(Tune.TIPS["A"]),
+		Economy.money((Tune.WAGE + Tune.GRADE_WAGE_PREMIUM["A"]) * Tune.SHIFT_HOURS + Tune.TIPS["A"])],
 		"time bonus: the card row shows even at $0")
 
 func _fight(seed_value: int, use_bot: bool) -> FightRules:
@@ -3451,5 +3452,9 @@ func test_icon_and_boot() -> void:
 func test_batch1_rules() -> void:
 	preload("res://tests/batch1_rules.gd").run(check)
 
+
 func test_variety() -> void:
 	load("res://tests/variety_rules.gd").run(check)
+
+func test_additions_rules() -> void:
+	preload("res://tests/additions_rules.gd").run(check)

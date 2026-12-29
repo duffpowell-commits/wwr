@@ -4,6 +4,11 @@ class_name Tune
 # --- Money (US dollars) ---
 const WAGE := 11.0               ## per hour on the line
 const SHIFT_HOURS := 6.0
+## Per-hour performance premium; the $11 floor and permanent quest raises still apply.
+const GRADE_WAGE_PREMIUM := {"F": 0.0, "D": .2, "C": .4, "B": .6, "A": .8, "A+": 1.0}
+## Four-night supply savings after the fixed opening night; never raise the legacy bill
+## on an already-saved day when the player may have put the former SPARE amount in the jar.
+const NIGHT_SUPPLY_SWING := [-2.0, 0.0, -1.0, -3.0]
 const BUS_FARE := 2.5
 const START_CASH := 25.0
 const START_FUND := 62.0         ## the jar already has some in it, so day 1 can reach $100

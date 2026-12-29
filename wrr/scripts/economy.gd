@@ -66,9 +66,10 @@ static func quest_card(r: Dictionary) -> String:
 	return "%s\n\n%s\n\n%s" % [r.quest_name, r.quest_text, find]
 
 static func pay(grade: String, tips_mult := 1.0, wage_bonus := 0.0, time_bonus := 0.0) -> Dictionary:
-	var wage: float = (Tune.WAGE + wage_bonus) * Tune.SHIFT_HOURS
-	var tips: float = roundf(Tune.TIPS.get(grade, 0.0) * tips_mult)
-	return {"wage": wage, "tips": tips, "bonus": time_bonus, "total": wage + tips + time_bonus}
+	var wage := round_money((Tune.WAGE + wage_bonus + float(Tune.GRADE_WAGE_PREMIUM.get(grade, 0.0))) * Tune.SHIFT_HOURS)
+	var tips := roundf(Tune.TIPS.get(grade, 0.0) * tips_mult)
+	var bonus := round_money(time_bonus)
+	return {"wage": wage, "tips": tips, "bonus": bonus, "total": round_money(wage + tips + bonus)}
 
 ## The grade card's pay row. The time bonus always shows, $0 included (Duff's ruling, Dec 18).
 static func pay_line(p: Dictionary) -> String:
@@ -82,7 +83,10 @@ static func time_bonus(seconds: int) -> float:
 ## Tonight's bills: rent and phone, the Octavia line for her age, and today's twist.
 static func bills(day := 1, day_type := {}) -> Array:
 	var up := Tune.ramp(day)
-	var out := [{"name": Tune.BILLS[0].name, "amount": Tune.BILLS[0].amount + roundf(Tune.RAMP_RENT * up)}, Tune.STAGE_BILLS[Cal.stage(day)], Tune.BILLS[2]]
+	var supplies: Dictionary = Tune.STAGE_BILLS[Cal.stage(day)].duplicate()
+	if day > 1:
+		supplies.amount += Tune.NIGHT_SUPPLY_SWING[(day - 2) % Tune.NIGHT_SUPPLY_SWING.size()]
+	var out := [{"name": Tune.BILLS[0].name, "amount": Tune.BILLS[0].amount + roundf(Tune.RAMP_RENT * up)}, supplies, Tune.BILLS[2]]
 	if roundf(Tune.RAMP_GROCERIES * up) > 0:
 		out.append({"name": "Groceries", "amount": roundf(Tune.RAMP_GROCERIES * up)})
 	var extra := float(day_type.get("mods", {}).get("bills", 0.0))
@@ -94,11 +98,15 @@ static func bills_total(day := 1, day_type := {}) -> float:
 	var t := 0.0
 	for b in bills(day, day_type):
 		t += b.amount
-	return t
+	return round_money(t)
 
 ## Cash that can go in the jar and still cover tonight's bills (plus anything owed) and the next bus.
 static func spare(cash: float, owed: float, perks: Array, day := 1, day_type := {}) -> float:
-	return maxf(0.0, cash - bills_total(day, day_type) - owed - bus_fare(perks))
+	return spare_after_bills(cash, bills_total(day, day_type), owed, perks)
+
+## Also used by the live jar, where bills include this run's prices and perks.
+static func spare_after_bills(cash: float, due: float, owed: float, perks: Array) -> float:
+	return maxf(0.0, round_money(cash - due - owed - bus_fare(perks)))
 
 static func bus_fare(perks: Array) -> float:
 	return 0.0 if perks.has("bus_pass") else Tune.BUS_FARE
@@ -133,10 +141,15 @@ static func grade_at_least(g: String, need: String) -> bool:
 static func bump_grade(g: String, bump: bool) -> String:
 	return GRADES[mini(GRADES.find(g) + (1 if bump else 0), GRADES.size() - 1)]
 
-## "$22.50", "$100", "$10,000".
+## Round transaction values at cent precision while keeping the existing dollar-valued save fields.
+static func round_money(v: float) -> float:
+	return roundi(v * 100.0) / 100.0
+
+## "$22.50", "$100", "$10,000". Compare cents, not approximate floats (large sums still show pennies).
 static func money(v: float) -> String:
-	var whole := is_equal_approx(v, roundf(v))
-	var text := "%d" % int(roundf(v)) if whole else "%.2f" % v
+	var cents := roundi(v * 100.0)
+	var whole := cents % 100 == 0
+	var text := "%d" % int(cents / 100.0) if whole else "%.2f" % (cents / 100.0)
 	var from := text.length() if whole else text.length() - 3
 	for i in range(from - 3, 1 if text.begins_with("-") else 0, -3):
 		text = text.insert(i, ",")
