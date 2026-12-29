@@ -3347,6 +3347,20 @@ func seg_variety() -> void:
 			check(street.f.mode == kind and street.crosswalk_marker == null, "%s: this one is a %s" % [place, kind])
 			await press(street.enc.button)
 			street.bot_driven = true
+			if kind == "talk":  # FINISH is hidden, but a keyboard still has an F
+				street.f.duff.heat = 100.0
+				street.f.foes[0].pos = street.f.duff.pos + Vector2(1.0, 0)
+				await get_tree().process_frame
+				for down in [true, false]:
+					var e := InputEventKey.new()
+					e.physical_keycode = KEY_F
+					e.keycode = KEY_F
+					e.pressed = down
+					Input.parse_input_event(e)
+					await get_tree().process_frame
+					await get_tree().process_frame
+				check(street.f.last_finisher == "" and street.red_hand == null and street.f.foes.all(func(fo): return fo.hp == fo.max), "%s: F with a full meter does nothing, this is a talk" % place)
+				street.f.duff.heat = 0.0
 			var brain := Bots.Person.new("good", 5)
 			var next := 1.6
 			var n := 0

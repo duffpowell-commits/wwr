@@ -284,6 +284,7 @@ static func other_fights(check: Callable) -> void:
 	for i in 70:
 		f.step(1 / 60.0)
 	check.call(f.temper == 100.0 - Tune.TALK_CALMS, "a whole sentence takes %.0f off their temper" % Tune.TALK_CALMS)
+	hands_down(check)
 	f = FightRules.new([{"name": "A", "model": "a", "pos": Vector2(6, 3), "hp": 50.0}], [], 0, 1, [], false, 1.0, [], {"mode": "walk"})
 	f.foes[0].state = "down"
 	f.foes[0].t = 99.0
@@ -303,6 +304,16 @@ static func other_fights(check: Callable) -> void:
 	while f.result == "" and f.time < 60:
 		f.step(1 / 60.0)
 	check.call(f.result == "lose" and f.duff.hp > 0, "left alone with three of them in the way, they don't make it")
+	f = last_step(true)
+	check.call(f.ward.hp == 0 and f.result == "lose" and f.events.has("lose") and not f.events.has("win") and f.ward.pos.x < Tune.WALK_TO, "WALK: the hit that finishes them on the last step is a loss, and they don't take that step (%s at %.3f)" % [f.result, f.ward.pos.x])
+	f = last_step(false)
+	check.call(f.result == "win" and f.ward.hp == 1.0, "WALK: the same last step with nobody swinging gets them home")
+	f = last_step(false)
+	f.result = ""
+	f.duff.hp = 0.0
+	f.duff.state = "down"
+	f.step(1 / 60.0)
+	check.call(f.result == "lose", "WALK: and if it's Duff who's down as they arrive, that's a loss too")
 	var g = game("fights")
 	g.debug_jump(7)
 	g.set_slot("shift")
@@ -321,6 +332,55 @@ static func other_fights(check: Callable) -> void:
 		check.call(g.leave_bus_stop() and not g.leave_bus_stop() and g.cash == cash and g.load_game() and not g.can_leave_bus_stop(), "leaving the bus stop brawl counts once and costs nothing")
 	g.delete_save()
 	g.free()
+
+## TALK IT OUT: no button, shown or not, lays a hand on anybody, however long it goes and whatever he's picked up on the way.
+static func hands_down(check: Callable) -> void:
+	var f := FightRules.new([{"name": "A", "model": "a", "pos": Vector2(1, 0), "hp": 50.0}], [{"kind": "lid", "pos": Vector2.ZERO}], 14, 1, ["counter"], true, 1.0, [], {"mode": "talk"})
+	f.duff.pos = Vector2.ZERO
+	f.duff.heat = 100.0
+	f.duff.tag = 100.0
+	check.call(f.finisher_target() == -1 and not f.finisher() and f.foes[0].state != "held" and f.duff.heat == 100.0, "TALK: a full heat meter is no FINISH, from the button or the F key")
+	check.call(not f.grab() and f.duff.weapon.is_empty() and not f.can_tag() and not f.tag_in(), "TALK: nothing to pick up and nobody to tag in")
+	var touched := []
+	var hot := 0
+	for id in ["bus_stop", "dine_dash"]:
+		for sd in 12:
+			var e := Encounters.vary(Encounters.get_fight(id, false, 30), id, "talk")
+			f = FightRules.new(e.foes, e.weapons, 14, sd, ["counter"], false, 1.0, ["thick_skin", "champ_belt", "hand_wraps"], {"day": 30, "ramp": Tune.fight_ramp(30), "mode": "talk", "ease": Tune.ease(3), "hp": 200.0})
+			while f.result == "" and f.time < 60:  # he stands there and takes it, pressing everything but TALK
+				hot += int(f.duff.heat >= 100.0 and f.duff.hp > 0)
+				f.finisher()
+				f.heavy()
+				f.grab()
+				f.tag_in()
+				f.step(1 / 60.0)
+			if f.foes.any(func(fo): return fo.hp < fo.max or fo.state in ["ko", "held", "down"]):
+				touched.append([id, sd])
+	check.call(hot > 0 and touched.is_empty(), "TALK: 24 fights of every other button at full heat, and nobody is touched (%d of 24 were)" % touched.size())
+	f = FightRules.new([{"name": "A", "model": "a", "pos": Vector2(1, 0), "hp": 50.0}], [], 0, 1, [], false, 1.0, [], {"mode": "talk"})
+	f.temper = 0.0
+	f.duff.hp = 0.0
+	f.duff.state = "down"
+	f.step(1 / 60.0)
+	check.call(f.result == "lose", "TALK: the last calm word and the last punch together is still a loss")
+	for kind in ["", "walk"]:  # and where fists are allowed, so is this
+		f = FightRules.new([{"name": "A", "model": "a", "pos": Vector2(1, 0), "hp": 50.0}], [], 0, 1, [], false, 1.0, [], {"mode": kind})
+		f.duff.pos = Vector2.ZERO
+		f.duff.heat = 100.0
+		check.call(f.finisher() and f.foes[0].state == "held", "%s: FINISH works as it did" % ("brawl" if kind == "" else kind))
+
+## Codex's case: The Intern a step from the bus with one hit left in them, and a man behind already swinging.
+static func last_step(hit: bool) -> FightRules:
+	var f := FightRules.new([{"name": "A", "model": "a", "pos": Vector2(Tune.WALK_TO - .6, Tune.WALK_FROM.y), "hp": 50.0}], [], 0, 1, [], false, 1.0, [], {"mode": "walk"})
+	f.duff.pos = Vector2(-4, 3)
+	f.ward.pos = Vector2(Tune.WALK_TO - .01, Tune.WALK_FROM.y)
+	f.ward.hp = 1.0
+	f.foes[0].state = "windup" if hit else "down"
+	f.foes[0].t = .001 if hit else 9.0
+	f.foes[0]["wind"] = .5
+	f.foes[0]["on_ward"] = true
+	f.step(1 / 60.0)
+	return f
 
 static func career(check: Callable) -> void:
 	var g = game("career")

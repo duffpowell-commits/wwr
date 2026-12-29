@@ -155,7 +155,7 @@ func dodge(dir: Vector2) -> bool:
 
 ## Pick up the nearest street weapon in reach (or nothing).
 func grab() -> bool:
-	if result != "" or busy() or not duff.weapon.is_empty():
+	if result != "" or busy() or mode == "talk" or not duff.weapon.is_empty():
 		return false
 	var w = nearest_weapon()
 	if w == null:
@@ -173,7 +173,7 @@ func nearest_weapon():
 
 ## Madison tags in (only where she's around, once a fight, when the TAG meter is full).
 func can_tag() -> bool:
-	return ally_ready and not ally_used and ally.is_empty() and duff.tag >= 100.0 and result == ""
+	return ally_ready and mode != "talk" and not ally_used and ally.is_empty() and duff.tag >= 100.0 and result == ""
 
 func tag_in() -> bool:
 	if not can_tag():
@@ -190,9 +190,9 @@ func tag_in() -> bool:
 	events.append("glare")
 	return true
 
-## Index of the foe the finisher would hit, or -1 (needs a full heat meter).
+## Index of the foe the finisher would hit, or -1 (needs a full heat meter, and a night when he's using his fists).
 func finisher_target() -> int:
-	if duff.heat < 100.0 or busy() or result != "":
+	if duff.heat < 100.0 or busy() or result != "" or mode == "talk":
 		return -1
 	var best := -1
 	var best_d := Tune.FINISH_RANGE
@@ -271,16 +271,21 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 		attackers = _tick_foe(i, dt, attackers)
 	_tick_ward(dt)
 	_separate()
-	if foes.all(func(f): return f.state == "ko") or (mode == "talk" and temper <= 0) or (mode == "walk" and ward.pos.x >= Tune.WALK_TO):
+	# Talking them down or getting there only counts if whoever it's about is still standing: the last hit comes first.
+	var fell: bool = mode != "" and (duff.hp <= 0 or (mode == "walk" and ward.hp <= 0))
+	if not fell and (foes.all(func(f): return f.state == "ko") or (mode == "talk" and temper <= 0) or (mode == "walk" and ward.pos.x >= Tune.WALK_TO)):
 		result = "win"
 		events.append("win")
-	elif duff.hp <= 0 or (mode == "walk" and ward.hp <= 0):
+	elif fell or duff.hp <= 0:
 		result = "lose"
 		events.append("lose")
 
-## They walk while the way ahead is clear, and stop when somebody's in it.
+## They walk while the way ahead is clear, and stop when somebody's in it, or when they've been hit once too often.
 func _tick_ward(dt: float) -> void:
 	if mode != "walk":
+		return
+	if ward.hp <= 0:
+		ward.going = false
 		return
 	ward.going = not foes.any(func(f): return f.state not in ["ko", "down"] and f.pos.x > ward.pos.x - .3 and f.pos.distance_to(ward.pos) < Tune.WALK_STOPS)
 	if ward.going:
