@@ -130,7 +130,6 @@ const COUNTER_STEP := 6.0           ## and if he really slipped a swing, he step
 const COUNTER_STEP_SPEED := 14.0
 const COUNTER_STEP_TIME := .22     ## never longer than this on the way: from far off he comes faster
 const COUNTER_LEAD := .4          ## he aims this much long, in case the man backs up or walks off, and stops early if he doesn't
-const COUNTER_NEAR := .2          ## nobody slipped, so no step: then a man has to be this far inside his reach, or he could back out of it
 const COUNTER_GAP := 1.0          ## where that step stops, in front of the man
 const HAYMAKER_DMG := 26.0
 const HAYMAKER_RANGE := 1.75

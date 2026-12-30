@@ -98,16 +98,18 @@ static func earned(check: Callable) -> void:
 	while f.duff.state == "light":
 		f.step(1 / 60.0)
 	check.call(f.duff.pos == at and f.foes[0].hp == had, "and he stays where he is")
-	f = one()
-	f.foes[0].merge({"state": "circle", "cool": 99.0}, true)
-	f.dodge(BACK)
-	rolled(f)
-	f.foes[0].pos = f.duff.pos + Vector2(1.1, 0)
-	had = f.foes[0].hp
-	check.call(f.light_name() == "COUNTER" and f.light() and f.duff.swing == "counter", "with somebody at arm's length it's a COUNTER, like it always was")
-	while f.duff.state == "light":
-		f.step(1 / 60.0)
-	check.call(f.foes[0].hp < had, "and it lands")
+	for held in ["", "chair"]:
+		for near in [.6, 1.1, 1.4]:  # an empty roll is an empty roll, even right in front of him
+			f = one()
+			f.foes[0].merge({"state": "circle", "cool": 99.0}, true)
+			if held != "":
+				f.duff.weapon = {"kind": held, "uses": 3}
+			f.dodge(BACK)
+			rolled(f)
+			f.foes[0].pos = f.duff.pos + Vector2(near, 0)
+			var named := f.light_name()
+			f.light()
+			check.call(named == "LIGHT" and f.duff.swing == "jab" and not f.covered(), "nobody swung, %.1f m off%s: LIGHT, a jab, no cover" % [near, " with a chair" if held != "" else ""])
 	f = one()
 	f.dodge(BACK)
 	for i in 30:
@@ -310,7 +312,7 @@ static func always_reaches(check: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var lit := 0
-	var near := 0
+	var empty := 0  # rolls nobody swung at that say COUNTER anyway
 	var far := 0.0
 	var short := []
 	for n in 4000:  # two men, any corner of the street, any stick, frames of any length, and The Intern anywhere on a WALK night
@@ -342,19 +344,21 @@ static func always_reaches(check: Callable) -> void:
 			f.step(dt, stick)
 		if f.light_name() != "COUNTER" or f.busy() or f.result != "":
 			continue
-		var on: Array = f.foes if f.duff.slipped < 0 else [f.foes[f.duff.slipped]]  # his man, or if he slipped nobody, whoever's near
 		lit += 1
-		near += int(f.duff.slipped < 0)
-		var had: Array = on.map(func(o): return o.hp)
+		if f.duff.slipped < 0:
+			empty += 1
+			continue
+		var his: Dictionary = f.foes[f.duff.slipped]
+		var had: float = his.hp
 		far = maxf(far, f.duff.pos.distance_to(f.foes[0].pos))
 		f.light()
 		for i in 200:
 			if f.duff.state != "light" or f.result != "":
 				break
 			f.step(frame * rng.randf_range(.6, 1.6))
-		if on.map(func(o): return o.hp) == had:
+		if his.hp == had:
 			short.append(n)
-	check.call(lit > 2000 and near > 60 and far > 5.5 and short.is_empty(), "%d scrappy ones that say COUNTER, up to %.2f m off, %d of them on a man who just happened to be near: they all land, %d short %s" % [lit, far, near, short.size(), short.slice(0, 5)])
+	check.call(lit > 2000 and empty == 0 and far > 5.5 and short.is_empty(), "%d scrappy ones that say COUNTER, up to %.2f m off: he slipped a swing every time (%d didn't) and they all land, %d short %s" % [lit, far, empty, short.size(), short.slice(0, 5)])
 
 ## He's covered till the counter lands and not a moment longer, whatever happened to the man he was after.
 static func cover_ends(check: Callable) -> void:
