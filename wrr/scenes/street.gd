@@ -12,6 +12,9 @@ const CROSSWALK_EXIT := Rect2(6.05, -2.85, 1.0, 1.95)
 const TALK_POSE := .12  ## a moment in the jab clip with both hands up: he's making a point
 const HOOK_LANDS := .33  ## how far into the hook his fist is out (seconds of the clip)
 const JAB_LANDS := .65
+const SWING_LANDS := .375  ## and what he's holding: how far into a swing or a smash it gets there (tools/held/held.json)
+const SMASH_LANDS := .55
+const SWING_COCKED := .18
 const COCKED := .06  ## where in the hook his fist is back and not yet on its way
 const MOVE_NAMES := {"counter": "COUNTER!", "haymaker": "HAYMAKER!", "sweep": "STREET SWEEPER!"}
 
@@ -285,15 +288,24 @@ func _animate_duff(action: String, kind: String) -> void:
 			duff.hold("jab", TALK_POSE)
 			Game.sfx("tele", 1.1)
 		"light" when f.duff.step > 0:  # stepping in to counter: fist cocked now, the punch when he's there (_sync)
-			duff.hold("hook", COCKED)
+			if held_kind != "":
+				duff.hold("swing", SWING_COCKED)
+			else:
+				duff.hold("hook", COCKED)
 			stepping_in = true
 			Game.sfx("swing", 1.2)
 		"light":
-			duff.strike("hook" if f.duff.combo == 3 or kind == "COUNTER" else "jab", Tune.LIGHT_TIME)
+			if held_kind != "":
+				_swing_it("swing", Tune.LIGHT_TIME, SWING_LANDS / Tune.LIGHT_HIT_AT)
+			else:
+				duff.strike("hook" if f.duff.combo == 3 or kind == "COUNTER" else "jab", Tune.LIGHT_TIME)
 			Game.sfx("swing", 1.2)
 		"heavy":
-			duff.strike("hook" if kind == "HAYMAKER" else "kick", Tune.HEAVY_TIME)
-			if kind == "HAYMAKER":
+			if held_kind != "":
+				_swing_it("smash", Tune.HEAVY_TIME, SMASH_LANDS / Tune.HEAVY_HIT_AT)
+			else:
+				duff.strike("hook" if kind == "HAYMAKER" else "kick", Tune.HEAVY_TIME)
+			if held_kind == "" and kind == "HAYMAKER":
 				duff.player.speed_scale = HOOK_LANDS / Tune.HEAVY_HIT_AT  # his fist gets there when the punch does
 			Game.sfx("swing", .8)
 		"dodge":
@@ -306,7 +318,10 @@ func _animate_duff(action: String, kind: String) -> void:
 			if f.last_finisher == "RED RIGHT HAND":
 				red_hand = RedRightHand.start(self, duff, f.duff.pos.distance_to(f.foes[f.duff.target].pos))
 			else:
-				duff.strike("kick", Tune.FINISH_TIME)
+				if held_kind != "":
+					_swing_it("smash", Tune.FINISH_TIME, SMASH_LANDS / (Tune.FINISH_TIME * .65))
+				else:
+					duff.strike("kick", Tune.FINISH_TIME)
 			Game.sfx("achievement")
 			_shout(f.last_finisher + "!", Ui.PLUM.lightened(.4) if red_hand == null else Ui.RED.lightened(.25), 1.0)
 			Engine.time_scale = .45
@@ -439,7 +454,13 @@ func _on_event(e: String) -> void:
 				madison.strike("throw" if p[1] == "bag" else "jab", .6)
 				Game.sfx("swing", 1.4)
 		"lose":
-			duff.play("ko", true)
+			if f.duff.hp <= 0:  # when it's The Intern who's out, he's still on his feet
+				duff.play("ko", true)
+
+## Whatever's in his hands, coming down: `rate` gets it there when the rules land the hit.
+func _swing_it(clip: String, seconds: float, rate: float) -> void:
+	duff.strike(clip, seconds)
+	duff.player.speed_scale = rate
 
 func _tell(what: String, words: String) -> void:
 	if not told.has(what):
@@ -524,7 +545,10 @@ func _sync(dt: float) -> void:
 	if stepping_in and (d.state != "light" or d.step <= 0):
 		stepping_in = false
 		if d.state == "light":
-			duff.strike("hook", Tune.LIGHT_TIME)
+			if held_kind != "":
+				_swing_it("swing", Tune.LIGHT_TIME, SWING_LANDS / Tune.LIGHT_HIT_AT)
+			else:
+				duff.strike("hook", Tune.LIGHT_TIME)
 	if d.state in ["light", "heavy", "finisher"] and not stepping_in:  # stepping in to counter he swings round, he doesn't snap
 		duff.face(yaw)
 	else:
@@ -599,16 +623,11 @@ func _sync(dt: float) -> void:
 	if kind != held_kind:
 		held_kind = kind
 		if held_weapon:
-			held_weapon.queue_free()
+			held_weapon.get_parent().queue_free()  # and the hand it hung from
 			held_weapon = null
 		if kind != "":
-			held_weapon = Art.prop(kind)
-			held_weapon.scale = Vector3.ONE * (.6 if kind == "chair" else 1.0)
-			add_child(held_weapon)
-	if held_weapon:
-		var side := Vector3(d.face.y, 0, -d.face.x) * -.35
-		held_weapon.position = duff.position + side + Vector3(d.face.x, 0, d.face.y) * .35 + Vector3(0, .95, 0)
-		held_weapon.rotation = Vector3(deg_to_rad(80 if held_kind == "lid" else 20), yaw, 0)
+			held_weapon = Art.prop({"chair": "chair_folded"}.get(kind, kind))
+		duff.arm(kind, held_weapon)
 	if corner:
 		corner.watch(duff.position)
 	# buttons

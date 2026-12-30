@@ -12,18 +12,20 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	stands_still(check, tree)
 	finisher(check, tree)
 	madison(check, tree)
+	losing(check, tree)
+	holding(check, tree)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_street_"):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
-static func street(tree: SceneTree, enc: String, bond := 0.0) -> Node:
+static func street(tree: SceneTree, enc: String, bond := 0.0, kind := "") -> Node:
 	var game: Node = tree.root.get_node("Game")
 	game.new_game()
 	game.debug_jump(12)
 	game.moves = ["counter", "haymaker"]
 	game.bond = bond
 	var st: Node = load("res://scenes/street.gd").new()
-	st.data = {"enc": enc}
+	st.data = {"enc": enc, "kind": kind}
 	tree.root.add_child(st)
 	st.set_process(false)
 	st.started = true
@@ -126,3 +128,47 @@ static func madison(check: Callable, tree: SceneTree) -> void:
 			var a: Node3D = st.foe_actors[0]
 			check.call(f.foes[0].state == "ko" and st.reactions.by == "madison" and a.current == ("flyup" if bag else "ko"), "street: Madison's %s puts him down like a %s does (%s, %s)" % [["jab", "diaper bag"][int(bag)], ["jab", "diaper bag"][int(bag)], st.reactions.kind, a.current])
 			st.free()
+
+## He only falls down when he's the one who's out (Vig, on #74).
+static func losing(check: Callable, tree: SceneTree) -> void:
+	for his in [false, true]:
+		var st := street(tree, "bus_stop", 0.0, "walk")
+		var f: FightRules = st.f
+		if his:
+			f.duff.hp = 0.0
+		else:
+			f.ward.hp = 0.0
+		for i in 3:
+			st._process(TICK)
+		check.call(f.result == "lose" and (st.duff.current == "ko") == his, "street: %s, and Duff's %s (%s)" % ["he's knocked out" if his else "The Intern's out", "down" if his else "still standing", st.duff.current])
+		st.free()
+
+## He picks it up, it's in his hand, he swings that and not his fist, and when it breaks his hands are empty.
+static func holding(check: Callable, tree: SceneTree) -> void:
+	for kind in Tune.WEAPONS:
+		var st := street(tree, "bus_stop")
+		var f: FightRules = st.f
+		f.duff.weapon = {"kind": kind, "name": Tune.WEAPONS[kind].name, "uses": 2}
+		st._process(TICK)
+		var socket: Node = st.held_weapon.get_parent()
+		check.call(socket is BoneAttachment3D and socket.bone_name == "RightHand" and st.duff.player.current_animation == kind + "/idle", "street: the %s's in his hand, and he stands like he's holding it" % kind)
+		var said := []
+		for blow in [["light", "swing"], ["heavy", "smash"]]:
+			f.foes[0].merge({"pos": f.duff.pos + Vector2(1.0, 0), "state": "circle", "hp": 300.0}, true)
+			while f.busy():
+				st._process(TICK)
+			st.press(blow[0])
+			said.append(st.duff.player.current_animation == "%s/%s" % [kind, blow[1]])
+			var t := 0.0
+			while not f.duff.hit_done and t < 1.0:
+				var at: float = f.time
+				st._process(TICK)
+				t += f.time - at
+			var lands: float = {"swing": st.SWING_LANDS, "smash": st.SMASH_LANDS}[blow[1]]
+			said.append(absf(t * st.duff.player.speed_scale - lands) < TICK * 3.5)
+		check.call(said.all(func(x): return x), "street: LIGHT swings it, HEAVY brings it down, and it gets there when the hit does %s" % [said])
+		for i in 90:
+			st.duff._process(TICK)
+			st._process(TICK)
+		check.call(st.held_weapon == null and st.duff.holding == "" and st.duff.player.current_animation == "own/idle", "street: used up, his hands are empty (%s)" % st.duff.player.current_animation)
+		st.free()

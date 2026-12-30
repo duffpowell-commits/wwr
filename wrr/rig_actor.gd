@@ -18,6 +18,8 @@ var player: AnimationPlayer
 var current := ""
 var idle_animation := "rig/idle"
 var walk_animation := "rig/walking"
+var run_animation := "rig/running"
+var holding := ""      ## what he's got in his hands (models/held): he stands, walks, runs and swings with it
 var react: Reaction    ## what hits do to him, on top of the clip
 var locked := 0.0  ## seconds a one-shot keeps priority over locomotion
 var who := ""
@@ -173,14 +175,14 @@ func move(pace: float) -> void:
 
 ## Play a one-shot squeezed into `seconds` of game time (the gameplay timing wins).
 func strike(clip: String, seconds := 0.0) -> void:
-	var length := player.get_animation("rig/" + clip).length
+	var length := player.get_animation(named(clip)).length
 	player.speed_scale = length / seconds if seconds > 0 else 1.0
 	locked = seconds if seconds > 0 else length
 	play(clip, true)
 
 ## Freeze on one moment of a clip (a guard: the jab's fists-up start) until the next play or move.
 func hold(clip: String, at: float) -> void:
-	player.play("rig/" + clip, 0.0)  # no blend: at speed 0 it would never finish
+	player.play(named(clip), 0.0)  # no blend: at speed 0 it would never finish
 	player.seek(at, true)
 	player.speed_scale = 0.0
 	current = "hold:" + clip
@@ -209,12 +211,48 @@ func use_manner(manner: AnimationLibrary) -> void:
 		play("idle", true)
 		player.seek(randf() * player.current_animation_length)  # two of the same man aren't in step
 
+## Something in his hands: he stands, walks, runs and swings with it (models/held, baked from tools/held/held.json), and `thing` hangs from his
+## right hand just where it was posed. "" and he's empty-handed again; whatever clip he's in the middle of, he finishes.
+var _before := []
+func arm(kind: String, thing: Node3D = null) -> void:
+	if kind == holding:
+		return
+	if _before.is_empty():
+		_before = [idle_animation, walk_animation, run_animation]
+	holding = kind
+	if kind == "":
+		idle_animation = _before[0]
+		walk_animation = _before[1]
+		run_animation = _before[2]
+		_before = []
+	else:
+		var lib: AnimationLibrary = load("res://models/held/%s.res" % kind)
+		if not player.has_animation_library(kind):
+			player.add_animation_library(kind, lib)
+		idle_animation = kind + "/idle"
+		walk_animation = kind + "/walking"
+		run_animation = kind + "/running"
+		if thing:
+			var socket := BoneAttachment3D.new()
+			socket.bone_name = "RightHand"
+			skeleton.add_child(socket)
+			socket.add_child(thing)
+			thing.transform = lib.get_meta("hang")
+			thing.scale = Vector3.ONE * float(lib.get_meta("metre"))
+	if current in ["idle", "walking", "running"]:
+		play(current, true)
+
+## Which animation a clip's name means for him right now.
+func named(clip: String) -> String:
+	if clip in ["swing", "smash"]:
+		return "%s/%s" % [holding, clip]
+	return {"idle": idle_animation, "walking": walk_animation, "running": run_animation}.get(clip, "rig/" + clip)
+
 func play(clip: String, restart := false) -> void:
 	if clip == current and not restart:
 		return
 	current = clip
-	var animation: String = {"idle": idle_animation, "walking": walk_animation}.get(clip, "rig/" + clip)
-	player.play(animation, BLEND if clip != "ko" else .06)
+	player.play(named(clip), BLEND if clip != "ko" else .06)
 	if restart:
 		player.seek(0, true)
 
