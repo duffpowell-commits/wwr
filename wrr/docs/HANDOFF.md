@@ -13,9 +13,8 @@ LIGHT reaches 1.4, so COUNTER missed every time unless he rolled past the man.
   longer (`covered`). A roll nobody swung at earns no step.
 - `COUNTER_DMG` went from 20 to 13 to keep whole fights as hard: 2,160 fights a player before and after, average 89.9% -> 89.9% won,
   good 99.3% -> 99.4%, sloppy 24.2% -> 27.5%. The dodge itself is untouched.
-- The step is 4.5 m at most: Duff's call, Dec 30. The button never promises more than that: once the man he slipped is out of reach
-  (`counter_reaches`, with `COUNTER_LEAD` to spare for a man who's free to walk off, none for one who's off balance) it's a plain LIGHT again. In practice that's the last frame or two
-  of the window, stick held straight back. The step aims `COUNTER_LEAD` long for the same reason and stops early if the man stays put.
+- It always reaches: Duff's call, Dec 30, "Always for wrr" (it replaces the 4.5 m he'd picked earlier that day). `COUNTER_STEP` is 6 m and
+  the longest way back in tests needs 5.8. He aims `COUNTER_LEAD` long, stops early, and stays on his man till the punch lands.
 - Tests: `tests/counter_rules.gd` (every foe in every fight, five ways to roll). Real buttons: `SEGMENTS=counter tools/autoplay.sh`.
 
 ## Falcor's Fleas (#33) and Bus Pass Math (#34), on the live build (Dec 23, 2026, on #61)

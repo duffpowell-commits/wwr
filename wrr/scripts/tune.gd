@@ -126,10 +126,10 @@ const HEART_ALLY_DMG := 1.5      ## and adds this to her hits
 # --- M2: moves Duff learns (strength needed for Sonny to teach them) ---
 const COUNTER_WINDOW := 0.6       ## after a dodge, LIGHT becomes a counter for this long
 const COUNTER_DMG := 13.0            ## was 20 when it mostly missed. Now that it lands, this keeps a whole fight as hard as it was
-const COUNTER_STEP := 4.5           ## and if he really slipped a swing, he steps in with it, this far at most (Duff's call, Dec 30)
+const COUNTER_STEP := 6.0           ## and if he really slipped a swing, he steps in with it. Always far enough (Duff, Dec 30: "Always for wrr"): the longest way back in tests needs 5.8
 const COUNTER_STEP_SPEED := 14.0
 const COUNTER_STEP_TIME := .22     ## never longer than this on the way: from far off he comes faster
-const COUNTER_LEAD := .4          ## room in it for a man on his feet who may back up or walk off while Duff comes in. None for one who can't
+const COUNTER_LEAD := .4          ## he aims this much long, in case the man backs up or walks off, and stops early if he doesn't
 const COUNTER_GAP := 1.0          ## where that step stops, in front of the man
 const HAYMAKER_DMG := 26.0
 const HAYMAKER_RANGE := 1.75
