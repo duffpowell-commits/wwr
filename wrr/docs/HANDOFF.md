@@ -5,6 +5,10 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## The Android app runs on 32-bit phones too (Dec 30, 2026)
+Duff: "Yes, add 32-bit". `architectures/armeabi-v7a=true` in the "Android" preset, so one APK holds both and grows from about 125 to 154 MB. Same
+package, version code and signing key, so it installs over the one people have. Android 7 and up, OpenGL ES 3.0. Never run on a real 32-bit phone yet.
+
 ## What he picks up is in his hands (Dec 30, 2026)
 Vig on #74: the chair hung edge-on through Duff's body and his hands came off it in the swing. Everything he picked up floated beside him like that.
 - `tools/held/held.json`: for the chair, lid, pan and baby monitor, how he stands with it, a `swing` (LIGHT) and a `smash` (HEAVY and the finisher).

@@ -117,6 +117,7 @@ func _init() -> void:
 	test_milestone_quest_cards()
 	test_backdrops()
 	test_icon_and_boot()
+	test_android_phones()
 	await test_street()
 	every_test_ran()
 	check(OwnFiles.list() == own, "no test made, changed or deleted the player's own save, settings, try-out save or photos (%d files)" % own.size())
@@ -3476,6 +3477,14 @@ func test_icon_and_boot() -> void:
 		"opening screen: the studio badge is there, wide enough to stand clear of a phone's edges (%s)" % boot)
 	check(int(ProjectSettings.get_setting("application/boot_splash/minimum_display_time", 0)) >= 1000 and bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)),
 		"opening screen: it stays up long enough to read")
+
+## One app for both kinds of phone (Duff, Dec 30: "Yes, add 32-bit"), and still the app people already have.
+func test_android_phones() -> void:
+	var ex := ConfigFile.new()
+	ex.load("res://export_presets.cfg")
+	var on := func(what: String): return ex.get_value("preset.1.options", what, null)
+	check(ex.get_value("preset.1", "name", "") == "Android" and on.call("architectures/arm64-v8a") and on.call("architectures/armeabi-v7a"), "Android: 64-bit phones and 32-bit ones")
+	check(on.call("package/unique_name") == "com.duffpowell.wrr" and int(on.call("version/code")) >= 9 and on.call("package/signed"), "Android: the same app, never an older version, signed")
 
 func test_batch1_rules() -> void:
 	preload("res://tests/batch1_rules.gd").run(check)
