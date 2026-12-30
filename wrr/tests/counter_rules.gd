@@ -12,6 +12,7 @@ static func run(check: Callable) -> void:
 	step_in(check)
 	stick_held(check)
 	cover_ends(check)
+	same_tick(check)
 	whose_swing(check)
 
 ## One man in front of him with his swing already on the way.
@@ -174,7 +175,9 @@ static func stick_held(check: Callable) -> void:
 	var walked := 0.0
 	for fps in [12.0, 30.0, 60.0]:
 		for stick in [Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(-.7, .7), Vector2(1, 0)]:
-			for part in [0.0, .5, 1.0]:  # pressed as it lights, half way, and on its very last frame
+			var frames := int(ceil(Tune.COUNTER_WINDOW * fps))
+			for n in frames + 1:  # every frame of the window, from the one it lights on to its very last
+				var part := float(n) / frames
 				var f := one()
 				f.duff.pos = Vector2(1, 0)
 				f.foes[0].pos = Vector2(2.25, 0)
@@ -192,7 +195,7 @@ static func stick_held(check: Callable) -> void:
 				walked = maxf(walked, from.distance_to(f.duff.pos))
 				if f.foes[0].hp == had:
 					missed.append([fps, stick, part])
-	check.call(missed.is_empty() and far > 4.0, "stick held the whole way, pressed any time it says COUNTER: it lands, from up to %.1f m %s" % [far, missed])
+	check.call(missed.is_empty() and far > 4.0, "stick held the whole way, on every frame it says COUNTER: it lands, from up to %.1f m %s" % [far, missed])
 	check.call(walked <= Tune.COUNTER_STEP + .001, "and the step is never longer than COUNTER_STEP, at 12 frames a second or 60 (%.3f m)" % walked)
 	var f := one()
 	for fps in [12.0, 60.0]:
@@ -244,6 +247,37 @@ static func cover_ends(check: Callable) -> void:
 					f.step(1 / fps)
 				check.call(f.duff.hp == hp, "%d fps: nobody stops him before it lands" % fps)
 			check.call(f.duff.iframe == 0.0 and f._hurt_duff(1), "%d fps: and the next man's swing hurts, that same moment" % fps)
+
+## Madison swings after Duff and before the rest of them. If she drops his man, the next man's swing in that same tick hurts, whether
+## he was still on his way in or already there with his arm out. And until she does, he's covered.
+static func same_tick(check: Callable) -> void:
+	for fps in [12.0, 30.0, 60.0]:
+		for arrived in [false, true]:
+			for drops in [true, false]:
+				var two := [{"name": "A", "model": "a", "pos": Vector2(1.25, 0), "hp": 300.0}, {"name": "B", "model": "a", "pos": Vector2(-1, 0), "hp": 300.0}]
+				var f := FightRules.new(two, [], 14, 3, ["counter"], true)
+				f.duff.pos = Vector2.ZERO
+				wind_up(f, 0, Vector2(1.25, 0), .2)
+				f.foes[1].cool = 99.0
+				f.dodge(BACK)
+				while f.light_name() != "COUNTER":
+					f.step(1 / 60.0)
+				f.duff.iframe = 0.0
+				f.light()
+				while arrived and f.duff.step > 0:
+					f.step(1 / 240.0)
+				var where := "%d fps, %s" % [fps, "there, arm out" if arrived else "on his way in"]
+				check.call((f.duff.step <= 0) == arrived and not f.duff.hit_done and f.covered(), "%s: covered" % where)
+				f.foes[0].hp = 1.0 if drops else 9999.0
+				f.ally = {"pos": f.foes[0].pos + Vector2(.5, 0), "face": Vector2(-1, 0), "t": 5.0, "cool": 0.0, "swing": 0}
+				wind_up(f, 1, f.duff.pos + Vector2(minf(f.duff.step, 1 / fps) * f.duff.step_v, .8), .0001)  # beside where this tick leaves him
+				var hp: float = f.duff.hp
+				f.step(1 / fps)
+				if drops:
+					check.call(f.foes[0].state == "ko" and (f.duff.hp < hp or f.duff.hit_done), "%s: Madison drops his man, and B's swing that same tick hurts" % where)
+					check.call(not f.covered(), "%s: no man, no cover" % where)
+				else:
+					check.call(f.foes[0].state != "ko" and f.duff.hp == hp, "%s: his man's still up, so B's swing doesn't" % where)
 
 ## The step is for the swing he slipped with this roll. Nothing else earns one.
 static func whose_swing(check: Callable) -> void:

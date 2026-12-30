@@ -278,7 +278,8 @@ func _tick_step(dt: float) -> float:
 
 ## Nobody stops a counter he's earned before it lands. The moment it has, or the man's gone, he's as open as ever.
 func covered() -> bool:
-	return duff.state == "light" and duff.swing == "counter" and duff.slipped >= 0 and not duff.hit_done
+	return duff.state == "light" and duff.swing == "counter" and duff.slipped >= 0 and not duff.hit_done \
+		and foes[duff.slipped].state not in ["ko", "held"]  # asked every time: Madison can drop him between Duff's turn and the next man's
 
 ## Soft lock: swing at the nearest foe in reach (phone-friendly).
 func _aim() -> void:
