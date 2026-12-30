@@ -4,7 +4,7 @@ extends RefCounted
 ## what the rules just said; it moves the bodies. Nothing here feeds back: how long a man reels or stays down is still the rules'.
 
 const FALL := .5           ## seconds from the punch to flat on his back
-const BIG := {"jab": .5, "combo3": .85, "counter": 1.2, "heavy": 1.0, "haymaker": 1.3, "sweep": .9}  ## how hard each of Duff's swings throws a body
+const BIG := {"jab": .5, "combo3": .85, "counter": 1.2, "heavy": 1.0, "haymaker": 1.3, "sweep": .9, "finisher": 1.3}  ## how hard each of Duff's swings throws a body
 const MADISON := {"jab": .55, "bag": 1.0}
 const SPIN := {"jab": .35, "combo3": .8, "counter": 1.0, "haymaker": 1.0, "sweep": -.8}  ## his hook is a left, so heads go to their own left
 const LOW := ["heavy"]     ## the kick goes to the body: they fold over it
@@ -19,7 +19,7 @@ var was := []              ## where the rules had each foe last frame
 var falling := {}          ## foe -> seconds till he hits the floor
 var ears := {}             ## foes with their hands over their ears
 var by := "duff"           ## who's swinging, for the hits being read out now
-var ally_kind := ""
+var kind := ""             ## and what with: one of Duff's swings, "finisher", or one of Madison's
 var full := 0.0            ## what Duff walked in with
 
 func _init(street: Node3D) -> void:
@@ -30,15 +30,24 @@ func _init(street: Node3D) -> void:
 		slide.append(Vector3.ZERO)
 		was.append(fo.pos)
 
-## Before each batch of what the rules said.
-func fresh() -> void:
+## Before each batch of what the rules said. Duff's turn comes first in it, then Madison's. His finisher isn't one of his swings, and
+## `swing` still holds the last one he threw, so the batch is what says which this is.
+func fresh(events: Array) -> void:
 	by = "duff"
+	kind = "finisher" if events.any(func(e): return e.begins_with("finisher_hit")) else str(f.duff.get("swing", ""))
+
+## Did he hit him with something he's holding? (It's gone by the time a finisher's done, and it was never Madison's.)
+func armed() -> bool:
+	return by == "duff" and kind != "finisher" and st.held_kind != ""
+
+func countered() -> bool:
+	return by == "duff" and kind == "counter"
 
 func on_event(p: PackedStringArray) -> void:
 	match p[0]:
 		"ally_swing":
 			by = "madison"
-			ally_kind = p[1]
+			kind = p[1]
 		"hit":
 			_hit(int(p[1]), p.size() > 3)
 		"finisher_hit":
@@ -64,11 +73,10 @@ func _hit(i: int, blocked: bool) -> void:
 	var fo: Dictionary = f.foes[i]
 	var a: Node3D = st.foe_actors[i]
 	var from: Vector2 = f.ally.pos if by == "madison" and not f.ally.is_empty() else f.duff.pos
-	var armed: bool = by == "duff" and st.held_kind != ""
-	var kind: String = f.duff.get("swing", "jab") if by == "duff" else ally_kind
+	var with_it := armed()
 	var power: float = (MADISON if by == "madison" else BIG).get(kind, 1.0)
 	var spin: float = SPIN.get(kind, 0.0)
-	if armed:
+	if with_it:
 		power = maxf(power, 1.0)
 		spin = signf(spin) * .7 if spin != 0 else -.7
 	if kind == "jab" and f.duff.combo % 2 == 0:
@@ -80,7 +88,7 @@ func _hit(i: int, blocked: bool) -> void:
 		return
 	if fo.state in ["down", "ko"]:
 		power *= .5  # the fall does the rest
-	a.react.jolt(way, power, spin, kind in LOW and not armed)
+	a.react.jolt(way, power, spin, kind in LOW and not with_it)
 	if fo.state == "hurt":
 		reel(a, Tune.FOE_HURT)
 	if power >= 1.0:
@@ -89,8 +97,7 @@ func _hit(i: int, blocked: bool) -> void:
 ## The fall is the one that suits the punch: a big one lifts him, a small one just finishes him. A hook turns him round on the way.
 func _ko(i: int) -> void:
 	var a: Node3D = st.foe_actors[i]
-	var kind: String = f.duff.get("swing", "") if by == "duff" else ally_kind
-	var big: bool = kind in ["heavy", "haymaker", "sweep", "bag"] or st.held_kind != ""
+	var big := kind in ["heavy", "haymaker", "sweep", "bag", "finisher"] or armed()
 	a.react.stand("")
 	if big:
 		drop(i)

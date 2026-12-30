@@ -20,7 +20,7 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):  # a quick look while building: -- --only=test_places,test_story_places. Never the whole answer
 			for t in a.get_slice("=", 1).split(","):
-				call(t)
+				await call(t)
 			print("ONLY %d passed, %d failed" % [passed, failed])
 			quit(1 if failed else 0)
 			return
@@ -35,6 +35,7 @@ func _init() -> void:
 	test_variety()
 	test_counter()
 	test_reactions()
+	test_idles()
 	test_kitchen_expiry()
 	test_kitchen_all_served_ends_early()
 	test_time_bonus_owner_rules()
@@ -115,9 +116,27 @@ func _init() -> void:
 	test_milestone_quest_cards()
 	test_backdrops()
 	test_icon_and_boot()
+	await test_street()
+	every_test_ran()
 	check(OwnFiles.list() == own, "no test made, changed or deleted the player's own save, settings, try-out save or photos (%d files)" % own.size())
 	print("ALL PASS (0 failed)" if failed == 0 else "FAILED (%d failed)" % failed)
 	quit(0 if failed == 0 else 1)
+
+## A test nobody calls passes forever. (test_idles did, for one build.)
+func every_test_ran() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/run_tests.gd")
+	var calls := text.get_slice("func _init()", 1).get_slice("\nfunc ", 0)
+	var forgot := []
+	var named := RegEx.create_from_string("(?m)^func (test_\\w+)\\(")
+	for m in named.search_all(text):
+		if not calls.contains(m.get_string(1) + "("):
+			forgot.append(m.get_string(1))
+	check(forgot.is_empty(), "every test in here gets run %s" % [forgot])
+
+## The real street needs the game's own nodes, and those are in once a frame has gone by.
+func test_street() -> void:
+	await process_frame
+	load("res://tests/street_rules.gd").run(check, self)
 
 func test_calendar() -> void:
 	check(Cal.label(1) == "Mon Mar, Year 1", "calendar day 1 is March of Year 1 (%s)" % Cal.label(1))

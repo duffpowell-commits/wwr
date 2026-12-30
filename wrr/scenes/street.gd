@@ -331,8 +331,9 @@ func _process(dt: float) -> void:
 			press("tag")
 		var before_walk: Vector2 = f.duff.pos
 		f.step(dt, move)
-		reactions.fresh()
-		for e in f.take_events():
+		var said := f.take_events()
+		reactions.fresh(said)
+		for e in said:
 			_on_event(e)
 		if f.result != "":
 			_end()
@@ -358,13 +359,12 @@ func _on_event(e: String) -> void:
 				return  # "blocked" says it
 			var big := int(p[2]) >= 15
 			Game.sfx("hit", randf_range(.9, 1.15))
-			var back: bool = reactions.by == "duff" and f.duff.get("swing", "") == "counter"  # the one he earned: it lands like it
-			big = big or back
-			_pow(a.position + Vector3(0, 1.6, 0), big, Ui.TEAL.lightened(.45) if back else Ui.YELLOW)
+			var back := reactions.countered()  # the one he earned: it lands like it
+			_pow(a.position + Vector3(0, 1.6, 0), big or back, Ui.TEAL.lightened(.45) if back else Ui.YELLOW)
 			if back:
 				_ripple(a.position)
-			hitstop = .07 if big else .035
-			shake = .25 if big else .12
+			hitstop = .07 if big else .035  # the fight stands still for this, so how it looks has no say in it
+			shake = .25 if big or back else .12
 		"ko":
 			var i := int(p[1])
 			Game.sfx("sting_ko")

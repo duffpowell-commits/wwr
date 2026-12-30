@@ -13,7 +13,8 @@ in fights and out of them.
   what rocks (`rocks`: what, how far, times a loop, where it starts). `tools/idles/poser.gd` explains the numbers.
 - Change a line, then `godot --headless --path . --script tools/bake_idles.gd [-- --only=mr_silk]`. It works the arms and legs out on that
   body and writes `models/idles/<who>.res`: an idle, and for everybody on the shared cast clips a walk (their legs from the cast walk, the
-  rest from how they stand). A test fails if you forget to bake.
+  rest from how they stand, hips and leg sockets fitted to their body like the shared clips in `rig_actor.gd` `_fitted`). A test fails if you
+  forget to bake.
 - They're plain clips, played like the old one, so a crowd costs the phone nothing extra. `Art.actor` hands them out (`use_manner`). The
   approved home, kitchen and corner idles still win in those places (`ORDINARY_SCENES`). Guard, hits and timing didn't change.
 - Look at them: `tools/idle_lab.tscn -- --who=a,b --at=2.4 --out=x.png`, or film them all with `tools/idle_film.tscn` (`--page=all`, `0` to `9`).
@@ -27,7 +28,10 @@ Duff: "Wrr needs combat reactions too". Before, everybody had one hit move, one 
   missed, guard broken, knocked down, K.O., people near it flinch, The Intern covers up). It never writes to `FightRules`: `SEGMENTS=reactions` checks.
 - `scripts/get_up.gd`: the cast's get-up, four poses made into a clip when a body is fitted. A knockdown is `flyup`, flat, `getup`, inside the rules' own time.
 - Bodies slide to where a knockback puts them (`place`), and a jab's or haymaker's fist now arrives when the rules land it (`JAB_LANDS`, `HOOK_LANDS`).
-  No damage, range or timing changed.
+  No damage, range or timing changed. A hit stands the fight still for a moment (`hitstop` in street.gd), so that goes by damage alone, never by
+  how the hit looks: `tests/street_rules.gd` counts the ticks on the real street.
+- Who hit him with what is `by` and `kind`, set from each batch of events (`fresh`): Duff's `swing` is stale during a finisher, and what he's
+  holding was never Madison's.
 - Look at them: `tools/reaction_lab.tscn`, `tools/clip_lab.tscn`. Film every one: `--segments=react_film`, `--part=1/4` to split it.
 
 ## The counter reaches (Dec 30, 2026, on #72)

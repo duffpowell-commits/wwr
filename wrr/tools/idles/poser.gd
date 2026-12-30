@@ -3,6 +3,7 @@ extends RefCounted
 ## Everything is said on a man standing straight, in centimetres and degrees: x to his left, y up, z the way he faces. Hands and elbows
 ## move with his chest, feet stay where they're put, and the knees and elbows work themselves out.
 
+const RigActor = preload("res://rig_actor.gd")
 const FPS := 10.0
 const TORSO := ["Spine02", "Spine01", "Spine"]
 const BASE := {
@@ -116,8 +117,15 @@ func clip(spec: Dictionary, like: Animation) -> Animation:
 func walk(spec: Dictionary, like: Animation) -> Animation:
 	var out: Animation = like.duplicate(true)
 	var still := pose(moment(spec, 0.0))
-	for t in out.get_track_count():
+	for t in range(out.get_track_count() - 1, -1, -1):
 		var bone := str(out.track_get_path(t).get_concatenated_subnames())
+		if out.track_get_type(t) == Animation.TYPE_POSITION_3D:  # their own hips and sockets, the same fit the shared clips get (rig_actor.gd, _fitted)
+			if bone != "Hips":
+				out.remove_track(t)
+				continue
+			for k in out.track_get_key_count(t):
+				out.track_set_key_value(t, k, (out.track_get_key_value(t, k) as Vector3) * (rest.Hips.origin.y / RigActor.CLIP_HIPS))
+			continue
 		if out.track_get_type(t) != Animation.TYPE_ROTATION_3D or not still.has(bone) or bone == "Hips" or bone.contains("Leg") or bone.contains("Foot") or bone.contains("Toe"):
 			continue
 		for k in out.track_get_key_count(t):
