@@ -14,7 +14,7 @@ LIGHT reaches 1.4, so COUNTER missed every time unless he rolled past the man.
 - `COUNTER_DMG` went from 20 to 13 to keep whole fights as hard: 2,160 fights a player before and after, average 89.9% -> 89.9% won,
   good 99.3% -> 99.4%, sloppy 24.2% -> 27.5%. The dodge itself is untouched.
 - The step is 4.5 m at most: Duff's call, Dec 30. The button never promises more than that: once the man he slipped is out of reach
-  (`counter_reaches`, with `COUNTER_LEAD` to spare in case he walks off) it's a plain LIGHT again. In practice that's the last frame or two
+  (`counter_reaches`, with `COUNTER_LEAD` to spare for a man who's free to walk off, none for one who's off balance) it's a plain LIGHT again. In practice that's the last frame or two
   of the window, stick held straight back. The step aims `COUNTER_LEAD` long for the same reason and stops early if the man stays put.
 - Tests: `tests/counter_rules.gd` (every foe in every fight, five ways to roll). Real buttons: `SEGMENTS=counter tools/autoplay.sh`.
 
