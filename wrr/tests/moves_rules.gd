@@ -1,0 +1,282 @@
+extends RefCounted
+## How everybody fights (Duff, Dec 30: "Do a combat animation review of wrr ... fix as needed, add them where needed"). Bodies only: the
+## first check plays whole fights twice, with the street drawing them and without, and wants the same fight to the last number.
+const Mover = preload("res://tools/fight/mover.gd")
+const Street = preload("res://tests/street_rules.gd")
+const Hands = preload("res://tests/hands_rules.gd")
+const Held = preload("res://tests/held_rules.gd")
+const Bots = preload("res://tools/bots.gd")
+const TICK := 1 / 60.0
+
+static func run(check: Callable, tree: SceneTree) -> void:
+	var game: Node = tree.root.get_node("Game")
+	for path in ["save_path", "real_save", "try_path", "meta_path"]:
+		game.set(path, "user://test_street_%s.json" % path)
+	game.photo_path = "user://test_street_photo_"
+	written(check)
+	low(check)
+	steps(check, tree)
+	same_fight(check, tree)
+	duffs(check, tree)
+	theirs(check, tree)
+	guarding(check, tree)
+	pick_up(check, tree)
+	endings(check, tree)
+	for f in DirAccess.get_files_at("user://"):
+		if f.begins_with("test_street_"):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+
+static func styles() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/fight_styles.json"))
+
+static func written(check: Callable) -> void:
+	for who in ["duff", "madison", "cast"]:
+		check.call((load("res://models/fight/%s_moves.res" % who) as AnimationLibrary).get_meta("spec") == Mover.seal(), "%s: fight moves baked from what's written (tools/bake_fight.gd)" % who)
+	var all := styles()
+	var fighters: Array = Art.data().characters.keys().filter(func(k): return k not in ["duff", "madison", "brittany", "octavia", "sonny"])
+	var cast: AnimationLibrary = load("res://models/cast_clips.res")
+	var moves: AnimationLibrary = load("res://models/fight/cast_moves.res")
+	var bad := fighters.filter(func(k): return not all.has(k) or all[k].size() != 2 or all[k][0] == all[k][1] or not all[k].all(func(c): return (cast.has_animation(c) or moves.has_animation(c)) and moves.get_meta("lands").has(c)))
+	check.call(bad.is_empty() and fighters.size() >= 76, "all %d of them have two swings of their own %s" % [fighters.size(), bad])
+	var used := {}
+	for k in all:
+		for c in all[k]: used[c] = used.get(c, 0) + 1
+	check.call(used.size() >= 8 and used.values().max() < all.size() / 2, "and no one swing is everybody's %s" % used)
+
+## How low his head goes in a clip, in cm on a man of ordinary height.
+static func dips(model: String, clip: Animation) -> float:
+	var body: Node = (load("res://models/%s.glb" % model) as PackedScene).instantiate()
+	var sk: Skeleton3D = body.find_child("Skeleton3D", true, false)
+	var tall: float = sk.get_bone_global_rest(sk.find_bone("Hips")).origin.y / 93.0
+	Hands.strike(sk, clip, 0.0)
+	var top: float = Held.at(sk, "Head").origin.y
+	var least := top
+	for i in 21:
+		Hands.strike(sk, clip, clip.length * i / 20.0)
+		least = minf(least, Held.at(sk, "Head").origin.y)
+	body.free()
+	return (top - least) / tall
+
+static func low(check: Callable) -> void:
+	var roll := dips("duff", (load("res://models/fight/duff_moves.res") as AnimationLibrary).get_animation("dodge"))
+	var duck := dips("cast/lot_pete", (load("res://models/fight/cast_moves.res") as AnimationLibrary).get_animation("duck"))
+	var was := dips("duff", (load("res://models/duff_clips.res") as AnimationLibrary).get_animation("dodge"))
+	check.call(roll > 40 and duck > 40, "DODGE takes Duff's head %.0f cm down and a duck theirs %.0f (the old one: %.0f)" % [roll, duck, was])
+
+## Feet that are down stay where they're put, whichever way he's going.
+static func steps(check: Callable, tree: SceneTree) -> void:
+	var stage := Node3D.new()
+	tree.root.add_child(stage)
+	for who in ["lot_pete", "mr_silk", "large_cat"]:
+		var a: Node3D = Art.actor(stage, who, 3.0)
+		FightReactions.teach(a, who)
+		a.face(0.0)  # he faces -Z
+		var said := {}
+		for way in {"left": Vector3(-1, 0, 0), "right": Vector3(1, 0, 0), "back": Vector3(0, 0, 1), "ahead": Vector3(0, 0, -1)}:
+			var go: Vector3 = {"left": Vector3(-1, 0, 0), "right": Vector3(1, 0, 0), "back": Vector3(0, 0, 1), "ahead": Vector3(0, 0, -1)}[way]
+			a.locked = 0.0
+			for i in 30:
+				a.move_by(go)
+				a.player.advance(TICK)
+			var slid := 0.0; var n := 0; var last := {}
+			for i in 72:
+				a.position += go * TICK
+				a.move_by(go)
+				a.player.advance(TICK)
+				var feet := {}
+				for b in ["LeftFoot", "RightFoot"]:
+					feet[b] = a.skeleton.global_transform * Held.at(a.skeleton, b).origin
+				var down: String = "LeftFoot" if feet.LeftFoot.y < feet.RightFoot.y else "RightFoot"
+				if last.has(down):
+					slid += Vector2(feet[down].x - last[down].x, feet[down].z - last[down].z).length()
+					n += 1
+				last = feet
+			said[way] = snappedf(slid / (n * TICK), .01)
+		check.call(said.values().all(func(v): return v < .45), "%s: the foot that's down stays down going left, right, back and ahead (it slides, m/s at a 1 m/s walk: %s)" % [who, said])
+	stage.free()
+
+## The same fight, to the last number, whether or not anybody draws it.
+static func same_fight(check: Callable, tree: SceneTree) -> void:
+	var off := []
+	for enc in [["bus_stop", ""], ["dine_dash", ""], ["porch_pirate", ""], ["coupon_queen", ""], ["bus_stop", "walk"], ["dine_dash", "talk"]]:
+		var game: Node = tree.root.get_node("Game")
+		game.new_game()
+		game.debug_jump(30)
+		game.run_seed = 5
+		game.moves = ["counter", "haymaker", "sweep"]
+		game.bond = 20
+		var st: Node = load("res://scenes/street.gd").new()
+		st.data = {"enc": enc[0], "kind": enc[1]}
+		tree.root.add_child(st)
+		st.set_process(false)
+		st.started = true
+		st.bot_driven = true
+		var f: FightRules = st.f
+		var twin: FightRules = FightRules.new([], [], 0, 0, [])
+		for p in f.get_property_list():
+			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "rng":
+				var v = f.get(p.name)
+				twin.set(p.name, v.duplicate(true) if v is Array or v is Dictionary else v)
+		twin.rng.seed = f.rng.seed
+		twin.rng.state = f.rng.state
+		var ticks := 0
+		for i in 60 * 60:
+			if f.result != "":
+				break
+			var inp: Dictionary = Bots.fight(f, .7)
+			st.bot_move = inp.move
+			if inp.action != "":
+				st.stick.value = inp.move
+				if inp.action == "dodge": twin.dodge(inp.move)
+				elif inp.action == "tag": twin.tag_in()
+				elif inp.action == "finisher": twin.finisher()
+				else: twin.call(inp.action)
+				st.press(inp.action)
+			var at: float = f.time
+			st._process(TICK)
+			if f.time > at:
+				twin.step(TICK, inp.move)
+				twin.take_events()
+				ticks += 1
+		var mine := var_to_str([f.duff, f.foes, f.ally, f.ward, f.time, f.gate, f.temper, f.rng.state, f.result])
+		var its := var_to_str([twin.duff, twin.foes, twin.ally, twin.ward, twin.time, twin.gate, twin.temper, twin.rng.state, twin.result])
+		if mine != its or ticks < 200:
+			off.append("%s %s %d" % [enc[0], enc[1], ticks])
+		Engine.time_scale = 1.0
+		st.free()
+	check.call(off.is_empty(), "six whole fights come out the same drawn and not drawn, to the last number %s" % [off])
+
+## What part of him gets nearest the middle of the other one, and how near.
+static func touch(a: Node3D, b: Node3D, with: Array) -> float:
+	var mid: Vector3 = b.skeleton.global_transform * Held.at(b.skeleton, "Spine01").origin
+	var top: Vector3 = b.skeleton.global_transform * Held.at(b.skeleton, "Head").origin
+	var best := INF
+	for bone in with:
+		var hand := Held.at(a.skeleton, bone)
+		var at: Vector3 = a.skeleton.global_transform * (hand.origin + hand.basis.y.normalized() * (0.0 if bone == "Head" else 8.0))
+		best = minf(best, at.distance_to(Geometry3D.get_closest_point_to_segment(at, mid, top)))
+	return best
+
+static func tick(st: Node) -> void:
+	st._process(TICK * Engine.time_scale)
+	for a in st.foe_actors + [st.duff]:
+		a._process(TICK)
+		a.player.advance(TICK)
+
+## Duff's: each has a clip of its own, and it's there when the rules land it.
+static func duffs(check: Callable, tree: SceneTree) -> void:
+	var seen := {}
+	for blow in [["jab", ["light"], .75], ["cross", ["light", "light"], .75], ["hook_r", ["light", "light", "light"], .75], ["haymaker", ["light", "light", "heavy"], .75], ["kick", ["heavy"], 1.0], ["kick", ["heavy"], 1.5], ["jab", ["light"], 1.3], ["sweep", ["heavy"], 1.2]]:
+		var st := Street.street(tree, "bus_stop")
+		tree.root.get_node("Game").moves = []
+		var f: FightRules = st.f
+		f.moves = ["sweep"] if blow[0] == "sweep" else ["haymaker"]
+		for i in f.foes.size():
+			f.foes[i].merge({"hp": 900.0, "pos": Vector2(blow[2], 0) if i == 0 else Vector2(-1.2, .4) if blow[0] == "sweep" and i == 1 else Vector2(6.5, 3 - i)}, true)
+		for i in 3: tick(st)
+		var clip := ""; var near := INF; var off := INF
+		for n in blow[1].size():
+			for i in 90:
+				if not f.busy(): break
+				tick(st)
+			f.foes[0].merge({"pos": f.duff.pos + Vector2(blow[2], 0), "state": "circle", "cool": 99.0}, true)
+			st.reactions.was[0] = f.foes[0].pos
+			st.reactions.slide[0] = Vector3.ZERO
+			st.press(blow[1][n])
+			clip = st.duff.current
+			for i in 60:
+				if f.duff.hit_done: break
+				near = touch(st.duff, st.foe_actors[0], ["LeftHand", "RightHand", "RightFoot"])  # the frame before: after it, he's on his way
+				tick(st)
+			if n == blow[1].size() - 1:
+				off = absf(st.duff.player.current_animation_position - st.duff.lands[clip]) / st.duff.player.speed_scale
+		check.call(clip == blow[0] and off < TICK * 2.5, "%s from %.2f m: his own %s, there when it lands (%.3f s off)" % [blow[1], blow[2], clip, off])
+		if blow[0] != "sweep":
+			check.call(near < .42, "%s from %.2f m: and it touches him (%.2f m from the middle of him)" % [clip, blow[2], near])
+		seen[clip] = true
+		st.free()
+
+## Theirs: all eight, on a few bodies, from as near as they get and as far as it counts.
+static func theirs(check: Callable, tree: SceneTree) -> void:
+	var bad := []; var n := 0
+	for style in ["jab", "cross", "hook", "hook_r", "kick", "overhead", "shove", "slap", "headbutt"]:
+		for far in [.95, 1.5]:
+			var st := Street.street(tree, "dine_dash")
+			var f: FightRules = st.f
+			for i in f.foes.size():
+				st.styles[st.enc.foes[i].model] = [style, style]
+				f.foes[i].pos = Vector2(6.5, 2 - i)
+			f.foes[0].merge({"pos": Vector2(far, 0), "state": "windup", "t": .62, "wind": .62, "on_ward": false}, true)
+			st.stood[0] = Vector3(far, 0, 0)
+			st.reactions.was[0] = f.foes[0].pos
+			st.reactions.slide[0] = Vector3.ZERO
+			var hp: float = f.duff.hp
+			for i in 60:
+				tick(st)
+				if f.duff.hp < hp: break
+			var a: Node3D = st.foe_actors[0]
+			var near := touch(a, st.duff, ["Head"] if style == "headbutt" else ["LeftHand", "RightHand", "LeftFoot", "RightFoot"])
+			var off: float = absf(a.player.current_animation_position - a.lands[style]) / a.player.speed_scale
+			n += 1
+			if f.duff.hp == hp or a.current != style or off > TICK * 2.5 or near > .5:
+				bad.append("%s from %.2f: %s, %.2f m, %.3f s" % [style, far, a.current, near, off])
+			st.free()
+	check.call(bad.is_empty(), "their nine swings: there when the ring fills, and touching him (%d of %d) %s" % [n - bad.size(), n, bad])
+	var st := Street.street(tree, "bus_stop")  # a one-two is two different ones, and one wind-up is one swing
+	st.f.foes[0].merge({"pos": Vector2(1, 0), "state": "windup", "t": .62, "wind": .62, "again": true, "on_ward": false}, true)
+	st.f.duff.iframe = 9.0
+	var threw := []
+	for i in 100:
+		tick(st)
+		if st.blows.has(0) and (threw.is_empty() or threw[-1] != st.blows[0]): threw.append(st.blows[0])
+	check.call(threw == styles()[st.enc.foes[0].model] and st.swings[0] == 2, "a one-two is one of each %s" % [threw])
+	st.free()
+
+## Covering up he comes on with his feet, not on a slide, and drops it when he's done.
+static func guarding(check: Callable, tree: SceneTree) -> void:
+	var st := Street.street(tree, "bus_stop")
+	var a: Node3D = st.foe_actors[0]
+	st.f.foes[0].merge({"state": "guard", "t": .9, "speed": 2.0, "pos": Vector2(4, 0)}, true)
+	st.stood[0] = Vector3(4, 0, 0)
+	st.reactions.was[0] = Vector2(4, 0)
+	for i in 30: tick(st)
+	var walks: String = a.player.current_animation
+	st.f.foes[0].merge({"pos": Vector2(1.0, 0)}, true)
+	for i in 14: tick(st)
+	var stands: String = a.player.current_animation
+	st.f.foes[0].merge({"state": "circle", "cool": 99.0}, true)
+	for i in 4: tick(st)
+	check.call(walks == "fight/guard_walk" and a.player.current_animation.begins_with("fight/guard") == false and not a.guarding, "a man covering up walks behind his fists (%s, %s) and then puts them down (%s)" % [walks, stands, a.player.current_animation])
+	st.free()
+
+## GRAB: down for it, up with it.
+static func pick_up(check: Callable, tree: SceneTree) -> void:
+	var st := Street.street(tree, "bus_stop")
+	st.f.duff.pos = st.f.weapons[0].pos + Vector2(.5, 0)
+	st.f.foes[0].pos = Vector2(5, 2)
+	tick(st)
+	var from: Vector3 = st.weapon_nodes[0].global_position
+	st.press("grab")
+	tick(st)
+	var first: Vector3 = st.held_weapon.global_position
+	var stoops: bool = st.duff.current == "scoop"
+	for i in 30: tick(st)
+	check.call(stoops and first.distance_to(from) < .05 and not st.held_weapon.top_level and st.held_weapon.get_parent() is BoneAttachment3D, "GRAB: he stoops for it, it leaves the floor from where it lay, and ends up in his hand")
+	st.free()
+
+static func endings(check: Callable, tree: SceneTree) -> void:
+	for won in [true, false]:
+		var st := Street.street(tree, "bus_stop")
+		for i in st.f.foes.size():
+			if won and i > 0: st.f.foes[i].merge({"hp": 0.0, "state": "ko"}, true)
+		if won:  # on the last punch, the way it's always won
+			st.f.foes[0].merge({"hp": 1.0, "pos": Vector2(1, 0)}, true)
+			st.press("light")
+		else:
+			st.f.duff.hp = 0.0
+		for i in 45: tick(st)
+		if won:
+			check.call(st.duff.current in ["win", "win2", "win3"] and absf(wrapf(st.duff.rotation.y - PI, -PI, PI)) < .1, "won: he turns to us and shows it (%s)" % st.duff.current)
+		else:
+			check.call(st.foe_actors.all(func(a): return a.current == "taunt") and st.duff.current == "ko" and st.rings.all(func(r): return not r.visible), "lost: they enjoy it, he's on the floor and no ring's left on")
+		st.free()

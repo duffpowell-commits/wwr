@@ -54,6 +54,8 @@ static func kitchen(tree: SceneTree) -> Node:
 	var game: Node = tree.root.get_node("Game")
 	game.new_game()
 	game.debug_jump(12)
+	while KitchenRules.scheduled_incident(game.day, game.run_seed) != "":  # an ordinary shift: a broken grill to reset first isn't this test's
+		game.run_seed += 1
 	game.set_slot("shift")
 	var s: Node = load("res://scenes/kitchen.gd").new()
 	tree.root.add_child(s)

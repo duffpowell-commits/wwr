@@ -9,13 +9,17 @@ const Pad = preload("res://scripts/pad_button.gd")
 const POW := ["POW!", "WHAM!", "BAM!", "CRACK!", "THWACK!", "OOF!"]
 ## The marked approach to the existing street crosswalk, inside the stock arena.
 const CROSSWALK_EXIT := Rect2(6.05, -2.85, 1.0, 1.95)
-const TALK_POSE := .12  ## a moment in the jab clip with both hands up: he's making a point
-const HOOK_LANDS := .33  ## how far into the hook his fist is out (seconds of the clip)
-const JAB_LANDS := .65
 const SWING_LANDS := .375  ## and what he's holding: how far into a swing or a smash it gets there (tools/held/held.json)
 const SMASH_LANDS := .55
 const SWING_COCKED := .18
-const COCKED := .06  ## where in the hook his fist is back and not yet on its way
+const REACH := {"jab": .95, "cross": .95, "hook": .9, "hook_r": .9, "haymaker": .95, "kick": 1.05, "overhead": .85, "shove": .9, "slap": .85, "headbutt": .6}  ## metres: how near each has to be for it to touch him
+const LUNGE := .5  ## and the most he leans in to make it, in the drawing alone
+const SCOOP := .34       ## seconds to stoop for something and come up with it
+const SCOOPED := .14     ## and when his hand's on it
+const BAG_LANDS := .98   ## Madison's throw clip: her arm's all the way over
+const MADDY_LEAD := .16  ## seconds before a hit of hers that her swing starts
+const RUN_IN := 8.0      ## metres a second she comes in at
+const RUN_ON := 4.0  ## metres: how far off Madison comes in from, and goes to
 const MOVE_NAMES := {"counter": "COUNTER!", "haymaker": "HAYMAKER!", "sweep": "STREET SWEEPER!"}
 
 var main: Node
@@ -41,7 +45,6 @@ const BLOCK_BLUE := Color(.25, .6, 1.0)
 const RING := {"windup": Ui.RED, "guard": BLOCK_BLUE, "fake": Color(.95, .9, .85), "open": Ui.YELLOW}  ## growing red = a swing's coming, still blue = blocking, shrinking white = he pulled it, wide yellow = he missed, hit him
 const DASH := 6.0
 const HAIR := .45  ## how far hair or a hat goes up past the face, in heads. Measured on every model: .1 to .36 (only the birthday crown goes further), and the ink round it
-const GUARD_POSE := 1.4  ## seconds into the jab: both fists up by the face
 var shouts: Array = [null, null]  ## the words up now, top row and under it
 var said: Array = []  ## words up by one man's head: {"who", "word", "col", "age", "off", "rect" (this frame)}
 var told := {}  ## the first time each trick turns up in a fight, it gets explained
@@ -56,6 +59,18 @@ var held_kind := ""
 var bot_move := Vector2.ZERO
 var bot_driven := false
 var _cam_focus := Vector3.ZERO
+var styles: Dictionary  ## how each of them swings (data/fight_styles.json)
+var swings := []        ## foe -> how many swings he's thrown
+var left := []          ## foe -> how long his wind-up had to go last frame
+var stood := []         ## and where he was, leaning aside
+var blows := {}         ## foe -> what he's throwing now
+var lean := {}          ## actor -> {to, far, hit, t}: leaning into a blow
+var grabbed := 1.0      ## 0 to 1: what he picked up, on its way from the floor to his hand
+var grabbed_from: Transform3D
+var talks := 0
+var maddy_swing := ""   ## her swing's under way, so it's there when the rules land it
+var maddy_out := 0.0    ## seconds she's still in sight after she tags out
+var maddy_off := Vector3.ZERO
 var stepping_in := false  ## COUNTER: on his way in, punch still to come
 var reactions: FightReactions  ## what the hits do to them
 var ward: Node3D  ## whoever he's walking home (Encounters.vary)
@@ -78,8 +93,14 @@ func _ready() -> void:
 	if enc.set == "pit":
 		corner = Corner.stand(self)
 	duff = Art.actor(self, "duff", 3.0)
+	FightReactions.teach(duff, "duff")
+	styles = JSON.parse_string(FileAccess.get_file_as_string("res://data/fight_styles.json"))
 	for spec in enc.foes:
 		var a := Art.actor(self, spec.model, 3.0)
+		FightReactions.teach(a, spec.model)
+		swings.append(0)
+		left.append(0.0)
+		stood.append(Vector3(spec.pos.x, 0, spec.pos.y))
 		if spec.get("boss", false):
 			a.scale = Vector3.ONE * Tune.BOSS_SCALE
 		a.player.seek(fmod(foe_actors.size() * 1.37, 4.0), true)  # they don't all breathe in step
@@ -97,6 +118,7 @@ func _ready() -> void:
 	if with_madison:
 		madison = Art.actor(self, "madison", 3.0)
 		madison.visible = false
+		FightReactions.teach(madison, "madison")
 	cam = Camera3D.new()
 	cam.fov = 50
 	add_child(cam)
@@ -285,43 +307,48 @@ func press(action: String) -> void:
 func _animate_duff(action: String, kind: String) -> void:
 	match action:
 		"light" when kind == "TALK":
-			duff.hold("jab", TALK_POSE)
+			talks += 1
+			duff.strike("talk" if talks % 2 else "talk2", Tune.TALK_TIME)
 			Game.sfx("tele", 1.1)
 		"light" when f.duff.step > 0:  # stepping in to counter: fist cocked now, the punch when he's there (_sync)
 			if held_kind != "":
 				duff.hold("swing", SWING_COCKED)
 			else:
-				duff.hold("hook", COCKED)
+				duff.play("step_in", true)
+				duff.player.speed_scale = 1.6
 			stepping_in = true
 			Game.sfx("swing", 1.2)
 		"light":
 			if held_kind != "":
 				_swing_it("swing", Tune.LIGHT_TIME, SWING_LANDS / Tune.LIGHT_HIT_AT)
-			else:
-				duff.strike("hook" if f.duff.combo == 3 or kind == "COUNTER" else "jab", Tune.LIGHT_TIME)
+			else:  # one, two, and the hook
+				_blow("hook" if kind == "COUNTER" else ["jab", "cross", "hook_r"][clampi(f.duff.combo - 1, 0, 2)], Tune.LIGHT_TIME, Tune.LIGHT_HIT_AT)
 			Game.sfx("swing", 1.2)
 		"heavy":
 			if held_kind != "":
 				_swing_it("smash", Tune.HEAVY_TIME, SMASH_LANDS / Tune.HEAVY_HIT_AT)
 			else:
-				duff.strike("hook" if kind == "HAYMAKER" else "kick", Tune.HEAVY_TIME)
-			if held_kind == "" and kind == "HAYMAKER":
-				duff.player.speed_scale = HOOK_LANDS / Tune.HEAVY_HIT_AT  # his fist gets there when the punch does
+				_blow({"HAYMAKER": "haymaker", "SWEEP": "sweep"}.get(kind, "kick"), Tune.HEAVY_TIME, Tune.HEAVY_HIT_AT)
 			Game.sfx("swing", .8)
 		"dodge":
 			duff.strike("dodge", Tune.DODGE_TIME)
 			Game.sfx("roll")
 		"grab":
+			duff.strike("scoop", SCOOP)
+			grabbed = 0.0
 			Game.sfx("pickup")
 			_shout("GOT THE %s!" % f.duff.weapon.name, Ui.GREEN.lightened(.3), .8)
 		"finisher":
+			reactions.held(f.duff.target)
 			if f.last_finisher == "RED RIGHT HAND":
 				red_hand = RedRightHand.start(self, duff, f.duff.pos.distance_to(f.foes[f.duff.target].pos))
 			else:
 				if held_kind != "":
 					_swing_it("smash", Tune.FINISH_TIME, SMASH_LANDS / (Tune.FINISH_TIME * .65))
 				else:
-					duff.strike("kick", Tune.FINISH_TIME)
+					_blow("kick", Tune.FINISH_TIME, Tune.FINISH_TIME * .65, f.duff.target)
+					if f.last_finisher == "TAG TEAM" and madison:
+						_madison_swings("bag", Tune.FINISH_TIME * .65)
 			Game.sfx("achievement")
 			_shout(f.last_finisher + "!", Ui.PLUM.lightened(.4) if red_hand == null else Ui.RED.lightened(.25), 1.0)
 			Engine.time_scale = .45
@@ -329,6 +356,49 @@ func _animate_duff(action: String, kind: String) -> void:
 		"tag":
 			Game.sfx("achievement", 1.2)
 			_shout(Game.line("tag_in"), Color(1, .7, .85), 1.4)
+
+## One of Duff's: it gets there when the rules land it, `at` seconds in, and he leans in as far as it takes to touch the man.
+func _blow(clip: String, seconds: float, at: float, who := -1) -> void:
+	duff.strike(clip, seconds)
+	duff.player.speed_scale = duff.lands[clip] / at
+	if clip == "sweep":
+		return
+	if who < 0:
+		var best := Tune.AIM_ASSIST
+		for i in f.foes.size():
+			var to: Vector2 = f.foes[i].pos - f.duff.pos
+			if f.foes[i].state not in ["ko", "down"] and to.length() < best and to.normalized().dot(f.duff.face) > .25:
+				best = to.length()
+				who = i
+	if who >= 0:
+		var to: Vector2 = f.foes[who].pos - f.duff.pos
+		_lean(duff, to, to.length() - REACH[clip], at)
+
+## In the drawing he goes up to LUNGE closer for the blow, and back after it. The rules have him where he was.
+func _lean(a: Node3D, to: Vector2, far: float, hit: float) -> void:
+	if far > .02 and to.length() > .01:
+		var way := to.normalized() * minf(far, LUNGE)
+		lean[a] = {"way": Vector3(way.x, 0, way.y), "hit": hit, "t": 0.0}
+
+func _leaning(a: Node3D, dt: float) -> Vector3:
+	if not lean.has(a):
+		return Vector3.ZERO
+	var l: Dictionary = lean[a]
+	l.t += dt
+	if l.t > l.hit + .3:
+		lean.erase(a)
+		return Vector3.ZERO
+	return l.way * (smoothstep(l.hit * .35, l.hit * .95, l.t) if l.t < l.hit else 1.0 - smoothstep(l.hit + .06, l.hit + .3, l.t))
+
+## Her two swings come round in turn, and both land the moment they're called. So she starts early.
+func _madison_swings(what: String, lands_in: float) -> void:
+	maddy_swing = what
+	var clip := "throw" if what == "bag" else "jab" if int(f.ally.get("swing", 0)) % 4 == 0 else "cross"
+	madison.strike(clip, lands_in + .35)
+	var at: float = BAG_LANDS if what == "bag" else madison.lands[clip]
+	var lead := minf(at, lands_in * (1.0 if what != "bag" else 1.9))
+	madison.player.seek(at - lead, true)
+	madison.player.speed_scale = lead / lands_in
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(duff):
@@ -405,8 +475,6 @@ func _on_event(e: String) -> void:
 			var said := Game.draft("talk")
 			_shout(said if said != "" else "THAT HELPED", Ui.TEAL.lightened(.4), .9)
 			Game.sfx("pickup", .9)
-			if duff.current.begins_with("hold:"):
-				duff.play("idle", true)
 		"too_far":
 			_shout("THEY CAN'T HEAR YOU: GET CLOSER", Color.WHITE, 1.2)
 		"floored":
@@ -421,7 +489,7 @@ func _on_event(e: String) -> void:
 			Game.sfx("bonk", 1.3)
 			_tell("block", "HIS HANDS ARE UP: HEAVY BREAKS IT")
 		"ducked":
-			foe_actors[int(p[1])].strike("dodge", Tune.DUCK_TIME)
+			foe_actors[int(p[1])].strike("duck", Tune.DUCK_TIME)
 			_say(int(p[1]), "DUCKED IT", Color.WHITE)
 			_tell("duck", "HE SAW THAT COMING: MIX IT UP")
 		"open":
@@ -444,14 +512,17 @@ func _on_event(e: String) -> void:
 			_shout("SCREEEECH!", Color(.6, .9, 1), .6)
 		"tag_in":
 			madison.visible = true
-			madison.position = Vector3(f.ally.pos.x, 0, f.ally.pos.y)
-			madison.strike("taunt", 1.0)
+			maddy_off = Vector3(-RUN_ON, 0, RUN_ON * .3)  # she comes running from off to the side
+			maddy_out = 0.0
+			madison.position = Vector3(f.ally.pos.x, 0, f.ally.pos.y) + maddy_off
 		"tag_out":
-			madison.visible = false
+			maddy_out = .9
 			_shout("MADISON TAGS OUT", Color(1, .7, .85), .9)
 		"ally_swing":
 			if madison:
-				madison.strike("throw" if p[1] == "bag" else "jab", .6)
+				if maddy_swing == "":
+					_madison_swings(p[1], .05)
+				maddy_swing = ""
 				Game.sfx("swing", 1.4)
 		"lose":
 			if f.duff.hp <= 0:  # when it's The Intern who's out, he's still on his feet
@@ -540,7 +611,7 @@ func dust(at: Vector3) -> void:
 
 func _sync(dt: float) -> void:
 	var d: Dictionary = f.duff
-	duff.position = Vector3(d.pos.x, 0, d.pos.y)
+	duff.position = Vector3(d.pos.x, 0, d.pos.y) + _leaning(duff, dt)
 	var yaw := atan2(-d.face.x, -d.face.y)
 	if stepping_in and (d.state != "light" or d.step <= 0):
 		stepping_in = false
@@ -548,11 +619,14 @@ func _sync(dt: float) -> void:
 			if held_kind != "":
 				_swing_it("swing", Tune.LIGHT_TIME, SWING_LANDS / Tune.LIGHT_HIT_AT)
 			else:
-				duff.strike("hook", Tune.LIGHT_TIME)
-	if d.state in ["light", "heavy", "finisher"] and not stepping_in:  # stepping in to counter he swings round, he doesn't snap
+				_blow("hook", Tune.LIGHT_TIME, Tune.LIGHT_HIT_AT, d.slipped)
+	if over and f.result == "win" and red_hand == null:
+		pass  # he's won: he's looking at us
+	elif d.state in ["light", "heavy", "finisher"] and not stepping_in:  # stepping in to counter he swings round, he doesn't snap
 		duff.face(yaw)
 	else:
 		duff.turn_to(yaw)
+	_tip_duff(yaw)
 	if red_hand:
 		var at: float = red_hand.at + dt if over else Tune.FINISH_TIME - float(d.t)  # the fight's clock stops when it's won: he still follows through
 		at = red_hand.moment(at)
@@ -564,8 +638,10 @@ func _sync(dt: float) -> void:
 			red_hand.queue_free()
 			red_hand = null
 			if over and f.result == "win":
-				duff.strike("toss", 1.4)
-	if d.state == "idle" or d.state == "walk":
+				_celebrate()
+	if (d.state == "idle" or d.state == "walk") and not over:
+		if d.state == "walk" and duff.current == "scoop":
+			duff.locked = 0.0  # he's off already: his feet don't wait for his hands
 		var m: Vector2 = bot_move if bot_driven else stick.value
 		duff.move_at(m.limit_length(1.0).length() * Tune.DUFF_SPEED if d.state == "walk" else 0.0)
 	for i in f.foes.size():
@@ -573,21 +649,25 @@ func _sync(dt: float) -> void:
 		var a: Node3D = foe_actors[i]
 		var target := Vector3(fo.pos.x, 0, fo.pos.y)
 		var seen := reactions.place(i, dt)
-		var speed := a.position.distance_to(seen) / maxf(dt, .001)
-		a.position = seen
+		var over_ground: Vector3 = (seen - stood[i]) / maxf(dt, .001)
+		stood[i] = seen
+		a.position = seen + _leaning(a, dt)
+		if over and f.result == "lose" and fo.state != "ko":
+			rings[i].visible = false
+			continue  # it's over, and he's enjoying it
 		if fo.state not in ["ko", "down"]:
 			a.turn_to(atan2(-fo.face.x, -fo.face.y))
+		a.cover(fo.state in ["guard", "fake"])
 		match fo.state:
 			"windup":
-				if a.current != "jab" or fo.t >= float(fo.wind) - dt:  # or the second swing of a one-two
-					a.strike("jab", float(fo.wind) + Tune.FOE_STRIKE_TIME)
-					a.player.speed_scale = JAB_LANDS / float(fo.wind)  # his fist gets there when the ring fills
-			"fake":
-				if not a.current.begins_with("hold:"):
-					a.hold("jab", GUARD_POSE)
-			"guard":
-				if not a.current.begins_with("hold:"):
-					a.hold("jab", GUARD_POSE)
+				if not blows.has(i) or fo.t > left[i] + .001:  # or the second swing of a one-two
+					_foe_swings(i)
+				left[i] = fo.t
+			"fake", "guard":
+				if blows.has(i):  # he pulled it
+					a.locked = 0.0
+					lean.erase(a)
+				a.move_at(over_ground.length() if dt > 0 else 0.0)
 			"hurt":
 				if a.current != "hit":
 					FightReactions.reel(a, Tune.FOE_HURT)
@@ -595,9 +675,14 @@ func _sync(dt: float) -> void:
 				reactions.floored(i)
 			"ko", "held":
 				pass
+			"strike":
+				if a.locked <= 0:
+					a.move_at(0.0)
 			_:
 				if fo.get("ducked", 0.0) <= 0:
-					a.move_at(speed if dt > 0 else 0.0)
+					a.move_by(over_ground if dt > 0 else Vector3.ZERO)
+		if fo.state not in ["windup", "strike"]:
+			blows.erase(i)
 		var sign: String = "open" if f.is_open(fo) else fo.state
 		rings[i].visible = RING.has(sign) and not (sign == "open" and f.mode == "talk")  # yellow means hit him, and here nobody does
 		if rings[i].visible:
@@ -606,12 +691,7 @@ func _sync(dt: float) -> void:
 			rings[i].scale = Vector3.ONE * (size if size > 0 else 1.0 + (1.0 - fo.t / float(fo.wind)) * .4)
 			(rings[i].material_override as ShaderMaterial).set_shader_parameter("albedo", RING[sign])
 	reactions.step(dt)
-	if madison and not f.ally.is_empty():
-		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y)
-		var ms := madison.position.distance_to(mp) / maxf(dt, .001)
-		madison.position = mp
-		madison.turn_to(atan2(-f.ally.face.x, -f.ally.face.y))
-		madison.move_at(ms)
+	_sync_madison(dt)
 	if ward:
 		ward.position = Vector3(f.ward.pos.x, 0, f.ward.pos.y)
 		ward.turn_to(-PI / 2)
@@ -627,7 +707,26 @@ func _sync(dt: float) -> void:
 			held_weapon = null
 		if kind != "":
 			held_weapon = Art.prop({"chair": "chair_folded"}.get(kind, kind))
-		duff.arm(kind, held_weapon)
+		if kind != "" and grabbed < 1.0:
+			for wi in f.weapons.size():
+				if f.weapons[wi].held and f.weapons[wi].uses > 0:
+					grabbed_from = weapon_nodes[wi].global_transform
+			var stoop: bool = duff.current == "scoop"
+			duff.arm(kind, held_weapon)
+			held_weapon.set_meta("hang", held_weapon.transform)
+			held_weapon.top_level = true
+			if stoop:
+				duff.strike("scoop", SCOOP)
+		else:
+			duff.arm(kind, held_weapon)
+	if held_weapon and held_weapon.top_level:
+		grabbed = minf(1.0, grabbed + dt / SCOOP)
+		var k := smoothstep(SCOOPED / SCOOP, .95, grabbed)
+		held_weapon.global_transform = grabbed_from.interpolate_with(duff.global_transform * duff.carried_at(), k)
+		if grabbed >= 1.0 or k >= 1.0:
+			grabbed = 1.0
+			held_weapon.top_level = false
+			held_weapon.transform = held_weapon.get_meta("hang")
 	if corner:
 		corner.watch(duff.position)
 	# buttons
@@ -660,6 +759,69 @@ func _sync(dt: float) -> void:
 	cam.position = _cam_focus + Vector3(0, 4.6, 8.2) + jitter
 	cam.look_at(_cam_focus + Vector3(0, .9, 0))
 	bars.queue_redraw()
+
+## He goes over the way he's rolling, and right round on a STREET SWEEPER.
+func _tip_duff(yaw: float) -> void:
+	var d: Dictionary = f.duff
+	var tip := Vector2.ZERO
+	if d.state == "dodge" and duff.current == "dodge":
+		var k := sin(PI * clampf(1.0 - d.t / Tune.DODGE_TIME, 0, 1))
+		tip = FightReactions.local(d.roll, Vector2(-sin(duff.rotation.y), -cos(duff.rotation.y))) * k * .42
+	duff.rotation.x = -tip.y  # he faces -Z: leaning ahead is minus round X
+	duff.rotation.z = tip.x
+	if d.state == "heavy" and d.swing == "sweep" and duff.current == "sweep":
+		duff.face(yaw - TAU * smoothstep(.12, .54, Tune.HEAVY_TIME - d.t))
+
+## Which of his two he throws this time. The ring says when, whatever it is: it's there when the ring fills.
+func _foe_swings(i: int) -> void:
+	var fo: Dictionary = f.foes[i]
+	var a: Node3D = foe_actors[i]
+	var own: Array = styles.get(enc.foes[i].model, ["jab", "hook"])
+	var clip: String = own[swings[i] % 2]
+	swings[i] += 1
+	blows[i] = clip
+	a.strike(clip, float(fo.wind) + Tune.FOE_STRIKE_TIME)
+	a.player.speed_scale = a.lands[clip] / float(fo.wind)
+	var at: Vector2 = f.ward.pos if fo.get("on_ward", false) else f.duff.pos
+	var to: Vector2 = at - fo.pos
+	if to.length() < Tune.FOE_RANGE * 1.3 + .3:
+		_lean(a, to, to.length() - REACH[clip], float(fo.wind))
+
+func _sync_madison(dt: float) -> void:
+	if madison == null:
+		return
+	if f.ally.is_empty():
+		if maddy_out > 0:  # tagged out: off she runs
+			maddy_out -= dt
+			var to := madison.position + Vector3(-Tune.ALLY_SPEED * 1.6, 0, Tune.ALLY_SPEED * .5) * dt
+			madison.turn_to(atan2(Tune.ALLY_SPEED * 1.6, -Tune.ALLY_SPEED * .5))
+			madison.locked = 0.0
+			madison.move_at(madison.position.distance_to(to) / maxf(dt, .001))
+			madison.position = to
+			madison.visible = maddy_out > 0
+		return
+	maddy_off = maddy_off.move_toward(Vector3.ZERO, RUN_IN * dt)
+	var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y) + maddy_off
+	var ms := madison.position.distance_to(mp) / maxf(dt, .001)
+	madison.position = mp
+	madison.turn_to(atan2(-f.ally.face.x, -f.ally.face.y))
+	if over:
+		return
+	madison.move_at(ms if dt > 0 else 0.0)
+	if maddy_swing == "" and f.duff.state != "finisher" and f.ally.cool <= MADDY_LEAD and f.foes.any(func(fo): return fo.state not in ["ko", "held"] and fo.pos.distance_to(f.ally.pos) < 1.1 + Tune.ALLY_SPEED * f.ally.cool):
+		_madison_swings("bag" if int(f.ally.swing) % 2 == 1 else "jab", maxf(f.ally.cool, .05))
+
+var _cheer := 0
+## Won: he lets everybody know, one way or another, and Madison with him.
+func _celebrate() -> void:
+	_cheer = randi() % 3
+	duff.strike(["win", "win2", "win3"][_cheer], 3.0)
+	duff.player.speed_scale = 1.0
+	duff.turn_target = PI  # to us
+	duff.turn_hold = 1.0
+	if madison and madison.visible:
+		madison.strike("taunt", 3.0)
+		madison.player.speed_scale = 1.6
 
 func _draw_bars() -> void:
 	var d: Dictionary = f.duff
@@ -805,7 +967,13 @@ func _end() -> void:
 	var won := f.result == "win"
 	Game.sfx("win" if won else "sting_ko")
 	if won and red_hand == null:
-		duff.strike("toss", 1.4)
+		_celebrate()
+	elif not won:
+		for i in f.foes.size():
+			if f.foes[i].state not in ["ko", "down"]:
+				foe_actors[i].strike("taunt", 4.0)
+				foe_actors[i].player.speed_scale = 1.4
+				foe_actors[i].player.seek(randf() * .5, true)
 	Game.fight_over(won, data.get("enc", "bus_stop"))
 	if data.has("quest"):
 		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it

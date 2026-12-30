@@ -140,6 +140,7 @@ func test_street() -> void:
 	await process_frame
 	load("res://tests/street_rules.gd").run(check, self)
 	load("res://tests/carry_rules.gd").run(check, self)
+	load("res://tests/moves_rules.gd").run(check, self)
 
 func test_calendar() -> void:
 	check(Cal.label(1) == "Mon Mar, Year 1", "calendar day 1 is March of Year 1 (%s)" % Cal.label(1))

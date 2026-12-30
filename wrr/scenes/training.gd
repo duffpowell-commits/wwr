@@ -30,6 +30,7 @@ func _ready() -> void:
 	Look.lamp(self, Vector3(0, 3.6, 0), Color(1, .9, .7), 1.4, 8)
 	_build_ring()
 	duff = Art.actor(self, "duff")
+	FightReactions.teach(duff, "duff")  # what he drills is what he does out there
 	duff.position = Vector3(-.75, .5, 0)
 	duff.face(-PI / 2)
 	sonny = Art.actor(self, "sonny")

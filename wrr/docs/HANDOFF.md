@@ -5,6 +5,19 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Every combat move, looked at (Dec 30, 2026)
+Duff: "Do a combat animation review of wrr ... fix as needed, add them where needed". `tools/fight_moves.tscn` films every move in the real street, one at
+a time, and writes where every hand and foot was (`-- --out=dir [--only=jab,guard] [--close]`, with `--write-movie x.avi --fixed-fps 60`).
+- `tools/fight/moves.json`: the moves nobody had a clip for, written like `cast.json`: Duff's dodge, STREET SWEEPER, haymaker, pick-up, two ways of talking,
+  three ways of winning; the cast's duck, overhead, shove, slap, headbutt. `tools/fight/mover.gd` makes more out of what there is: the other hand's
+  punch, Duff's kick on anybody, a guard that walks, a side-step. Then `godot --headless --path . --script tools/bake_fight.gd` -> `models/fight/*_moves.res`.
+- `rig_actor.gd` `learn()` gives an actor those (street and Sonny's drill). A clip there wins over one with the same name in `rig/`. `move_by()` picks
+  walk, backwards or side-step from which way he's really going, `cover()` is fists up.
+- `data/fight_styles.json`: two swings each for everybody who fights. A new foe needs a line. The ring says when it lands, whichever it is.
+- `street.gd`: `_blow()` and `_foe_swings()` run a clip so it's there when the rules land it (`lands` in the baked file). `_lean()` takes a body up to .5 m
+  closer for the blow, in the drawing only.
+- Nothing here is told to the rules. `tests/moves_rules.gd` plays six whole fights twice, drawn and not drawn, and wants the same numbers.
+
 ## Food in his hands, and nobody's hands on their crotch (Dec 30, 2026)
 Duff: "Duff needs to hold the ingredients in front of him", and on his idle: "It looks like he's covering his crotch".
 - `tools/held/carry.json`: where his hands go on each food, `tools/held/carrier.gd` how he carries (both hands under its sides, in front of his chest).
