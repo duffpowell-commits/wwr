@@ -129,6 +129,7 @@ const COUNTER_DMG := 13.0            ## was 20 when it mostly missed. Now that i
 const COUNTER_STEP := 4.5           ## and if he really slipped a swing, he steps in with it, this far at most (Duff's call, Dec 30)
 const COUNTER_STEP_SPEED := 14.0
 const COUNTER_STEP_TIME := .22     ## never longer than this on the way: from far off he comes faster
+const COUNTER_LEAD := .5          ## room in it for a man who's walking off while Duff comes in
 const COUNTER_GAP := 1.0          ## where that step stops, in front of the man
 const HAYMAKER_DMG := 26.0
 const HAYMAKER_RANGE := 1.75

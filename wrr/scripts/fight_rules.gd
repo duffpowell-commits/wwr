@@ -84,7 +84,7 @@ func busy() -> bool:
 func light_name() -> String:
 	if mode == "talk":
 		return "TALK"
-	if knows("counter") and duff.counter_t > 0:
+	if knows("counter") and duff.counter_t > 0 and counter_reaches():
 		return "COUNTER"
 	return "LIGHT"
 
@@ -244,13 +244,19 @@ func _slip(i: int) -> void:
 	if duff.rolled and (duff.state == "dodge" or duff.counter_t > 0):
 		duff.slipped = i
 
+## Never says COUNTER and then falls short: past the step and his arm, with the man free to walk off meanwhile, the button's a plain LIGHT.
+func counter_reaches() -> bool:
+	if duff.slipped < 0 or foes[duff.slipped].state in ["ko", "held"]:
+		return true  # no step to come: it's a counter for whoever's in front of him, like it always was
+	return foes[duff.slipped].pos.distance_to(duff.pos) <= Tune.COUNTER_STEP + Tune.LIGHT_RANGE - Tune.COUNTER_LEAD
+
 func _step_in() -> void:
 	if duff.slipped < 0 or foes[duff.slipped].state in ["ko", "held"]:
 		duff.slipped = -1
 		return
 	var to: Vector2 = foes[duff.slipped].pos - duff.pos
 	duff.face = to.normalized() if to.length() > .01 else duff.face
-	var far := clampf(to.length() - Tune.COUNTER_GAP, 0.0, Tune.COUNTER_STEP)
+	var far := clampf(to.length() - Tune.COUNTER_GAP + Tune.COUNTER_LEAD, 0.0, Tune.COUNTER_STEP)  # it stops at COUNTER_GAP if he stays put (_tick_step)
 	duff.step = minf(far / Tune.COUNTER_STEP_SPEED, Tune.COUNTER_STEP_TIME)
 	duff.step_v = far / duff.step if duff.step > 0 else 0.0
 
