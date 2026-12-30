@@ -15,6 +15,11 @@ Duff: "Duff needs to hold the ingredients in front of him", and on his idle: "It
   List them: `godot --headless --path . --script tools/idle_hands.gd`.
 - `tests/carry_rules.gd` works a real shift. Look: `tools/carry_lab.tscn`, film: `tools/carry_film.tscn` (`-- --idle`, `--wide`).
 
+## The Android app is a release build (Dec 30, 2026)
+Duff: "make WRR's APK a release build". CI exports the "Android" preset with `--export-release`, signed with the same studio key, and fails if
+the APK is debuggable. `version/code` is 10, one above every app handed out before, so it installs over them. Raise it for each APK that goes
+on the page. The web build and `tools/export.sh` are still debug exports.
+
 ## The Android app runs on 32-bit phones too (Dec 30, 2026)
 Duff: "Yes, add 32-bit". `architectures/armeabi-v7a=true` in the "Android" preset, so one APK holds both and grows from about 125 to 154 MB. Same
 package, version code and signing key, so it installs over the one people have. Android 7 and up, OpenGL ES 3.0. Never run on a real 32-bit phone yet.

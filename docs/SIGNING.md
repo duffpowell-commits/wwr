@@ -33,7 +33,7 @@ a warning (that APK can't update an installed copy).
 ## wwr (Wash, Rinse, Regret) specifics
 - The game is the project in `wrr/` (merged in PR #2; the repo root has no project.godot).
   `.github/workflows/build.yml` runs on changes to `wrr/**`, `signing/**` or the workflow, and exports the
-  `Android` preset of `wrr/export_presets.cfg` to `wrr.apk`.
+  `Android` preset of `wrr/export_presets.cfg` to `wrr.apk`, as a release export: CI fails if the APK is debuggable.
 - App identity comes from the game, never from CI: the workflow reads `package/unique_name`
   (`com.duffpowell.wrr`), `version/code` and `version/name` from that preset and does not rewrite them.
   It fails if the preset doesn't declare `package/signed=true`, and after export it checks with `aapt2`

@@ -3485,7 +3485,7 @@ func test_android_phones() -> void:
 	ex.load("res://export_presets.cfg")
 	var on := func(what: String): return ex.get_value("preset.1.options", what, null)
 	check(ex.get_value("preset.1", "name", "") == "Android" and on.call("architectures/arm64-v8a") and on.call("architectures/armeabi-v7a"), "Android: 64-bit phones and 32-bit ones")
-	check(on.call("package/unique_name") == "com.duffpowell.wrr" and int(on.call("version/code")) >= 9 and on.call("package/signed"), "Android: the same app, never an older version, signed")
+	check(on.call("package/unique_name") == "com.duffpowell.wrr" and int(on.call("version/code")) >= 10 and on.call("package/signed"), "Android: the same app, never an older version, signed")
 
 func test_batch1_rules() -> void:
 	preload("res://tests/batch1_rules.gd").run(check)

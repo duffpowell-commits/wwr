@@ -6,6 +6,8 @@ name: build
 # Studio signing standard, same keystone as godot-game-starter and hunter (docs/SIGNING.md).
 # FAILS CLOSED: no KEYSTONE_PASS, a wrong one, or an APK whose signer isn't the pinned keystone
 # (signing/keystone.sha256) = red build and no APK. No throwaway-key fallback in this repo.
+# The APK is a RELEASE export (Duff, Dec 30, 2026): not debuggable, same studio key as before, so it
+# installs over the copy people have. A debuggable APK fails the build.
 # Builds only; publishes nothing (no release, no Pages). The APK is a run artifact.
 on:
   push:
@@ -103,13 +105,32 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          # The keystone signs both kinds; the "debug" in its file name and alias is only a name.
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
         run: |
           set -o pipefail
           mkdir -p build/android
-          godot --headless --path "$PROJECT" --export-debug "Android" "$GITHUB_WORKSPACE/build/android/$APK" 2>&1 | tee export.log
+          godot --headless --path "$PROJECT" --export-release "Android" "$GITHUB_WORKSPACE/build/android/$APK" 2>&1 | tee export.log
           grep -A8 "configuration errors" export.log || true
           test -f build/android/$APK
           ls -la build/android
+      - name: APK is a release build (not debuggable), for 64-bit and 32-bit phones
+        run: |
+          set -o pipefail
+          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          "${BT}aapt2" dump badging build/android/$APK > badging.txt
+          "${BT}aapt2" dump xmltree --file AndroidManifest.xml build/android/$APK > manifest.txt
+          grep -q "^package:" badging.txt && grep -q "E: application" manifest.txt || { echo "::error::could not read the APK's manifest"; exit 1; }
+          if grep "^application-debuggable" badging.txt || grep -i "debuggable.*=true" manifest.txt; then
+            echo "::error::the APK is debuggable"; exit 1
+          fi
+          grep -E "^(minSdkVersion|sdkVersion|targetSdkVersion|native-code|alt-native-code)" badging.txt
+          for abi in arm64-v8a armeabi-v7a; do
+            unzip -l build/android/$APK | grep -q " lib/$abi/libgodot_android.so$" || { echo "::error::no $abi engine in the APK"; exit 1; }
+          done
+          echo "RELEASE CHECK PASS: not debuggable, arm64-v8a and armeabi-v7a"
       - name: APK is signed by the pinned studio signer
         run: |
           set -o pipefail
