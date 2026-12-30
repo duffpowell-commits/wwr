@@ -439,7 +439,8 @@ func _on_event(e: String) -> void:
 				madison.strike("throw" if p[1] == "bag" else "jab", .6)
 				Game.sfx("swing", 1.4)
 		"lose":
-			duff.play("ko", true)
+			if f.duff.hp <= 0:  # when it's The Intern who's out, he's still on his feet
+				duff.play("ko", true)
 
 func _tell(what: String, words: String) -> void:
 	if not told.has(what):

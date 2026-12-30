@@ -12,18 +12,19 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	stands_still(check, tree)
 	finisher(check, tree)
 	madison(check, tree)
+	losing(check, tree)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_street_"):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
 
-static func street(tree: SceneTree, enc: String, bond := 0.0) -> Node:
+static func street(tree: SceneTree, enc: String, bond := 0.0, kind := "") -> Node:
 	var game: Node = tree.root.get_node("Game")
 	game.new_game()
 	game.debug_jump(12)
 	game.moves = ["counter", "haymaker"]
 	game.bond = bond
 	var st: Node = load("res://scenes/street.gd").new()
-	st.data = {"enc": enc}
+	st.data = {"enc": enc, "kind": kind}
 	tree.root.add_child(st)
 	st.set_process(false)
 	st.started = true
@@ -126,3 +127,17 @@ static func madison(check: Callable, tree: SceneTree) -> void:
 			var a: Node3D = st.foe_actors[0]
 			check.call(f.foes[0].state == "ko" and st.reactions.by == "madison" and a.current == ("flyup" if bag else "ko"), "street: Madison's %s puts him down like a %s does (%s, %s)" % [["jab", "diaper bag"][int(bag)], ["jab", "diaper bag"][int(bag)], st.reactions.kind, a.current])
 			st.free()
+
+## He only falls down when he's the one who's out (Vig, on #74).
+static func losing(check: Callable, tree: SceneTree) -> void:
+	for his in [false, true]:
+		var st := street(tree, "bus_stop", 0.0, "walk")
+		var f: FightRules = st.f
+		if his:
+			f.duff.hp = 0.0
+		else:
+			f.ward.hp = 0.0
+		for i in 3:
+			st._process(TICK)
+		check.call(f.result == "lose" and (st.duff.current == "ko") == his, "street: %s, and Duff's %s (%s)" % ["he's knocked out" if his else "The Intern's out", "down" if his else "still standing", st.duff.current])
+		st.free()
