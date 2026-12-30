@@ -11,6 +11,8 @@ static func run(check: Callable) -> void:
 	crowd(check)
 	step_in(check)
 	stick_held(check)
+	held_back_27(check)
+	where_it_runs_out(check)
 	cover_ends(check)
 	same_tick(check)
 	whose_swing(check)
@@ -168,35 +170,64 @@ static func step_in(check: Callable) -> void:
 static func one(gap := 1.25, lead := .2) -> FightRules:
 	return swinging({"name": "A", "model": "a", "pos": Vector2.ZERO, "hp": 300.0}, 12, gap, lead)
 
-## Codex and Vig on #73: a thumb that never leaves the stick. As long as the button says COUNTER, it has to land.
+## Duff rolls and keeps the stick held, then presses LIGHT exactly `ticks` whole ticks after COUNTER lights. `ward` is how far past the man
+## The Intern is on a WALK night (0 is an ordinary street fight). Empty once COUNTER has gone out.
+static func held(day: int, ward: float, fps: int, stick: Vector2, ticks: int, start := 1.25, lead := .2) -> Dictionary:
+	var help := {"day": day, "ramp": Tune.fight_ramp(day), "tough": Tune.tough(day), "mode": "walk" if ward > 0 else ""}
+	var f := FightRules.new([{"name": "A", "model": "a", "pos": Vector2.ZERO, "hp": 300.0}], [], 14, 3, ["counter"], false, 1.0, [], help)
+	f.duff.pos = Vector2(-2 if ward > 0 else 1, 0)
+	f.duff.face = Vector2(1, 0)
+	wind_up(f, 0, f.duff.pos + Vector2(start, 0), lead)
+	if ward > 0:
+		f.ward.pos = Vector2(-.75 + ward, 0)
+	f.dodge(stick)
+	for i in fps:
+		if f.light_name() == "COUNTER":
+			break
+		f.step(1.0 / fps, stick)
+	for i in ticks:
+		f.step(1.0 / fps, stick)
+	if f.light_name() != "COUNTER" or f.result != "":
+		return {}
+	var had: float = f.foes[0].hp
+	var from: Vector2 = f.duff.pos
+	var gap := from.distance_to(f.foes[0].pos)
+	var slipped: bool = f.duff.slipped == 0
+	f.events.clear()
+	var took: bool = f.light() and f.events.has("move:counter") and f.duff.swing == "counter"
+	for i in fps:
+		if f.duff.hit_done or f.duff.state != "light":
+			break
+		f.step(1.0 / fps, stick)
+	var arm: float = Tune.COUNTER_DMG + f._strength_dmg() + f._perk_dmg()
+	var lost: float = had - f.foes[0].hp
+	return {"took": took and slipped, "lost": lost, "landed": lost >= arm - .001 and lost <= arm * Tune.OPEN_DMG + .001, "gap": gap, "walked": from.distance_to(f.duff.pos)}
+
+## Codex and Vig on #73: a thumb that never leaves the stick. Counted in whole ticks, so no frame is skipped or pressed twice.
 static func stick_held(check: Callable) -> void:
-	var missed := []
-	var far := 0.0
-	var walked := 0.0
-	for fps in [12.0, 30.0, 60.0]:
-		for stick in [Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(-.7, .7), Vector2(1, 0)]:
-			var frames := int(ceil(Tune.COUNTER_WINDOW * fps))
-			for n in frames + 1:  # every frame of the window, from the one it lights on to its very last
-				var part := float(n) / frames
-				var f := one()
-				f.duff.pos = Vector2(1, 0)
-				f.foes[0].pos = Vector2(2.25, 0)
-				f.dodge(stick)
-				while f.light_name() != "COUNTER":
-					f.step(1 / fps, stick)
-				while f.duff.counter_t - 1 / fps > Tune.COUNTER_WINDOW * (1.0 - part):
-					f.step(1 / fps, stick)
-				var had: float = f.foes[0].hp
-				far = maxf(far, f.duff.pos.distance_to(f.foes[0].pos))
-				var from: Vector2 = f.duff.pos
-				f.light()
-				while f.duff.state == "light":
-					f.step(1 / fps, stick)
-				walked = maxf(walked, from.distance_to(f.duff.pos))
-				if f.foes[0].hp == had:
-					missed.append([fps, stick, part])
-	check.call(missed.is_empty() and far > 4.0, "stick held the whole way, on every frame it says COUNTER: it lands, from up to %.1f m %s" % [far, missed])
-	check.call(walked <= Tune.COUNTER_STEP + .001, "and the step is never longer than COUNTER_STEP, at 12 frames a second or 60 (%.3f m)" % walked)
+	for night in [["day 12", 12, 0.0], ["day 2", 2, 0.0], ["WALK, the man standing by The Intern", 12, .9]]:
+		var presses := 0
+		var refused := []
+		var missed := []
+		var far := 0.0
+		var walked := 0.0
+		for fps in [12, 30, 60]:
+			for stick in [Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(-.7, .7), Vector2(1, 0)]:
+				for tick in fps:
+					var r := held(night[1], night[2], fps, stick, tick)
+					if r.is_empty():
+						break
+					presses += 1
+					far = maxf(far, r.gap)
+					walked = maxf(walked, r.walked)
+					if not r.took:
+						refused.append([fps, stick, tick])
+					if not r.landed:
+						missed.append([fps, stick, tick, r.gap, r.lost])
+		check.call(presses == 315 and refused.is_empty(), "%s: LIGHT is taken as a COUNTER on every tick it says so (%d presses) %s" % [night[0], presses, refused])
+		check.call(missed.is_empty(), "%s: and every one takes COUNTER_DMG and his arm off the man %s" % [night[0], missed])
+		check.call(far > 5.4 and far < 5.7, "%s: from up to %.3f m away" % [night[0], far])
+		check.call(walked <= Tune.COUNTER_STEP + .001, "%s: never stepping further than COUNTER_STEP (%.3f m)" % [night[0], walked])
 	var f := one()
 	for fps in [12.0, 60.0]:
 		f = one()
@@ -220,6 +251,54 @@ static func stick_held(check: Callable) -> void:
 	f.step(.4)
 	check.call(f.duff.hit_done and had - f.foes[0].hp > 0, "one frame as long as the whole move: he arrives and hits in it")
 	check.call(absf(had - f.foes[0].hp - Tune.COUNTER_DMG - f._strength_dmg() - f._perk_dmg()) < .001, "for COUNTER_DMG and his arm, no more (%.2f)" % (had - f.foes[0].hp))
+
+## Codex's own case: 27 ticks of walking straight back at 60 a second, then COUNTER.
+static func held_back_27(check: Callable) -> void:
+	for night in [["street", 0.0], ["WALK", .9]]:
+		var r := held(12, night[1], 60, BACK, 27)
+		check.call(r.get("took", false) and r.landed, "%s, 27 ticks held back: COUNTER is taken and he loses %.2f" % [night[0], r.get("lost", 0.0)])
+		check.call(r.gap > 4.8 and r.walked > 3.0 and r.walked <= Tune.COUNTER_STEP + .001, "%s, 27 ticks held back: from %.3f m, stepping in %.3f m" % [night[0], r.gap, r.walked])
+
+## Duff's call, Dec 30: the step is 4.5 m at most. This is what that leaves out, so nobody has to find it again.
+static func where_it_runs_out(check: Callable) -> void:
+	check.call(Tune.COUNTER_STEP == 4.5, "COUNTER_STEP is 4.5 m (Duff, Dec 30)")
+	var short := 0
+	var wrong := []
+	for fps in [30, 60]:
+		for stick in [BACK, Vector2(-.7, .7), Vector2(0, 1)]:
+			var all := []
+			for tick in fps:
+				var r := held(2, 0.0, fps, stick, tick, 1.5, .02)
+				if r.is_empty():
+					break
+				all.append(r)
+			for tick in all.size():
+				var r: Dictionary = all[tick]
+				if not r.took or r.walked > Tune.COUNTER_STEP + .001:
+					wrong.append([fps, stick, tick, r])
+				elif not r.landed:
+					short += 1
+					if stick != BACK or tick < all.size() - 2 or r.gap <= Tune.COUNTER_STEP + Tune.LIGHT_RANGE or r.lost != 0:
+						wrong.append([fps, stick, tick, r])
+	check.call(short > 0 and wrong.is_empty(), "started 1.5 m off and held straight back, only the last tick or two is out of reach, past %.1f m (%d presses) %s" % [Tune.COUNTER_STEP + Tune.LIGHT_RANGE, short, wrong])
+	# On a WALK night a man who's done with Duff goes back after The Intern. The step is aimed at where he stood when LIGHT was pressed,
+	# so late in the window he can walk out of it. That isn't the cap: a longer one misses him too.
+	var early := []
+	var late := 0
+	var spare := 0
+	for day in [5, 12, 30, 120]:
+		for ward in [2.4, 3.4]:
+			for fps in [30, 60]:
+				for lead in [.02, .1, .2]:
+					for tick in fps:
+						var r := held(day, ward, fps, BACK, tick, 1.25, lead)
+						if r.is_empty():
+							break
+						late += int(not r.landed)
+						spare += int(not r.landed and r.walked < Tune.COUNTER_STEP - .001)
+						if not r.took or r.walked > Tune.COUNTER_STEP + .001 or (not r.landed and tick < .3 * fps):
+							early.append([day, ward, fps, lead, tick, r])
+	check.call(early.is_empty(), "WALK, the man off after The Intern again: it lands for the first 0.3 s of the window, held straight back (%d later presses fall short, %d of them with step to spare) %s" % [late, spare, early])
 
 ## He's covered till the counter lands and not a moment longer, whatever happened to the man he was after.
 static func cover_ends(check: Callable) -> void:
@@ -274,7 +353,7 @@ static func same_tick(check: Callable) -> void:
 				var hp: float = f.duff.hp
 				f.step(1 / fps)
 				if drops:
-					check.call(f.foes[0].state == "ko" and (f.duff.hp < hp or f.duff.hit_done), "%s: Madison drops his man, and B's swing that same tick hurts" % where)
+					check.call(f.foes[0].state == "ko" and f.duff.hp < hp and not f.duff.hit_done, "%s: Madison drops his man, and B's swing that same tick hurts, before any punch of his lands" % where)
 					check.call(not f.covered(), "%s: no man, no cover" % where)
 				else:
 					check.call(f.foes[0].state != "ko" and f.duff.hp == hp, "%s: his man's still up, so B's swing doesn't" % where)

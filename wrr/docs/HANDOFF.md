@@ -13,6 +13,9 @@ LIGHT reaches 1.4, so COUNTER missed every time unless he rolled past the man.
   longer (`covered`). A roll nobody swung at earns no step.
 - `COUNTER_DMG` went from 20 to 13 to keep whole fights as hard: 2,160 fights a player before and after, average 89.9% -> 89.9% won,
   good 99.3% -> 99.4%, sloppy 24.2% -> 27.5%. The dodge itself is untouched.
+- The step is 4.5 m at most: Duff's call, Dec 30. What that leaves out (`where_it_runs_out`): start 1.5 m off, hold the stick straight
+  back, and the last tick or two of the window is out of reach with COUNTER still lit. Separately, on a WALK night a man who turns back
+  to The Intern can walk out of a late step, because it's aimed at where he stood. A longer step doesn't fix that one.
 - Tests: `tests/counter_rules.gd` (every foe in every fight, five ways to roll). Real buttons: `SEGMENTS=counter tools/autoplay.sh`.
 
 ## Falcor's Fleas (#33) and Bus Pass Math (#34), on the live build (Dec 23, 2026, on #61)
