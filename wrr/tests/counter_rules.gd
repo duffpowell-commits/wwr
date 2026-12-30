@@ -85,24 +85,48 @@ static func lands(check: Callable) -> void:
 	check.call(worst.is_empty(), "in every corner of the street, and on a phone that's struggling, too %s" % [worst.keys()])
 
 static func earned(check: Callable) -> void:
-	var f := swinging({"name": "A", "model": "a", "pos": Vector2.ZERO, "hp": 300.0})
+	var f := one()
 	f.foes[0].merge({"state": "circle", "cool": 99.0}, true)
-	var r := dodge_and_counter(f, BACK)
-	check.call(not r.landed and r.gap > Tune.LIGHT_RANGE, "a roll with nobody swinging earns no step: from %.1f m the counter still falls short" % r.gap)
-	f = swinging({"name": "A", "model": "a", "pos": Vector2.ZERO, "hp": 300.0})
+	f.dodge(BACK)
+	rolled(f)
+	var gap: float = f.duff.pos.distance_to(f.foes[0].pos)
+	var had: float = f.foes[0].hp
+	check.call(gap > Tune.LIGHT_RANGE and f.light_name() == "LIGHT", "a roll with nobody swinging earns no step, so from %.1f m the button's a plain LIGHT" % gap)
+	var at: Vector2 = f.duff.pos
+	f.light()
+	check.call(f.duff.swing == "jab" and not f.covered(), "a jab, with no cover")
+	while f.duff.state == "light":
+		f.step(1 / 60.0)
+	check.call(f.duff.pos == at and f.foes[0].hp == had, "and he stays where he is")
+	f = one()
+	f.foes[0].merge({"state": "circle", "cool": 99.0}, true)
+	f.dodge(BACK)
+	rolled(f)
+	f.foes[0].pos = f.duff.pos + Vector2(1.1, 0)
+	had = f.foes[0].hp
+	check.call(f.light_name() == "COUNTER" and f.light() and f.duff.swing == "counter", "with somebody at arm's length it's a COUNTER, like it always was")
+	while f.duff.state == "light":
+		f.step(1 / 60.0)
+	check.call(f.foes[0].hp < had, "and it lands")
+	f = one()
 	f.dodge(BACK)
 	for i in 30:
 		f.step(1 / 60.0)
 	while f.light_name() == "COUNTER":
 		f.step(1 / 60.0)
-	var at: Vector2 = f.duff.pos
+	at = f.duff.pos
 	f.light()
 	for i in 20:
 		f.step(1 / 60.0)
 	check.call(f.duff.pos == at, "too late, and LIGHT is a plain jab again: he stays where he is")
-	f = swinging({"name": "A", "model": "a", "pos": Vector2.ZERO, "hp": 300.0})
+	f = one()
 	f.moves = []
 	check.call(not dodge_and_counter(f, BACK).landed, "and none of it before Sonny has taught it")
+
+## Lets a roll finish.
+static func rolled(f: FightRules) -> void:
+	while f.duff.state == "dodge" or f.duff.counter_t <= 0:
+		f.step(1 / 60.0)
 
 static func crowd(check: Callable) -> void:
 	var two := [{"name": "A", "model": "a", "pos": Vector2(1, 0), "hp": 300.0}, {"name": "B", "model": "a", "pos": Vector2(-3, 1.5), "hp": 300.0}]
@@ -286,6 +310,7 @@ static func always_reaches(check: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var lit := 0
+	var near := 0
 	var far := 0.0
 	var short := []
 	for n in 4000:  # two men, any corner of the street, any stick, frames of any length, and The Intern anywhere on a WALK night
@@ -298,6 +323,8 @@ static func always_reaches(check: Callable) -> void:
 		wind_up(f, 0, f.duff.pos + way * rng.randf_range(.8, 1.62), rng.randf_range(.02, .3))
 		f.foes[0].face = -way
 		f.foes[0]["again"] = rng.randf() < .3  # a one-two
+		if n % 5 < 2:
+			f.foes[0].merge({"state": "circle", "cool": 99.0}, true)  # nobody swings
 		f.foes[1].merge({"pos": Vector2(rng.randf_range(-6, 6), rng.randf_range(-3, 3)), "cool": 99.0}, true)
 		if walk:
 			f.ward.pos = Vector2(rng.randf_range(-6, 3), rng.randf_range(-3, 3))
@@ -305,7 +332,7 @@ static func always_reaches(check: Callable) -> void:
 		var frame: float = 1.0 / [12, 30, 60][n % 3]
 		f.dodge(stick)
 		for i in 200:
-			if f.light_name() == "COUNTER":
+			if f.duff.counter_t > 0:
 				break
 			f.step(frame * rng.randf_range(.6, 1.6), stick)
 		var wait := rng.randf_range(0, Tune.COUNTER_WINDOW)
@@ -313,19 +340,21 @@ static func always_reaches(check: Callable) -> void:
 			var dt := frame * rng.randf_range(.6, 1.6)
 			wait -= dt
 			f.step(dt, stick)
-		if f.light_name() != "COUNTER" or f.busy() or f.result != "" or f.duff.slipped != 0:
+		if f.light_name() != "COUNTER" or f.busy() or f.result != "":
 			continue
+		var on: Array = f.foes if f.duff.slipped < 0 else [f.foes[f.duff.slipped]]  # his man, or if he slipped nobody, whoever's near
 		lit += 1
-		var had: float = f.foes[0].hp
+		near += int(f.duff.slipped < 0)
+		var had: Array = on.map(func(o): return o.hp)
 		far = maxf(far, f.duff.pos.distance_to(f.foes[0].pos))
 		f.light()
 		for i in 200:
 			if f.duff.state != "light" or f.result != "":
 				break
 			f.step(frame * rng.randf_range(.6, 1.6))
-		if f.foes[0].hp == had:
+		if on.map(func(o): return o.hp) == had:
 			short.append(n)
-	check.call(lit > 3500 and far > 5.5 and short.is_empty(), "%d scrappy ones, up to %.2f m off: they all land, %d short %s" % [lit, far, short.size(), short.slice(0, 5)])
+	check.call(lit > 2000 and near > 60 and far > 5.5 and short.is_empty(), "%d scrappy ones that say COUNTER, up to %.2f m off, %d of them on a man who just happened to be near: they all land, %d short %s" % [lit, far, near, short.size(), short.slice(0, 5)])
 
 ## He's covered till the counter lands and not a moment longer, whatever happened to the man he was after.
 static func cover_ends(check: Callable) -> void:
@@ -392,14 +421,12 @@ static func whose_swing(check: Callable) -> void:
 	while f.duff.state == "dodge":
 		f.step(1 / 60.0)
 	f.dodge(BACK)
-	while f.light_name() != "COUNTER" or f.duff.state == "dodge":
-		f.step(1 / 60.0)
+	rolled(f)
 	check.call(f.duff.slipped == -1, "a second roll with nobody swinging loses the first one's step")
 	f = one()
 	f.foes[0].t = .9
 	f.dodge(BACK)
-	while f.light_name() != "COUNTER":
-		f.step(1 / 60.0)
+	rolled(f)
 	f.duff.iframe = 0.0
 	f._hurt_duff(0)
 	f.duff.counter_t = .5

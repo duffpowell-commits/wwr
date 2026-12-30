@@ -10,7 +10,7 @@ Duff: "when you dodge you're too far away for counter attack to work". He was ri
 LIGHT reaches 1.4, so COUNTER missed every time unless he rolled past the man.
 - Slip a swing (`FightRules._slip`: it missed him while he rolled, or while COUNTER was lit) and COUNTER steps in to that man first
   (`_step_in`, `COUNTER_STEP*`), from as far as holding the stick away can take him. Nobody can hit him until it lands, and not a moment
-  longer (`covered`). A roll nobody swung at earns no step.
+  longer (`covered`). A roll nobody swung at earns no step, so then the button only says COUNTER with a man at arm's length (`_counter_lands`).
 - `COUNTER_DMG` went from 20 to 13 to keep whole fights as hard: 2,160 fights a player before and after, average 89.9% -> 89.9% won,
   good 99.3% -> 99.4%, sloppy 24.2% -> 27.5%. The dodge itself is untouched.
 - It always reaches: Duff's call, Dec 30, "Always for wrr" (it replaces the 4.5 m he'd picked earlier that day). `COUNTER_STEP` is 6 m and

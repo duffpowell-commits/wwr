@@ -331,8 +331,8 @@ func test_m2_counter() -> void:
 	f.dodge(Vector2(-1, 0))
 	for i in 14:
 		f.step(1.0 / 30.0)
-	check(f.light_name() == "COUNTER", "right after a dodge, LIGHT becomes COUNTER")
 	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	check(f.light_name() == "COUNTER", "right after a dodge, LIGHT becomes COUNTER")
 	var hp: float = f.foes[0].hp
 	f.light()
 	_swing_once(f)

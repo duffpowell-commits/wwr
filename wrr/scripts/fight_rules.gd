@@ -84,9 +84,16 @@ func busy() -> bool:
 func light_name() -> String:
 	if mode == "talk":
 		return "TALK"
-	if knows("counter") and duff.counter_t > 0:
+	if knows("counter") and duff.counter_t > 0 and _counter_lands():
 		return "COUNTER"
 	return "LIGHT"
+
+## It only says COUNTER when it'll land: on the man whose swing he slipped, wherever he is, or on somebody within arm's length.
+func _counter_lands() -> bool:
+	if duff.slipped >= 0 and foes[duff.slipped].state not in ["ko", "held"]:
+		return true
+	var reach: float = Tune.LIGHT_RANGE + Tune.WEAPONS.get(duff.weapon.get("kind", ""), {}).get("reach", 0.0)
+	return foes.any(func(f): return f.state not in ["ko", "held"] and f.pos.distance_to(duff.pos) <= reach - Tune.COUNTER_NEAR)
 
 func heavy_name() -> String:
 	if knows("haymaker") and duff.combo == 2 and duff.combo_t > 0:
