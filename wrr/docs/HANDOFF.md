@@ -9,9 +9,10 @@ GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed i
 Duff: "when you dodge you're too far away for counter attack to work". He was right: a roll back or sideways ended 2 to 3.2 m off and
 LIGHT reaches 1.4, so COUNTER missed every time unless he rolled past the man.
 - Slip a swing (`FightRules._slip`: it missed him while he rolled, or while COUNTER was lit) and COUNTER steps in to that man first
-  (`_step_in`, `COUNTER_STEP*`). Nobody can hit him until it lands. A roll nobody swung at earns no step.
-- `COUNTER_DMG` went from 20 to 13 to keep whole fights as hard: 2,160 fights a player before and after, average 89.9% -> 89.6% won,
-  good 99.3% -> 99.5%, sloppy 24.2% -> 26.9%. The dodge itself is untouched.
+  (`_step_in`, `COUNTER_STEP*`), from as far as holding the stick away can take him. Nobody can hit him until it lands, and not a moment
+  longer (`covered`). A roll nobody swung at earns no step.
+- `COUNTER_DMG` went from 20 to 13 to keep whole fights as hard: 2,160 fights a player before and after, average 89.9% -> 89.9% won,
+  good 99.3% -> 99.4%, sloppy 24.2% -> 27.5%. The dodge itself is untouched.
 - Tests: `tests/counter_rules.gd` (every foe in every fight, five ways to roll). Real buttons: `SEGMENTS=counter tools/autoplay.sh`.
 
 ## Falcor's Fleas (#33) and Bus Pass Math (#34), on the live build (Dec 23, 2026, on #61)

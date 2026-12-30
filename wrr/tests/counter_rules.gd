@@ -10,6 +10,9 @@ static func run(check: Callable) -> void:
 	earned(check)
 	crowd(check)
 	step_in(check)
+	stick_held(check)
+	cover_ends(check)
+	whose_swing(check)
 
 ## One man in front of him with his swing already on the way.
 static func swinging(foe: Dictionary, day := 12, gap := 1.0, lead := .2, perks := []) -> FightRules:
@@ -129,7 +132,7 @@ static func step_in(check: Callable) -> void:
 		f.step(1 / 60.0)
 		most = maxf(most, was.distance_to(f.duff.pos) * 60)
 		gap = minf(gap, f.duff.pos.distance_to(f.foes[0].pos))
-	check.call(most > 1.0 and most <= Tune.COUNTER_STEP_SPEED + .01, "he steps in, he doesn't jump there (%.1f m a second at most)" % most)
+	check.call(most > 1.0 and most <= Tune.COUNTER_STEP / Tune.COUNTER_STEP_TIME + .01, "he steps in, he doesn't jump there (%.1f m a second at most)" % most)
 	check.call(gap > .5 and gap <= Tune.LIGHT_RANGE, "and stops in front of him, not inside him (%.2f m)" % gap)
 	f = swinging({"name": "A", "model": "a", "pos": Vector2.ZERO, "hp": 300.0})
 	f.dodge(BACK)
@@ -152,8 +155,7 @@ static func step_in(check: Callable) -> void:
 		f.step(1 / 60.0)
 	f.light()
 	f.step(1 / 60.0)
-	f.duff.iframe = 0.0
-	f._hurt_duff(0)
+	f._start("hurt", Tune.DUFF_HURT_TIME)
 	while f.duff.state == "hurt":
 		f.foes[0].cool = 99.0
 		f.step(1 / 60.0)
@@ -161,3 +163,114 @@ static func step_in(check: Callable) -> void:
 	f.light()
 	f.step(1 / 60.0)
 	check.call(f.duff.pos == at, "a step cut short is over: his next jab stays put")
+
+static func one(gap := 1.25, lead := .2) -> FightRules:
+	return swinging({"name": "A", "model": "a", "pos": Vector2.ZERO, "hp": 300.0}, 12, gap, lead)
+
+## Codex and Vig on #73: a thumb that never leaves the stick. As long as the button says COUNTER, it has to land.
+static func stick_held(check: Callable) -> void:
+	var missed := []
+	var far := 0.0
+	var walked := 0.0
+	for fps in [12.0, 30.0, 60.0]:
+		for stick in [Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(-.7, .7), Vector2(1, 0)]:
+			for part in [0.0, .5, 1.0]:  # pressed as it lights, half way, and on its very last frame
+				var f := one()
+				f.duff.pos = Vector2(1, 0)
+				f.foes[0].pos = Vector2(2.25, 0)
+				f.dodge(stick)
+				while f.light_name() != "COUNTER":
+					f.step(1 / fps, stick)
+				while f.duff.counter_t - 1 / fps > Tune.COUNTER_WINDOW * (1.0 - part):
+					f.step(1 / fps, stick)
+				var had: float = f.foes[0].hp
+				far = maxf(far, f.duff.pos.distance_to(f.foes[0].pos))
+				var from: Vector2 = f.duff.pos
+				f.light()
+				while f.duff.state == "light":
+					f.step(1 / fps, stick)
+				walked = maxf(walked, from.distance_to(f.duff.pos))
+				if f.foes[0].hp == had:
+					missed.append([fps, stick, part])
+	check.call(missed.is_empty() and far > 4.0, "stick held the whole way, pressed any time it says COUNTER: it lands, from up to %.1f m %s" % [far, missed])
+	check.call(walked <= Tune.COUNTER_STEP + .001, "and the step is never longer than COUNTER_STEP, at 12 frames a second or 60 (%.3f m)" % walked)
+	var f := one()
+	for fps in [12.0, 60.0]:
+		f = one()
+		f.dodge(BACK)
+		while f.light_name() != "COUNTER":
+			f.step(1 / fps)
+		f.foes[0].merge({"pos": f.duff.pos + Vector2(6.8, 0), "state": "strike", "t": 9.0, "missed": true}, true)
+		var from: Vector2 = f.duff.pos
+		var had: float = f.foes[0].hp
+		f.light()
+		while f.duff.state == "light":
+			f.step(1 / fps)
+		check.call(absf(from.distance_to(f.duff.pos) - Tune.COUNTER_STEP) < .001 and f.foes[0].hp == had, "further than that he comes up short, by the same amount at %d frames a second (%.3f m)" % [fps, from.distance_to(f.duff.pos)])
+	f = one()
+	f.dodge(BACK)
+	while f.light_name() != "COUNTER":
+		f.step(1 / 60.0)
+	var had: float = f.foes[0].hp
+	f.foes[0].merge({"state": "circle", "missed": false, "cool": 99.0}, true)
+	f.light()
+	f.step(.4)
+	check.call(f.duff.hit_done and had - f.foes[0].hp > 0, "one frame as long as the whole move: he arrives and hits in it")
+	check.call(absf(had - f.foes[0].hp - Tune.COUNTER_DMG - f._strength_dmg() - f._perk_dmg()) < .001, "for COUNTER_DMG and his arm, no more (%.2f)" % (had - f.foes[0].hp))
+
+## He's covered till the counter lands and not a moment longer, whatever happened to the man he was after.
+static func cover_ends(check: Callable) -> void:
+	for fps in [12.0, 60.0]:
+		for early in [false, true]:
+			var two := [{"name": "A", "model": "a", "pos": Vector2(1.25, 0), "hp": 300.0}, {"name": "B", "model": "a", "pos": Vector2(-3, 0), "hp": 300.0}]
+			var f := FightRules.new(two, [], 14, 3, ["counter"])
+			f.duff.pos = Vector2.ZERO
+			wind_up(f, 0, Vector2(1.25, 0), .2)
+			f.foes[1].cool = 99.0
+			f.dodge(BACK)
+			while f.light_name() != "COUNTER":
+				f.step(1 / fps)
+			f.duff.iframe = 0.0
+			f.light()
+			if early:
+				f._damage(0, 999.0, "hurt")  # Madison got to him first
+				f.step(.0001)
+				check.call(not f.covered() and f.duff.step == 0.0, "%d fps: his man goes down on the way in, and so does his cover" % fps)
+			else:
+				var hp: float = f.duff.hp
+				while not f.duff.hit_done:
+					f._hurt_duff(1)
+					check.call(f.duff.hp == hp and f.duff.state == "light", "%d fps: covered on the way in" % fps) if f.duff.hp != hp else null
+					f.step(1 / fps)
+				check.call(f.duff.hp == hp, "%d fps: nobody stops him before it lands" % fps)
+			check.call(f.duff.iframe == 0.0 and f._hurt_duff(1), "%d fps: and the next man's swing hurts, that same moment" % fps)
+
+## The step is for the swing he slipped with this roll. Nothing else earns one.
+static func whose_swing(check: Callable) -> void:
+	var f := one()
+	f.dodge(BACK)
+	while f.duff.state == "dodge":
+		f.step(1 / 60.0)
+	f.dodge(BACK)
+	while f.light_name() != "COUNTER" or f.duff.state == "dodge":
+		f.step(1 / 60.0)
+	check.call(f.duff.slipped == -1, "a second roll with nobody swinging loses the first one's step")
+	f = one()
+	f.foes[0].t = .9
+	f.dodge(BACK)
+	while f.light_name() != "COUNTER":
+		f.step(1 / 60.0)
+	f.duff.iframe = 0.0
+	f._hurt_duff(0)
+	f.duff.counter_t = .5
+	f.foes[0].merge({"pos": f.duff.pos + Vector2(3, 0), "state": "windup", "t": .01, "wind": .6, "fakes": false, "again": false}, true)
+	f.step(.02)
+	check.call(f.duff.slipped == -1, "hit after his roll: the next man missing him isn't his doing")
+	f = FightRules.new([{"name": "A", "model": "a", "pos": Tune.WALK_FROM + Vector2(3.0, 0), "hp": 300.0}], [], 14, 3, ["counter"], false, 1.0, [], {"mode": "walk"})
+	f.duff.pos = Tune.WALK_FROM + Vector2(3.5, 1.0)
+	wind_up(f, 0, Tune.WALK_FROM + Vector2(3.0, 0), .1)
+	f.foes[0]["on_ward"] = true
+	f.dodge(BACK)
+	while f.duff.state == "dodge":
+		f.step(1 / 60.0)
+	check.call(f.duff.slipped == -1 and f.ward.hp == Tune.WALK_HP, "a miss that was meant for The Intern earns nothing either")
