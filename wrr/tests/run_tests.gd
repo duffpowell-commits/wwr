@@ -36,6 +36,7 @@ func _init() -> void:
 	test_counter()
 	test_reactions()
 	test_idles()
+	test_held()
 	test_kitchen_expiry()
 	test_kitchen_all_served_ends_early()
 	test_time_bonus_owner_rules()
@@ -3492,6 +3493,9 @@ func test_idles() -> void:
 	root.add_child(room)
 	load("res://tests/idle_rules.gd").used(check, room)
 	room.free()
+
+func test_held() -> void:
+	load("res://tests/held_rules.gd").run(check)
 
 func test_variety() -> void:
 	load("res://tests/variety_rules.gd").run(check)

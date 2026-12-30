@@ -3631,3 +3631,80 @@ func react_moment(n: int, film := true) -> Node:
 	await wait(1.9)
 	print("FILM %d to %d" % [n, Engine.get_frames_drawn()])
 	return st
+
+## Picks each thing up with GRAB, walks, swings it with LIGHT, brings it down with HEAVY, finishes with it, on the real buttons. Then a walk
+## home where The Intern goes down and he doesn't. To film it: --write-movie x.avi --fixed-fps 30 ... --segments=held --part=1/3
+func seg_held() -> void:
+	var part := 0
+	var parts := 1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--part="):
+			part = int(a.get_slice("=", 1).get_slice("/", 0))
+			parts = int(a.get_slice("/", 1))
+	var things := [["chair", "dine_dash"], ["lid", "bus_stop"], ["pan", "dine_dash"], ["monitor", "gig_boss"], ["", "bus_stop"]]
+	for n in things.size():
+		if n % parts != part:
+			continue
+		var kind: String = things[n][0]
+		Game.new_game()
+		Game.debug_jump(12)
+		Game.moves = ["counter"]
+		seed(n)
+		main.goto("street", {"enc": things[n][1], "kind": "walk" if kind == "" else ""})
+		var st: Node = await wait_scene("Street")
+		await wait(.6)
+		await press(st.enc.get("button", "PUT 'EM UP"))
+		st.cam.fov = 34
+		var f: FightRules = st.f
+		var fo: Dictionary = f.foes[0]
+		st.bot_driven = true
+		f.ramp = 0.0
+		for i in f.foes.size():
+			f.foes[i].merge({"cool": 99.0, "speed": 0.0, "hp": 400.0, "max": 400.0, "pos": Vector2(3.4 + .5 * i, -1.7 + 1.5 * i)}, true)
+			st.reactions.was[i] = f.foes[i].pos
+		f.duff.pos = Vector2(-1.2, 0)
+		f.duff.face = Vector2(1, 0)
+		print("FILM %d x from %d" % [n, Engine.get_frames_drawn()])
+		if kind == "":
+			f.ward.pos = Vector2(.6, 0)
+			await wait(.8)
+			f.ward.hp = 0.0
+			await wait(1.4)
+			check(f.result == "lose" and st.duff.current == "idle" and f.duff.hp > 0, "The Intern's out, and Duff's still on his feet (%s)" % st.duff.current)
+			await shot("held_escort")
+			print("FILM %d to %d" % [n, Engine.get_frames_drawn()])
+			continue
+		f.weapons[0].merge({"kind": kind, "name": Tune.WEAPONS[kind].name, "uses": Tune.WEAPONS[kind].uses, "held": false, "pos": Vector2(-.9, .3)}, true)
+		await wait(.3)
+		await touch_button(st.btn.grab)
+		await wait(.5)
+		check(st.held_kind == kind and st.duff.holding == kind and st.held_weapon.get_parent() is BoneAttachment3D, "GRAB: the %s's in his hand" % kind)
+		await shot("held_%s_1_stands" % kind)
+		st.bot_move = Vector2(1, 0)
+		await wait(.45)
+		check(st.duff.player.current_animation in [kind + "/walking", kind + "/running"], "he walks with it (%s)" % st.duff.player.current_animation)
+		st.bot_move = Vector2.ZERO
+		for blow in [["light", "swing"], ["heavy", "smash"], ["finisher", "smash"]]:
+			while f.busy() or fo.state in ["down", "hurt"]:
+				await get_tree().process_frame
+			await wait(.35)
+			fo.merge({"pos": f.duff.pos + Vector2(1.15, 0), "state": "circle"}, true)
+			st.reactions.was[0] = fo.pos
+			f.duff.heat = 100.0 if blow[0] == "finisher" else 0.0
+			await wait(.25)
+			var had: float = fo.hp
+			await touch_button(st.btn[blow[0]])
+			var on: String = st.duff.player.current_animation
+			while f.busy() and fo.hp == had:
+				await get_tree().process_frame
+			check(on == "%s/%s" % [kind, blow[1]] and fo.hp < had, "%s: %s and it lands (%s)" % [blow[0].to_upper(), "he swings it" if blow[1] == "swing" else "down it comes", on])
+			if blow[0] == "light":
+				await shot("held_%s_2_lands" % kind)
+		await wait(1.6)
+		check(st.held_weapon == null and st.duff.holding == "", "the finisher breaks it, and his hands are empty")
+		print("FILM %d to %d" % [n, Engine.get_frames_drawn()])
+
+func touch_button(b: Control) -> void:
+	touch(centre(b), true)
+	await frames(2)
+	touch(centre(b), false)

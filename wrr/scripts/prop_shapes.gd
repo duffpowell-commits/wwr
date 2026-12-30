@@ -340,6 +340,14 @@ static func weapon(kind: String) -> Node3D:
 			k.box(Vector3(.46, .26, .03), Vector3(0, .84, -.215), "paint", Color(.92, .44, .32), Vector3(-26, 0, 0), .014)
 			k.tube([Vector3(-.20, .10, -.17), Vector3(.20, .10, -.17)], .012, "steel", Color(.72, .74, .80), 6)
 			k.tube([Vector3(-.23, .14, .14), Vector3(.23, .14, .14)], .012, "steel", Color(.88, .90, .96), 6)
+		"chair_folded":  # the same chair shut flat, the way anybody swings one: feet at 0, back at the top
+			for x in [-.185, .185]:
+				k.tube([Vector3(x, 0, 0), Vector3(x, .80, 0)], .016, "steel", Color(.88, .90, .96), 7)
+				k.tube([Vector3(x * .86, .03, .035), Vector3(x * .86, .56, .03)], .014, "steel", Color(.72, .74, .80), 7)
+			k.box(Vector3(.33, .34, .030), Vector3(0, .43, .018), "paint", Color(.92, .44, .32), Vector3.ZERO, .012)
+			k.box(Vector3(.37, .19, .030), Vector3(0, .70, 0), "paint", Color(.92, .44, .32), Vector3.ZERO, .012)
+			k.tube([Vector3(-.185, .09, 0), Vector3(.185, .09, 0)], .012, "steel", Color(.88, .90, .96), 6)
+			k.tube([Vector3(-.185, .80, 0), Vector3(.185, .80, 0)], .016, "steel", Color(.88, .90, .96), 6)
 		"monitor":
 			k.box(Vector3(.18, .26, .10), Vector3(0, .13, 0), "paint", CREAM * 1.05, Vector3.ZERO, .035)
 			k.box(Vector3(.13, .09, .02), Vector3(0, .185, .052), "steel", Color(.55, 1.5, 1.6), Vector3.ZERO, .004, "glow")

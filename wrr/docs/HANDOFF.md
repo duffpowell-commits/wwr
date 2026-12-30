@@ -5,6 +5,16 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## What he picks up is in his hands (Dec 30, 2026)
+Vig on #74: the chair hung edge-on through Duff's body and his hands came off it in the swing. Everything he picked up floated beside him like that.
+- `tools/held/held.json`: for the chair, lid, pan and baby monitor, how he stands with it, a `swing` (LIGHT) and a `smash` (HEAVY and the finisher).
+  The thing is what's posed, and `tools/held/holder.gd` takes his hands to its grips. Then `godot --headless --path . --script tools/bake_held.gd`
+  writes `models/held/<thing>.res`, with a walk and a run too.
+- `rig_actor.gd` `arm(kind, thing)` hangs it from his right hand and swaps those clips in, `arm("")` gives him his own back. The rules land the hit
+  when they always did (`SWING_LANDS`, `SMASH_LANDS` in street.gd). The chair folds up in his hands (`chair_folded`).
+- `tests/held_rules.gd`: hands on it, never through him. Look: `tools/held_lab.tscn -- --kind=lid`. Real buttons: `SEGMENTS=held tools/autoplay.sh`.
+- Also: when it's The Intern who goes down on a walk home, Duff stays on his feet.
+
 ## Everybody has an idle of their own (Dec 30, 2026)
 Duff: "We still need individualized idles for each character". Before, Duff, Madison, Sonny and Brittany each had one in one place and
 everybody else shared a single clip. Now all 80 (everyone in `data/art.json` but Octavia, who has her own clips per age) stand their own way,
