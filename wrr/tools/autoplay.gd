@@ -169,11 +169,23 @@ func run_shift(kitchen: Node, mid_shot := "") -> void:
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
 
+## Whatever the card before a shift says today: start it, take the duty, and as a trainer or a lead make the plain calls.
+const SHIFT_BUTTONS := ["START SHIFT", "START COOKING", "TAKE DUTY", "THE USUAL", "NOT TODAY"]
+func open_shift(kitchen: Node) -> void:
+	for i in 60:
+		if kitchen.started:
+			return
+		for b in SHIFT_BUTTONS:
+			if Ui.press(main, b):
+				break
+		await wait(.1)
+	check(false, "the shift starts from its card (%s)" % [visible_buttons()])
+
 func play_kitchen(tag: String) -> void:
 	var kitchen: Node = await wait_scene("Kitchen")
 	check(kitchen.name == "Kitchen", "%s: on to the shift at The Ninth Round" % tag)
 	await shot(tag + "_shift_intro")
-	await press("START SHIFT")
+	await open_shift(kitchen)
 	await run_shift(kitchen, tag + "_shift")
 	check(kitchen.k.served >= 5, "%s: the shift serves real tickets (%d served, grade %s)" % [tag, kitchen.k.served, kitchen.k.grade()])
 	await wait(1.2)
@@ -204,7 +216,7 @@ func play_fight(tag: String) -> Dictionary:
 	check(street.name == "Street", "%s: the fight starts" % tag)
 	var place: Node = street.get_node_or_null("Place")
 	check(place != null and place.get_child_count() >= 6, "%s: the %s place is built (%d painted surfaces)" % [tag, street.enc.set, place.get_child_count() if place else 0])
-	await press("PUT 'EM UP")
+	await press(street.enc.get("button", "PUT 'EM UP"))
 	street.bot_driven = true
 	Engine.time_scale = 1.5
 	var shots := {}
@@ -1191,7 +1203,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner", "red_hand", "batch1"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner", "red_hand", "batch1", "variety"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -1323,7 +1335,7 @@ func seg_week() -> void:
 				fights += 1
 				check(r.won, "%s: fight %d won" % [tag, fights])
 			elif cur.name in ["Milestone", "Story"]:
-				if not Ui.press(main, "FIGHT"): Ui.press(main, "NEXT")
+				if not Ui.press(main, "FIGHT") and not Ui.press(main, "GO"): Ui.press(main, "NEXT")
 				await wait(.4)
 			else:
 				await wait(.3)
@@ -1384,7 +1396,8 @@ func seg_life() -> void:
 				break
 			"Kitchen":
 				if not cur.started:
-					Ui.press(main, "START SHIFT")
+					for b in SHIFT_BUTTONS:
+						if Ui.press(main, b): break
 				elif not cur.finished:
 					cur.bot_driven = true
 					cur.bot = who.kitchen if who else Bots.kitchen
@@ -1669,7 +1682,7 @@ func drive_until_home(tag: String, choice := "") -> Dictionary:
 
 func play_fight_here(tag: String) -> Dictionary:
 	var street: Node = main.current
-	await press("PUT 'EM UP")
+	await press(street.enc.get("button", "PUT 'EM UP"))
 	street.bot_driven = true
 	Engine.time_scale = 1.5
 	var shot_done := false
@@ -2694,7 +2707,7 @@ func seg_day() -> void:
 	await play_fight("d2_busseat")
 	await play_kitchen("d2")
 	var dd: Dictionary = await play_fight("d2_dinedash")
-	check(dd.foes == 5, "the dine-and-dash crew is five strong")
+	check(dd.foes == 3, "day 2's dine-and-dash crew is three strong (#70)")
 	var pp: Dictionary = await play_fight("d2_porch")
 	check(pp.ally_used, "Madison tags in at the doorstep")
 	check(Game.strength >= 4, "every win makes Duff stronger (Strength %d)" % Game.strength)
@@ -3213,3 +3226,227 @@ func seg_batch1() -> void:
 		check(main.pause_menu.open, "Day %d: deliberate pause still works" % day)
 		await press("RESUME")
 	get_window().size = was
+
+## The variety work (Duff's seven ideas) on the real screens, at the size of a phone held sideways.
+func _card_fits(what: String) -> void:
+	await wait(.3)
+	var off := []
+	for d in main.find_children("*", "ColorRect", true, false):
+		if d.has_meta("card") and d.is_visible_in_tree() and not d.is_queued_for_deletion():
+			for p in d.find_children("*", "PanelContainer", true, false):
+				if not Rect2(Vector2.ZERO, d.size).encloses((p as Control).get_global_rect()):
+					off.append((p as Control).get_global_rect())
+	check(off.is_empty(), "%s: the whole card is on the screen %s" % [what, off])
+
+func _variety_shift(day: int, progress := 0, history := []) -> Node:
+	Game.debug_jump(day)
+	Game.career_progress = progress
+	Game.regular_history.assign(history)
+	Game.set_slot("shift")
+	main.goto("kitchen")
+	return await wait_scene("Kitchen")
+
+func _first_day(what: Callable) -> int:
+	for day in range(3, 60):
+		if what.call(day):
+			return day
+	return -1
+
+func seg_variety() -> void:
+	var was := get_window().size
+	get_window().size = Vector2i(844, 390)
+	var showed := Game.show_drafts
+	Game.show_drafts = true
+	Game.meta.finished = 1
+	Game.new_game()
+	Game.run_seed = 4
+	Game.cash = 200.0
+	var sd := Game.run_seed
+	# A: what the shift brings, and one station
+	for id in ["staff_callout", "catering_rush", "fryer"]:
+		var day := _first_day(func(d): return KitchenRules.scheduled_incident(d, sd) == id)
+		var kitchen: Node = await _variety_shift(day)
+		await _card_fits(id)
+		await shot("variety_" + id + "_card")
+		await press("START SHIFT")
+		if id == "fryer":
+			check(kitchen.k.time == 0.0 and await _batch1_use_kitchen(kitchen, "fryer", ""), "the fryer is reset with the stick and USE")
+			await wait(.5)
+			check(kitchen.k.equipment_reset == "" and kitchen.k.time > 0, "and the shift starts")
+		await run_shift(kitchen, "variety_" + id)
+		await wait(1.4)
+		await _card_fits(id + " grade")
+		await shot("variety_" + id + "_grade")
+		var paid := Game.cash
+		await press("CLOCK OUT")
+		check(Game.done_today.count("paid") == 1 and Game.cash == paid, "%s: paid once" % id)
+	for id in KitchenRules.DUTIES:
+		var kitchen: Node = await _variety_shift(_first_day(func(d): return KitchenRules.scheduled_duty(d, sd) == id))
+		await _card_fits(id)
+		await shot("variety_duty_" + id)
+		await press("TAKE DUTY")
+		await wait(.4)
+		check(kitchen.started and kitchen.k.duty == id and kitchen.incident_lbl.visible, "%s: the duty's on, and named on the screen" % id)
+	# B: the regular, and the day off
+	var guest_day := _first_day(func(d): return KitchenRules.scheduled_regular(d, sd))
+	var kitchen: Node = await _variety_shift(guest_day)
+	await press("START SHIFT")
+	await wait(.8)
+	check(is_instance_valid(kitchen.regular) and kitchen.k.tickets[0].get("regular", false), "Sir Sends-It-Back is at the pass and his ticket's up first")
+	await shot("variety_regular")
+	await run_shift(kitchen)
+	await wait(1.4)
+	await _card_fits("regular's grade")
+	await shot("variety_regular_grade")
+	for choice in ["REST", "FAMILY TIME", "TAKE SHIFT"]:
+		Game.debug_jump(8)
+		Game.cash = 200.0
+		Game.fund = 120.0
+		main.goto("home")
+		var home: Node = await wait_scene("Home")
+		await wait(.8)
+		if not Game.can_take_day_off():
+			for d in range(15, 60, 7):
+				Game.debug_jump(d)
+				Game.twist_day = d
+				if Game.can_take_day_off(): break
+			main.goto("home", {"quiet": true})
+			home = await wait_scene("Home")
+		choice = "FAMILY OUTING" if choice == "FAMILY TIME" and Cal.stage(Game.day) == "kid" else choice
+		await walk_to(home, home.SPOTS.door.at)
+		await tap_at(centre(home.use_btn))
+		await _card_fits("day off")
+		if choice == "REST": await shot("variety_day_off")
+		await press(choice)
+		await wait(.6)
+		if choice == "TAKE SHIFT":
+			check(Game.slot == "shift", "TAKE SHIFT goes to work")
+		else:
+			await _card_fits(choice)
+			await press("CONTINUE")
+			await wait(.4)
+			if Ui.press(main, "NICE"):  # two at once is enough for a heart of hers
+				await wait(.4)
+			check(Game.slot == "night" and Game.cash == 200.0 and main.current == home and not home.busy, "%s: home, and it's night" % choice)
+	# C: the walk home that isn't a brawl
+	for kind in ["talk", "walk"]:
+		for place in ["bus_stop", "dine_dash"]:
+			var day := _first_day(func(d): return Encounters.plan(d, sd).after_shift == place and Encounters.variant(place, d, sd) == kind)
+			Game.debug_jump(day)
+			Game.strength = 12
+			Game.set_slot("shift")
+			Game.get_paid("B", 0.0, 8)
+			main.after_shift()
+			await wait_scene("Story")
+			await _card_fits("%s %s story" % [place, kind])
+			await shot("variety_%s_%s_story" % [place, kind])
+			await press("GO")
+			var street: Node = await wait_scene("Street")
+			await _card_fits("%s %s" % [place, kind])
+			await shot("variety_%s_%s_card" % [place, kind])
+			check(street.f.mode == kind and street.crosswalk_marker == null, "%s: this one is a %s" % [place, kind])
+			await press(street.enc.button)
+			street.bot_driven = true
+			if kind == "talk":  # FINISH is hidden, but a keyboard still has an F
+				street.f.duff.heat = 100.0
+				street.f.foes[0].pos = street.f.duff.pos + Vector2(1.0, 0)
+				await get_tree().process_frame
+				for down in [true, false]:
+					var e := InputEventKey.new()
+					e.physical_keycode = KEY_F
+					e.keycode = KEY_F
+					e.pressed = down
+					Input.parse_input_event(e)
+					await get_tree().process_frame
+					await get_tree().process_frame
+				check(street.f.last_finisher == "" and street.red_hand == null and street.f.foes.all(func(fo): return fo.hp == fo.max), "%s: F with a full meter does nothing, this is a talk" % place)
+				street.f.duff.heat = 0.0
+			var brain := Bots.Person.new("good", 5)
+			var next := 1.6
+			var n := 0
+			while not street.over:
+				var inp := brain.fight(street.f)
+				street.bot_move = inp.move
+				if inp.action != "":
+					street.press(inp.action)
+				if street.f.time > next and n < 3:
+					n += 1
+					next += 2.2
+					await shot("variety_%s_%s_%d" % [place, kind, n])
+				await get_tree().process_frame
+			check(street.f.result == "win", "%s %s: won (%.0f s)" % [place, kind, street.f.time])
+			await wait(2.2)
+			await _card_fits("%s %s end" % [place, kind])
+			await shot("variety_%s_%s_end" % [place, kind])
+			check(Game.done_today.count("fight:" + place) == 1, "%s %s: settled as tonight's walk home" % [place, kind])
+			await press("CONTINUE")
+	# D: the new cook, and running the shift
+	var quiet := func(d): return d > 20 and KitchenRules.scheduled_incident(d, sd) == "" and KitchenRules.scheduled_duty(d, sd) == "" and not KitchenRules.scheduled_regular(d, sd)
+	kitchen = await _variety_shift(_first_day(quiet), Career.LEAD)
+	await press("START SHIFT")
+	await _card_fits("shift lead")
+	await shot("variety_lead")
+	await press("PACK THE PLACE")
+	await _card_fits("new cook")
+	await shot("variety_new_cook")
+	await press("ON THE BOARD")
+	check(kitchen.started and kitchen.k.helper == "board" and is_equal_approx(kitchen.k.every_mult, Career.CALLS.pack.every * Family.mod(Game.today(), "every", 1.0)), "the lead's calls reach the kitchen")
+	check(await _batch1_use_kitchen(kitchen, "crate_lettuce", "lettuce_raw") and await _batch1_use_kitchen(kitchen, "board", ""), "lettuce goes down on the board by hand")
+	await wait(2.0)
+	await shot("variety_board_help")
+	for i in 100:
+		if kitchen.k.stations.board.item == "lettuce": break
+		await wait(.1)
+	check(kitchen.k.stations.board.item == "lettuce", "and the new cook chops it with nobody tapping")
+	var trained := Game.cook_trained
+	await run_shift(kitchen)
+	await wait(1.4)
+	check(Game.cook_trained == trained + 1, "they learned something")
+	await press("CLOCK OUT")
+	kitchen = await _variety_shift(_first_day(quiet), Career.TRAINER - 1)
+	await press("START SHIFT")
+	check(kitchen.started, "before that, nobody's asked anything")
+	await run_shift(kitchen)
+	await wait(1.4)
+	await _card_fits("promotion")
+	await shot("variety_promotion")
+	Game.show_drafts = showed
+	main.goto("home", {"quiet": true})
+	await wait_scene("Home")
+	get_window().size = was
+
+## A short film of what's new, for Duff: the new cook, a walk home talked down, and The Intern getting to the bus.
+## godot --write-movie out.avi --fixed-fps 30 --resolution 844x390 -- --autoplay=dir --segments=variety_film
+func seg_variety_film() -> void:
+	Game.show_drafts = true
+	Game.meta.finished = 1
+	Game.new_game()
+	Game.run_seed = 4
+	Game.career_progress = Career.LEAD
+	Game.cook_trained = Tune.HELPER_TRAINED
+	var kitchen: Node = await _variety_shift(_first_day(func(d): return d > 20 and KitchenRules.scheduled_incident(d, 4) == "" and KitchenRules.scheduled_duty(d, 4) == "" and not KitchenRules.scheduled_regular(d, 4)), Career.LEAD)
+	await wait(1.8)  # past the order ticket
+	await press("START SHIFT")
+	await wait(1.6)
+	await press("PACK THE PLACE")
+	await wait(1.8)
+	await press("ON THE BOARD")
+	kitchen.bot_driven = true
+	kitchen.bot = Bots.kitchen
+	await wait(7.0)
+	for kind in ["talk", "walk"]:
+		var place: String = {"talk": "dine_dash", "walk": "bus_stop"}[kind]
+		Game.strength = 14
+		main.goto("street", {"enc": place, "kind": kind})
+		var street: Node = await wait_scene("Street")
+		await wait(2.4)
+		await press(street.enc.button)
+		street.bot_driven = true
+		while not street.over:
+			var inp := Bots.fight(street.f, .85)
+			street.bot_move = inp.move
+			if inp.action != "":
+				street.press(inp.action)
+			await get_tree().process_frame
+		check(street.f.result == "win", "%s: won on film" % kind)
+		await wait(3.6)

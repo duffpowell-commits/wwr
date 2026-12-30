@@ -50,6 +50,11 @@ const BURN_PENALTY := 0.03
 const TIME_BONUS_CAP := 10.0  ## Duff's ruling (Dec 18): the time bonus never pays more than $10
 const TIME_BONUS_PER_SECOND := 0.5  ## $ per whole second left when every customer is served early
 
+# --- The new cook and the shift lead (scripts/career.gd) ---
+const HELPER_CHOP := [9.0, 4.0]   ## seconds the new cook takes over a head of lettuce: day one, and once trained
+const HELPER_CUT := 0.85          ## what's left of the tips while they're learning
+const HELPER_TRAINED := 5         ## shifts beside him until they've got it
+
 # --- Street fight (seconds, metres, hit points) ---
 const DUFF_HP := 100.0
 const DUFF_SPEED := 4.2
@@ -86,8 +91,26 @@ const FOE_DOWN := 1.2
 const MAX_ATTACKERS := 2
 const ARENA := Rect2(-7.0, -3.4, 14.0, 6.8)
 
+# --- Fights that aren't only about knocking people down (FightRules.mode) ---
+const TALK_TIME := 0.85            ## seconds to get a sentence out
+const TALK_RANGE := 3.4
+const TALK_CALMS := 16.0           ## TEMPER starts at 100
+const MISS_CALMS := 8.0            ## a swing he slips takes some of the fight out of them too
+const WALK_FROM := Vector2(-4.8, -1.9)  ## the one walking home starts behind Duff...
+const WALK_TO := 6.0               ## ...and is safe once they're this far along the street
+const WALK_SPEED := 1.35
+const WALK_STOPS := 1.5            ## nobody walks past a man this close
+const WALK_BLOCKS := 1.5           ## a man this close to Duff has to deal with Duff first
+const WALK_CROSS := 4.0            ## and one he's hit is after him for this long
+const WALK_HP := 100.0
+const WALK_DMG := 8.0              ## they never run out, so they hit a bit softer than in a brawl (FOE_DMG)
+const WALK_FLOORED := 6.5          ## a man who's had enough sits this long...
+const WALK_COMEBACK := 0.35        ## ...and gets up with this share of his health
+
 # --- Life stats from slot activities ---
 const ACTIVITY_GAIN := 1
+
+const DAY_OFF_GAIN := 2            ## Bond or Family for the whole day at home instead of the shift's pay (an evening gives 1)
 
 # --- What a time slot buys (scripts/buffs.gd). One day each; home's are the strongest (Duff, Dec 22) ---
 const MADISON_DMG := 4.0         ## on every punch

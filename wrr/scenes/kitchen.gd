@@ -25,6 +25,20 @@ const BIN_COLORS := {"crate_bun": Color(.98, .74, .38), "crate_patty": Color(.86
 const STATION_NAMES := {"crate_bun": "BUNS", "crate_patty": "PATTIES", "crate_fries": "FRIES", "crate_lettuce": "LETTUCE",
 	"grill": "GRILL", "fryer": "FRYER", "board": "CHOP", "trash": "TRASH", "plate_a": "PLATE", "plate_b": "PLATE", "pass": "PASS"}
 
+const INCIDENT_LABELS := {"staff_callout": "Staff callout", "catering_rush": "Catering rush"}
+const INCIDENT_BRIEF := {
+	"staff_callout": "One ticket at a time for the first 30 seconds. Optional goal: serve the opening ticket.",
+	"catering_rush": "Look for catering fries during the rush. Optional goal: serve one catering ticket.",
+}
+
+const DUTY_LABELS := {"prep": "Prep", "grill": "Grill", "expo": "Expo", "closing": "Closing duty"}
+const DUTY_BRIEF := {
+	"prep": "Chop one head of lettuce at the board.",
+	"grill": "Cook a patty and serve a burger that uses it.",
+	"expo": "Serve two correct plates before their ticket bars turn red.",
+	"closing": "Serve an order and finish with hands, board, pans and plates empty.",
+}
+
 const NAME_FADE := .18  ## seconds for a station name to come up
 
 var main: Node
@@ -40,6 +54,7 @@ var use_btn
 var rail: HBoxContainer
 var clock: Label
 var score_lbl: Label
+var incident_lbl: Label
 var started := false
 var finished := false
 var held_node: Node3D
@@ -51,11 +66,15 @@ var bot_move := Vector2.ZERO
 var bot_driven := false   ## autoplay: the bot drives instead of the thumb
 var bot := Callable()  ## autoplay: asked for its next move 60 times a game second, so a slow test machine plays the same shift
 var _bot_cool := 0.0
+const REGULAR := Encounters.LIST.bus_stop.foes[0]
+var regular: Node3D
 var _rail_key := ""
 var first := false  ## the first shift ever
 var coach: KitchenCoach  ## first shift ever: points at the next station until the player has the loop
 var mark: Node3D
 var hint_lbl: Label
+var feedback_label: Label
+var pending_feedback: Array[Dictionary] = []
 
 func _ready() -> void:
 	k = KitchenRules.new(Game.day * 7919 + 3 + Game.run_seed)
@@ -65,6 +84,14 @@ func _ready() -> void:
 	k.every_mult = Family.mod(t, "every", 1.0)
 	if data.get("mode", "") == "cookoff":
 		k.length = Tune.COOKOFF_SECONDS
+	else:
+		k.incident = KitchenRules.scheduled_incident(Game.day, Game.run_seed)
+		if KitchenRules.EQUIPMENT_POSITIONS.has(k.incident):
+			k.equipment_reset = k.incident
+		elif k.incident == "":
+			k.duty = KitchenRules.scheduled_duty(Game.day, Game.run_seed)
+			k.regular_scheduled = not Game.trying and Game.slot == "shift" \
+				and KitchenRules.scheduled_regular(Game.day, Game.run_seed)
 	Look.world(self, Color(.1, .09, .12), Color(.8, .76, .78), .6)
 	Look.sun(self, -62, -18, Color(1, .96, .9), 1.05)
 	Look.lamp(self, Vector3(0, 3.2, 0), Color(1, .85, .6), 1.0, 9.0)
@@ -83,6 +110,7 @@ func _ready() -> void:
 	_build_ui()
 	if first:
 		coach = KitchenCoach.new()
+	if coach != null or k.equipment_reset != "":
 		mark = load("res://scripts/coach_mark.gd").new()
 		add_child(mark)
 		hint_lbl = Ui.label(ui, "", 28, Ui.YELLOW, 10)
@@ -94,8 +122,76 @@ func _ready() -> void:
 			"\n\nYou've got Grandma's recipe card in your pocket." if Game.flags.has("grandmas_recipe") else ""),
 			[["START COOKING", _start, Ui.RED]], Ui.RED)
 	else:
-		Ui.card(ui, "THE NINTH ROUND", Game.line("sonny_intro") + "\n\nWalk to a station and tap USE. Stand inside the yellow grill marking. Take food when READY, before it burns. Build the plate the ticket wants, then serve it at the PASS." + ("" if on == "" else "\n\n" + on),
-			[["START SHIFT", _start, Ui.RED]], Ui.RED)
+		var body := Game.line("sonny_intro") + "\n\n"
+		var title := "THE NINTH ROUND"
+		var quiet: bool = k.incident == "" and k.duty == "" and not k.regular_scheduled and not Game.trying
+		var buttons := [["START SHIFT", _calls if quiet else _start, Ui.RED]]
+		# When something's different today that's the card's news, in place of how a kitchen works.
+		if k.equipment_reset != "":
+			title = "EQUIPMENT CHECK"
+			body += "Reset the %s before tickets start, or use the backup." % k.equipment_reset
+			buttons.append(["USE BACKUP", _use_backup, Ui.TEAL])
+		elif INCIDENT_BRIEF.has(k.incident):
+			title = INCIDENT_LABELS[k.incident].to_upper()
+			body += INCIDENT_BRIEF[k.incident]
+		elif k.duty != "":
+			title = DUTY_LABELS[k.duty].to_upper() + ("" if k.duty == "closing" else " DUTY")
+			body += "Optional today. " + DUTY_BRIEF[k.duty]
+			buttons = [["TAKE DUTY", _start, Ui.RED], ["NORMAL SHIFT", _start_standard, Ui.TEAL]]
+		else:
+			body += "Walk to a station and tap USE. Stand inside the yellow grill marking. Take food when READY, before it burns. Build the plate the ticket wants, then serve it at the PASS."
+		body += "" if on == "" else "\n\n" + on
+		Ui.card(ui, title, body, buttons, Ui.RED)
+
+var call_ := "usual"  ## what the shift lead called
+var cook: Node3D       ## the new cook, when they're in
+
+## A quiet shift: a shift lead sets the pace, a trainer places the new cook. Nobody else is asked anything.
+func _calls() -> void:
+	if Game.career_progress < Career.LEAD:
+		_place_cook()
+		return
+	var buttons := []
+	for id in ["slow", "usual", "pack"]:
+		buttons.append([Career.CALLS[id].name, func():
+			call_ = id
+			k.every_mult *= Career.CALLS[id].every
+			_place_cook(), [Ui.TEAL, Ui.YELLOW, Ui.RED][buttons.size()]])
+	Ui.card(ui, "YOU RUN THE SHIFT", "\n".join(["slow", "usual", "pack"].map(func(id): return "%s: %s" % [Career.CALLS[id].name, Career.CALLS[id].text])), buttons, Ui.PLUM)
+
+func _place_cook() -> void:
+	if Game.career_progress < Career.TRAINER:
+		_start()
+		return
+	var buttons := []
+	for id in ["board", "pans", ""]:
+		buttons.append([Career.HELP[id].name, func():
+			_help(id)
+			_start(), [Ui.TEAL, Ui.YELLOW, Ui.PLUM][buttons.size()]])
+	var left: int = Tune.HELPER_TRAINED - Game.cook_trained
+	var cost := "%d more shift%s and they're trained. Until then they cost you %d%% of your tips." % [left, "" if left == 1 else "s", roundi((1 - Tune.HELPER_CUT) * 100)] \
+		if left > 0 else "They're trained now, so they don't cost you any tips."
+	Ui.card(ui, "THE NEW COOK", "\n".join(["board", "pans", ""].map(func(id): return "%s: %s" % [Career.HELP[id].name, Career.HELP[id].text])) + "\n\n" + cost, buttons, Ui.TEAL)
+
+func _help(where: String) -> void:
+	k.helper = where
+	k.helper_chop = Career.chop_time(Game.cook_trained)
+	if where == "":
+		return
+	cook = Art.actor(self, Career.COOK)  # beside their station, off the floor he walks on
+	cook.position = {"board": Vector3(-4.3, 0, -1.75), "pans": Vector3(4.3, 0, 1.6)}[where]
+	cook.face(PI if where == "board" else 0.0)
+
+func _start_standard() -> void:
+	k.duty = ""
+	if incident_lbl != null:
+		incident_lbl.hide()
+	_start()
+
+func _use_backup() -> void:
+	k.recover_equipment_reset()
+	k.equipment_reset = ""
+	_start()
 
 func _start() -> void:
 	started = true
@@ -257,6 +353,11 @@ func _build_ui() -> void:
 	score_lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
 	score_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	score_lbl.offset_top = 58
+	if INCIDENT_LABELS.has(k.incident) or k.duty != "":
+		var heading: String = INCIDENT_LABELS.get(k.incident, DUTY_LABELS.get(k.duty, ""))
+		incident_lbl = Ui.label(ui, heading.to_upper(), 22, Ui.YELLOW, 7)
+		incident_lbl.position = Vector2(14, 88)
+		incident_lbl.visible = k.duty == ""
 	stick = Stick.new()
 	ui.add_child(stick)
 	use_btn = Pad.new()
@@ -267,14 +368,20 @@ func _build_ui() -> void:
 
 func _ticket_card(tk: Dictionary) -> Control:
 	var p := PanelContainer.new()
-	var urgent: bool = tk.age / tk.patience > .7
+	var urgent: bool = tk.age / tk.patience > KitchenRules.TICKET_URGENT_AT
 	p.add_theme_stylebox_override("panel", Ui.box_style(Color(1, .85, .85) if urgent else Ui.PAPER, 4, 8, 4))
 	p.custom_minimum_size = Vector2(150, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	p.add_child(v)
+	if tk.get("regular", false):
+		var guest := Ui.label(v, REGULAR.name, 15, Ui.TEAL.darkened(.55), 0)
+		guest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var dish: Dictionary = KitchenRules.MENU[tk.dish]
-	var n := Ui.label(v, dish.name.to_upper(), 17, Ui.INK, 0)
+	var title: String = dish.name.to_upper()
+	if tk.get("incident_goal", false) and k.incident == "catering_rush":
+		title = "CATERING · " + title
+	var n := Ui.label(v, title, 17, Ui.INK, 0)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var parts := Ui.label(v, " + ".join(dish.needs.map(func(x): return x.to_upper())), 14, Ui.RED.darkened(.2), 0)
 	parts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -292,7 +399,9 @@ func _ticket_card(tk: Dictionary) -> Control:
 func _refresh_rail() -> void:
 	var key := ""
 	for tk in k.tickets:
-		key += "%d:%d," % [tk.id, int(tk.age / tk.patience * 20)]
+		var age_ratio: float = tk.age / tk.patience
+		# The 5% bar cache must also refresh on the exact Expo urgency boundary.
+		key += "%d:%d:%d," % [tk.id, int(age_ratio * 20), int(age_ratio > KitchenRules.TICKET_URGENT_AT)]
 	if key == _rail_key:
 		return
 	_rail_key = key
@@ -300,6 +409,14 @@ func _refresh_rail() -> void:
 		c.queue_free()
 	for tk in k.tickets:
 		rail.add_child(_ticket_card(tk))
+	var guest_waiting := not finished and k.tickets.any(func(tk): return tk.get("regular", false))
+	if guest_waiting and regular == null:
+		regular = Art.actor(self, REGULAR.model)
+		regular.position = Vector3(4.0, 0, 2.75)  # customer side of the pass, outside the playable floor
+		regular.face(1.05)
+	elif not guest_waiting and regular != null:
+		regular.queue_free()
+		regular = null
 
 # ---------------------------------------------------------------- play
 # Local to this kitchen. SkeletonModifier3D runs after locomotion, restores the
@@ -462,7 +579,9 @@ func press_use() -> void:
 	var r := k.interact()
 	if r == "":
 		return
-	if r.begins_with("chop"):
+	if r.begins_with("reset:"):
+		Game.sfx("tele")
+	elif r.begins_with("chop"):
 		Game.sfx("hit", 1.6)
 		chop_pose.swing()
 	elif r.begins_with("served"):
@@ -473,10 +592,17 @@ func press_use() -> void:
 		Game.sfx("pickup", 1.2)
 
 func _bot_steps(dt: float) -> void:
+	k.recover_equipment_reset()
 	while dt > 0 and not k.done():
 		var h := minf(dt, 1.0 / 60)
 		dt -= h
-		var inp: Dictionary = bot.call(k)
+		var inp: Dictionary
+		if k.equipment_reset == "":
+			inp = bot.call(k)
+		else:
+			var at: Vector2 = k._reach_point(k.stations[k.equipment_reset].pos)
+			var in_reach := k.nearest_station() == k.equipment_reset
+			inp = {"move": Vector2.ZERO if in_reach else k.chef.direction_to(at), "use": in_reach}
 		bot_move = inp.move
 		k.step(h, inp.move)
 		_bot_cool -= h
@@ -516,6 +642,18 @@ func _process(dt: float) -> void:
 	var left := k.time_left_at_end if k.ended_early else maxf(0, k.length - k.time)
 	clock.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
 	score_lbl.text = "SERVED %d   WALKED %d" % [k.served, k.missed]
+	if incident_lbl != null:
+		if k.duty != "":
+			incident_lbl.visible = started and not finished
+			var progress := " · GOAL MET" if k.duty_goal_met() else ""
+			if k.duty == "expo" and not k.duty_goal_met():
+				progress = " · %d/2 TIMELY PLATES" % k.duty_progress
+			incident_lbl.text = DUTY_LABELS[k.duty].to_upper() + progress
+		elif INCIDENT_LABELS.has(k.incident):
+			var status := " · ONE AT A TIME" if k.callout_active() else ""
+			if k.incident_goal_met:
+				status += " · GOAL MET"
+			incident_lbl.text = INCIDENT_LABELS[k.incident].to_upper() + status
 	var near := k.nearest_station()
 	var h := k.hint()
 	var label := k.use_label()
@@ -527,36 +665,60 @@ func _process(dt: float) -> void:
 		ring.position = Vector3(p.x, .03, p.y)
 
 func _coach() -> void:
-	if coach == null:
+	if mark == null:
 		return
-	var p := coach.point(k) if started and not finished else {}
-	mark.visible = not p.is_empty()
-	hint_lbl.text = p.get("text", "")
-	if p.is_empty():
+	var p := {}
+	if started and not finished:
+		if k.equipment_reset != "":
+			p = {"station": k.equipment_reset, "text": "Reset the %s. Tickets are paused." % k.equipment_reset}
+		elif coach != null:
+			p = coach.point(k)
+	var target: Variant = k.stations.get(p.get("station", ""))
+	mark.visible = target is Dictionary and target.get("pos") is Vector2
+	hint_lbl.text = p.get("text", "") if mark.visible else ""
+	if not mark.visible:
 		return
-	var at: Vector2 = k.stations[p.station].pos
+	var at: Vector2 = target.pos
 	mark.point(Vector3(at.x, 1.95, at.y), k._reach_point(at), "")  # the words sit at the bottom, clear of the station names
 	hint_lbl.size = Vector2(ui.size.x, 34)
 	hint_lbl.position = Vector2(0, ui.size.y - 44)
+
+## Kitchen notices share one lane. Keep each message readable for its full lifetime.
+func _queue_feedback(text: String, color: Color, duration: float, y := .32) -> void:
+	pending_feedback.append({"text": text, "color": color, "duration": duration, "y": y})
+	_show_next_feedback()
+
+func _show_next_feedback() -> void:
+	if is_instance_valid(feedback_label) or pending_feedback.is_empty():
+		return
+	var notice: Dictionary = pending_feedback.pop_front()
+	feedback_label = Ui.toast(ui, notice.text, notice.color, notice.duration, notice.y)
+	feedback_label.tree_exited.connect(_show_next_feedback.call_deferred)
 
 func _on_event(e: String) -> void:
 	var kind := e.get_slice(":", 0)
 	match kind:
 		"served":
-			Ui.toast(ui, Game.line("sonny/served"), Ui.GREEN.lightened(.3), 1.2, .32)
+			_queue_feedback(Game.line("sonny/served"), Ui.GREEN.lightened(.3), 1.2)
 		"missed":
-			Ui.toast(ui, Game.line("sonny/missed"), Ui.RED.lightened(.2), 1.6, .32)
+			# Keep this long notice below the cooking-status labels.
+			var y := .65 if Game.day > 2 and data.get("mode", "") != "cookoff" else .32
+			_queue_feedback(Game.line("sonny/missed"), Ui.RED.lightened(.2), 1.6, y)
 			Game.sfx("hurt", .8)
 		"burnt":
-			Ui.toast(ui, Game.line("sonny/burnt"), Ui.RED.lightened(.2), 1.6, .32)
+			_queue_feedback(Game.line("sonny/burnt"), Ui.RED.lightened(.2), 1.6)
 			Game.sfx("bonk")
 		"wrong":
-			Ui.toast(ui, Game.line("sonny/wrong"), Ui.YELLOW, 1.2, .32)
+			_queue_feedback(Game.line("sonny/wrong"), Ui.YELLOW, 1.2)
+		"reset_backup":
+			_queue_feedback("Equipment check skipped. Using the backup.", Ui.YELLOW, 1.6)
 		"ticket":
 			Game.sfx("tele", 1.4)
 		"squeeze":
-			Ui.toast(ui, "WATCH THE RAIL. HERE COMES THE RUSH.", Ui.RED.lightened(.2), 1.6, .32)
+			_queue_feedback("WATCH THE RAIL. HERE COMES THE RUSH.", Ui.RED.lightened(.2), 1.6)
 			Game.sfx("tele", .9)
+		"helped":
+			Game.sfx("pickup", 1.4)
 		"cooked":
 			Game.sfx("pickup", 1.6)
 		"all_served":
@@ -631,7 +793,11 @@ func _sync_stations() -> void:
 			(sn.bar.material_override as ShaderMaterial).set_shader_parameter("albedo", col)
 
 func _finish() -> void:
+	if finished:
+		return
 	finished = true
+	if regular != null:
+		regular.hide()
 	var g := k.grade()
 	Game.sfx("win" if g in ["A+", "A", "B"] else "sting_ko")
 	var secs := k.time_bonus_seconds()
@@ -649,15 +815,42 @@ func _finish() -> void:
 				"\nThe judges counted Grandma's recipe." if Game.flags.has("grandmas_recipe") else ""],
 				[["CONTINUE", func(): main.advance(), Ui.TEAL]], Ui.PLUM)
 		return
-	var p := Game.get_paid(g, Economy.time_bonus(secs))
+	var previous_career := Game.career_progress
+	var p := Game.get_paid(g, Economy.time_bonus(secs), k.served, k.regular_result,
+		{"tips": Career.CALLS[call_].tips * Career.help_cut(k.helper, Game.cook_trained), "helper": k.helper})
+	if p.is_empty():
+		_clock_out()
+		return
+	var title := "GRADE  " + g
+	if Game.career_progress > previous_career:
+		match Game.career_progress:
+			1: title += "  ·  FIRST SERVICE EARNED"
+			2: title += "  ·  TRUST 1/2"
+			Career.TRUSTED: title += "  ·  TRUST EARNED"
+			Career.TRAINER: title += "  ·  YOU'RE A TRAINER NOW"
+			Career.LEAD: title += "  ·  YOU'RE A SHIFT LEAD NOW"
 	var body := "%s\n\nServed %d · Walked %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
 		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
 		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
+	if k.reset_completed != "":
+		body += "\nEquipment check: %s reset." % k.reset_completed.capitalize()
+	elif INCIDENT_LABELS.has(k.incident):
+		var result := "optional goal met" if k.incident_goal_met else "optional goal not met"
+		if not k.incident_goal_offered:
+			result = "no goal ticket issued"
+		body += "\n%s: %s." % [INCIDENT_LABELS[k.incident], result]
+	elif k.duty != "":
+		var result := "met" if k.duty_goal_met() else "not met"
+		body += "\n%s duty %s. %s" % [DUTY_LABELS[k.duty] if k.duty != "closing" else "Closing", result, DUTY_BRIEF[k.duty]]
+	if not k.regular_result.is_empty():
+		var favorites := Game.regular_history.filter(func(visit): return visit.favorite_served).size()
+		var result := "Favorite served" if k.regular_result == "served" else "Favorite not served"
+		body += "\n%s: %s · %d/%d recent visits" % [REGULAR.name, result.to_lower(), favorites, Game.regular_history.size()]
 	await get_tree().create_timer(.8).timeout
 	await Kept.wait(self)
 	if not is_inside_tree():
 		return
-	Ui.card(ui, "GRADE  " + g, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
+	Ui.card(ui, title, body, [["CLOCK OUT", _clock_out, Ui.TEAL]], Ui.GREEN.darkened(.2) if g.begins_with("A") else Ui.RED)
 
 func _clock_out() -> void:
 	if Game.trying:

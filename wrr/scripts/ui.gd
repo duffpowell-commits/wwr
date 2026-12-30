@@ -127,7 +127,7 @@ static func ticket(parent: Node) -> CanvasLayer:
 ## A comic panel in the middle of the screen: a title, body text and buttons.
 ## `buttons` is an Array of [text, Callable] or [text, Callable, Color].
 ## Whoever's talking in it has their portrait beside the words: `who`, or worked out from the words (Art.speaker).
-static func card(root: Control, title: String, body: String, buttons: Array, accent := RED, who := "") -> PanelContainer:
+static func card(root: Control, title: String, body: String, buttons: Array, accent := RED, who := "", scroll_body := false) -> PanelContainer:
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, root.get_meta("dim", .45))  # lighter over a picture that is already shaded (Backdrops)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,13 +146,21 @@ static func card(root: Control, title: String, body: String, buttons: Array, acc
 		var t := label(v, title, 40, accent, 10)
 		t.add_theme_color_override("font_outline_color", INK)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var scroll: ScrollContainer
 	if body != "":
 		var words: Container = v
+		if scroll_body:
+			scroll = ScrollContainer.new()
+			scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+			v.add_child(scroll)
+			words = scroll
 		var face := face_of(who if who != "" else Art.speaker(body), FACE)
 		if face:  # the card gets wider, so the words wrap just as they would without it
-			words = HBoxContainer.new()
-			words.add_theme_constant_override("separation", 20)
-			v.add_child(words)
+			var portrait_row := HBoxContainer.new()
+			portrait_row.add_theme_constant_override("separation", 20)
+			words.add_child(portrait_row)
+			words = portrait_row
 			words.add_child(face)
 		var b := label(words, body, 24, INK, 0)
 		b.add_theme_font_override("font", BODY_FONT)
@@ -168,10 +176,22 @@ static func card(root: Control, title: String, body: String, buttons: Array, acc
 	v.add_child(row)
 	for spec in buttons:
 		button(row, spec[0], func():
+			if scroll_body and dim.is_queued_for_deletion():
+				return
 			dim.queue_free()
 			spec[1].call(), spec[2] if spec.size() > 2 else YELLOW)
 	dim.set_meta("card", true)
+	if scroll != null:
+		var fit := _fit_scroll_card.bind(dim, p, scroll)
+		dim.resized.connect(fit, CONNECT_DEFERRED)
+		fit.call_deferred()
 	return p
+
+## Keep title and button row in the viewport while long receipts scroll in between.
+static func _fit_scroll_card(dim: Control, panel: PanelContainer, scroll: ScrollContainer) -> void:
+	var chrome := panel.get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = maxf(0, dim.size.y - chrome - 32)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 
 const FACE := 150.0       ## a portrait on a card
 const SMALL_FACE := 62.0  ## and beside a line that pops up

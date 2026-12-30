@@ -243,7 +243,8 @@ func action(id: String) -> Array:
 	var spent := Game.activity_done
 	match [Game.slot, id]:
 		[_, "jar"]: return ["COLLEGE\nFUND", "jar", ""]
-		["morning", "door"]: return ["GO TO\nWORK", "leave", ""]
+		["morning", "door"]:
+			return ["DAY\nOFF", "day_off", ""] if Game.can_take_day_off() else ["GO TO\nWORK", "leave", ""]
 		["morning", "gym"]: return ["SONNY'S\nGYM", "spent" if spent else "train", ""]
 		["evening", "door"]: return (["GO\nOUT", "spent" if spent else "out", ""]) if not Game.quests.is_empty() else ["", "", ""]
 		["morning", "crib"]: return [_kid_label("morning"), "spent" if spent else "act", "family"]
@@ -540,6 +541,8 @@ func use(id := "") -> void:
 				return
 			Game.note("Leaves for work.")
 			main.leave_for_work(false)
+		"day_off":
+			_offer_day_off()
 		"train":
 			Game.note("Leaves early to train with Sonny.")
 			main.leave_for_work(true)
@@ -553,6 +556,59 @@ func use(id := "") -> void:
 		"sleep":
 			_sleep()
 
+func _offer_day_off() -> void:
+	busy = true
+	var choice_open := [true]
+	var family_label := "FAMILY OUTING" if Cal.stage(Game.day) == "kid" else "FAMILY TIME"
+	var body := "Rest gives +%d Bond. %s gives +%d Family. Either one takes the whole day, so there's no shift pay. Bills are still due tonight.\n\nTake shift for the usual pay." % [
+		Tune.DAY_OFF_GAIN, family_label.capitalize(), Tune.DAY_OFF_GAIN]
+	if Game.day_off_short() > 0:
+		body = body.replace("Bills are still due tonight.", "You'd be %s short on tonight's bills, and that carries over to tomorrow." % Economy.money(Game.day_off_short()))
+	Ui.card(ui, "DAY OFF", body,
+		[["REST", _choose_day_off.bind("rest", choice_open), Ui.PLUM],
+		[family_label, _choose_day_off.bind("family", choice_open), Ui.TEAL],
+		["TAKE SHIFT", _choose_day_off.bind("shift", choice_open), Ui.RED]], Ui.PLUM)
+
+func _choose_day_off(choice: String, choice_open: Array) -> void:
+	if not choice_open[0]:
+		return
+	choice_open[0] = false
+	if not Game.can_take_day_off():
+		busy = false
+		return
+	if choice == "shift":
+		main.leave_for_work(false)
+		return
+	var hearts := Game.hearts()
+	if not Game.take_day_off(choice):
+		busy = false
+		Ui.toast(ui, "Choice could not be saved. Try again.", Ui.YELLOW)
+		return
+	await Kept.wait(self)
+	if not is_inside_tree():
+		return
+	_relight()
+	_refresh_picker()
+	Ui.refresh_top(top)
+	var stat := "bond" if choice == "rest" else "family"
+	var title := "REST" if choice == "rest" else ("FAMILY OUTING" if Cal.stage(Game.day) == "kid" else "FAMILY TIME")
+	Ui.card(ui, title, _activity_line(stat, "evening") + "\n\nNo shift pay today. The usual bills are due at bedtime.",
+		[["CONTINUE", _finish_day_off.bind(hearts), Ui.TEAL]], Ui.PLUM)
+
+func _finish_day_off(previous_hearts: int) -> void:
+	if Game.hearts() > previous_hearts:
+		Game.sfx("achievement")
+		await _heart_card()
+	if is_inside_tree():
+		busy = false
+
+func _activity_line(stat: String, when: String) -> String:
+	var key := "activity/%s:%s" % [when, stat]
+	var stage := Cal.stage(Game.day)
+	if stat == "family" and stage != "baby" and Game.line("family_time/%s/%s" % [stage, when]) != "":
+		key = "family_time/%s/%s" % [stage, when]
+	return Game.home_line(key)  # both sets of evening words, day by day
+
 func _activity(stat: String) -> void:
 	busy = true
 	Game.sfx("pickup")
@@ -562,11 +618,7 @@ func _activity(stat: String) -> void:
 			if is_instance_valid(duff):
 				duff.strike("hook", .6)
 				Game.sfx("hit"))
-	var key := "activity/%s:%s" % [Game.slot, stat]
-	var stage := Cal.stage(Game.day)
-	if stat == "family" and stage != "baby" and Game.line("family_time/%s/%s" % [stage, Game.slot]) != "":
-		key = "family_time/%s/%s" % [stage, Game.slot]
-	Ui.toast(ui, Game.home_line(key), Color.WHITE, 2.4)
+	Ui.toast(ui, _activity_line(stat, Game.slot), Color.WHITE, 2.4)
 	var was := Game.slot
 	var hearts := Game.hearts()
 	Game.do_activity(stat, "night" if was == "evening" else "")  # the slot moves on in the same save
@@ -613,7 +665,7 @@ func _sleep() -> void:
 		body += " Still owed: %s." % Economy.money(s.owed)
 	body += "\nOctavia's fund: %s." % Economy.money(Game.fund)
 	main.goto("story", {"pages": [
-		{"title": "BILLS", "body": body, "color": Ui.PLUM, "backdrop": "home_bills"},
+		{"title": "BILLS", "body": body, "color": Ui.PLUM, "backdrop": "home_bills", "scroll_body": true},
 		{"title": "DAY %d" % Game.day, "body": "%s. Octavia is %s old.%s" % [Cal.label(Game.day), Cal.age_text(Game.day),
 			"\nShe's a %s now." % Cal.STAGE_NAMES[Cal.stage(Game.day)].to_lower() if Cal.stage(Game.day) != Cal.stage(Game.day - 1) else ""] + _today_line(), "button": "WAKE UP", "color": Ui.TEAL, "who": "octavia", "backdrop": "home_morning"},
 	], "next": "home", "bg": Color(.08, .08, .16)})

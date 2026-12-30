@@ -82,7 +82,7 @@ static func run(check: Callable) -> void:
 	var file := FileAccess.open(g.save_path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(old))
 	file.close()
-	check.call(g.load_game() and g.to_dict() == old and g.resume_target() == "after_shift", "existing v7 mid-run save opens with exact ledger, progress and schema")
+	check.call(g.load_game() and as_saved_then(g) == JSON.parse_string(JSON.stringify(old)) and g.resume_target() == "after_shift", "existing v7 mid-run save opens with exact ledger, progress and schema")
 	check.call(Encounters.plan(g.day, g.run_seed).after_shift == "bus_stop" and g.day_plan().after_shift == "dine_dash" and g.done_today.has("fight:" + g.day_plan().after_shift), "Continue skips the already settled legacy walk-home fight, not a new one")
 	var before_cash: int = cents(g.cash)
 	var before_fund: int = cents(g.fund)
@@ -104,7 +104,7 @@ static func run(check: Callable) -> void:
 	file = FileAccess.open(g.save_path, FileAccess.WRITE)
 	file.store_string(fixture)
 	file.close()
-	check.call(g.load_game() and JSON.parse_string(JSON.stringify(g.to_dict())) == original and g.day == 3 and g.run_seed == 6,
+	check.call(g.load_game() and as_saved_then(g) == original and g.day == 3 and g.run_seed == 6,
 		"base-generated seed-6 v7 fixture loads with unchanged fields, ledger and progress")
 	var first: Dictionary = g.day_plan()
 	check.call(first.after_shift == "dine_dash" and first.evening == "porch_pirate"
@@ -122,7 +122,7 @@ static func run(check: Callable) -> void:
 	var cold = load("res://scripts/game.gd").new()
 	cold.save_path = g.save_path
 	check.call(cold.load_game() and cold.day == 4 and cold.slot == "morning"
-		and cold.done_today == ["rotation:dine_dash"] and cold.to_dict().keys().size() == original.keys().size()
+		and cold.done_today == ["rotation:dine_dash"] and as_saved_then(cold).keys().size() == original.keys().size()
 		and cold.to_dict().version == 7, "Day 4 cold Continue retains only rotation in the existing v7 marker array")
 	var second: Dictionary = cold.day_plan()
 	check.call(second.after_shift == "bus_stop" and second.evening == "porch_pirate"
@@ -170,3 +170,15 @@ static func run(check: Callable) -> void:
 	check.call(cents(short.paid) == 1031 and cents(short.owed) == total_due - 1031 and cents(g.cash) == 0, "partial bills payment carries exact cents forward")
 	g.delete_save()
 	g.free()
+
+## A save as this batch wrote it: without the fields the variety work added after it, which must all still be at their
+## starting values in a file that never had them.
+static func as_saved_then(g) -> Dictionary:
+	var d: Dictionary = JSON.parse_string(JSON.stringify(g.to_dict()))
+	for k in LATER:
+		if d.get(k) != LATER[k]:
+			return {"not at rest": k}
+		d.erase(k)
+	return d
+
+const LATER := {"career_progress": 0.0, "cook_trained": 0.0, "regular_history": []}

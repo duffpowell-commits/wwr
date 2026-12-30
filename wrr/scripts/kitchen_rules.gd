@@ -20,6 +20,10 @@ const ITEM_NAMES := {
 
 ## Floor the chef walks on; stations sit on its edges.
 const FLOOR := Rect2(-3.4, -2.2, 6.8, 4.4)
+const CALLOUT_SECONDS := 30.0
+const TICKET_URGENT_AT := .7
+const DUTIES := ["prep", "grill", "expo", "closing"]
+const EQUIPMENT_POSITIONS := {"grill": Vector2(4.2, -1.3), "fryer": Vector2(4.2, 0.5)}
 
 var stations := {}
 var chef := Vector2(0, 0.6)
@@ -32,6 +36,8 @@ var time := 0.0
 var next_ticket_in := 0.0
 var ticket_serial := 0
 var served := 0
+var regular_scheduled := false
+var regular_result := ""  ## empty, visited, or served
 var missed := 0
 var burnt := 0
 var wrong := 0
@@ -45,6 +51,51 @@ var every_mult := 1.0      ## today's twist: a rush brings tickets faster
 var squeezed := false       ## the shift's rush has come
 var ended_early := false    ## everyone served before the clock ran out
 var time_left_at_end := 0.0 ## seconds on the clock when it ended early
+var equipment_reset := ""
+var reset_completed := ""
+var incident := ""
+var incident_goal_met := false
+var incident_goal_offered := false
+var catering_issued := 0
+var duty := ""
+var duty_progress := 0
+var helper := ""            ## where the new cook stands (Career.HELP): "", "board" or "pans"
+var helper_chop: float = Tune.HELPER_CHOP[0]
+
+## One eligible shift per seven days, with ordinary shifts between incident days.
+## Rotate the incident types without relying on save history or ticket RNG.
+static func scheduled_incident(day: int, run_seed: int) -> String:
+	if day < 3:
+		return ""
+	var week := (day - 3) / 7
+	var selected_day := posmod(run_seed * 37 + week * 11, 5)
+	if (day - 3) % 7 != selected_day:
+		return ""
+	match posmod(run_seed / 2 + week, 3):
+		1:
+			return "staff_callout"
+		2:
+			return "catering_rush"
+		_:
+			return "grill" if posmod(run_seed + week, 2) == 0 else "fryer"
+
+## Incident days occupy offsets zero through four. Duty is offered on offset six.
+static func scheduled_duty(day: int, run_seed: int) -> String:
+	if day < 3 or (day - 3) % 7 != 6:
+		return ""
+	return DUTIES[posmod(run_seed + (day - 3) / 7, DUTIES.size())]
+
+## A seeded weekday at most once a week. Disruptions and duties take precedence.
+static func scheduled_regular(day: int, run_seed: int) -> bool:
+	return day > 2 and (day - 3) % 7 == posmod(run_seed, 5) \
+		and scheduled_incident(day, run_seed) == "" and scheduled_duty(day, run_seed) == ""
+
+static func scheduled_reset(day: int, run_seed: int) -> String:
+	var id := scheduled_incident(day, run_seed)
+	return id if EQUIPMENT_POSITIONS.has(id) else ""
+
+func callout_active() -> bool:
+	return incident == "staff_callout" and time < CALLOUT_SECONDS
 
 func _init(seed_value := 1) -> void:
 	rng.seed = seed_value
@@ -52,8 +103,8 @@ func _init(seed_value := 1) -> void:
 	_add("crate_patty", "crate", Vector2(-1.6, -3.0), "patty_raw")
 	_add("crate_fries", "crate", Vector2(-0.2, -3.0), "fries_raw")
 	_add("crate_lettuce", "crate", Vector2(1.2, -3.0), "lettuce_raw")
-	_add("grill", "grill", Vector2(4.2, -1.3), "")
-	_add("fryer", "fryer", Vector2(4.2, 0.5), "")
+	for id in EQUIPMENT_POSITIONS:
+		_add(id, id, EQUIPMENT_POSITIONS[id], "")
 	_add("board", "board", Vector2(-4.2, -0.6), "")
 	_add("trash", "trash", Vector2(-4.2, 1.6), "")
 	_add("plate_a", "plate", Vector2(-1.6, 3.0), "")
@@ -80,11 +131,26 @@ func _check_all_served() -> void:
 		time_left_at_end = length - time
 		events.append("all_served")
 
+## A missing or invalid pre-shift appliance uses the same stock station as a normal shift.
+func recover_equipment_reset() -> void:
+	if equipment_reset == "":
+		return
+	var station: Variant = stations.get(equipment_reset)
+	if (station is Dictionary and station.get("kind") == equipment_reset
+			and station.get("pos") == EQUIPMENT_POSITIONS.get(equipment_reset)
+			and station.get("item") is String and station.get("t") is float
+			and station.get("plate") is Array):
+		return
+	if EQUIPMENT_POSITIONS.has(equipment_reset):
+		_add(equipment_reset, equipment_reset, EQUIPMENT_POSITIONS[equipment_reset], "")
+	events.append("reset_backup")
+	equipment_reset = ""
+
 ## Advance the shift. `move` is the stick (length 0..1).
 func step(dt: float, move := Vector2.ZERO) -> void:
 	if done():
 		return
-	time += dt
+	recover_equipment_reset()
 	if move.length() > 0.05:
 		var m := move.limit_length(1.0)
 		working = ""
@@ -94,10 +160,18 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 		chef.y = clampf(chef.y, FLOOR.position.y, FLOOR.end.y)
 	else:
 		_square_up(dt)
+	if equipment_reset != "":
+		return
+	time += dt
+	if helper == "board" and stations.board.item == "lettuce_raw":
+		stations.board.chop += dt / helper_chop
+		if stations.board.chop >= .999:
+			stations.board.item = "lettuce"
+			events.append("helped:board")
 	for id in ["grill", "fryer"]:
 		var s: Dictionary = stations[id]
-		if s.item == "":
-			continue
+		if s.item == "" or (helper == "pans" and not s.item.ends_with("_raw")):
+			continue  # nothing on it, or the new cook has an eye on it
 		s.t += dt
 		var cook: float = Tune.GRILL_COOK if id == "grill" else Tune.FRYER_COOK
 		var burn: float = Tune.GRILL_BURN if id == "grill" else Tune.FRYER_BURN
@@ -123,7 +197,8 @@ func step(dt: float, move := Vector2.ZERO) -> void:
 				_new_ticket()
 		next_ticket_in = maxf(next_ticket_in, Tune.SQUEEZE_REST)
 		events.append("squeeze")
-	if next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END:
+	if (next_ticket_in <= 0 and time < length - Tune.LAST_TICKET_BEFORE_END
+			and not (callout_active() and not tickets.is_empty())):
 		if tickets.size() < Tune.RAIL_MAX:
 			_new_ticket()
 		next_ticket_in = (Tune.TICKET_EVERY + rng.randf_range(-Tune.TICKET_JITTER, Tune.TICKET_JITTER)) * every_mult * lerpf(1.0, Tune.RAMP_TICKET, ramp)
@@ -143,8 +218,24 @@ func _new_ticket() -> void:
 			if roll <= 0:
 				dish = k
 				break
+	# Catering replaces slots in the usual rush/arrival stream, never adding tickets.
+	# If the rush rail is full, fill the remaining catering slots on normal later arrivals.
+	var catering := incident == "catering_rush" and squeezed and catering_issued < Tune.SQUEEZE
+	if catering:
+		dish = "ringside"
+		catering_issued += 1
+	var ticket := {"id": ticket_serial + 1, "dish": dish, "age": 0.0,
+		"patience": Tune.TICKET_PATIENCE * patience_mult * lerpf(1.0, Tune.RAMP_PATIENCE, ramp)}
+	if catering or (incident == "staff_callout" and ticket_serial == 0):
+		ticket["incident_goal"] = true
+		incident_goal_offered = true
+	# The stock opener is already a Knockout Burger. Identify its guest without
+	# changing the ticket sequence, any draws, or the number of orders.
+	if regular_scheduled and ticket_serial == 0:
+		ticket["regular"] = true
+		regular_result = "visited"
 	ticket_serial += 1
-	tickets.append({"id": ticket_serial, "dish": dish, "age": 0.0, "patience": Tune.TICKET_PATIENCE * patience_mult * lerpf(1.0, Tune.RAMP_PATIENCE, ramp)})
+	tickets.append(ticket)
 	events.append("ticket:" + dish)
 
 ## Station the chef can use right now ("" if none in reach). Nearest wins.
@@ -199,6 +290,8 @@ func cook_state(id: String) -> Dictionary:
 		return {"phase": "cooking", "frac": clampf(s.t / cook, 0.0, 1.0), "label": "COOKING %ds" % ceili(maxf(0, cook - s.t))}
 	if s.item.ends_with("_burnt"):
 		return {"phase": "burnt", "frac": 0.0, "label": "BURNT"}
+	if helper == "pans":
+		return {"phase": "ready", "frac": 1.0, "label": "READY"}  # nothing burns while they're watching
 	var left := maxf(0, burn - float(s.t))
 	var warning := left <= Tune.COOK_BURN_WARNING
 	return {"phase": "warning" if warning else "ready", "frac": clampf(left / (burn - cook), 0.0, 1.0),
@@ -207,6 +300,8 @@ func cook_state(id: String) -> Dictionary:
 ## What USE would actually do now. Cooking cannot be interrupted by an accidental tap.
 func hint() -> String:
 	var id := nearest_station()
+	if equipment_reset != "":
+		return "RESET " + equipment_reset.to_upper() if id == equipment_reset else ""
 	if id == "":
 		return ""
 	var s: Dictionary = stations[id]
@@ -258,6 +353,13 @@ func use_label() -> String:
 func interact() -> String:
 	if done():
 		return ""
+	if equipment_reset != "":
+		recover_equipment_reset()
+		if equipment_reset == "" or nearest_station() != equipment_reset:
+			return ""
+		reset_completed = equipment_reset
+		equipment_reset = ""
+		return "reset:" + reset_completed
 	var id := nearest_station()
 	if id == "":
 		return ""
@@ -291,6 +393,8 @@ func interact() -> String:
 				if s.chop >= 0.999:
 					s.item = "lettuce"
 					r = "chopped"
+					if duty == "prep":
+						duty_progress = 1
 			elif held == "" and s.item == "lettuce":
 				held = "lettuce"
 				s.item = ""
@@ -335,6 +439,14 @@ func _serve() -> String:
 		wrong += 1
 		return "wrong"
 	tickets.erase(best)
+	if best.get("regular", false):
+		regular_result = "served"
+	if best.get("incident_goal", false):
+		incident_goal_met = true
+	if duty == "grill" and "patty" in plate:
+		duty_progress = 1
+	elif duty == "expo" and best.age / best.patience <= TICKET_URGENT_AT:
+		duty_progress = mini(duty_progress + 1, 2)
 	served += 1
 	speed_bonus += clampf(1.0 - best.age / best.patience, 0.0, 1.0)
 	held = ""
@@ -359,6 +471,18 @@ func grade() -> String:
 ## Whole seconds left when the round ended early (what the clock showed), 0 otherwise.
 func time_bonus_seconds() -> int:
 	return int(floor(time_left_at_end)) if ended_early else 0
+
+func duty_goal_met() -> bool:
+	match duty:
+		"prep", "grill":
+			return duty_progress >= 1
+		"expo":
+			return duty_progress >= 2
+		"closing":
+			return (done() and served > 0 and held == "" and stations.grill.item == ""
+				and stations.fryer.item == "" and stations.board.item == ""
+				and stations.plate_a.plate.is_empty() and stations.plate_b.plate.is_empty())
+	return false
 
 func take_events() -> Array:
 	var out := events

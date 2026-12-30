@@ -3,6 +3,7 @@ extends Node
 ## and the play log. Scenes read and change this; it never touches nodes in a scene.
 
 const SAVE_VERSION := 7
+const REGULAR_HISTORY_LIMIT := 6
 
 var save_path := "user://wrr_save.json"
 var day := 1
@@ -21,6 +22,9 @@ var photos := {}             ## "100" -> user:// png path
 var fights_won := 0
 var fights_lost := 0
 var last_grade := ""
+var regular_history: Array[Dictionary] = []
+var career_progress := 0  ## shifts that counted toward his next step (Career)
+var cook_trained := 0     ## shifts the new cook has worked beside him
 var last_tips := 0.0
 var last_pay := -1.0          ## the cash the last shift put in his pocket. -1 = a save from before it was kept
 var play_log: Array = []
@@ -54,6 +58,9 @@ func new_game() -> void:
 	fights_won = 0
 	fights_lost = 0
 	last_grade = ""
+	career_progress = 0
+	cook_trained = 0
+	regular_history.clear()
 	last_tips = 0.0
 	last_pay = -1.0
 	moves = []
@@ -137,6 +144,41 @@ func resume_target() -> String:
 	if slot == "shift":
 		return "after_shift" if done_today.has("paid") else "kitchen"
 	return "home"
+
+## The unused day between the eligible incident window and station duty. Work stays available.
+func can_take_day_off() -> bool:
+	if slot != "morning" or activity_done or twist_day != day:
+		return false
+	if day < 3 or day >= Cal.college_day() or (day - 3) % 7 != 5:
+		return false
+	if moment_to_show() > 0:  # a milestone comes first. One whose photo wouldn't save doesn't: it could be waiting for good
+		return false
+	# Rest raises Bond. Keep the evening free for events that would open.
+	if event_day != day and not Family.event_for(day, bond + Tune.DAY_OFF_GAIN, events_seen).is_empty():
+		return false
+	return not day_plan().has("evening")  # that one comes to the door. A fight on the bus only happens if he gets on it
+
+## What tonight's bills would be short if he stays home. Money doesn't hide the choice: most mornings he has the bus fare and
+## the rest is in the jar. What he can't cover carries over (end_day), and a shift clears it.
+func day_off_short() -> float:
+	return maxf(0.0, bills_total() + owed - cash)
+
+## Run the normal evening routine once, with the night transition in the same save.
+func take_day_off(choice: String) -> bool:
+	var stat: String = {"rest": "bond", "family": "family"}.get(choice, "")
+	if stat == "" or not can_take_day_off():
+		return false
+	var before := to_dict().duplicate(true)
+	slot = "evening"
+	if stat == "bond":  # a whole day counts for more than an evening
+		bond += Tune.DAY_OFF_GAIN - Tune.ACTIVITY_GAIN
+	else:
+		family += Tune.DAY_OFF_GAIN - Tune.ACTIVITY_GAIN
+	do_activity(stat, "night")
+	if save_failed:
+		from_dict(before)
+		return false
+	return true
 
 ## Leave for work: the fare and the slot change land in one save. With no money for the bus,
 ## Duff walks (cash never goes below zero). Returns the fare paid, or -1 for walking.
@@ -469,9 +511,23 @@ func choose_family(e: Dictionary, i: int) -> Dictionary:
 	save_game()
 	return c
 
-func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
+func career_summary() -> String:
+	if career_progress == 0:
+		return "Career: Serve one correct dish to earn First Service."
+	if career_progress < Career.TRUSTED:
+		return "Career: First service earned. Trust %d/%d (grade D or better)." % [career_progress - 1, Career.TRUSTED - 1]
+	if career_progress < Career.TRAINER:
+		return "Career: Trusted kitchen hand. Trainer in %d (grade C or better)." % (Career.TRAINER - career_progress)
+	if career_progress < Career.LEAD:
+		return "Career: Trainer. Shift lead in %d (grade C or better)." % (Career.LEAD - career_progress)
+	return "Career: Shift lead."
+
+## Only a settled kitchen shift supplies its correct-service count. `lead` is what he decided before it: {"tips", "helper"}.
+func get_paid(grade: String, time_bonus := 0.0, served := -1, regular_result := "", lead := {}) -> Dictionary:
+	if served >= 0 and done_today.has("paid"):
+		return {}
 	var tips: float = Family.mod(today(), "tips", 1.0) * (1.15 if perks.has("champ_belt") else 1.0) \
-		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0) * Buffs.total(buffs, day).tips
+		* (Tune.A_STICKER_TIPS if perks.has("a_sticker") else 1.0) * Buffs.total(buffs, day).tips * float(lead.get("tips", 1.0))
 	var p := Economy.pay(grade, tips, wage_bonus, time_bonus)
 	cash = Economy.round_money(cash + p.wage + p.tips)  # the time bonus still goes straight into Octavia's jar
 	p["crossed"] = deposit_gift(p.bonus) if p.bonus > 0 else []
@@ -481,6 +537,16 @@ func get_paid(grade: String, time_bonus := 0.0) -> Dictionary:
 	last_pay = Economy.round_money(p.wage + p.tips)
 	if not done_today.has("paid"):
 		done_today.append("paid")
+	if str(lead.get("helper", "")) != "" and not trying:
+		cook_trained = mini(cook_trained + 1, Tune.HELPER_TRAINED)
+	if served > 0 and slot == "shift" and day > 2 and not trying and Career.counts(career_progress, grade):
+		career_progress += 1
+		note(career_summary())
+	if served >= 0 and slot == "shift" and not trying and KitchenRules.scheduled_regular(day, run_seed) \
+			and regular_result in ["visited", "served"]:
+		regular_history.append({"day": day, "favorite_served": served > 0 and regular_result == "served"})
+		if regular_history.size() > REGULAR_HISTORY_LIMIT:
+			regular_history.pop_front()
 	note("Shift grade %s: wage %s + tips %s + time bonus %s (to the jar, fund %s)." % [grade,
 		Economy.money(p.wage), Economy.money(p.tips), Economy.money(p.bonus), Economy.money(fund)])
 	save_game()
@@ -499,6 +565,19 @@ func fight_over(won: bool, key := "") -> void:
 	note("Street fight %s. Strength %d. (Cash still %s: fights don't touch money.)" % [
 		"won" if won else "lost", strength, Economy.money(cash)])
 	save_game()
+
+## Optional exit from the repeat walk-home encounter. The stock marker is also read on Continue.
+func can_leave_bus_stop() -> bool:
+	return day > 2 and resume_target() == "after_shift" and day_plan().get("after_shift") == "bus_stop" \
+		and not done_today.has("fight:bus_stop")
+
+func leave_bus_stop() -> bool:
+	if not can_leave_bus_stop():
+		return false
+	done_today.append("fight:bus_stop")
+	note("Bus Stop Brawl escaped.")
+	save_game()
+	return true
 
 ## Move cash into Octavia's jar. Returns the milestones crossed (rewards already applied).
 func deposit(amount: float) -> Array:
@@ -550,6 +629,7 @@ func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "day": day, "slot": slot, "activity_done": activity_done,
 		"cash": cash, "fund": fund, "owed": owed, "strength": strength, "family": family, "bond": bond,
 		"perks": perks, "quests": quests, "milestones": milestones, "photos": photos,
+		"career_progress": career_progress, "cook_trained": cook_trained, "regular_history": regular_history.duplicate(true),
 		"fights_won": fights_won, "fights_lost": fights_lost, "last_grade": last_grade, "last_tips": last_tips, "last_pay": last_pay,
 		"moves": moves, "run_seed": run_seed, "events_seen": events_seen, "twist_day": twist_day, "buffs": buffs, "texts": texts, "losses": losses, "bad_shifts": bad_shifts, "event_day": event_day,
 		"quest_state": quest_state, "flags": flags, "districts": districts, "wage_bonus": wage_bonus,
@@ -574,6 +654,14 @@ func from_dict(d: Dictionary) -> void:
 	fights_won = int(d.get("fights_won", 0))
 	fights_lost = int(d.get("fights_lost", 0))
 	last_grade = str(d.get("last_grade", ""))
+	career_progress = clampi(int(d.get("career_progress", 0)), 0, Career.LEAD)
+	cook_trained = clampi(int(d.get("cook_trained", 0)), 0, Tune.HELPER_TRAINED)
+	var visits: Variant = d.get("regular_history", [])
+	regular_history = []
+	if visits is Array:
+		for visit in visits.slice(maxi(0, visits.size() - REGULAR_HISTORY_LIMIT)):
+			if visit is Dictionary and int(visit.get("day", 0)) > 2:
+				regular_history.append({"day": int(visit.day), "favorite_served": bool(visit.get("favorite_served", false))})
 	last_tips = float(d.get("last_tips", 0.0))
 	last_pay = float(d.get("last_pay", -1.0))
 	moves = Array(d.get("moves", []))
@@ -724,6 +812,12 @@ func line(key: String) -> String:
 	if typeof(v) == TYPE_ARRAY:
 		return v[randi() % v.size()]
 	return str(v)
+
+## The walk-home words, under "drafts" in lines.json. They show while "ok" there is true, or in a test build; without them the
+## screen uses plain words. New ones that Duff hasn't read go in with ok off.
+var show_drafts := OS.has_feature("test_build")
+func draft(key: String) -> String:
+	return line("drafts/" + key) if bool(lines.get("drafts", {}).get("ok", false)) or show_drafts else ""
 
 ## Two sets of home-evening copy, selected by the saved day; all other lines stay as written.
 func home_line(key: String) -> String:

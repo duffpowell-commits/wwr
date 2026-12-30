@@ -225,6 +225,38 @@ static func plan(day: int, run_seed := 0) -> Dictionary:
 		p["evening"] = "porch_pirate"
 	return p
 
+## From day 5 the walk home isn't always a brawl. Which kind it is runs in threes while the place alternates, so the same
+## evening comes round once in six. "" = the brawl.
+const KINDS := ["", "talk", "walk"]
+const VARIED := {
+	"talk": {"title": "TALK IT OUT", "button": "TALK TO THEM", "how": "Two of them, both angry. Don't hit anybody.\n\nGet close and press TALK while nobody's swinging. Getting hit shuts you up. When a RED ring comes up, DODGE: a miss calms them down too. Empty their TEMPER and they go home."},
+	"walk": {"title": "WALK THE INTERN OUT", "button": "GO", "how": "The Intern's walking to the bus. They stop when somebody's in the way.\n\nKeep the crowd off them until they reach the end of the street. Anyone you hit comes after you, and nobody stays down for long."},
+}
+const TALKERS := {"bus_stop": [0, 1], "dine_dash": [3, 4]}  ## who's angry about their food, out of each fight's own crowd
+
+static func variant(id: String, day: int, run_seed: int) -> String:
+	return KINDS[posmod(run_seed + day, KINDS.size())] if day >= 5 and TALKERS.has(id) else ""
+
+## A walk-home fight as one of those kinds. The place, the people and the encounter's id stay what they are, so it settles,
+## rotates and saves like the brawl it stands in for.
+static func vary(e: Dictionary, id: String, kind: String) -> Dictionary:
+	if not VARIED.has(kind):
+		return e
+	var out := e.duplicate(true)
+	out.merge(VARIED[kind], true)
+	out["mode"] = kind
+	if kind == "talk":
+		out.foes = TALKERS[id].map(func(i): return out.foes[i])
+		out.weapons = []
+		for i in out.foes.size():
+			out.foes[i].pos = [Vector2(2.6, .5), Vector2(3.8, -1.2)][i]
+	else:
+		out.foes = out.foes.slice(0, 3)
+		for foe in out.foes:
+			foe["dmg"] = Tune.WALK_DMG
+		out["ward"] = "the_intern"
+	return out
+
 ## Original pre-rotation v7 walk-home draw. Only used when a save lacks rotation history.
 static func legacy_after_shift(day: int, run_seed: int) -> String:
 	if day == 1:
