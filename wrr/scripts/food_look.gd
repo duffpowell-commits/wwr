@@ -32,3 +32,7 @@ static func palette(id: String) -> Dictionary:
 	if WASH.has(id):
 		pal["~"] = WASH[id]
 	return pal
+
+## Which way he holds it (models/held/carry_<this>.res): a patty's a patty however it's cooked.
+static func carried(key: String) -> String:
+	return key if key == "lettuce_raw" else key.get_slice("_", 0)
