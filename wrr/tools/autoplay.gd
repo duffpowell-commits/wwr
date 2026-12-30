@@ -1203,7 +1203,7 @@ var player := "machine"  ## seg_life only: machine, average or sloppy (tools/bot
 var home_time := "couch"
 var life_seed := 0  ## pins the run (prices, days, tickets)
 var who: Bots.Person
-var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner", "red_hand", "batch1", "variety"]
+var segments := ["day", "family", "quests", "endgame", "replay", "title", "ending", "stations", "names", "bars", "picks", "first_time", "week", "try", "text", "phone", "faces", "screens", "resume", "big_jar", "pause", "falcors_fleas", "bus_pass_math", "corner", "red_hand", "batch1", "variety", "counter", "reactions"]
 
 ## The Dec 21 playtest fixes, on the real screens: Sonny first, the kitchen pointer, and the turn-your-phone screen.
 func seg_first_time() -> void:
@@ -3492,3 +3492,142 @@ func seg_variety_film() -> void:
 			await get_tree().process_frame
 		check(street.f.result == "win", "%s: won on film" % kind)
 		await wait(3.6)
+
+## Each of those moments on the real street: the right thing happens to the body, and none of it touches the fight.
+func seg_reactions() -> void:
+	for n in REACT_FILM.size():
+		var st: Node = await react_moment(n, false)
+		var f: FightRules = st.f
+		var a: Node3D = st.foe_actors[0]
+		var fo: Dictionary = f.foes[0]
+		var clips := []
+		var most := 0.0
+		var lag := 0.0
+		var late := 0.0  # still on the floor when the rules have him up
+		for i in 400:
+			for who in [a, st.duff]:
+				if who.current not in clips: clips.append(who.current)
+			most = maxf(most, a.react.moved.length() if n not in [3, 4] else st.duff.react.moved.length())
+			if i > 1: lag = maxf(lag, Vector2(a.position.x - fo.pos.x, a.position.z - fo.pos.y).length())
+			if fo.state in ["approach", "circle"] and a.current == "getup" and a.locked > 0: late = maxf(late, a.locked)
+			if i == 6: await shot("react_%d" % n)
+			await get_tree().process_frame
+			if f.time > react_t + 1.9: break
+		var name_: String = REACT_FILM[n]
+		if n > 0: check(most > .03, "%s: the body shows it (head thrown %.2f m)" % [name_, most])
+		if n in [0, 1, 2, 7, 8]:
+			check("flyup" in clips and "getup" in clips and "flail" not in clips, "%s: he goes down on his back and gets up again %s" % [name_, clips])
+			check(late < .12 and fo.state != "down", "%s: he's up when the rules say he is (%.2f s late)" % [name_, late])
+		if n in [9, 10]:
+			check(fo.state == "ko" and a.current == ("ko" if n == 9 else "flyup"), "%s: and down he stays (%s)" % [name_, a.current])
+		check(lag < 1.7 and Vector2(a.position.x - fo.pos.x, a.position.z - fo.pos.y).length() < .02, "%s: the body slides to where the rules have it (%.2f m at most) and gets there" % [name_, lag])
+		var was := var_to_str([f.duff, f.foes, f.ally, f.ward, f.time, f.gate, f.rng.state, f.result])
+		for e in ["hit:0:20", "hit:0:4:blocked", "ko:0", "finisher_hit:0", "guard_broken:0", "screech", "duff_hurt:1", "whiff", "ally_swing:bag", "hit:1:9"]:
+			st.reactions.on_event(e.split(":"))
+		st.reactions.step(.02)
+		for i in f.foes.size():
+			st.reactions.place(i, .02)
+			st.reactions.floored(i)
+		check(was == var_to_str([f.duff, f.foes, f.ally, f.ward, f.time, f.gate, f.rng.state, f.result]), "%s: and the fight never hears about any of it" % name_)
+
+## Every way a body takes a hit, one after another on the real street, for a clip. It only uses what the street has always had, so the
+## same segment run on an older build is the "before":
+## godot --write-movie out.avi --fixed-fps 60 --resolution 960x540 -- --autoplay=dir --segments=react_film
+const REACT_FILM := ["ONE, TWO, HOOK", "A KICK", "A COUNTER", "ONE FROM THE FRONT", "ONE FROM BEHIND", "HE SWINGS AND MISSES", "HE BLOCKS IT", "HEAVY BREAKS IT", "A HAYMAKER", "THE LAST PUNCH", "THE LAST KICK"]
+
+var film_part := 0   ## --part=1/3 films the second third of them, so three can run at once
+var film_parts := 1
+func seg_react_film() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--part="):
+			film_part = int(a.get_slice("=", 1).get_slice("/", 0))
+			film_parts = int(a.get_slice("/", 1))
+	for n in REACT_FILM.size():
+		if n % film_parts == film_part:
+			await react_moment(n)
+
+var react_t := 0.0
+func react_moment(n: int, film := true) -> Node:
+	Game.new_game()
+	Game.debug_jump(12)
+	Game.moves = ["counter", "haymaker"]
+	seed(n)
+	main.goto("street", {"enc": "bus_stop"})
+	var st: Node = await wait_scene("Street")
+	await press("PUT 'EM UP")
+	st.bars.hide()
+	st.cam.fov = 27
+	st.stick.hide()
+	for id in st.btn:
+		st.btn[id].hide()
+	var name_: String = REACT_FILM[n]
+	var l: Label = Ui.label(st.ui, name_, 34)
+	l.position = Vector2(24, 20)
+	var f: FightRules = st.f
+	var d: Dictionary = f.duff
+	var fo: Dictionary = f.foes[0]
+	for i in f.foes.size():
+		f.foes[i].cool = 99.0
+		f.foes[i].speed = 0.0
+		f.foes[i].pos = [Vector2(.6, 0), Vector2(2.1, -1.3), Vector2(2.4, .9)][i % 3]
+	d.pos = Vector2(-.5, 0)
+	d.face = Vector2(1, 0)
+	st.bot_driven = true
+	fo.hp = fo.max
+	var swing := func(i: int, at: Vector2, t: float):
+		f.foes[i].merge({"pos": at, "state": "windup", "t": t, "wind": Tune.FOE_WINDUP, "fakes": false, "again": false}, true)
+		if st.get("reactions"): st.reactions.was[i] = at  # put there, not knocked there
+	var hit := func(action: String):
+		while f.busy(): await get_tree().process_frame
+		st.press(action)
+	st._cam_focus = Vector3(.9, 0, 0)
+	if n == 0: f.ramp = 0.0  # nobody gets his hands up halfway through the three
+	await wait(.5)
+	print("FILM %d %s from %d" % [n, name_, Engine.get_frames_drawn()])
+	match n:
+		0:
+			for k in 3:
+				while f.busy(): await get_tree().process_frame
+				d.pos = fo.pos - Vector2(1.05, 0)
+				await hit.call("light")
+				await wait(Tune.LIGHT_TIME + .1)
+		1:
+			await hit.call("heavy")
+		2:
+			swing.call(0, Vector2(.5, 0), .32)
+			await wait(.12)
+			st.bot_move = Vector2(-1, 0)
+			st.press("dodge")
+			while f.light_name() != "COUNTER" or f.busy(): await get_tree().process_frame
+			st.bot_move = Vector2.ZERO
+			st.press("light")
+		3, 4:
+			d.face = Vector2(1, 0)
+			swing.call(0, Vector2(.5, 0) if n == 3 else Vector2(-1.55, 0), .5)
+		5:
+			swing.call(0, Vector2(.5, 0), .4)
+			await wait(.2)
+			st.bot_move = Vector2(-1, 0)
+			st.press("dodge")
+			await wait(.4)
+			st.bot_move = Vector2.ZERO
+		6, 7:
+			fo.merge({"state": "guard", "t": 3.0}, true)
+			fo.pos = Vector2(.5, 0)
+			await wait(.2)
+			await hit.call("light" if n == 6 else "heavy")
+			if n == 6:
+				await wait(.4)
+				await hit.call("light")
+		8:
+			d.combo = 2
+			d.combo_t = 1.0
+			await hit.call("heavy")
+		9, 10:
+			fo.hp = 1.0
+			await hit.call("light" if n == 9 else "heavy")
+	react_t = f.time
+	if not film: return st
+	await wait(1.9)
+	print("FILM %d to %d" % [n, Engine.get_frames_drawn()])
+	return st
