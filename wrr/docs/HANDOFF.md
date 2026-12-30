@@ -5,6 +5,11 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## The Android app is a release build (Dec 30, 2026)
+Duff: "make WRR's APK a release build". CI exports the "Android" preset with `--export-release`, signed with the same studio key, and fails if
+the APK is debuggable. `version/code` is 10, one above every app handed out before, so it installs over them. Raise it for each APK that goes
+on the page. The web build and `tools/export.sh` are still debug exports.
+
 ## The Android app runs on 32-bit phones too (Dec 30, 2026)
 Duff: "Yes, add 32-bit". `architectures/armeabi-v7a=true` in the "Android" preset, so one APK holds both and grows from about 125 to 154 MB. Same
 package, version code and signing key, so it installs over the one people have. Android 7 and up, OpenGL ES 3.0. Never run on a real 32-bit phone yet.
