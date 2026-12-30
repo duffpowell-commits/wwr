@@ -17,6 +17,8 @@ const LUNGE := .5  ## and the most he leans in to make it, in the drawing alone
 const SCOOP := .34       ## seconds to stoop for something and come up with it
 const SCOOPED := .14     ## and when his hand's on it
 const BAG_LANDS := .98   ## Madison's throw clip: her arm's all the way over
+const MADDY_LATE := .02  ## a man who walks into her gets it at once: her arm's this far behind
+const TEAM_LEAD := .3    ## and before TAG TEAM lands
 const MADDY_LEAD := .16  ## seconds before a hit of hers that her swing starts
 const RUN_IN := 8.0      ## metres a second she comes in at
 const RUN_ON := 4.0  ## metres: how far off Madison comes in from, and goes to
@@ -68,7 +70,9 @@ var lean := {}          ## actor -> {to, far, hit, t}: leaning into a blow
 var grabbed := 1.0      ## 0 to 1: what he picked up, on its way from the floor to his hand
 var grabbed_from: Transform3D
 var talks := 0
-var maddy_swing := ""   ## her swing's under way, so it's there when the rules land it
+var maddy_swing := ""   ## the hit of hers that's coming, once her arm's on its way: only that hit, or it not coming, clears it
+var maddy_due := 0.0    ## seconds till it should have come
+var maddy_team := false ## TAG TEAM: she still owes a swing of her own to his kick
 var maddy_out := 0.0    ## seconds she's still in sight after she tags out
 var maddy_off := Vector3.ZERO
 var stepping_in := false  ## COUNTER: on his way in, punch still to come
@@ -347,8 +351,7 @@ func _animate_duff(action: String, kind: String) -> void:
 					_swing_it("smash", Tune.FINISH_TIME, SMASH_LANDS / (Tune.FINISH_TIME * .65))
 				else:
 					_blow("kick", Tune.FINISH_TIME, Tune.FINISH_TIME * .65, f.duff.target)
-					if f.last_finisher == "TAG TEAM" and madison:
-						_madison_swings("bag", Tune.FINISH_TIME * .65)
+					maddy_team = f.last_finisher == "TAG TEAM"  # hers comes when his kick's nearly there (_sync_madison)
 			Game.sfx("achievement")
 			_shout(f.last_finisher + "!", Ui.PLUM.lightened(.4) if red_hand == null else Ui.RED.lightened(.25), 1.0)
 			Engine.time_scale = .45
@@ -392,7 +395,6 @@ func _leaning(a: Node3D, dt: float) -> Vector3:
 
 ## Her two swings come round in turn, and both land the moment they're called. So she starts early.
 func _madison_swings(what: String, lands_in: float) -> void:
-	maddy_swing = what
 	var clip := "throw" if what == "bag" else "jab" if int(f.ally.get("swing", 0)) % 4 == 0 else "cross"
 	madison.strike(clip, lands_in + .35)
 	var at: float = BAG_LANDS if what == "bag" else madison.lands[clip]
@@ -521,7 +523,7 @@ func _on_event(e: String) -> void:
 		"ally_swing":
 			if madison:
 				if maddy_swing == "":
-					_madison_swings(p[1], .05)
+					_madison_swings(p[1], MADDY_LATE)
 				maddy_swing = ""
 				Game.sfx("swing", 1.4)
 		"lose":
@@ -808,8 +810,20 @@ func _sync_madison(dt: float) -> void:
 	if over:
 		return
 	madison.move_at(ms if dt > 0 else 0.0)
-	if maddy_swing == "" and f.duff.state != "finisher" and f.ally.cool <= MADDY_LEAD and f.foes.any(func(fo): return fo.state not in ["ko", "held"] and fo.pos.distance_to(f.ally.pos) < 1.1 + Tune.ALLY_SPEED * f.ally.cool):
-		_madison_swings("bag" if int(f.ally.swing) % 2 == 1 else "jab", maxf(f.ally.cool, .05))
+	if maddy_swing != "":
+		maddy_due -= dt
+		if maddy_due < -.1:  # he went down or got away first: the next one's a new one
+			maddy_swing = ""
+	elif f.ally.cool <= MADDY_LEAD and f.foes.any(func(fo): return fo.state not in ["ko", "held"] and fo.pos.distance_to(f.ally.pos) < 1.1 + Tune.ALLY_SPEED * maxf(f.ally.cool, 0.0)):
+		maddy_swing = "bag" if int(f.ally.swing) % 2 == 1 else "jab"
+		maddy_due = maxf(f.ally.cool, 0.0)
+		_madison_swings(maddy_swing, maxf(f.ally.cool, MADDY_LATE))
+	elif maddy_team and f.duff.state == "finisher":  # between hits of her own, she's in on his
+		var till: float = f.duff.t - Tune.FINISH_TIME * .35
+		if till <= TEAM_LEAD:
+			maddy_team = false
+			if till > .05:
+				_madison_swings("bag", till)
 
 var _cheer := 0
 ## Won: he lets everybody know, one way or another, and Madison with him.

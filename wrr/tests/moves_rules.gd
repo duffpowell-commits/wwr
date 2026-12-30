@@ -21,6 +21,9 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	theirs(check, tree)
 	guarding(check, tree)
 	pick_up(check, tree)
+	broken_off(check, tree)
+	layers(check, tree)
+	madisons(check, tree)
 	endings(check, tree)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_street_"):
@@ -247,12 +250,12 @@ static func guarding(check: Callable, tree: SceneTree) -> void:
 	st.reactions.was[0] = Vector2(4, 0)
 	for i in 30: tick(st)
 	var walks: String = a.player.current_animation
-	st.f.foes[0].merge({"pos": Vector2(1.0, 0)}, true)
-	for i in 14: tick(st)
+	st.f.foes[0].merge({"pos": Vector2(.9, 0), "t": 2.0}, true)
+	for i in 60: tick(st)
 	var stands: String = a.player.current_animation
 	st.f.foes[0].merge({"state": "circle", "cool": 99.0}, true)
 	for i in 4: tick(st)
-	check.call(walks == "fight/guard_walk" and a.player.current_animation.begins_with("fight/guard") == false and not a.guarding, "a man covering up walks behind his fists (%s, %s) and then puts them down (%s)" % [walks, stands, a.player.current_animation])
+	check.call(walks == "fight/guard_walk" and stands == "fight/guard" and a.player.current_animation.begins_with("fight/guard") == false and not a.guarding, "a man covering up walks behind his fists (%s, %s) and then puts them down (%s)" % [walks, stands, a.player.current_animation])
 	st.free()
 
 ## GRAB: down for it, up with it.
@@ -286,3 +289,113 @@ static func endings(check: Callable, tree: SceneTree) -> void:
 		else:
 			check.call(st.foe_actors.all(func(a): return a.current == "taunt") and st.duff.current == "ko" and st.rings.all(func(r): return not r.visible), "lost: they enjoy it, he's on the floor and no ring's left on")
 		st.free()
+
+## Madison's hits come when the rules say, whatever else is going on: every one of them has her arm out, TAG TEAM before it, after it or
+## in the middle of it, or a man she was winding up for going down first (Codex, on #78).
+static func madisons(check: Callable, tree: SceneTree) -> void:
+	for how in ["on her own", "TAG TEAM, then hers", "hers in the middle of TAG TEAM", "her man goes down first"]:
+		var st := Street.street(tree, "porch_pirate", 20.0)
+		var f: FightRules = st.f
+		f.duff.tag = 100.0
+		for i in f.foes.size():
+			f.foes[i].merge({"hp": 9000.0, "pos": Vector2(1.0, 0) if i == 0 else Vector2(-1.2, 1.9 + i * .3), "cool": 99.0}, true)
+		st.press("tag")
+		for i in 60: tick(st)
+		var hits := 0; var bad := []; var team := INF; var swung := 0
+		f.ally.cool = {"TAG TEAM, then hers": .9, "hers in the middle of TAG TEAM": .3}.get(how, .5)
+		f.ally.t = 9.0
+		if how.contains("TAG TEAM"):
+			f.duff.heat = 100.0
+			f.foes[0].merge({"pos": f.duff.pos + Vector2(1.0, 0), "state": "circle"}, true)
+			st.press("finisher")
+		for i in 60 * 4:
+			swung = int(f.ally.get("swing", 0))
+			var team_was: bool = f.duff.state == "finisher" and not f.duff.hit_done
+			if how == "her man goes down first" and i in [28, 80]:  # he's gone while her arm's on its way
+				for fo in f.foes: fo.pos += Vector2(3, 0)
+			elif how == "her man goes down first" and i in [45, 110]:
+				for n in f.foes.size(): f.foes[n].merge({"pos": f.ally.pos + Vector2(.9, .2 * n), "state": "circle"}, true)
+			else:
+				for fo in f.foes: fo.cool = 99.0
+			f.ally.t = 9.0
+			st._process(TICK)
+			for a in [st.madison, st.duff]:
+				a._process(TICK)
+				a.player.advance(TICK)
+			if team_was and f.duff.hit_done:
+				team = arm_out(st)
+			if int(f.ally.swing) > swung:
+				var off := INF
+				for late in 5:  # a man who walks into her gets it at once, so her arm may be this many frames behind
+					off = minf(off, arm_out(st))
+					if off <= 2.0: break
+					st._process(TICK)
+					st.madison._process(TICK)
+					st.madison.player.advance(TICK)
+				hits += 1
+				if off > 2.0: bad.append("hit %d: %s, %.1f frames off" % [hits, st.madison.current, off])
+		Engine.time_scale = 1.0
+		check.call(hits >= 3 and bad.is_empty(), "Madison, %s: her arm's out for every one of her %d hits %s" % [how, hits, bad])
+		if how == "TAG TEAM, then hers":
+			check.call(team <= 3.0, "and TAG TEAM's is hers as well (%.1f frames off)" % team)
+		st.free()
+
+## How many frames her swing is from landing.
+static func arm_out(st: Node) -> float:
+	var a: Node3D = st.madison
+	if a.current not in ["jab", "cross", "throw"] or a.player.speed_scale <= 0:
+		return INF
+	var at: float = st.BAG_LANDS if a.current == "throw" else a.lands[a.current]
+	return absf(a.player.current_animation_position - at) / a.player.speed_scale / TICK
+
+## Fists up and something in his hands, on and off in any order: he ends up standing the way he should.
+static func layers(check: Callable, tree: SceneTree) -> void:
+	var stage := Node3D.new()
+	tree.root.add_child(stage)
+	var wrong := []
+	for order in [["up", "arm", "down", "drop"], ["up", "arm", "drop", "down"], ["arm", "up", "down", "drop"], ["arm", "up", "drop", "down"], ["up", "arm", "down", "up", "drop", "down"]]:
+		var a: Node3D = Art.actor(stage, "lot_pete", 3.0)
+		FightReactions.teach(a, "lot_pete")
+		var own := [a.idle_animation, a.walk_animation, a.run_animation]
+		var up := false; var armed := false
+		for what in order:
+			match what:
+				"up": a.cover(true); up = true
+				"down": a.cover(false); up = false
+				"arm": a.arm("pan"); armed = true
+				"drop": a.arm(""); armed = false
+			var want: Array = ["fight/guard", "fight/guard_walk", "fight/guard_walk"] if up else ["pan/idle", "pan/walking", "pan/running"] if armed else own
+			if [a.idle_animation, a.walk_animation, a.run_animation] != want:
+				wrong.append("%s after %s: %s" % [what, order, a.idle_animation])
+		a.free()
+	stage.free()
+	check.call(wrong.is_empty(), "covering up and holding something, on and off in every order: he always stands the way he should %s" % [wrong])
+
+## Whatever happens while he's bent down for it, it ends up in his hand or gone, never in the air.
+static func broken_off(check: Callable, tree: SceneTree) -> void:
+	var bad := []
+	for how in ["walks off", "gets hit", "swings at once", "it's used up", "the fight's won"]:
+		var st := Street.street(tree, "bus_stop")
+		var f: FightRules = st.f
+		f.duff.pos = f.weapons[0].pos + Vector2(.5, 0)
+		f.foes[0].pos = f.duff.pos + Vector2(1.0, 0) if how in ["gets hit", "swings at once"] else Vector2(5, 2)
+		tick(st)
+		st.press("grab")
+		for i in 6: tick(st)
+		match how:
+			"walks off": st.bot_move = Vector2(1, 0)
+			"gets hit": f.foes[0].merge({"state": "windup", "t": .01, "wind": .62}, true)
+			"swings at once": st.press("light")
+			"it's used up": f.duff.weapon = {}
+			"the fight's won":
+				for fo in f.foes: fo.merge({"hp": 0.0, "state": "ko"}, true)
+		if how == "walks off":
+			tick(st)
+			if st.duff.current == "scoop": bad.append("walks off, still bent")
+		for i in 50: tick(st)
+		if how == "it's used up":
+			if st.held_weapon != null or st.duff.holding != "": bad.append(how)
+		elif st.held_weapon == null or st.held_weapon.top_level or not st.held_weapon.transform.is_equal_approx(st.held_weapon.get_meta("hang")):
+			bad.append(how)
+		st.free()
+	check.call(bad.is_empty(), "GRAB, broken off five ways: it's in his hand or it's gone %s" % [bad])

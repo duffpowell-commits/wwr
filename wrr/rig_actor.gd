@@ -165,20 +165,11 @@ func _sidestep() -> void:
 
 ## Fists up, for as long as he's covering: he stands and walks like that.
 var guarding := false
-var _open := []
 func cover(up: bool) -> void:
 	if up == guarding:
 		return
 	guarding = up
-	if up:
-		_open = [idle_animation, walk_animation, run_animation]
-		idle_animation = "fight/guard"
-		walk_animation = "fight/guard_walk"
-		run_animation = "fight/guard_walk"
-	else:
-		idle_animation = _open[0]
-		walk_animation = _open[1]
-		run_animation = _open[2]
+	_stand_as()
 	if current in ["idle", "walking", "running", "side"]:
 		play("idle", true)
 
@@ -273,25 +264,14 @@ func use_manner(manner: AnimationLibrary) -> void:
 
 ## Something in his hands: he stands, walks, runs and swings with it (models/held, baked from tools/held/held.json), and `thing` hangs from his
 ## right hand just where it was posed. "" and he's empty-handed again; whatever clip he's in the middle of, he finishes.
-var _before := []
 func arm(kind: String, thing: Node3D = null) -> void:
 	if kind == holding and thing == null:
 		return
-	if _before.is_empty():
-		_before = [idle_animation, walk_animation, run_animation]
 	holding = kind
-	if kind == "":
-		idle_animation = _before[0]
-		walk_animation = _before[1]
-		run_animation = _before[2]
-		_before = []
-	else:
+	if kind != "":
 		var lib: AnimationLibrary = load("res://models/held/%s.res" % kind)
 		if not player.has_animation_library(kind):
 			player.add_animation_library(kind, lib)
-		idle_animation = kind + "/idle"
-		walk_animation = kind + "/walking"
-		run_animation = kind + "/running"
 		if thing:
 			var socket := BoneAttachment3D.new()
 			socket.bone_name = "RightHand"
@@ -299,8 +279,25 @@ func arm(kind: String, thing: Node3D = null) -> void:
 			socket.add_child(thing)
 			thing.transform = lib.get_meta("hang")
 			thing.scale = Vector3.ONE * float(lib.get_meta("metre"))
+	_stand_as()
 	if current in ["idle", "walking", "running"]:
 		play(current, true)
+
+## Fists up beat what's in his hands, and that beats his own. His own are put by when the first of them goes on, and come back with the last one off.
+var _own := []
+func _stand_as() -> void:
+	if _own.is_empty():
+		_own = [idle_animation, walk_animation, run_animation]
+	var now: Array = _own
+	if guarding:
+		now = ["fight/guard", "fight/guard_walk", "fight/guard_walk"]
+	elif holding != "":
+		now = [holding + "/idle", holding + "/walking", holding + "/running"]
+	idle_animation = now[0]
+	walk_animation = now[1]
+	run_animation = now[2]
+	if not guarding and holding == "":
+		_own = []
 
 ## Where what he's holding is when he stands still with it, from where he stands.
 func carried_at() -> Transform3D:
