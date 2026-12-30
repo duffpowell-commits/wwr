@@ -633,7 +633,7 @@ func _process(dt: float) -> void:
 	var moving := started and not finished and move.length() > .05
 	var over := started and not finished and k.stepping_over()
 	duff.move_at(move.limit_length(1.0).length() * Tune.CHEF_SPEED if moving else Tune.CHEF_SPEED if over else 0.0)
-	_sync_held()
+	_sync_held(dt)
 	_sync_stations()
 	chop_pose.tick(dt, k, finished, duff)
 	_sync_names(dt)
@@ -724,19 +724,38 @@ func _on_event(e: String) -> void:
 		"all_served":
 			Game.sfx("win")
 
-func _sync_held() -> void:
+## What he's carrying is in both his hands, out in front of him (Duff, Dec 30; models/held/carry_*). It comes off the station into them while
+## his arms come up, and from there it's his.
+const LIFT := .12  ## the blend his arms come up in (rig_actor.gd)
+var held_from: Transform3D  ## the station he took it off
+var held_in: Transform3D    ## where it hangs from his hand
+var held_up := 1.0
+
+func _sync_held(dt: float) -> void:
 	var key := k.held + ("|" + ",".join(k.held_plate) if k.held == "plate" else "")
 	if key != held_key:
 		held_key = key
 		if held_node:
-			held_node.queue_free()
+			held_node.get_parent().queue_free()  # and the hand it hung from
 			held_node = null
-		if k.held != "":
+		if k.held == "":
+			duff.arm("")
+		else:
 			held_node = _item(k.held, k.held_plate)
-			add_child(held_node)
-	if held_node:
-		var f := Vector3(k.facing.x, 0, k.facing.y) * .45
-		held_node.position = duff.position + f + Vector3(0, 1.05, 0)
+			duff.arm("carry_" + FoodLook.carried(k.held), held_node)
+			var near := k.nearest_station()
+			held_up = 1.0
+			if near != "":
+				held_up = 0.0
+				held_in = held_node.transform
+				held_from = Transform3D((duff.global_transform * duff.carried_at()).basis, Vector3(k.stations[near].pos.x, .95, k.stations[near].pos.y))
+				held_node.top_level = true
+	if held_node and held_node.top_level:
+		held_up = minf(1.0, held_up + dt / LIFT)
+		held_node.global_transform = held_from.interpolate_with(duff.global_transform * duff.carried_at(), smoothstep(0, 1, held_up))
+		if held_up >= 1.0:
+			held_node.top_level = false
+			held_node.transform = held_in
 
 ## First shift: every station wears its name. After that only the ones that matter right now. They fade in and leave at
 ## once, so what's on screen is never more than what was asked for.

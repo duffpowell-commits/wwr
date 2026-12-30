@@ -31,18 +31,28 @@ func thing(p: Dictionary, chest: Transform3D) -> Transform3D:
 	var turned := chest.basis * tilt
 	return Transform3D(turned, chest * (Vector3(p.px, p.py, p.pz) * tall) - turned * mid * metre)
 
+## Where it is while he stands there, in metres from between his feet.
+func stands() -> Transform3D:
+	var p := moment({"loop": 1.0, "pose": how.pose, "breath": 0.0}, 0.0)
+	var at := thing(p, stand(super.pose(p)).Spine * (rest.Spine as Transform3D).affine_inverse())
+	return Transform3D(at.basis, at.origin / metre)
+
+## His left goes on the other side of it, forearm wherever it comes from.
+func other(at: Transform3D, p: Dictionary, chest: Transform3D) -> Transform3D:
+	var there := at * (vec(how.grips[1]) * metre)
+	var from: Vector3 = chest * (Vector3(p.lex, p.ley, p.lez) * 30.0 * tall + Vector3(18, 125, 0) * tall)
+	var z := at.basis * vec(how.thumb).normalized()
+	var y := (from - there).normalized()
+	y = (y - z * y.dot(z)).normalized()
+	return Transform3D(Basis(y.cross(z), y, z) * rest.LeftHand.basis, there + y * WRIST * tall)
+
 func pose(p: Dictionary) -> Dictionary:
 	p = p.duplicate()
 	var chest: Transform3D = stand(super.pose(p)).Spine * (rest.Spine as Transform3D).affine_inverse()
 	var at := thing(p, chest)
 	var hands := {"RightHand": at * hang.affine_inverse()}
-	if how.grips.size() > 1:  # his left goes on the other side of it, forearm wherever it comes from
-		var there := at * (vec(how.grips[1]) * metre)
-		var from: Vector3 = chest * (Vector3(p.lex, p.ley, p.lez) * 30.0 * tall + Vector3(18, 125, 0) * tall)
-		var z := at.basis * vec(how.thumb).normalized()
-		var y := (from - there).normalized()
-		y = (y - z * y.dot(z)).normalized()
-		hands["LeftHand"] = Transform3D(Basis(y.cross(z), y, z) * rest.LeftHand.basis, there + y * WRIST * tall)
+	if how.grips.size() > 1:
+		hands["LeftHand"] = other(at, p, chest)
 	for bone in hands:
 		var to: Vector3 = chest.affine_inverse() * hands[bone].origin / tall
 		var s: String = "r" if bone == "RightHand" else "l"

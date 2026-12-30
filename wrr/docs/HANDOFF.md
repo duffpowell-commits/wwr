@@ -5,6 +5,16 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Food in his hands, and nobody's hands on their crotch (Dec 30, 2026)
+Duff: "Duff needs to hold the ingredients in front of him", and on his idle: "It looks like he's covering his crotch".
+- `tools/held/carry.json`: where his hands go on each food, `tools/held/carrier.gd` how he carries (both hands under its sides, in front of his chest).
+  `tools/bake_held.gd` bakes them to `models/held/carry_<food>.res` with the weapons. New food needs a line there and in `KitchenRules.ITEM_NAMES`.
+- `kitchen.gd` `_sync_held()` hangs it from his right hand with `arm()`, and slides it off the station while his arms come up (`LIFT`).
+- His home and kitchen idle (`models/ordinary/duff.tres`) keeps its stance. `tools/idles/easy.json` says where the hands are, `tools/bake_easy.gd` writes them in.
+- `tests/hands_rules.gd` looks at every idle from the cameras that show it, with the hand's real shape. 26 more had a hand there and moved (`cast.json`).
+  List them: `godot --headless --path . --script tools/idle_hands.gd`.
+- `tests/carry_rules.gd` works a real shift. Look: `tools/carry_lab.tscn`, film: `tools/carry_film.tscn` (`-- --idle`, `--wide`).
+
 ## The Android app runs on 32-bit phones too (Dec 30, 2026)
 Duff: "Yes, add 32-bit". `architectures/armeabi-v7a=true` in the "Android" preset, so one APK holds both and grows from about 125 to 154 MB. Same
 package, version code and signing key, so it installs over the one people have. Android 7 and up, OpenGL ES 3.0. Never run on a real 32-bit phone yet.

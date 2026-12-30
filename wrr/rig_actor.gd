@@ -215,7 +215,7 @@ func use_manner(manner: AnimationLibrary) -> void:
 ## right hand just where it was posed. "" and he's empty-handed again; whatever clip he's in the middle of, he finishes.
 var _before := []
 func arm(kind: String, thing: Node3D = null) -> void:
-	if kind == holding:
+	if kind == holding and thing == null:
 		return
 	if _before.is_empty():
 		_before = [idle_animation, walk_animation, run_animation]
@@ -241,6 +241,10 @@ func arm(kind: String, thing: Node3D = null) -> void:
 			thing.scale = Vector3.ONE * float(lib.get_meta("metre"))
 	if current in ["idle", "walking", "running"]:
 		play(current, true)
+
+## Where what he's holding is when he stands still with it, from where he stands.
+func carried_at() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * (player.get_animation_library(holding).get_meta("at") as Transform3D)
 
 ## Which animation a clip's name means for him right now.
 func named(clip: String) -> String:

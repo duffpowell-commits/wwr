@@ -139,6 +139,7 @@ func every_test_ran() -> void:
 func test_street() -> void:
 	await process_frame
 	load("res://tests/street_rules.gd").run(check, self)
+	load("res://tests/carry_rules.gd").run(check, self)
 
 func test_calendar() -> void:
 	check(Cal.label(1) == "Mon Mar, Year 1", "calendar day 1 is March of Year 1 (%s)" % Cal.label(1))
@@ -3505,6 +3506,7 @@ func test_idles() -> void:
 
 func test_held() -> void:
 	load("res://tests/held_rules.gd").run(check)
+	load("res://tests/hands_rules.gd").run(check)
 
 func test_variety() -> void:
 	load("res://tests/variety_rules.gd").run(check)

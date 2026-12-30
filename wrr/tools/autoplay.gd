@@ -1184,6 +1184,16 @@ func seg_stations() -> void:
 		await frames(2)
 		kitchen.bot_move = Vector2.ZERO
 		check(kitchen.k.nearest_station() == id, "%s is the one in reach" % id)
+		if kitchen.k.held != "":
+			await wait(.35)
+			var food: Node3D = kitchen.held_node
+			var ahead: Vector3 = kitchen.duff.to_local(food.global_position)  # he faces -Z
+			var reach := 0.0
+			for hand in kitchen.duff.skeleton.find_children("*", "BoneAttachment3D", false, false):
+				if hand.bone_name == "RightHand" and hand.is_ancestor_of(food):
+					reach = hand.global_position.distance_to(food.global_position)
+			check(reach > .05 and reach < .45 and ahead.z < -.25 and absf(ahead.x) < .1 and ahead.y > .9,
+				"%s: the %s is in his hands, out in front of him (%.2f m ahead, %.2f m up)" % [id, kitchen.k.held, -ahead.z, ahead.y])
 		kitchen.press_use()
 		await wait(.9)
 		var body: Node3D = kitchen.station_nodes[id].body
