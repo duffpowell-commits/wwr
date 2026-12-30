@@ -11,6 +11,8 @@ const CAST_GAIN := 1.22
 const ORDINARY_SCENES := {
 	"res://scenes/home.gd": ["duff", "madison"],
 	"res://scenes/kitchen.gd": ["duff", "sonny"],
+	"res://scenes/milestone.gd": ["duff", "madison"],
+	"res://scenes/credits.gd": ["duff", "madison"],
 }
 
 
@@ -34,6 +36,8 @@ static func actor(parent: Node3D, id: String, outline_px := 2.6) -> Node3D:
 	else:
 		a = load("res://rig_actor.gd").make(parent, c.get("model", id), float(c.get("height", 1.78)), c.get("clips", ""))
 		Look.skin(a, outline_px, load(c.skin) if c.has("skin") else null, (CAST_GAIN if str(c.model).begins_with("cast/") else 1.0) * float(c.get("gain", 1.0)))
+	if ResourceLoader.exists("res://models/idles/%s.res" % id):  # everybody stands their own way (tools/idles/cast.json)
+		a.use_manner(load("res://models/idles/%s.res" % id))
 	var scene_script: Script = parent.get_script()
 	if scene_script and id in ORDINARY_SCENES.get(scene_script.resource_path, []):
 		a.use_scene_idle(load("res://models/ordinary/%s.tres" % id) as Animation, &"ordinary")

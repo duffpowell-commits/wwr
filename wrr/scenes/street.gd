@@ -525,7 +525,7 @@ func _sync(dt: float) -> void:
 		stepping_in = false
 		if d.state == "light":
 			duff.strike("hook", Tune.LIGHT_TIME)
-	if d.state in ["light", "heavy", "finisher"]:
+	if d.state in ["light", "heavy", "finisher"] and not stepping_in:  # stepping in to counter he swings round, he doesn't snap
 		duff.face(yaw)
 	else:
 		duff.turn_to(yaw)

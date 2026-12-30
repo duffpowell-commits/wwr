@@ -17,6 +17,7 @@ var skeleton: Skeleton3D
 var player: AnimationPlayer
 var current := ""
 var idle_animation := "rig/idle"
+var walk_animation := "rig/walking"
 var react: Reaction    ## what hits do to him, on top of the clip
 var locked := 0.0  ## seconds a one-shot keeps priority over locomotion
 var who := ""
@@ -197,11 +198,22 @@ func use_scene_idle(animation: Animation, library: StringName) -> void:
 	if current == "idle":
 		play("idle", true)
 
+## His own idle, and his own walk if he has one (models/idles, baked from tools/idles/cast.json).
+func use_manner(manner: AnimationLibrary) -> void:
+	if player.add_animation_library("own", manner) != OK:
+		return
+	idle_animation = "own/idle"
+	if manner.has_animation("walking"):
+		walk_animation = "own/walking"
+	if current == "idle":
+		play("idle", true)
+		player.seek(randf() * player.current_animation_length)  # two of the same man aren't in step
+
 func play(clip: String, restart := false) -> void:
 	if clip == current and not restart:
 		return
 	current = clip
-	var animation := idle_animation if clip == "idle" else "rig/" + clip
+	var animation: String = {"idle": idle_animation, "walking": walk_animation}.get(clip, "rig/" + clip)
 	player.play(animation, BLEND if clip != "ko" else .06)
 	if restart:
 		player.seek(0, true)

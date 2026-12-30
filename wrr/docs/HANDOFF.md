@@ -5,6 +5,21 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Everybody has an idle of their own (Dec 30, 2026)
+Duff: "We still need individualized idles for each character". Before, Duff, Madison, Sonny and Brittany each had one in one place and
+everybody else shared a single clip. Now all 80 (everyone in `data/art.json` but Octavia, who has her own clips per age) stand their own way,
+in fights and out of them.
+- `tools/idles/cast.json` is the whole thing: one line each, with `why` they stand like that, the pose, what they do and when (`does`), and
+  what rocks (`rocks`: what, how far, times a loop, where it starts). `tools/idles/poser.gd` explains the numbers.
+- Change a line, then `godot --headless --path . --script tools/bake_idles.gd [-- --only=mr_silk]`. It works the arms and legs out on that
+  body and writes `models/idles/<who>.res`: an idle, and for everybody on the shared cast clips a walk (their legs from the cast walk, the
+  rest from how they stand). A test fails if you forget to bake.
+- They're plain clips, played like the old one, so a crowd costs the phone nothing extra. `Art.actor` hands them out (`use_manner`). The
+  approved home, kitchen and corner idles still win in those places (`ORDINARY_SCENES`). Guard, hits and timing didn't change.
+- Look at them: `tools/idle_lab.tscn -- --who=a,b --at=2.4 --out=x.png`, or film them all with `tools/idle_film.tscn` (`--page=all`, `0` to `9`).
+- Somebody new in `art.json` needs a line and a bake, `tests/idle_rules.gd` says so. It also checks feet, loops, and that no two stand alike.
+- Stepping in to counter, Duff now swings round to his man instead of snapping.
+
 ## Bodies react to hits (Dec 30, 2026)
 Duff: "Wrr needs combat reactions too". Before, everybody had one hit move, one knockout and a hunch for a knockdown, whatever hit them.
 - `scripts/reaction.gd` (`actor.react`): springs on top of the clip. `jolt(way, power, spin, low)`; stances `stumble`, `winded`, `cower`.

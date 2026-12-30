@@ -3467,6 +3467,13 @@ func test_counter() -> void:
 func test_reactions() -> void:
 	load("res://tests/reaction_rules.gd").run(check, self)
 
+func test_idles() -> void:
+	load("res://tests/idle_rules.gd").run(check)
+	var room := Node3D.new()
+	root.add_child(room)
+	load("res://tests/idle_rules.gd").used(check, room)
+	room.free()
+
 func test_variety() -> void:
 	load("res://tests/variety_rules.gd").run(check)
 
