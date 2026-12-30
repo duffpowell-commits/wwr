@@ -33,6 +33,7 @@ func _init() -> void:
 	test_batch1_rules()
 	test_additions_rules()
 	test_variety()
+	test_counter()
 	test_kitchen_expiry()
 	test_kitchen_all_served_ends_early()
 	test_time_bonus_owner_rules()
@@ -324,14 +325,20 @@ func _swing_once(f: FightRules) -> void:
 		f.step(1.0 / 30.0)
 
 func test_m2_counter() -> void:
+	var Counter = load("res://tests/counter_rules.gd")
 	var f := FightRules.new(_one(), [], 0, 1, ["counter"])
 	f.foes[0].cool = 99.0
 	check(f.light_name() == "LIGHT", "no counter before a dodge")
 	f.dodge(Vector2(-1, 0))
 	for i in 14:
 		f.step(1.0 / 30.0)
-	check(f.light_name() == "COUNTER", "right after a dodge, LIGHT becomes COUNTER")
 	f.foes[0].pos = f.duff.pos + Vector2(1, 0)
+	check(f.light_name() == "LIGHT", "nor after one that nobody swung at")
+	f.duff.state = "idle"
+	Counter.wind_up(f, 0, f.duff.pos + Vector2(1, 0), .2)
+	f.dodge(Vector2(-1, 0))
+	Counter.rolled(f)
+	check(f.light_name() == "COUNTER", "right after he dodges a swing, LIGHT becomes COUNTER")
 	var hp: float = f.foes[0].hp
 	f.light()
 	_swing_once(f)
@@ -3452,6 +3459,9 @@ func test_icon_and_boot() -> void:
 func test_batch1_rules() -> void:
 	preload("res://tests/batch1_rules.gd").run(check)
 
+
+func test_counter() -> void:
+	load("res://tests/counter_rules.gd").run(check)
 
 func test_variety() -> void:
 	load("res://tests/variety_rules.gd").run(check)
