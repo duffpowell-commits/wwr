@@ -24,6 +24,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	broken_off(check, tree)
 	layers(check, tree)
 	madisons(check, tree)
+	tag_team(check, tree)
+	through_a_freeze(check, tree)
 	endings(check, tree)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_street_"):
@@ -98,6 +100,20 @@ static func steps(check: Callable, tree: SceneTree) -> void:
 		check.call(said.values().all(func(v): return v < .45), "%s: the foot that's down stays down going left, right, back and ahead (it slides, m/s at a 1 m/s walk: %s)" % [who, said])
 	stage.free()
 
+## Another fight just like it, with nothing of its own shared.
+static func twin_of(f: FightRules) -> FightRules:
+	var twin: FightRules = FightRules.new([], [], 0, 0, [])
+	for p in f.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "rng":
+			var v = f.get(p.name)
+			twin.set(p.name, v.duplicate(true) if v is Array or v is Dictionary else v)
+	twin.rng.seed = f.rng.seed
+	twin.rng.state = f.rng.state
+	return twin
+
+static func all_of(f: FightRules) -> String:
+	return var_to_str([f.duff, f.foes, f.ally, f.ward, f.time, f.gate, f.temper, f.rng.state, f.result])
+
 ## The same fight, to the last number, whether or not anybody draws it.
 static func same_fight(check: Callable, tree: SceneTree) -> void:
 	var off := []
@@ -115,13 +131,7 @@ static func same_fight(check: Callable, tree: SceneTree) -> void:
 		st.started = true
 		st.bot_driven = true
 		var f: FightRules = st.f
-		var twin: FightRules = FightRules.new([], [], 0, 0, [])
-		for p in f.get_property_list():
-			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "rng":
-				var v = f.get(p.name)
-				twin.set(p.name, v.duplicate(true) if v is Array or v is Dictionary else v)
-		twin.rng.seed = f.rng.seed
-		twin.rng.state = f.rng.state
+		var twin := twin_of(f)
 		var ticks := 0
 		for i in 60 * 60:
 			if f.result != "":
@@ -141,9 +151,7 @@ static func same_fight(check: Callable, tree: SceneTree) -> void:
 				twin.step(TICK, inp.move)
 				twin.take_events()
 				ticks += 1
-		var mine := var_to_str([f.duff, f.foes, f.ally, f.ward, f.time, f.gate, f.temper, f.rng.state, f.result])
-		var its := var_to_str([twin.duff, twin.foes, twin.ally, twin.ward, twin.time, twin.gate, twin.temper, twin.rng.state, twin.result])
-		if mine != its or ticks < 200:
+		if all_of(f) != all_of(twin) or ticks < 200:
 			off.append("%s %s %d" % [enc[0], enc[1], ticks])
 		Engine.time_scale = 1.0
 		st.free()
@@ -399,3 +407,92 @@ static func broken_off(check: Callable, tree: SceneTree) -> void:
 			bad.append(how)
 		st.free()
 	check.call(bad.is_empty(), "GRAB, broken off five ways: it's in his hand or it's gone %s" % [bad])
+
+## Her own hit can be due at any moment of TAG TEAM. His kick always has her throw beside it, to the frame. Her own has her own swing, or, when
+## the two are closer than she can swing twice, that same throw with her arm still out. And the fight is the one it would have been.
+static func tag_team(check: Callable, tree: SceneTree) -> void:
+	var bad := []; var n := 0; var shared := 0; var changed := 0
+	for bag in 2:
+		for step in 24:
+			for walks_in in [false, true]:
+				var due := step * .05
+				var st := Street.street(tree, "porch_pirate", 20.0)
+				var f: FightRules = st.f
+				f.duff.tag = 100.0
+				for i in f.foes.size():
+					f.foes[i].merge({"hp": 9000.0, "pos": Vector2(1.0, 0) if i == 0 else Vector2(-6.5, 3), "cool": 99.0}, true)
+				st.press("tag")
+				for i in 60:
+					f.ally.cool = 9.0
+					tick(st)
+				f.foes[0].merge({"pos": f.duff.pos + Vector2(1.0, 0), "state": "circle"}, true)
+				var side: Vector2 = f.ally.pos + Vector2(0, .9)
+				f.foes[1].pos = side if not walks_in else side + Vector2(0, 3)
+				f.ally.merge({"cool": due if not walks_in else 0.0, "swing": bag, "t": 9.0}, true)
+				f.duff.heat = 100.0
+				st.press("finisher")
+				var twin := twin_of(f)
+				var since := INF; var own_at := INF; var team_at := INF; var what := "%s due %.2f%s" % [["jab", "bag"][bag], due, " walks in" if walks_in else ""]
+				var own_off := INF; var own_clip := ""
+				for i in 90:
+					if walks_in and i == int(due * 60):  # nobody could see this one coming
+						f.foes[1].pos = f.ally.pos + Vector2(0, .9)
+						twin.foes[1].pos = f.foes[1].pos
+					var swung: int = f.ally.swing
+					var hit_before: bool = f.duff.hit_done
+					var at: float = f.time
+					st._process(TICK)
+					st.madison._process(TICK)
+					st.madison.player.advance(TICK)
+					if f.time > at: twin.step(TICK)
+					if f.duff.hit_done and not hit_before and team_at == INF:
+						team_at = f.time
+						if st.madison.current != "throw" or arm_out(st) > 2.5:
+							bad.append("%s: his kick lands on her %s, %.1f frames off" % [what, st.madison.current, arm_out(st)])
+					if int(f.ally.swing) > swung and own_at == INF:
+						own_at = f.time
+					if own_at < INF and f.time - own_at < .06 and arm_out(st) < own_off:
+						own_off = arm_out(st)
+						own_clip = st.madison.current
+				if own_at < INF:
+					var apart: float = absf(own_at - team_at)
+					if own_clip == "throw" and apart < st.BOTH + TICK * 2.5:
+						shared += 1
+					elif apart < st.BOTH - TICK * 2.5:
+						shared += 1
+						if own_clip != "throw": bad.append("%s: both at once and she's in her %s" % [what, own_clip])
+					elif own_off > 2.5 or (own_clip == "throw") != (bag == 1):
+						bad.append("%s: her own is a %s, %.1f frames off" % [what, own_clip, own_off])
+				changed += int(all_of(f) != all_of(twin))
+				n += 1
+				Engine.time_scale = 1.0
+				st.free()
+	check.call(bad.is_empty() and shared > 4 and shared < n / 2, "TAG TEAM with a hit of hers due at any moment: both are there to see (%d ways, %d of them one throw for both) %s" % [n, shared, bad.slice(0, 6)])
+	check.call(changed == 0, "and none of it changed a number in the fight")
+
+## Madison's hit stands the fight still while somebody else's swing is on its way. The swing waits with it, and is there on time.
+static func through_a_freeze(check: Callable, tree: SceneTree) -> void:
+	var bad := []
+	for who in ["duff", "foe"]:
+		for wait in range(0, 20, 2):
+			var st := Street.street(tree, "porch_pirate", 20.0)
+			var f: FightRules = st.f
+			f.foes[0].merge({"hp": 900.0, "pos": Vector2(1.0, 0), "state": "circle", "cool": 99.0}, true)
+			f.foes[1].pos = Vector2(-6.5, 3)
+			f.foes[2].pos = Vector2(6.5, 3)
+			for i in 3: tick(st)
+			var a: Node3D = st.duff if who == "duff" else st.foe_actors[0]
+			var hp: float = f.duff.hp
+			if who == "duff": st.press("heavy")
+			else: f.foes[0].merge({"state": "windup", "t": .62, "wind": .62, "on_ward": false}, true)
+			var off := INF
+			for i in 80:
+				if i == wait or i == wait + 14: st.hitstop = .12
+				tick(st)
+				if (who == "duff" and f.duff.hit_done) or f.duff.hp < hp:
+					var clip: String = st.duff.current if who == "duff" else a.current
+					off = absf(a.player.current_animation_position - a.lands.get(clip, INF)) / maxf(a.player.speed_scale, .001) / TICK
+					break
+			if off > 2.0: bad.append("%s, frozen after %d: %.1f frames" % [who, wait, off])
+			st.free()
+	check.call(bad.is_empty(), "the fight stands still twice while a swing's coming: it's still there on time, his and theirs %s" % [bad])

@@ -17,6 +17,8 @@ const LUNGE := .5  ## and the most he leans in to make it, in the drawing alone
 const SCOOP := .34       ## seconds to stoop for something and come up with it
 const SCOOPED := .14     ## and when his hand's on it
 const BAG_LANDS := .98   ## Madison's throw clip: her arm's all the way over
+const FOLLOW := .06      ## seconds a hit of hers is there to see before she starts on the next
+const BOTH := .14        ## two hits of hers closer than this are one swing
 const MADDY_LATE := .02  ## a man who walks into her gets it at once: her arm's this far behind
 const TEAM_LEAD := .3    ## and before TAG TEAM lands
 const MADDY_LEAD := .16  ## seconds before a hit of hers that her swing starts
@@ -70,9 +72,12 @@ var lean := {}          ## actor -> {to, far, hit, t}: leaning into a blow
 var grabbed := 1.0      ## 0 to 1: what he picked up, on its way from the floor to his hand
 var grabbed_from: Transform3D
 var talks := 0
-var maddy_swing := ""   ## the hit of hers that's coming, once her arm's on its way: only that hit, or it not coming, clears it
+var maddy_swing := ""   ## what her arm's on its way for: "own", a hit of hers, or "team", his kick. Only that, or it not coming, clears it
 var maddy_due := 0.0    ## seconds till it should have come
-var maddy_team := false ## TAG TEAM: she still owes a swing of her own to his kick
+var maddy_team := false ## TAG TEAM: his kick's still to come, and she's in on it
+var frame_time := 0.0
+var team_since := INF   ## seconds since it came
+var own_since := INF    ## and since the last of her own
 var maddy_out := 0.0    ## seconds she's still in sight after she tags out
 var maddy_off := Vector3.ZERO
 var stepping_in := false  ## COUNTER: on his way in, punch still to come
@@ -377,6 +382,24 @@ func _blow(clip: String, seconds: float, at: float, who := -1) -> void:
 		var to: Vector2 = f.foes[who].pos - f.duff.pos
 		_lean(duff, to, to.length() - REACH[clip], at)
 
+## A hit stands the fight still for a moment, and a swing that's on its way goes on without it. So it's told every frame how long it still has.
+func _keep_time(a: Node3D, left_: float) -> void:
+	var at: float = {"swing": SWING_LANDS, "smash": SMASH_LANDS, "throw": BAG_LANDS}.get(a.current, a.lands.get(a.current, 0.0)) - a.player.current_animation_position
+	if at > 0 and left_ > -.001 and frame_time > 0:
+		a.player.speed_scale = at / (left_ + frame_time)  # bodies move after this, so what's seen next is a frame on
+	elif a.player.speed_scale == 0.0:
+		a.player.speed_scale = 1.0  # it isn't coming after all
+
+## And while it stands still, so does every swing that hasn't got there yet.
+func _hold_swings() -> void:
+	if maddy_swing != "" and madison.current in ["jab", "cross", "throw"]:
+		madison.player.speed_scale = 0.0
+	for i in blows:
+		if f.foes[i].state == "windup" and foe_actors[i].current == blows[i]:
+			foe_actors[i].player.speed_scale = 0.0
+	if f.duff.state in ["light", "heavy", "finisher"] and not f.duff.hit_done and not stepping_in and red_hand == null:
+		duff.player.speed_scale = 0.0
+
 ## In the drawing he goes up to LUNGE closer for the blow, and back after it. The rules have him where he was.
 func _lean(a: Node3D, to: Vector2, far: float, hit: float) -> void:
 	if far > .02 and to.length() > .01:
@@ -408,6 +431,7 @@ func _process(dt: float) -> void:
 	if hitstop > 0:
 		hitstop -= dt
 		bars.queue_redraw()  # heads still move while the punch lands
+		_hold_swings()
 		return
 	var move: Vector2 = bot_move if bot_driven else stick.value
 	if started and not over:
@@ -460,6 +484,12 @@ func _on_event(e: String) -> void:
 			_shout("%s IS DOWN!" % display_name, Ui.YELLOW, 1.0)
 		"finisher_hit":
 			var i := int(p[1])
+			if maddy_team:
+				maddy_team = false
+				team_since = 0.0
+				if maddy_swing == "team":
+					_keep_time(madison, 0.0)
+					maddy_swing = ""
 			foe_actors[i].strike("flyup")
 			shake = .5
 			hitstop = .12
@@ -522,9 +552,14 @@ func _on_event(e: String) -> void:
 			_shout("MADISON TAGS OUT", Color(1, .7, .85), .9)
 		"ally_swing":
 			if madison:
-				if maddy_swing == "":
+				own_since = 0.0
+				var team: float = f.duff.t - Tune.FINISH_TIME * .35 if maddy_team and f.duff.state == "finisher" else INF
+				if maddy_swing != "own" and team > BOTH and team_since > BOTH:  # nobody saw it coming, and she's not in the middle of his
 					_madison_swings(p[1], MADDY_LATE)
-				maddy_swing = ""
+					maddy_swing = ""
+				elif maddy_swing == "own":
+					_keep_time(madison, 0.0)
+					maddy_swing = ""
 				Game.sfx("swing", 1.4)
 		"lose":
 			if f.duff.hp <= 0:  # when it's The Intern who's out, he's still on his feet
@@ -612,6 +647,7 @@ func dust(at: Vector3) -> void:
 		tw.chain().tween_callback(p.queue_free)
 
 func _sync(dt: float) -> void:
+	frame_time = dt
 	var d: Dictionary = f.duff
 	duff.position = Vector3(d.pos.x, 0, d.pos.y) + _leaning(duff, dt)
 	var yaw := atan2(-d.face.x, -d.face.y)
@@ -629,6 +665,10 @@ func _sync(dt: float) -> void:
 	else:
 		duff.turn_to(yaw)
 	_tip_duff(yaw)
+	if not d.hit_done and not stepping_in and red_hand == null and d.state in ["light", "heavy", "finisher"]:
+		_keep_time(duff, {"light": Tune.LIGHT_HIT_AT - Tune.LIGHT_TIME, "heavy": Tune.HEAVY_HIT_AT - Tune.HEAVY_TIME, "finisher": Tune.FINISH_TIME * -.35}[d.state] + d.t)
+	elif d.hit_done and duff.player.speed_scale == 0.0:
+		_keep_time(duff, 0.0)
 	if red_hand:
 		var at: float = red_hand.at + dt if over else Tune.FINISH_TIME - float(d.t)  # the fight's clock stops when it's won: he still follows through
 		at = red_hand.moment(at)
@@ -664,6 +704,8 @@ func _sync(dt: float) -> void:
 			"windup":
 				if not blows.has(i) or fo.t > left[i] + .001:  # or the second swing of a one-two
 					_foe_swings(i)
+				elif blows.has(i) and a.current == blows[i]:
+					_keep_time(a, fo.t)
 				left[i] = fo.t
 			"fake", "guard":
 				if blows.has(i):  # he pulled it
@@ -678,6 +720,8 @@ func _sync(dt: float) -> void:
 			"ko", "held":
 				pass
 			"strike":
+				if a.player.speed_scale == 0.0:
+					_keep_time(a, 0.0)  # it landed as the fight stood still
 				if a.locked <= 0:
 					a.move_at(0.0)
 			_:
@@ -810,20 +854,33 @@ func _sync_madison(dt: float) -> void:
 	if over:
 		return
 	madison.move_at(ms if dt > 0 else 0.0)
+	# Two things she can be swinging for: a hit of her own, and his kick on TAG TEAM. Whichever's sooner, and the other after it. Closer
+	# together than BOTH, it's one throw, there for his kick with her arm still out for her own.
+	team_since += dt
+	own_since += dt
 	if maddy_swing != "":
 		maddy_due -= dt
 		if maddy_due < -.1:  # he went down or got away first: the next one's a new one
 			maddy_swing = ""
-	elif f.ally.cool <= MADDY_LEAD and f.foes.any(func(fo): return fo.state not in ["ko", "held"] and fo.pos.distance_to(f.ally.pos) < 1.1 + Tune.ALLY_SPEED * maxf(f.ally.cool, 0.0)):
-		maddy_swing = "bag" if int(f.ally.swing) % 2 == 1 else "jab"
-		maddy_due = maxf(f.ally.cool, 0.0)
-		_madison_swings(maddy_swing, maxf(f.ally.cool, MADDY_LATE))
-	elif maddy_team and f.duff.state == "finisher":  # between hits of her own, she's in on his
-		var till: float = f.duff.t - Tune.FINISH_TIME * .35
-		if till <= TEAM_LEAD:
-			maddy_team = false
-			if till > .05:
-				_madison_swings("bag", till)
+	var team: float = f.duff.t - Tune.FINISH_TIME * .35 if maddy_team and f.duff.state == "finisher" and not f.duff.hit_done else INF
+	var own := maxf(f.ally.cool, 0.0)
+	if not f.foes.any(func(fo): return fo.state not in ["ko", "held"] and fo.pos.distance_to(f.ally.pos) < 1.1 + Tune.ALLY_SPEED * minf(own, MADDY_LEAD)):
+		own = INF
+	if absf(own - team) < BOTH or own + team_since < BOTH:
+		own = INF
+	if own <= MADDY_LEAD and own < team:
+		if maddy_swing != "own":
+			_cue("own", "bag" if int(f.ally.swing) % 2 == 1 else "jab", own)
+	elif team <= TEAM_LEAD and maddy_swing != "team" and (own_since > FOLLOW or team < .09) and (maddy_swing != "own" or team < maddy_due + BOTH):
+		_cue("team", "bag", team)
+
+	if maddy_swing != "":
+		_keep_time(madison, minf(maddy_due, team) if maddy_swing == "team" else own if own < INF else maddy_due)
+
+func _cue(whose: String, what: String, lands_in: float) -> void:
+	maddy_swing = whose
+	maddy_due = lands_in
+	_madison_swings(what, maxf(lands_in, MADDY_LATE))
 
 var _cheer := 0
 ## Won: he lets everybody know, one way or another, and Madison with him.
