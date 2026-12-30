@@ -34,6 +34,7 @@ func _init() -> void:
 	test_additions_rules()
 	test_variety()
 	test_counter()
+	test_reactions()
 	test_kitchen_expiry()
 	test_kitchen_all_served_ends_early()
 	test_time_bonus_owner_rules()
@@ -3462,6 +3463,9 @@ func test_batch1_rules() -> void:
 
 func test_counter() -> void:
 	load("res://tests/counter_rules.gd").run(check)
+
+func test_reactions() -> void:
+	load("res://tests/reaction_rules.gd").run(check, self)
 
 func test_variety() -> void:
 	load("res://tests/variety_rules.gd").run(check)

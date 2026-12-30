@@ -17,6 +17,7 @@ var skeleton: Skeleton3D
 var player: AnimationPlayer
 var current := ""
 var idle_animation := "rig/idle"
+var react: Reaction    ## what hits do to him, on top of the clip
 var locked := 0.0  ## seconds a one-shot keeps priority over locomotion
 var who := ""
 var ground := {}       ## clip -> metres a second its planted feet cover at speed 1 (measured from the clip)
@@ -47,6 +48,7 @@ func dress(body: Node3D, name_: String, height: float, clips := "") -> Node3D:
 	var lib: AnimationLibrary = load("res://models/%s_clips.res" % (clips if clips != "" else who))
 	actor.player.add_animation_library("rig", _fitted(lib, clips, actor.skeleton) if clips != "" else lib)
 	actor.player.playback_default_blend_time = BLEND
+	actor.react = Reaction.on(actor.skeleton)
 	for mesh in body.find_children("*", "MeshInstance3D", true, false):
 		(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for clip in ["walking", "running"]:
@@ -74,8 +76,13 @@ static func _fitted(lib: AnimationLibrary, name_: String, sk: Skeleton3D) -> Ani
 				a.remove_track(t)
 				continue
 			for k in a.track_get_key_count(t):
-				a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Vector3) * (hips.y / CLIP_HIPS))
+				var at: Vector3 = a.track_get_key_value(t, k)
+				if clip == "ko":  # the clip has him a metre back from its first frame. He gets there on the way down
+					var gone := smoothstep(0.0, a.length * .4, a.track_get_key_time(t, k))
+					at = Vector3(at.x * gone, at.y, at.z * gone)
+				a.track_set_key_value(t, k, at * (hips.y / CLIP_HIPS))
 		out.add_animation(clip, a)
+	out.add_animation("getup", GetUp.clip(out, sk))
 	_fits[key] = out
 	return out
 

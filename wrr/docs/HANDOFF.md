@@ -5,6 +5,16 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Bodies react to hits (Dec 30, 2026)
+Duff: "Wrr needs combat reactions too". Before, everybody had one hit move, one knockout and a hunch for a knockdown, whatever hit them.
+- `scripts/reaction.gd` (`actor.react`): springs on top of the clip. `jolt(way, power, spin, low)`; stances `stumble`, `winded`, `cower`.
+- `scripts/fight_reactions.gd`: the street reads it the rules' events and it moves the bodies (how hard by punch, which way by side, blocked,
+  missed, guard broken, knocked down, K.O., people near it flinch, The Intern covers up). It never writes to `FightRules`: `SEGMENTS=reactions` checks.
+- `scripts/get_up.gd`: the cast's get-up, four poses made into a clip when a body is fitted. A knockdown is `flyup`, flat, `getup`, inside the rules' own time.
+- Bodies slide to where a knockback puts them (`place`), and a jab's or haymaker's fist now arrives when the rules land it (`JAB_LANDS`, `HOOK_LANDS`).
+  No damage, range or timing changed.
+- Look at them: `tools/reaction_lab.tscn`, `tools/clip_lab.tscn`. Film every one: `--segments=react_film`, `--part=1/4` to split it.
+
 ## The counter reaches (Dec 30, 2026, on #72)
 Duff: "when you dodge you're too far away for counter attack to work". He was right: a roll back or sideways ended 2 to 3.2 m off and
 LIGHT reaches 1.4, so COUNTER missed every time unless he rolled past the man.

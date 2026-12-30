@@ -10,6 +10,8 @@ const POW := ["POW!", "WHAM!", "BAM!", "CRACK!", "THWACK!", "OOF!"]
 ## The marked approach to the existing street crosswalk, inside the stock arena.
 const CROSSWALK_EXIT := Rect2(6.05, -2.85, 1.0, 1.95)
 const TALK_POSE := .12  ## a moment in the jab clip with both hands up: he's making a point
+const HOOK_LANDS := .33  ## how far into the hook his fist is out (seconds of the clip)
+const JAB_LANDS := .65
 const COCKED := .06  ## where in the hook his fist is back and not yet on its way
 const MOVE_NAMES := {"counter": "COUNTER!", "haymaker": "HAYMAKER!", "sweep": "STREET SWEEPER!"}
 
@@ -52,6 +54,7 @@ var bot_move := Vector2.ZERO
 var bot_driven := false
 var _cam_focus := Vector3.ZERO
 var stepping_in := false  ## COUNTER: on his way in, punch still to come
+var reactions: FightReactions  ## what the hits do to them
 var ward: Node3D  ## whoever he's walking home (Encounters.vary)
 var crosswalk_marker: Node3D
 var crosswalk_prompt: Label
@@ -94,6 +97,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 50
 	add_child(cam)
+	reactions = FightReactions.new(self)
 	_build_ui()
 	if data.get("crosswalk_exit", false) and data.get("enc") == "bus_stop" \
 			and not data.has("quest") and Game.can_leave_bus_stop():
@@ -289,6 +293,8 @@ func _animate_duff(action: String, kind: String) -> void:
 			Game.sfx("swing", 1.2)
 		"heavy":
 			duff.strike("hook" if kind == "HAYMAKER" else "kick", Tune.HEAVY_TIME)
+			if kind == "HAYMAKER":
+				duff.player.speed_scale = HOOK_LANDS / Tune.HEAVY_HIT_AT  # his fist gets there when the punch does
 			Game.sfx("swing", .8)
 		"dodge":
 			duff.strike("dodge", Tune.DODGE_TIME)
@@ -325,6 +331,7 @@ func _process(dt: float) -> void:
 			press("tag")
 		var before_walk: Vector2 = f.duff.pos
 		f.step(dt, move)
+		reactions.fresh()
 		for e in f.take_events():
 			_on_event(e)
 		if f.result != "":
@@ -342,6 +349,7 @@ func _on_event(e: String) -> void:
 	var p := e.split(":")
 	if corner:
 		corner.react(e)
+	reactions.on_event(p)
 	match p[0]:
 		"hit":
 			var i := int(p[1])
@@ -350,12 +358,15 @@ func _on_event(e: String) -> void:
 				return  # "blocked" says it
 			var big := int(p[2]) >= 15
 			Game.sfx("hit", randf_range(.9, 1.15))
-			_pow(a.position + Vector3(0, 1.6, 0), big)
+			var back: bool = reactions.by == "duff" and f.duff.get("swing", "") == "counter"  # the one he earned: it lands like it
+			big = big or back
+			_pow(a.position + Vector3(0, 1.6, 0), big, Ui.TEAL.lightened(.45) if back else Ui.YELLOW)
+			if back:
+				_ripple(a.position)
 			hitstop = .07 if big else .035
 			shake = .25 if big else .12
 		"ko":
 			var i := int(p[1])
-			foe_actors[i].strike("ko")
 			Game.sfx("sting_ko")
 			var foe: Dictionary = enc.foes[i]
 			var display_name: String = enc.get("foe_display_names", {}).get(foe.model, foe.name)
@@ -371,7 +382,6 @@ func _on_event(e: String) -> void:
 		"move":
 			_shout(MOVE_NAMES.get(p[1], ""), Ui.YELLOW, .7)
 		"duff_hurt":
-			duff.strike("hit", Tune.DUFF_HURT_TIME)
 			Game.sfx("hurt")
 			shake = .2
 		"windup":
@@ -385,10 +395,8 @@ func _on_event(e: String) -> void:
 		"too_far":
 			_shout("THEY CAN'T HEAR YOU: GET CLOSER", Color.WHITE, 1.2)
 		"floored":
-			foe_actors[int(p[1])].strike("flail", Tune.WALK_FLOORED)
 			_shout("%s NEEDS A MINUTE" % enc.foes[int(p[1])].name, Ui.YELLOW, 1.0)
 		"ward_hurt":
-			ward.strike("hit", Tune.DUFF_HURT_TIME)
 			Game.sfx("hurt", 1.2)
 			_tell("ward", "THEY'RE ON THE INTERN: HIT THEM")
 		"dodged":
@@ -488,6 +496,27 @@ func _pow(at: Vector3, big: bool, col := Ui.YELLOW) -> void:
 	tw.tween_property(l, "modulate:a", 0.0, .2)
 	tw.tween_callback(l.queue_free)
 
+## The ring that jumps out from under a man when a counter lands.
+func _ripple(at: Vector3) -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = .9
+	torus.outer_radius = 1.0
+	var r := Look.mesh(self, torus, Vector3(at.x, .04, at.z), Ui.TEAL.lightened(.45), false, false)
+	r.scale = Vector3(.3, .02, .3)
+	var tw := r.create_tween()
+	tw.tween_property(r, "scale", Vector3(1.6, .02, 1.6), .22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(r.queue_free)
+
+## Puffs off the floor when somebody lands on it.
+func dust(at: Vector3) -> void:
+	for i in 7:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 7.0 + randf_range(-.3, .3))
+		var p := Look.ball(self, randf_range(.05, .09), at + way * .4 + Vector3(0, .05, 0), Color(.5, .45, .55), false)
+		var tw := p.create_tween().set_parallel()
+		tw.tween_property(p, "position", at + way * randf_range(.8, 1.15) + Vector3(0, randf_range(.08, .2), 0), .38).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(p, "scale", Vector3.ONE * .05, .38).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.chain().tween_callback(p.queue_free)
+
 func _sync(dt: float) -> void:
 	var d: Dictionary = f.duff
 	duff.position = Vector3(d.pos.x, 0, d.pos.y)
@@ -519,14 +548,16 @@ func _sync(dt: float) -> void:
 		var fo: Dictionary = f.foes[i]
 		var a: Node3D = foe_actors[i]
 		var target := Vector3(fo.pos.x, 0, fo.pos.y)
-		var speed := a.position.distance_to(target) / maxf(dt, .001)
-		a.position = target
-		if fo.state != "ko":
+		var seen := reactions.place(i, dt)
+		var speed := a.position.distance_to(seen) / maxf(dt, .001)
+		a.position = seen
+		if fo.state not in ["ko", "down"]:
 			a.turn_to(atan2(-fo.face.x, -fo.face.y))
 		match fo.state:
 			"windup":
 				if a.current != "jab" or fo.t >= float(fo.wind) - dt:  # or the second swing of a one-two
 					a.strike("jab", float(fo.wind) + Tune.FOE_STRIKE_TIME)
+					a.player.speed_scale = JAB_LANDS / float(fo.wind)  # his fist gets there when the ring fills
 			"fake":
 				if not a.current.begins_with("hold:"):
 					a.hold("jab", GUARD_POSE)
@@ -535,10 +566,9 @@ func _sync(dt: float) -> void:
 					a.hold("jab", GUARD_POSE)
 			"hurt":
 				if a.current != "hit":
-					a.strike("hit", Tune.FOE_HURT)
+					FightReactions.reel(a, Tune.FOE_HURT)
 			"down":
-				if a.current not in ["flail", "flyup", "hit"] and f.mode != "walk":
-					a.strike("flail", Tune.FOE_DOWN)
+				reactions.floored(i)
 			"ko", "held":
 				pass
 			_:
@@ -551,6 +581,7 @@ func _sync(dt: float) -> void:
 			var size: float = {"guard": .85, "open": 1.25, "fake": 1.1 - .5 * (1.0 - fo.t / Tune.FAKE_PAUSE)}.get(sign, 0.0)
 			rings[i].scale = Vector3.ONE * (size if size > 0 else 1.0 + (1.0 - fo.t / float(fo.wind)) * .4)
 			(rings[i].material_override as ShaderMaterial).set_shader_parameter("albedo", RING[sign])
+	reactions.step(dt)
 	if madison and not f.ally.is_empty():
 		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y)
 		var ms := madison.position.distance_to(mp) / maxf(dt, .001)
@@ -661,6 +692,9 @@ func lay_out_foe_bars(dt: float) -> Dictionary:
 	var foes := []
 	var others := []
 	var deep := []  # how far each of those is from the camera
+	for a in foe_actors + [duff, madison, ward]:
+		if is_instance_valid(a):
+			a.react.seen = a.react.moved
 	for i in f.foes.size():
 		var a: Node3D = foe_actors[i]
 		if f.foes[i].state == "ko" or cam.is_position_behind(a.position):
@@ -711,7 +745,7 @@ func how_deep(a: Node3D) -> float:
 
 func _head(a: Node3D) -> Vector3:
 	var sk: Skeleton3D = a.skeleton
-	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, .11, 0) * a.scale.y
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + a.react.seen + Vector3(0, .11, 0) * a.scale.y
 
 ## The square on screen that someone's head fills, chin to crown, standing or lying down.
 func face_on_screen(a: Node3D) -> Rect2:
