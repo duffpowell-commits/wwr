@@ -190,6 +190,12 @@ static func duffs(check: Callable, tree: SceneTree) -> void:
 				tick(st)
 			if n == blow[1].size() - 1:
 				off = absf(st.duff.player.current_animation_position - st.duff.lands[clip]) / st.duff.player.speed_scale
+		var most := 0.0
+		for i in 40:
+			most = maxf(most, Vector2(st.duff.position.x - f.duff.pos.x, st.duff.position.z - f.duff.pos.y).length())
+			tick(st)
+		var left := Vector2(st.duff.position.x - f.duff.pos.x, st.duff.position.z - f.duff.pos.y).length()
+		check.call(most <= st.LUNGE + .001 and left < .001, "%s from %.2f m: he leans in no more than %.1f m, and he's back where the rules have him after it (%.2f, %.3f)" % [clip, blow[2], st.LUNGE, most, left])
 		check.call(clip == blow[0] and off < TICK * 2.5, "%s from %.2f m: his own %s, there when it lands (%.3f s off)" % [blow[1], blow[2], clip, off])
 		if blow[0] != "sweep":
 			check.call(near < .42, "%s from %.2f m: and it touches him (%.2f m from the middle of him)" % [clip, blow[2], near])

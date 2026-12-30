@@ -3518,7 +3518,7 @@ func seg_reactions() -> void:
 			for who in [a, st.duff]:
 				if who.current not in clips: clips.append(who.current)
 			most = maxf(most, a.react.moved.length() if n not in [3, 4] else st.duff.react.moved.length())
-			if i > 1: lag = maxf(lag, Vector2(a.position.x - fo.pos.x, a.position.z - fo.pos.y).length())
+			if i > 1: lag = maxf(lag, Vector2(st.stood[0].x - fo.pos.x, st.stood[0].z - fo.pos.y).length())  # leaning into a blow of his own is something else (tests/moves_rules.gd)
 			if fo.state in ["approach", "circle"] and a.current == "getup" and a.locked > 0: late = maxf(late, a.locked)
 			if i == 6: await shot("react_%d" % n)
 			await get_tree().process_frame
@@ -3530,7 +3530,7 @@ func seg_reactions() -> void:
 			check(late < .12 and fo.state != "down", "%s: he's up when the rules say he is (%.2f s late)" % [name_, late])
 		if n in [9, 10]:
 			check(fo.state == "ko" and a.current == ("ko" if n == 9 else "flyup"), "%s: and down he stays (%s)" % [name_, a.current])
-		check(lag < 1.7 and Vector2(a.position.x - fo.pos.x, a.position.z - fo.pos.y).length() < .02, "%s: the body slides to where the rules have it (%.2f m at most) and gets there" % [name_, lag])
+		check(lag < 1.7 and Vector2(st.stood[0].x - fo.pos.x, st.stood[0].z - fo.pos.y).length() < .02, "%s: the body slides to where the rules have it (%.2f m at most) and gets there" % [name_, lag])
 		var was := var_to_str([f.duff, f.foes, f.ally, f.ward, f.time, f.gate, f.rng.state, f.result])
 		for e in ["hit:0:20", "hit:0:4:blocked", "ko:0", "finisher_hit:0", "guard_broken:0", "screech", "duff_hurt:1", "whiff", "ally_swing:bag", "hit:1:9"]:
 			st.reactions.on_event(e.split(":"))
