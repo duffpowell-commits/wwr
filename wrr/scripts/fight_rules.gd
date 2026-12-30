@@ -53,7 +53,7 @@ func _init(foe_list: Array, weapon_list: Array, strength_value := 0, seed_value 
 	foe_power = power
 	duff = {"pos": Vector2(-4.5, 0), "face": Vector2(1, 0), "hp": Tune.DUFF_HP, "state": "idle",
 		"t": 0.0, "hit_done": false, "combo": 0, "combo_t": 0.0, "iframe": 0.0, "heat": 0.0,
-		"weapon": {}, "target": -1, "counter_t": 0.0, "swing": "", "tag": 0.0, "same": 0, "same_t": 0.0}
+		"weapon": {}, "target": -1, "counter_t": 0.0, "slipped": -1, "step": 0.0, "swing": "", "tag": 0.0, "same": 0, "same_t": 0.0}
 	if madison:
 		duff.tag = minf(100.0, Tune.TAG_START + Tune.HEART_TAG * hearts)
 	if perks.has("full_night"):
@@ -109,6 +109,7 @@ func light() -> bool:
 		duff.counter_t = 0.0
 		_start("light", Tune.LIGHT_TIME)
 		_aim()
+		_step_in()
 		events.append("move:counter")
 		return true
 	if duff.combo_t <= 0:
@@ -148,6 +149,7 @@ func dodge(dir: Vector2) -> bool:
 	if dir.length() < .1:
 		dir = -duff.face
 	duff["roll"] = dir.normalized()
+	duff.slipped = -1
 	_start("dodge", Tune.DODGE_TIME)
 	duff.iframe = Tune.DODGE_IFRAME + (Tune.GOOD_SHOES_IFRAME if perks.has("good_shoes") else 0.0)
 	events.append("dodge")
@@ -232,7 +234,32 @@ func finisher() -> bool:
 func _start(state: String, t: float) -> void:
 	duff.state = state
 	duff.t = t
+	duff.step = 0.0
 	duff.hit_done = false
+
+## A roll ends two or three metres off and a punch reaches 1.4, so a counter closes the gap first. Only on the man whose swing he
+## has just slipped: rolling around on his own earns no step.
+func _slip(i: int) -> void:
+	if duff.state == "dodge" or duff.counter_t > 0:
+		duff.slipped = i
+
+func _step_in() -> void:
+	if duff.slipped >= 0 and foes[duff.slipped].state not in ["ko", "held"]:
+		var to: Vector2 = foes[duff.slipped].pos - duff.pos
+		duff.face = to.normalized() if to.length() > .01 else duff.face
+		duff.step = clampf(to.length() - Tune.COUNTER_GAP, 0.0, Tune.COUNTER_STEP) / Tune.COUNTER_STEP_SPEED
+		duff.iframe = maxf(duff.iframe, duff.step + Tune.LIGHT_HIT_AT)  # nobody stops him before it lands: he earned this one
+
+func _tick_step(dt: float) -> void:
+	duff.t -= maxf(0.0, dt - duff.step)  # what's left of a slow frame goes into the punch
+	duff.step = maxf(0.0, duff.step - dt)
+	var f: Dictionary = foes[duff.slipped]
+	var to: Vector2 = f.pos - duff.pos
+	if f.state in ["ko", "held"] or to.length() <= Tune.COUNTER_GAP:
+		duff.step = 0.0
+		return
+	duff.face = to.normalized()
+	duff.pos += duff.face * minf(to.length() - Tune.COUNTER_GAP, Tune.COUNTER_STEP_SPEED * dt)
 
 ## Soft lock: swing at the nearest foe in reach (phone-friendly).
 func _aim() -> void:
@@ -316,6 +343,8 @@ func _tick_duff(dt: float, move: Vector2) -> void:
 				duff.state = "walk"
 			else:
 				duff.state = "idle"
+		"light", "heavy" when duff.step > 0:
+			_tick_step(dt)
 		"light", "heavy":
 			var total: float = Tune.LIGHT_TIME if duff.state == "light" else Tune.HEAVY_TIME
 			var at: float = Tune.LIGHT_HIT_AT if duff.state == "light" else Tune.HEAVY_HIT_AT
@@ -419,7 +448,8 @@ func _swing() -> void:
 			targets.append([to.length(), i])
 	targets.sort()
 	if single and targets.size() > 1:
-		targets = [targets[0]]
+		var his := targets.filter(func(t): return kind == "counter" and t[1] == duff.slipped)
+		targets = [targets[0]] if his.is_empty() else his
 	var landed := 0
 	var ducked := 0
 	for t in targets:
@@ -640,6 +670,8 @@ func _tick_foe(i: int, dt: float, attackers: int) -> int:
 				else:
 					events.append("foe_whiff:%d" % i)
 					_calm(Tune.MISS_CALMS)
+				if not hit_him and not f.get("on_ward", false):
+					_slip(i)
 				f["missed"] = not hit_him and not f.get("again", false)
 				if f.missed:
 					f.t = (f.t + lerpf(Tune.OPEN_TIME, Tune.RAMP_OPEN, ramp)) * on_ramp

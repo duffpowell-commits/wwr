@@ -125,7 +125,10 @@ const HEART_ALLY_DMG := 1.5      ## and adds this to her hits
 
 # --- M2: moves Duff learns (strength needed for Sonny to teach them) ---
 const COUNTER_WINDOW := 0.6       ## after a dodge, LIGHT becomes a counter for this long
-const COUNTER_DMG := 20.0
+const COUNTER_DMG := 13.0            ## was 20 when it mostly missed. Now that it lands, this keeps a whole fight as hard as it was
+const COUNTER_STEP := 2.8           ## and if he really slipped a swing, he steps this far in with it: the longest roll away plus a stroll
+const COUNTER_STEP_SPEED := 14.0
+const COUNTER_GAP := 1.0          ## where that step stops, in front of the man
 const HAYMAKER_DMG := 26.0
 const HAYMAKER_RANGE := 1.75
 const SWEEP_RANGE := 1.9

@@ -2873,6 +2873,48 @@ func red_hand_fight(last: bool) -> Node:
 	await frames(2)
 	return st
 
+## Dodge a swing on the real buttons, then COUNTER: he comes back in and it lands, whichever way he rolled.
+func seg_counter() -> void:
+	for way in [Vector2.ZERO, Vector2(-1, 0), Vector2(0, 1), Vector2(1, 0)]:
+		Game.new_game()
+		Game.debug_jump(12)
+		Game.moves = ["counter"]
+		main.goto("street", {"enc": "bus_stop"})
+		var st: Node = await wait_scene("Street")
+		await press("PUT 'EM UP")
+		var fo: Dictionary = st.f.foes[0]
+		for other in st.f.foes:
+			other.cool = 99.0
+		st.f.duff.pos = Vector2(0, 0)
+		st.f.duff.face = Vector2(1, 0)
+		fo.merge({"pos": Vector2(1.05, 0), "state": "windup", "t": 2.0, "wind": Tune.FOE_WINDUP, "fakes": false, "again": false}, true)
+		var had: float = fo.hp
+		var mine: float = st.f.duff.hp
+		st.bot_driven = true
+		st.bot_move = way
+		touch(centre(st.btn.dodge), true)
+		await frames(2)
+		touch(centre(st.btn.dodge), false)
+		check(st.f.duff.state == "dodge", "%s: DODGE rolls him" % way)
+		fo.t = .05  # and the swing he's rolling away from arrives
+		st.bot_move = Vector2.ZERO
+		for i in 200:
+			if st.f.light_name() == "COUNTER" and not st.f.busy(): break
+			await get_tree().process_frame
+		var gap: float = st.f.duff.pos.distance_to(fo.pos)
+		check(st.btn.light.enabled and st.f.light_name() == "COUNTER", "%s: he rolled, and LIGHT says COUNTER" % way)
+		if way == Vector2.ZERO: await shot("counter_1_after_the_roll")
+		touch(centre(st.btn.light), true)
+		await frames(2)
+		touch(centre(st.btn.light), false)
+		for i in 200:
+			if st.f.duff.state != "light" or st.f.duff.hit_done: break
+			await get_tree().process_frame
+		await frames(1)
+		check(fo.hp < had and st.f.duff.hp == mine, "%s: from %.1f m away the counter lands" % [way, gap])
+		check(not st.stepping_in and st.duff.current == "hook", "%s: and he's thrown the punch, not slid there with his fist up (%s)" % [way, st.duff.current])
+		if way == Vector2.ZERO: await shot("counter_2_landed")
+
 func seg_red_hand() -> void:
 	for last in [false, true]:
 		var st: Node = await red_hand_fight(last)

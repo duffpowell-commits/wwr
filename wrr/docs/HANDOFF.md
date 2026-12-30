@@ -5,6 +5,15 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## The counter reaches (Dec 30, 2026, on #72)
+Duff: "when you dodge you're too far away for counter attack to work". He was right: a roll back or sideways ended 2 to 3.2 m off and
+LIGHT reaches 1.4, so COUNTER missed every time unless he rolled past the man.
+- Slip a swing (`FightRules._slip`: it missed him while he rolled, or while COUNTER was lit) and COUNTER steps in to that man first
+  (`_step_in`, `COUNTER_STEP*`). Nobody can hit him until it lands. A roll nobody swung at earns no step.
+- `COUNTER_DMG` went from 20 to 13 to keep whole fights as hard: 2,160 fights a player before and after, average 89.9% -> 89.6% won,
+  good 99.3% -> 99.5%, sloppy 24.2% -> 26.9%. The dodge itself is untouched.
+- Tests: `tests/counter_rules.gd` (every foe in every fight, five ways to roll). Real buttons: `SEGMENTS=counter tools/autoplay.sh`.
+
 ## Falcor's Fleas (#33) and Bus Pass Math (#34), on the live build (Dec 23, 2026, on #61)
 - **Falcor's Fleas** is fought in its own pet store (`scripts/places_pets.gd`, set `pet_store`), not in Price Pharaoh's with another sign. Its third foe is
   **A Very Large Cat** (`models/cast/large_cat.glb`, `large_cat()` in `tools/cast/people_quests.py`), the 76th body. Look: `set_audit.tscn -- --only=pets`.

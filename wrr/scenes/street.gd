@@ -10,6 +10,7 @@ const POW := ["POW!", "WHAM!", "BAM!", "CRACK!", "THWACK!", "OOF!"]
 ## The marked approach to the existing street crosswalk, inside the stock arena.
 const CROSSWALK_EXIT := Rect2(6.05, -2.85, 1.0, 1.95)
 const TALK_POSE := .12  ## a moment in the jab clip with both hands up: he's making a point
+const COCKED := .06  ## where in the hook his fist is back and not yet on its way
 const MOVE_NAMES := {"counter": "COUNTER!", "haymaker": "HAYMAKER!", "sweep": "STREET SWEEPER!"}
 
 var main: Node
@@ -50,6 +51,7 @@ var held_kind := ""
 var bot_move := Vector2.ZERO
 var bot_driven := false
 var _cam_focus := Vector3.ZERO
+var stepping_in := false  ## COUNTER: on his way in, punch still to come
 var ward: Node3D  ## whoever he's walking home (Encounters.vary)
 var crosswalk_marker: Node3D
 var crosswalk_prompt: Label
@@ -278,6 +280,10 @@ func _animate_duff(action: String, kind: String) -> void:
 		"light" when kind == "TALK":
 			duff.hold("jab", TALK_POSE)
 			Game.sfx("tele", 1.1)
+		"light" when f.duff.step > 0:  # stepping in to counter: fist cocked now, the punch when he's there (_sync)
+			duff.hold("hook", COCKED)
+			stepping_in = true
+			Game.sfx("swing", 1.2)
 		"light":
 			duff.strike("hook" if f.duff.combo == 3 or kind == "COUNTER" else "jab", Tune.LIGHT_TIME)
 			Game.sfx("swing", 1.2)
@@ -486,6 +492,10 @@ func _sync(dt: float) -> void:
 	var d: Dictionary = f.duff
 	duff.position = Vector3(d.pos.x, 0, d.pos.y)
 	var yaw := atan2(-d.face.x, -d.face.y)
+	if stepping_in and (d.state != "light" or d.step <= 0):
+		stepping_in = false
+		if d.state == "light":
+			duff.strike("hook", Tune.LIGHT_TIME)
 	if d.state in ["light", "heavy", "finisher"]:
 		duff.face(yaw)
 	else:
