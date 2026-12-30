@@ -159,13 +159,12 @@ static func holding(check: Callable, tree: SceneTree) -> void:
 				st._process(TICK)
 			st.press(blow[0])
 			said.append(st.duff.player.current_animation == "%s/%s" % [kind, blow[1]])
-			var t := 0.0
-			while not f.duff.hit_done and t < 1.0:
-				var at: float = f.time
+			for i in 60:
+				if f.duff.hit_done: break
 				st._process(TICK)
-				t += f.time - at
+				st.duff.player.advance(TICK)  # the street tells the clip how long it has left, so it has to be playing
 			var lands: float = {"swing": st.SWING_LANDS, "smash": st.SMASH_LANDS}[blow[1]]
-			said.append(absf(t * st.duff.player.speed_scale - lands) < TICK * 3.5)
+			said.append(f.duff.hit_done and absf(st.duff.player.current_animation_position - lands) / st.duff.player.speed_scale < TICK * 1.5)
 		check.call(said.all(func(x): return x), "street: LIGHT swings it, HEAVY brings it down, and it gets there when the hit does %s" % [said])
 		for i in 90:
 			st.duff._process(TICK)
