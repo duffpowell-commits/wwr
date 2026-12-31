@@ -27,6 +27,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	tag_team(check, tree)
 	through_a_freeze(check, tree)
 	leaving(check, tree)
+	last_blows(check, tree)
 	endings(check, tree)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_street_"):
@@ -542,3 +543,82 @@ static func leaving(check: Callable, tree: SceneTree) -> void:
 			st.free()
 	check.call(bad.is_empty(), "Madison's time runs out anywhere in TAG TEAM: she throws, then she goes (%d ways) %s" % [n, bad.slice(0, 5)])
 	check.call(changed == 0, "and she's gone from the fight itself when she always was")
+
+## The blow that ends it is seen to the end, whoever's it is, before anybody celebrates it (Codex, on #78: a winning TAG TEAM was cut off on the
+## very frame it landed).
+static func last_blows(check: Callable, tree: SceneTree) -> void:
+	var bad := []; var n := 0
+	for how in ["jab", "kick", "sweep", "chair", "TAG TEAM", "TAG TEAM as her time runs out", "hers", "hers while he dodges", "RED RIGHT HAND", "theirs"]:
+		var st := Street.street(tree, "porch_pirate", 20.0)
+		var f: FightRules = st.f
+		var hers: bool = how.contains("TAG TEAM") or how.begins_with("hers")
+		if hers:
+			f.duff.tag = 100.0
+			for i in f.foes.size(): f.foes[i].merge({"hp": 900.0, "pos": Vector2(4, i - 1.0), "cool": 99.0}, true)
+			st.press("tag")
+			for i in 60:
+				f.ally.cool = 9.0
+				tick(st)
+		for i in range(1, f.foes.size()): f.foes[i].merge({"hp": 0.0, "state": "ko"}, true)
+		f.foes[0].merge({"hp": 1.0 if how != "theirs" else 900.0, "pos": f.duff.pos + Vector2(1.0, 0), "state": "circle", "cool": 99.0}, true)
+		st.stood[0] = Vector3(f.foes[0].pos.x, 0, f.foes[0].pos.y)
+		st.reactions.was[0] = f.foes[0].pos
+		st.reactions.slide[0] = Vector3.ZERO
+		if how == "chair":
+			f.duff.weapon = {"kind": "chair", "name": "CHAIR", "uses": 3}
+		for i in 3: tick(st)
+		var clip := ""; var a: Node3D = st.duff
+		match how:
+			"jab": st.press("light"); clip = "jab"
+			"kick": st.press("heavy"); clip = "kick"
+			"sweep":  # SWEEP wants two of them near, and one's on the floor for good
+				f.moves = ["sweep"]
+				f.foes[1].merge({"hp": 1.0, "state": "circle", "pos": f.duff.pos + Vector2(-1.0, 0)}, true)
+				st.press("heavy"); clip = "sweep"
+			"chair": st.press("light"); clip = "swing"
+			"theirs":
+				f.duff.hp = 1.0
+				f.foes[0].merge({"state": "windup", "t": .62, "wind": .62, "on_ward": false}, true)
+				a = st.foe_actors[0]
+				clip = styles()[st.enc.foes[0].model][0]
+			"hers", "hers while he dodges":
+				f.foes[0].pos = f.ally.pos + Vector2(.9, 0)
+				f.ally.merge({"cool": .3, "swing": 0}, true)
+				a = st.madison; clip = "jab"
+			"RED RIGHT HAND":
+				f.duff.heat = 100.0
+				st.press("finisher"); clip = "hold:red_right_hand"
+			_:
+				f.duff.heat = 100.0
+				f.ally.merge({"cool": 9.0, "t": .2 if how.contains("runs out") else 9.0}, true)
+				st.press("finisher"); clip = "kick"
+		var cut := ""; var at := -1; var off := INF
+		for i in 120:
+			if how == "hers while he dodges" and i == 10:
+				st.bot_move = Vector2(-1, 0)
+				st.press("dodge")
+			st._process(TICK)
+			for b in st.foe_actors + [st.duff, st.madison]:
+				b._process(TICK)
+				b.player.advance(TICK)
+			if at < 0 and f.result != "":
+				at = i
+				var lands: float = {"swing": st.SWING_LANDS}.get(clip, a.lands.get(clip, 0.0))
+				off = absf(a.player.current_animation_position - lands) / maxf(a.player.speed_scale, .001) / TICK
+				if a.current != clip or (off > 2.5 and how != "RED RIGHT HAND"): cut = "lands on %s, %.1f frames off" % [a.current, off]
+				if how.contains("TAG TEAM") and (st.madison.current != "throw" or arm_out(st) > 2.5): cut = "and she's in her %s" % st.madison.current
+			elif at >= 0 and i <= at + 12 and cut == "":
+				if a.current != clip: cut = "cut off %d frames after it landed" % (i - at)
+				elif how.contains("TAG TEAM") and st.madison.current != "throw": cut = "hers is cut off after %d" % (i - at)
+		n += 1
+		var after := ""
+		if at < 0: cut = "it never ended"
+		elif how == "theirs":
+			if a.current != "taunt" or st.duff.current != "ko": after = "then %s over a %s" % [a.current, st.duff.current]
+		elif st.duff.current not in ["win", "win2", "win3"] or absf(wrapf(st.duff.rotation.y - PI, -PI, PI)) > .1 or absf(st.duff.rotation.x) + absf(st.duff.rotation.z) > .001:
+			after = "then he's in %s, %s" % [st.duff.current, st.duff.rotation]
+		elif hers and st.madison.current != "taunt": after = "then she's in %s" % st.madison.current
+		if cut + after != "": bad.append("%s: %s%s" % [how, cut, after])
+		Engine.time_scale = 1.0
+		st.free()
+	check.call(bad.is_empty(), "the last blow of a fight is seen to the end, and then they celebrate (%d ways) %s" % [n, bad])

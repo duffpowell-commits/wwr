@@ -17,6 +17,7 @@ const LUNGE := .5  ## and the most he leans in to make it, in the drawing alone
 const SCOOP := .34       ## seconds to stoop for something and come up with it
 const SCOOPED := .14     ## and when his hand's on it
 const BAG_LANDS := .98   ## Madison's throw clip: her arm's all the way over
+const LAST_BLOW := .35   ## seconds the blow that ended it is left to itself
 const FINISHED := .25    ## and before she turns and goes
 const FOLLOW := .06      ## seconds a hit of hers is there to see before she starts on the next
 const BOTH := .14        ## two hits of hers closer than this are one swing
@@ -77,6 +78,7 @@ var maddy_swing := ""   ## what her arm's on its way for: "own", a hit of hers, 
 var maddy_due := 0.0    ## seconds till it should have come
 var maddy_team := false ## TAG TEAM: his kick's still to come, and she's in on it
 var frame_time := 0.0
+var since_over := 0.0   ## the rules stop their clock when it's over, and the last blow still has to come round
 var team_since := INF   ## seconds since it came
 var own_since := INF    ## and since the last of her own
 var maddy_leaving := false  ## her time's up, but she's in the middle of something
@@ -652,6 +654,14 @@ func dust(at: Vector3) -> void:
 
 func _sync(dt: float) -> void:
 	frame_time = dt
+	if over and f.result != "":
+		var was_over := since_over
+		since_over += dt
+		if was_over < LAST_BLOW and since_over >= LAST_BLOW:
+			if f.result == "lose":
+				_gloat()
+			elif red_hand == null:  # his RED RIGHT HAND has its own way of finishing
+				_celebrate()
 	var d: Dictionary = f.duff
 	duff.position = Vector3(d.pos.x, 0, d.pos.y) + _leaning(duff, dt)
 	var yaw := atan2(-d.face.x, -d.face.y)
@@ -700,6 +710,8 @@ func _sync(dt: float) -> void:
 		a.position = seen + _leaning(a, dt)
 		if over and f.result == "lose" and fo.state != "ko":
 			rings[i].visible = false
+			if a.player.speed_scale == 0.0:
+				_keep_time(a, 0.0)
 			continue  # it's over, and he's enjoying it
 		if fo.state not in ["ko", "down"]:
 			a.turn_to(atan2(-fo.face.x, -fo.face.y))
@@ -810,17 +822,20 @@ func _sync(dt: float) -> void:
 	cam.look_at(_cam_focus + Vector3(0, .9, 0))
 	bars.queue_redraw()
 
+func _run_on() -> float:
+	return since_over if over else 0.0
+
 ## He goes over the way he's rolling, and right round on a STREET SWEEPER.
 func _tip_duff(yaw: float) -> void:
 	var d: Dictionary = f.duff
 	var tip := Vector2.ZERO
 	if d.state == "dodge" and duff.current == "dodge":
-		var k := sin(PI * clampf(1.0 - d.t / Tune.DODGE_TIME, 0, 1))
+		var k := sin(PI * clampf(1.0 - (d.t - _run_on()) / Tune.DODGE_TIME, 0, 1))
 		tip = FightReactions.local(d.roll, Vector2(-sin(duff.rotation.y), -cos(duff.rotation.y))) * k * .42
 	duff.rotation.x = -tip.y  # he faces -Z: leaning ahead is minus round X
 	duff.rotation.z = tip.x
 	if d.state == "heavy" and d.swing == "sweep" and duff.current == "sweep":
-		duff.face(yaw - TAU * smoothstep(.12, .54, Tune.HEAVY_TIME - d.t))
+		duff.face(yaw - TAU * smoothstep(.12, .54, Tune.HEAVY_TIME - d.t + _run_on()))
 
 ## Which of his two he throws this time. The ring says when, whatever it is: it's there when the ring fills.
 func _foe_swings(i: int) -> void:
@@ -896,9 +911,21 @@ func _cue(whose: String, what: String, lands_in: float) -> void:
 	maddy_due = lands_in
 	_madison_swings(what, maxf(lands_in, MADDY_LATE))
 
+## Lost: they enjoy it.
+func _gloat() -> void:
+	for i in f.foes.size():
+		if f.foes[i].state not in ["ko", "down"]:
+			foe_actors[i].strike("taunt", 4.0)
+			foe_actors[i].player.speed_scale = 1.4
+			foe_actors[i].player.seek(randf() * .5, true)
+
+var cheered := false
 var _cheer := 0
 ## Won: he lets everybody know, one way or another, and Madison with him.
 func _celebrate() -> void:
+	if cheered:
+		return
+	cheered = true
 	_cheer = randi() % 3
 	duff.strike(["win", "win2", "win3"][_cheer], 3.0)
 	duff.player.speed_scale = 1.0
@@ -1051,14 +1078,7 @@ func _end() -> void:
 	Engine.time_scale = 1.0
 	var won := f.result == "win"
 	Game.sfx("win" if won else "sting_ko")
-	if won and red_hand == null:
-		_celebrate()
-	elif not won:
-		for i in f.foes.size():
-			if f.foes[i].state not in ["ko", "down"]:
-				foe_actors[i].strike("taunt", 4.0)
-				foe_actors[i].player.speed_scale = 1.4
-				foe_actors[i].player.seek(randf() * .5, true)
+	since_over = 0.0  # the last blow first, then the fuss about it (_sync)
 	Game.fight_over(won, data.get("enc", "bus_stop"))
 	if data.has("quest"):
 		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
