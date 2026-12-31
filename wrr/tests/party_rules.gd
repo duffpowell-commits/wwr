@@ -62,6 +62,17 @@ static func facing(who: Node3D) -> float:
 static func seen_parts(who: Node3D) -> Array:
 	return [at(who, "LeftHand"), at(who, "RightHand"), at(who, "LeftFoot"), at(who, "RightFoot"), at(who, "Head") + face(who) * .15]
 
+## What could get in front of a face: fingers, forearms, elbows, feet and shins.
+static func limbs(who: Node3D) -> Array:
+	var out := []
+	for side in ["Left", "Right"]:
+		var elbow := at(who, side + "ForeArm")
+		var hand := at(who, side + "Hand")
+		var knee := at(who, side + "Leg")
+		var foot := at(who, side + "Foot")
+		out.append_array([[side + "Hand", hand + (hand - elbow).normalized() * .09], [side + " forearm", (hand + elbow) / 2], [side + " elbow", elbow], [side + "Foot", foot], [side + " shin", (foot + knee) / 2]])
+	return out
+
 static func played(check: Callable, tree: SceneTree, game: Node) -> Dictionary:
 	var out := {}
 	var stood := []; var away := []; var sunk := []; var shy := []; var off := []; var pinched := []; var hidden := []; var glum := []
@@ -101,6 +112,15 @@ static func played(check: Callable, tree: SceneTree, game: Node) -> Dictionary:
 						hid += 1
 						hid_at = t
 				if i % 6 == 0: trail.append_array([hips - party.duff.position, at(party.duff, "LeftHand") - party.duff.position, at(party.duff, "RightHand") - party.duff.position])
+				if absf(t - party.what.peak) < .2:  # a slow phone takes it a frame or three late
+					for who in bodies:
+						var face_: Vector3 = at(bodies[who], "Head") + Vector3(0, .09, 0)
+						var wide: float = ms.cam.unproject_position(face_).distance_to(ms.cam.unproject_position(face_ + Vector3(.13 if who != "octavia" else .07, 0, 0)))
+						for other in bodies:
+							for part: Array in limbs(bodies[other]):
+								if part[1].z > face_.z and ms.cam.unproject_position(part[1]).distance_to(ms.cam.unproject_position(face_)) < wide:
+									var it := "%s: %s's %s over %s's face" % [tag, other, part[0], who]
+									if it not in hidden: hidden.append(it)
 				if absf(t - party.what.peak) < TICK * .5:
 					if party.smiling() < 1 or party._face.is_empty() or party._face[0].get_shader_parameter("over_in") < 1: glum.append(tag)
 					for who in bodies:
@@ -108,13 +128,6 @@ static func played(check: Callable, tree: SceneTree, game: Node) -> Dictionary:
 						var p: Vector2 = ms.cam.unproject_position(at(bodies[who], "Head"))
 						var view: Vector2 = ms.get_viewport().get_visible_rect().size
 						if absf(p.x - view.x / 2) > view.y * .675 * .9 or p.y < 0 or p.y > view.y: off.append("%s %s %s" % [tag, who, p])
-					for who in bodies:
-						var face_: Vector3 = at(bodies[who], "Head") + Vector3(0, .09, 0)
-						for other in bodies:
-							for h in ["LeftHand", "RightHand"]:
-								var hand := at(bodies[other], h) + (at(bodies[other], h) - at(bodies[other], h.replace("Hand", "ForeArm"))).normalized() * .09
-								if hand.z > face_.z and ms.cam.unproject_position(hand).distance_to(ms.cam.unproject_position(face_)) < ms.cam.unproject_position(face_).distance_to(ms.cam.unproject_position(face_ + Vector3(.13, 0, 0))):
-									hidden.append("%s: %s's %s over %s's face" % [tag, other, h, who])
 					if party.what.has("ride"):
 						var gap := at(party.kid, "Head").y - at(party.duff, "Head").y
 						if gap < .28: pinched.append("%s: her face %.2f over his" % [tag, gap])
@@ -123,7 +136,7 @@ static func played(check: Callable, tree: SceneTree, game: Node) -> Dictionary:
 			ms.free()
 	check.call(stood.is_empty(), "nobody goes %.1f s without moving in any of them, at any age %s" % [STILL, stood])
 	check.call(away.is_empty(), "when the picture's taken all three look our way %s" % [away])
-	check.call(hidden.is_empty(), "nobody's hand is over anybody's face in it %s" % [hidden])
+	check.call(hidden.is_empty(), "nobody's hand, arm or foot is over anybody's face in it %s" % [hidden])
 	check.call(glum.is_empty(), "and Duff's smiling in it %s" % [glum])
 	check.call(off.is_empty(), "and all three heads are in it %s" % [off])
 	check.call(sunk.is_empty(), "nobody's feet go through the floor %s" % [sunk.slice(0, 6)])
