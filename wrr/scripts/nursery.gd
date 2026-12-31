@@ -91,15 +91,14 @@ static func photo_bouncer(parent: Node3D, at: Vector3) -> Node3D:
 	var pelvis := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin
 	baby.global_position += seat.to_global(Vector3(0, .307, .018)) - pelvis
 
-	var teal := Color(.24, .44, .48)
-	Look.box(seat, Vector3(.6, BOUNCER_BASE, .62), Vector3(0, BOUNCER_BASE / 2, 0), teal)
-	Look.box(seat, Vector3(.39, .09, .25), Vector3(0, .165, -.01), teal.darkened(.12))
-	var cushion := Look.box(seat, Vector3(.43, .067, .174), Vector3(0, .2005, .017), teal)
-	cushion.name = "SeatCushion"
-	var back := Look.box(seat, Vector3(.46, .05, .25), Vector3(0, .382, -.109), teal)
-	back.name = "Backrest"
-	back.rotation_degrees.x = 82.0
-	Look.box(seat, Vector3(.32, .31, .052), Vector3(0, .275, -.157), teal.darkened(.12))
+	var k := SetKit.new()
+	var teal := Color(.46, .86, .90)
+	k.box(Vector3(.60, BOUNCER_BASE, .62), Vector3(0, BOUNCER_BASE / 2, 0), "cloth", teal, Vector3.ZERO, .04)
+	k.box(Vector3(.39, .09, .25), Vector3(0, .165, -.01), "cloth", teal * .9, Vector3.ZERO, .03)
+	k.box(Vector3(.43, .067, .174), Vector3(0, .2005, .017), "cloth", teal * 1.1, Vector3.ZERO, .03)
+	k.box(Vector3(.46, .25, .05), Vector3(0, .382, -.109), "cloth", teal * 1.1, Vector3(-8, 0, 0), .022)
+	k.box(Vector3(.32, .31, .052), Vector3(0, .275, -.157), "cloth", teal * .9, Vector3.ZERO, .02)
+	k.done(seat, 1.8)
 	return seat
 
 

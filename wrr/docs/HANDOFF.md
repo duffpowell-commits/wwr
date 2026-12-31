@@ -303,6 +303,20 @@ moved out to the set ends. Stills: `tools/street_stills.tscn` (see its header), 
 longer glow (the old painted panes did): a follow-up if Duff wants it. Stays clear of PR #42 (it adds
 `Look.model`; CityKit keeps its own loader so the two PRs don't touch the same lines; fold them later).
 
+## Celebrations (Dec 31, 2026, branch `duff/wrr-variety-fo43i8`)
+Duff: "Need more celebration animations for these milestones". All seven college-fund milestones used to be one standing pose. Now each amount
+has its own, with all three in it: $100 count it twice and throw it, $500 high fives, $1,000 the framed receipt, $2,500 up on his shoulders with
+Madison shaking the jar, $5,000 the kitchen dance, $10,000 tears and a group hug, $25,000 mortarboards. The family's photo days borrow them
+(`Party.MOMENTS`). What changes with her age: `aloft` (a baby stays in his hands), `champ`, `fives_big` and `tears_big` (big kid and teen).
+`scripts/party.gd` picks one, plays the three clips together and looks after what flies; `scenes/milestone.gd` lets it play about five seconds,
+takes the fridge photo at its best moment (`peak`) and only then brings the cards up. It goes on behind them.
+To change one: edit `tools/party/moves.json` (Duff and Madison in cm and degrees, Octavia in arm's and leg's lengths, `tools/party/kid_poser.gd`), then
+`godot --headless --path . --script tools/bake_party.gd` (writes `models/party/*.res`). See it: `tools/party_film.tscn` (header says how;
+`--only=2500:kid,10000:teen`). Checks: `tests/party_rules.gd` plays every amount at every age: baked from what's written, nobody still for 0.9 s,
+all three facing us and in frame for the photo, no hand over a face, no feet through the floor.
+Same PR, Duff: "It shouldn't read work 24/7, maybe just town?": the door sign says TOWN all day; the "TODAY" lines sit clear of PHONE;
+the evening tip says the jar's on the counter, where it is.
+
 ## Octavia's models (Dec 20, 2026, branch `claude/octavia-wire`, draft)
 Duff approved the four Meshy ages and said "wire her into the game". `models/octavia/octavia_<age>.glb`
 (10k tris each; masters, renders and RESULT.md on branch `claude/octavia-ladder`, not for main).
@@ -317,7 +331,7 @@ four GLBs (then `--import`); points, normals, UVs, triangles and texture stay by
 `body.py` = joints per age, `weights.py` = bone heat, hair by its paint, face rigid, `pose.py` + `clips.py` = the movements
 (baby idle; toddler idle/wave/bounce; adolescent idle/wave/pose; teen idle/wave/pose/hug/hug_right/walk).
 Game side: `scripts/octavia_moves.gd`, given to every Octavia by `Look.octavia_model` as her child `Moves` (`Look.OctaviaMoves.on(kid)`):
-`at_home(who)` waves or bounces now and then and when `who` walks up, `photo(after)` poses for the shutter, `goodbye(madison, duff)`
+`at_home(who)` waves or bounces now and then and when `who` walks up, `goodbye(madison, duff)`
 is the college hugs. The cast has no hug clip, so `HugBack` (a SkeletonModifier3D) lays the parents' arms round her over their idle.
 Boxes and `_box_in` measure her at rest: a skinned mesh's box doesn't follow its bones. Each model came with a level cut
 (baby's chest, the others' neck) whose halves only touch: weights must agree across it or it opens.

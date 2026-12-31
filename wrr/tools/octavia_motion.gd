@@ -206,11 +206,10 @@ func _check() -> void:
 		home.queue_free()
 		await get_tree().process_frame
 		var ms := _scene("res://scenes/milestone.gd", {"event": "octavia_motion", "title": "PHOTO", "caption": "x"})
-		await _pass(4.0)   # when _run takes the picture
+		await _pass(ms.party.what.peak)   # when _run takes the picture
 		oc = ms.find_child("Octavia", true, false)
-		var want: String = {"baby": "idle", "toddler": "wave"}.get(s[0], "pose")
 		var ap := oc.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		_says(_playing(oc) == want and (want != "pose" or ap.current_animation_position > 1.2), "%s in the photo: %s as the shutter goes (%s at %.1f s)" % [s[0], want, _playing(oc), ap.current_animation_position if ap and ap.is_playing() else -1.0])
+		_says(_playing(oc) == "party/" + ms.party.doing and absf(ap.current_animation_position - ms.party.what.peak) < .25, "%s in the photo: in the thick of it with the two of them as the shutter goes (%s at %.1f s)" % [s[0], _playing(oc), ap.current_animation_position if ap and ap.is_playing() else -1.0])
 		remove_child(ms)
 		ms.queue_free()
 		await get_tree().process_frame

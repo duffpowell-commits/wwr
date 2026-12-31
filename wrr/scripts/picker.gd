@@ -18,7 +18,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	on_lbl = Ui.label(self, "", 18, Ui.YELLOW, 7)
 	on_lbl.name = "BuffsOn"
-	on_lbl.position = Vector2(20, 58)
+	on_lbl.position = Vector2(136, 68)  # beside PHONE (home.gd) and under the top bar
 	hearts = Control.new()
 	hearts.name = "Hearts"
 	hearts.size = Vector2(196, 66)

@@ -23,8 +23,6 @@ var _who := Callable()
 var _greeted := false
 var _calm: Array = []              ## AnimationPlayers of the parents, kept in the quiet part of their idle
 var _calm_t := 0.0
-var _cue := ""
-var _cue_in := 0.0
 
 static func give(kid: Node3D) -> Node:
 	var ap := kid.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -76,22 +74,11 @@ func at_home(who: Callable) -> void:
 	restless = true
 	_who = who
 
-## For the camera: she strikes her photo pose (or waves, when she's too small to pose) `after` seconds from now.
-func photo(after: float) -> void:
-	restless = false
-	_cue = "pose" if can("pose") else "wave"
-	_cue_in = after
-
 func _process(dt: float) -> void:
 	_calm_t += dt
 	for ap in _calm:  # a slow sway round the clip's first frame: its other half checks the street for trouble
 		if is_instance_valid(ap):
 			ap.speed_scale = .40 * cos(_calm_t * TAU / 4.6)
-	if _cue != "":
-		_cue_in -= dt
-		if _cue_in <= 0 and doing == "idle":
-			act(_cue)
-			_cue = ""
 	if not restless:
 		return
 	var who: Node3D = _who.call() if _who.is_valid() else null
