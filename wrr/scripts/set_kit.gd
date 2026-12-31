@@ -250,15 +250,23 @@ func cut(outline: PackedVector2Array, depth: float, pos: Vector3, surf := "paint
 	_add(surf, mode, v, n, uv, idx, Transform3D(_rot(rot), pos), col)
 	return self
 
-## The floor: a plain sheet, no ink, lit.
+## The floor: a plain sheet, no ink, lit. Laid in squares, so none of what you see reaches back past the camera: one big sheet had a corner
+## come level with it, and a browser drew the whole floor over the fighters (tests/moves_rules.gd past_the_camera).
+const SLAB := 2.0
 func floor_(size: Vector2, pos: Vector3, surf: String, col := Color.WHITE, turn := false) -> SetKit:
 	var t: float = SURFACES[surf]
-	var x := size.x / 2; var z := size.y / 2
-	var v := PackedVector3Array([Vector3(-x, 0, -z), Vector3(x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, z)])
-	var uv := PackedVector2Array()
-	for p in v:
-		uv.append((Vector2(p.z + pos.z, p.x + pos.x) if turn else Vector2(p.x + pos.x, p.z + pos.z)) / t)
-	_add(surf, "flat", v, PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]), uv, PackedInt32Array([0, 1, 2, 0, 2, 3]), Transform3D(Basis(), pos), col)
+	var across := ceili(size.x / SLAB); var deep := ceili(size.y / SLAB)
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	for j in deep + 1:
+		for i in across + 1:
+			var p := Vector3(size.x * (float(i) / across - .5), 0, size.y * (float(j) / deep - .5))
+			v.append(p)
+			n.append(Vector3.UP)
+			uv.append((Vector2(p.z + pos.z, p.x + pos.x) if turn else Vector2(p.x + pos.x, p.z + pos.z)) / t)
+			if i < across and j < deep:
+				var k := j * (across + 1) + i
+				idx.append_array([k, k + 1, k + across + 2, k, k + across + 2, k + across + 1])
+	_add(surf, "flat", v, n, uv, idx, Transform3D(Basis(), pos), col)
 	return self
 
 ## A stain, puddle or painted mark lying on the floor.

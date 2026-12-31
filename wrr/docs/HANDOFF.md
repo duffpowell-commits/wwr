@@ -20,6 +20,9 @@ a time, and writes where every hand and foot was (`-- --out=dir [--only=jab,guar
   `last_blows()` in `tests/moves_rules.gd`.
 - `_in_his_way()`: when somebody on his feet stands between Duff and the camera, it lifts from `CAM_AT` to `CAM_OVER` to look over him, and settles
   slowly back. `in_sight()` and `over_the_set()` in the tests: he's in sight in whole fights, and nothing in any place hangs in front of the high view.
+- Vig's build 213 had the alley's floor drawn over the fighters for 1.5 s, in a browser. The floor was two triangles 44 m long, and with the camera
+  1.3 m back from the middle their near corners were level with it. `SetKit.floor_()` lays floors in 2 m squares now, and `past_the_camera()` checks
+  every place: nothing you can see may reach back past the camera. Mind that with any long box or sheet on the near side.
 - Nothing here is told to the rules. `tests/moves_rules.gd` plays six whole fights twice, drawn and not drawn, and wants the same numbers.
 
 ## Food in his hands, and nobody's hands on their crotch (Dec 30, 2026)

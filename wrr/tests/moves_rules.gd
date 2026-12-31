@@ -31,6 +31,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	endings(check, tree)
 	in_sight(check, tree)
 	over_the_set(check, tree)
+	past_the_camera(check, tree)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_street_"):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
@@ -638,7 +639,7 @@ static func behind(spot: Vector3, eye: Vector3, others: Array) -> bool:
 static func bone_at(a: Node3D, bone: String) -> Vector3:
 	return a.skeleton.global_transform * a.skeleton.get_bone_global_pose(a.skeleton.find_bone(bone)).origin
 
-## Vig, build 213: somebody stood in front of the fight for a second and a half. Whole fights, and how long most of Duff is out of sight.
+## A crowd stands in front of Duff a lot. Whole fights, and how long most of him is out of sight.
 static func in_sight(check: Callable, tree: SceneTree) -> void:
 	var game: Node = tree.root.get_node("Game")
 	var frames := 0; var hidden := 0; var longest := 0; var highest := 0.0; var jump := 0.0
@@ -722,3 +723,40 @@ static func over_the_set(check: Callable, tree: SceneTree) -> void:
 		st.free()
 	check.call(bad.is_empty() and places.size() > 15 and places.values().max() > 1000, "from up there no place gets in the way (%d lines in %d places, %d triangles) %s" % [lines, places.size(), places.values().reduce(func(a, b): return a + b), bad])
 	check.call(moved.is_empty(), "with nobody in front of him the camera stays where it always was %s" % [moved])
+
+## Vig's build 213: for 1.5 s the alley's floor was drawn over the fighters. It was two triangles 44 m long, and the corner of one was level with
+## the camera (.00 m ahead of it), where a renderer has nothing to divide by. Anything you can see has to stop well before that.
+static func past_the_camera(check: Callable, tree: SceneTree) -> void:
+	var bad := {}; var places := {}
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		var kind: String = Encounters.get_fight(id).set
+		if places.has(kind): continue
+		var st: Node = load("res://scenes/street.gd").new()
+		st.data = {"enc": id}
+		tree.root.add_child(st)
+		st.set_process(false)
+		var tris := []
+		for m in st.find_children("*", "MeshInstance3D", true, false):
+			if m.mesh == null or not m.is_visible_in_tree() or (m.global_transform * m.get_aabb()).end.z < 4.0: continue
+			var faces: PackedVector3Array = m.mesh.get_faces()
+			for i in range(0, faces.size(), 3):
+				var t := [m.global_transform * faces[i], m.global_transform * faces[i + 1], m.global_transform * faces[i + 2]]
+				if maxf(t[0].z, maxf(t[1].z, t[2].z)) > 4.0: tris.append(t)
+		places[kind] = tris.size()
+		var tan_up := tan(deg_to_rad(st.cam.fov / 2)); var tan_side := tan_up * 2.4  # a long phone
+		for up in [0.0, .5, 1.0]:
+			for z in range(-34, 35, 4):
+				for x in [-7.0, 0.0, 7.0]:
+					var focus := Vector3(x, 0, z / 10.0)
+					var eye := Transform3D(Basis(), focus + st.CAM_AT.lerp(st.CAM_OVER, up)).looking_at(focus + Vector3(0, .9, 0)).affine_inverse()
+					for t in tris:
+						var c := PackedVector3Array([eye * t[0], eye * t[1], eye * t[2]])
+						if maxf(c[0].z, maxf(c[1].z, c[2].z)) < -.5: continue  # all of it's well ahead
+						for wall in [Plane(Vector3(0, 0, 1), -.1), Plane(Vector3(1, 0, tan_side).normalized(), 0), Plane(Vector3(-1, 0, tan_side).normalized(), 0),
+								Plane(Vector3(0, 1, tan_up).normalized(), 0), Plane(Vector3(0, -1, tan_up).normalized(), 0)]:
+							c = Geometry3D.clip_polygon(c, wall)
+							if c.is_empty(): break
+						if not c.is_empty():
+							bad[kind] = bad.get(kind, 0) + 1
+		st.free()
+	check.call(places.size() >= 20 and bad.is_empty(), "nothing in any of the %d places runs from what you see back past the camera %s" % [places.size(), bad])

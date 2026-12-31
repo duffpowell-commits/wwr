@@ -829,7 +829,7 @@ func _sync(dt: float) -> void:
 	cam.look_at(_cam_focus + Vector3(0, .9, 0))
 	bars.queue_redraw()
 
-## 0 to 1: how much somebody on his feet stands between Duff and the usual view of him (Vig, build 213: a man hid him for 1.5 s). It asks
+## 0 to 1: how much somebody on his feet stands between Duff and the usual view of him (in a crowd most of him was hidden 12% of the time). It asks
 ## about the usual view, not the one it's got, or looking over him would be the reason to come down again.
 func _in_his_way() -> float:
 	var most := 0.0
