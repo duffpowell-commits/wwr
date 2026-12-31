@@ -29,6 +29,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	leaving(check, tree)
 	last_blows(check, tree)
 	endings(check, tree)
+	in_sight(check, tree)
+	over_the_set(check, tree)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_street_"):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
@@ -622,3 +624,101 @@ static func last_blows(check: Callable, tree: SceneTree) -> void:
 		Engine.time_scale = 1.0
 		st.free()
 	check.call(bad.is_empty(), "the last blow of a fight is seen to the end, and then they celebrate (%d ways) %s" % [n, bad])
+
+## Is this spot behind somebody's body, from there?
+const BODY := [["Head", "neck", .28], ["neck", "Hips", .42], ["LeftUpLeg", "LeftFoot", .17], ["RightUpLeg", "RightFoot", .17]]
+static func behind(spot: Vector3, eye: Vector3, others: Array) -> bool:
+	for a in others:
+		for part in BODY:
+			var c := Geometry3D.get_closest_points_between_segments(eye, spot, bone_at(a, part[0]), bone_at(a, part[1]))
+			if c[0].distance_to(c[1]) < part[2] and c[0].distance_to(spot) > .5:
+				return true
+	return false
+
+static func bone_at(a: Node3D, bone: String) -> Vector3:
+	return a.skeleton.global_transform * a.skeleton.get_bone_global_pose(a.skeleton.find_bone(bone)).origin
+
+## Vig, build 213: somebody stood in front of the fight for a second and a half. Whole fights, and how long most of Duff is out of sight.
+static func in_sight(check: Callable, tree: SceneTree) -> void:
+	var game: Node = tree.root.get_node("Game")
+	var frames := 0; var hidden := 0; var longest := 0; var highest := 0.0; var jump := 0.0
+	for way in [["dine_dash", "walk"], ["dine_dash", ""], ["bus_stop", "walk"]]:
+		for run in 4:
+			seed(run)
+			game.new_game()
+			game.debug_jump(6)
+			game.run_seed = run
+			var st: Node = load("res://scenes/street.gd").new()
+			st.data = {"enc": way[0], "kind": way[1]}
+			tree.root.add_child(st)
+			st.set_process(false)
+			st.started = true
+			st.bot_driven = true
+			var spell := 0
+			for i in 60 * 40:
+				if st.over: break
+				var inp: Dictionary = Bots.fight(st.f, .6)
+				st.bot_move = inp.move
+				if inp.action != "": st.press(inp.action)
+				var was: float = st.cam_up
+				st._process(TICK)
+				jump = maxf(jump, absf(st.cam_up - was))
+				highest = maxf(highest, st.cam_up)
+				for b in st.foe_actors + [st.duff] + ([st.ward] if st.ward else []):
+					b._process(TICK)
+					b.player.advance(TICK)
+				if i % 2: continue
+				frames += 1
+				var others: Array = st.foe_actors + ([st.ward] if st.ward else [])
+				var lost := ["Head", "neck", "Spine01", "Hips", "LeftArm", "RightArm", "LeftLeg", "RightLeg"].filter(func(b): return behind(bone_at(st.duff, b), st.cam.global_position, others))
+				spell = spell + 2 if lost.size() >= 5 else 0
+				hidden += 1 if spell > 0 else 0
+				longest = maxi(longest, spell)
+			Engine.time_scale = 1.0
+			st.free()
+	check.call(100.0 * hidden / frames < 4.0 and longest <= 36, "nobody stands in front of Duff for long: most of him is hidden %.1f%% of 12 fights, %.2f s at the longest" % [100.0 * hidden / frames, longest / 60.0])
+	check.call(highest > .8 and jump < .13, "the camera goes up to look over a man (%.2f), and never jumps (%.3f a frame)" % [highest, jump])
+
+## Up there, nothing that belongs to a place hangs in the way, wherever two men stand. And with nobody in front it's the view it always was.
+static func over_the_set(check: Callable, tree: SceneTree) -> void:
+	var bad := []; var lines := 0; var places := {}; var moved := []
+	for id in Encounters.LIST.keys() + Encounters.M5.keys():
+		var kind: String = Encounters.get_fight(id).set
+		if places.has(kind): continue
+		var st: Node = load("res://scenes/street.gd").new()
+		st.data = {"enc": id}
+		tree.root.add_child(st)
+		st.set_process(false)
+		var tris := []
+		for m in st.find_children("*", "MeshInstance3D", true, false):
+			var mine := true
+			var up: Node = m
+			while up != st:
+				if up in st.foe_actors or up in [st.duff, st.madison, st.ward, st.held_weapon] or up in st.weapon_nodes or up in st.rings: mine = false
+				up = up.get_parent()
+			if not mine or m.mesh == null or not m.is_visible_in_tree(): continue
+			var box: AABB = m.global_transform * m.get_aabb()
+			if box.end.y < .3: continue
+			var faces: PackedVector3Array = m.mesh.get_faces()
+			for i in range(0, faces.size(), 3):
+				var t := [m.global_transform * faces[i], m.global_transform * faces[i + 1], m.global_transform * faces[i + 2]]
+				if maxf(t[0].z, maxf(t[1].z, t[2].z)) > -3.4 and maxf(t[0].y, maxf(t[1].y, t[2].y)) > .3: tris.append(t)
+		places[kind] = tris.size()
+		var blocked := {}
+		for x in [-6.5, -3.0, 0.0, 3.0, 6.5]:
+			for z in [-3.2, 0.0, 3.2]:
+				for up in [0.0, .5, 1.0]:
+					var eye: Vector3 = Vector3(x, 0, z) + st.CAM_AT.lerp(st.CAM_OVER, up)
+					for h in [1.2, 2.6]:
+						lines += 1
+						for t in tris:
+							if Geometry3D.segment_intersects_triangle(eye, Vector3(x, h, z), t[0], t[1], t[2]) != null:
+								blocked[up] = blocked.get(up, 0) + 1
+								break
+		if blocked.get(1.0, 0) + blocked.get(.5, 0) > 2 * blocked.get(0.0, 0): bad.append([kind, blocked])
+		for i in st.foe_actors.size(): st.f.foes[i].merge({"pos": st.f.duff.pos + Vector2(2.5 + i, -.5), "speed": 0.0, "cool": 99.0, "state": "circle"}, true)
+		for i in 60: st._sync(TICK)
+		if st.cam_up > .01: moved.append([kind, st.cam_up])
+		st.free()
+	check.call(bad.is_empty() and places.size() > 15 and places.values().max() > 1000, "from up there no place gets in the way (%d lines in %d places, %d triangles) %s" % [lines, places.size(), places.values().reduce(func(a, b): return a + b), bad])
+	check.call(moved.is_empty(), "with nobody in front of him the camera stays where it always was %s" % [moved])

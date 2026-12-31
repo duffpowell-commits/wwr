@@ -18,6 +18,8 @@ a time, and writes where every hand and foot was (`-- --out=dir [--only=jab,guar
   closer for the blow, in the drawing only.
 - The blow that ends a fight is left alone for `LAST_BLOW` (.35 s) before anybody celebrates or gloats (`_sync()`, `since_over`). A new finisher: add it to
   `last_blows()` in `tests/moves_rules.gd`.
+- `_in_his_way()`: when somebody on his feet stands between Duff and the camera, it lifts from `CAM_AT` to `CAM_OVER` to look over him, and settles
+  slowly back. `in_sight()` and `over_the_set()` in the tests: he's in sight in whole fights, and nothing in any place hangs in front of the high view.
 - Nothing here is told to the rules. `tests/moves_rules.gd` plays six whole fights twice, drawn and not drawn, and wants the same numbers.
 
 ## Food in his hands, and nobody's hands on their crotch (Dec 30, 2026)

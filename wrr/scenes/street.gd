@@ -12,6 +12,10 @@ const CROSSWALK_EXIT := Rect2(6.05, -2.85, 1.0, 1.95)
 const SWING_LANDS := .375  ## and what he's holding: how far into a swing or a smash it gets there (tools/held/held.json)
 const SMASH_LANDS := .55
 const SWING_COCKED := .18
+const CAM_AT := Vector3(0, 4.6, 8.2)    ## where the camera stands from the middle of the fight...
+const CAM_OVER := Vector3(0, 7.5, 5.8)  ## ...and where it goes to see over a man
+const CAM_RISE := 7.0
+const CAM_SETTLE := 1.6                 ## slower down than up, so it doesn't bob
 const REACH := {"jab": .95, "cross": .95, "hook": .9, "hook_r": .9, "haymaker": .95, "kick": 1.05, "overhead": .85, "shove": .9, "slap": .85, "headbutt": .6}  ## metres: how near each has to be for it to touch him
 const LUNGE := .5  ## and the most he leans in to make it, in the drawing alone
 const SCOOP := .34       ## seconds to stoop for something and come up with it
@@ -65,6 +69,7 @@ var held_kind := ""
 var bot_move := Vector2.ZERO
 var bot_driven := false
 var _cam_focus := Vector3.ZERO
+var cam_up := 0.0       ## 0: the usual view. 1: over the shoulder of whoever's standing in front of Duff
 var styles: Dictionary  ## how each of them swings (data/fight_styles.json)
 var swings := []        ## foe -> how many swings he's thrown
 var left := []          ## foe -> how long his wind-up had to go last frame
@@ -818,9 +823,29 @@ func _sync(dt: float) -> void:
 	_cam_focus = c if _cam_focus == Vector3.ZERO else _cam_focus.lerp(c, minf(1, dt * 3))
 	shake = maxf(0, shake - dt)
 	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * .25
-	cam.position = _cam_focus + Vector3(0, 4.6, 8.2) + jitter
+	var up := 0.0 if over else _in_his_way()
+	cam_up += (up - cam_up) * (1.0 - exp(-(CAM_RISE if up > cam_up else CAM_SETTLE) * dt))
+	cam.position = _cam_focus + CAM_AT.lerp(CAM_OVER, cam_up) + jitter
 	cam.look_at(_cam_focus + Vector3(0, .9, 0))
 	bars.queue_redraw()
+
+## 0 to 1: how much somebody on his feet stands between Duff and the usual view of him (Vig, build 213: a man hid him for 1.5 s). It asks
+## about the usual view, not the one it's got, or looking over him would be the reason to come down again.
+func _in_his_way() -> float:
+	var most := 0.0
+	var bodies: Array = foe_actors.filter(func(a): return a.current not in ["ko", "flyup"])
+	if ward:
+		bodies.append(ward)
+	if madison and madison.visible:
+		bodies.append(madison)
+	var eye := _cam_focus + CAM_AT
+	for a in bodies:
+		var near: float = a.position.z - duff.position.z
+		if near <= 0:
+			continue
+		var line: float = duff.position.x + (eye.x - duff.position.x) * near / (eye.z - duff.position.z)
+		most = maxf(most, smoothstep(.1, .35, near) * (1.0 - smoothstep(2.2, 3.4, near)) * (1.0 - smoothstep(.55, 1.05, absf(a.position.x - line))))
+	return most
 
 func _run_on() -> float:
 	return since_over if over else 0.0
