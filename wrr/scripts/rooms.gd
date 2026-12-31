@@ -282,7 +282,8 @@ static func gym(parent: Node3D) -> void:
 	k.done(parent)
 
 # ---------------------------------------------------------------- the photo wall (milestones)
-static func photo_wall(parent: Node3D) -> void:
+## `jar_there`: false when somebody's got it in their hands.
+static func photo_wall(parent: Node3D, jar_there := true) -> void:
 	SetKit.forget()
 	var k := SetKit.new()
 	k.floor_(Vector2(9, 7), Vector3.ZERO, "floorboards", Color(1.16, 1.06, .94))
@@ -297,7 +298,8 @@ static func photo_wall(parent: Node3D) -> void:
 	for s in [-1, 1]:
 		k.box(Vector3(.58, .58, .03), Vector3(-1.9 + s * .33, .52, -.91), "paint", Color(.72, 1.02, 1.0), Vector3.ZERO, .012)
 		k.ball(.03, Vector3(-1.9 + s * .08, .60, -.87), "paint", P.BRASS, Vector3.ONE, "", 7)
-	jar(k, Vector3(-1.85, .985, -1.18))
+	if jar_there:
+		jar(k, Vector3(-1.85, .985, -1.18))
 	framed(k, Vector3(-3.2, 2.1, -1.66), 0, P.CREAM, Color(.92, .56, .72), 1)
 	framed(k, Vector3(3.3, 2.1, -1.66), 0, P.TEAL, P.CREAM, 0)
 	for i in 13:  # bunting

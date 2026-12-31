@@ -1,6 +1,6 @@
 extends Node3D
 ## The apartment, for the morning, evening and night slots. Walk to something and press USE:
-## one activity per slot (Persona style), the college-fund jar on the fridge is always open,
+## one activity per slot (Persona style), the college-fund jar on the counter is always open,
 ## the door leads to work in the morning and the bed ends the day at night.
 
 const RigActor = preload("res://rig_actor.gd")
@@ -154,7 +154,7 @@ func _build_room() -> void:
 	Look.model(self, PROPS + "kenney/food/frying-pan.glb", Vector3(2.3, 1.0, -3.0), 120, .45, {}, 1.6, true)
 	Look.model(self, PROPS + "kenney/food/frying-pan-lid.glb", Vector3(2.3, 1.05, -3.05), 0, .45, {}, 1.6, true)
 	_fridge_photos()
-	Look.label(self, "WORK", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE).name = "WorkSign"
+	Look.label(self, "TOWN", Vector3(-4.7, 2.55, -0.1), 48, Color.WHITE).name = "DoorSign"  # work in the morning, quests in the evening (Duff: "It shouldn't read work 24/7, maybe just town?")
 	# ring that marks what USE would use
 	var torus := TorusMesh.new()
 	torus.inner_radius = .42
@@ -470,7 +470,7 @@ func _point_at_gym() -> void:
 	if mark == null:
 		return
 	mark.visible = on
-	get_node("WorkSign").visible = not on
+	get_node("DoorSign").visible = not on
 	if on:
 		mark.point(Vector3(SPOTS.gym.look.x, .95, SPOTS.gym.look.y), SPOTS.gym.at, "START HERE")
 	use_btn.glow = on and near == "gym"
@@ -497,7 +497,7 @@ func _hint_text() -> String:
 		"morning":
 			return "Head out the door for your shift." if Game.activity_done else "Pick ONE for today, then head out the door."
 		"evening":
-			return "Pick ONE tonight. It helps you tomorrow. The jar on the fridge is always open."
+			return "Pick ONE tonight. It helps you tomorrow. The jar on the counter is always open."
 		"night":
 			return "One last thing for tomorrow, or straight to bed."
 	return ""

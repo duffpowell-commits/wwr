@@ -1,9 +1,13 @@
 extends Node3D
-## A college-fund milestone: the family moment, the fridge photo (a real capture of this scene,
-## saved and hung on the fridge), then the perk and the story unlock.
+## A college-fund milestone: the three of them celebrate it (scripts/party.gd, each amount its own way), the fridge photo catches the best
+## of it (a real capture of this scene, saved and hung on the fridge), then the perk and the story unlock.
 
 const RigActor = preload("res://rig_actor.gd")
 const Nursery = preload("res://scripts/nursery.gd")
+const Party = preload("res://scripts/party.gd")
+const AFTER := 1.1   ## seconds it goes on after the flash, before the first card covers it
+const WIDE := 5.0    ## metres: where the camera starts, and
+const CLOSE := 4.4   ## where it is for the picture
 
 var main: Node
 var data := {}
@@ -14,6 +18,7 @@ var photo_path := ""
 var banner: Label3D
 var duff: Node3D
 var madison: Node3D
+var party: Node3D
 
 func _ready() -> void:
 	var m: int = data.get("m", 0)
@@ -21,8 +26,10 @@ func _ready() -> void:
 	Look.world(self, Color(.12, .1, .14), Color(.7, .62, .68), .45)
 	Look.sun(self, -40, -20, Color(1, .82, .62), .75)
 	Look.lamp(self, Vector3(-1.5, 2.4, 1.2), Color(1, .85, .65), .5, 5)
-	Rooms.photo_wall(self)
-	banner = Look.label(self, Economy.money(m) + "!" if m > 0 else data.get("title", ""), Vector3(0, 2.52, -1.6), 140 if m > 0 else 90, Ui.YELLOW)
+	var stage := Cal.stage(Game.day)
+	var show := Party.pick(m, data.get("event", ""), stage)
+	Rooms.photo_wall(self, show not in ["lift", "champ", "aloft"])
+	banner = Look.label(self, Economy.money(m) + "!" if m > 0 else data.get("title", ""), Vector3(0, 2.68, -1.6), 140 if m > 0 else 90, Ui.YELLOW)
 	banner.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	duff = Art.actor(self, "duff")
 	duff.position = Vector3(-.55, 0, 0)
@@ -31,20 +38,20 @@ func _ready() -> void:
 	madison.position = Vector3(.55, 0, 0)
 	madison.face(PI)
 	# Octavia between them: in her bouncer seat as a baby, standing after
-	var stage := Cal.stage(Game.day)
+	var kid: Node3D
+	var seat: Node3D
 	if stage == "baby":
-		if m == 100:
-			Nursery.photo_bouncer(self, Vector3(0, 0, .6))
-		else:
-			Nursery.bouncer(self, Vector3(0, 0, .6))
+		seat = Nursery.photo_bouncer(self, Vector3(0, 0, .6))
+		kid = seat.get_node_or_null("Octavia")
 	else:
-		var kid := Look.kid(self, stage, Vector3(0, 0, .45))
+		kid = Look.kid(self, stage, Vector3(0, 0, .45))
 		kid.rotation_degrees.y = 180
-		if Look.OctaviaMoves.on(kid):
-			Look.OctaviaMoves.on(kid).photo(2.4)  # in her pose by the time _run takes the picture (4 s in)
+	party = Party.new()
+	add_child(party)
+	party.start(show, duff, madison, kid, stage, seat)
 	cam = Camera3D.new()
 	cam.fov = 40
-	cam.position = Vector3(0, 1.45, 4.4)
+	cam.position = Vector3(0, 1.45, WIDE)
 	add_child(cam)
 	cam.look_at(Vector3(0, 1.0, 0))
 	ui = Ui.layer(self)
@@ -59,11 +66,13 @@ func _ready() -> void:
 	_run(m, key)
 
 func _run(m: int, key: String) -> void:
-	var open_line := Game.line("milestone_open").replace("MONEY", Economy.money(m))
+	var open_line := Game.line("milestone_opens/%d" % m)  # each amount has a line of its own
+	if open_line == "": open_line = Game.line("milestone_open").replace("MONEY", Economy.money(m))
 	Ui.toast(ui, open_line if m > 0 else data.get("caption", ""), Color.WHITE, 2.4, -.04)  # along the bottom: the top is the amount's
-	await get_tree().create_timer(2.6).timeout
+	create_tween().tween_property(cam, "position:z", CLOSE, party.what.peak - .3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await party.until(party.what.peak - 1.35)  # said and gone (1.17 s) before the shutter: the words stay out of the picture
 	Ui.toast(ui, Game.line("milestone_cheese"), Ui.YELLOW, .75, -.04)
-	await get_tree().create_timer(1.4).timeout
+	await party.until(party.what.peak)
 	await RenderingServer.frame_post_draw
 	photo_path = _snap(key)
 	# Records the photo and clears the moment in one save only if the PNG really landed; otherwise
@@ -74,6 +83,7 @@ func _run(m: int, key: String) -> void:
 	var tw := create_tween()
 	tw.tween_property(flash, "color:a", 0.0, .6)
 	await tw.finished
+	await get_tree().create_timer(AFTER).timeout
 	var r := Economy.reward(m) if m > 0 else {"caption": data.get("caption", ""), "perk": "", "quest": ""}
 	var pages := [
 		{"title": "ON THE FRIDGE", "body": r.caption, "color": Ui.TEAL},

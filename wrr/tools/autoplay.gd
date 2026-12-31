@@ -1920,7 +1920,9 @@ func seg_quests() -> void:
 	await press("ALL")
 	for i in 2:
 		await wait_scene("Milestone")
-		await wait(5.0)
+		for k in 120:
+			if has_button("NEXT"): break
+			await wait(.1)
 		await shot("m4_milestone_%d" % i)
 		for j in 4:
 			if not Ui.press(main, "NEXT"):
@@ -1987,6 +1989,10 @@ func seg_quests() -> void:
 		check(bad.is_empty(), "%s: every fridge moment's opening line is clear of the amount %s" % [shape, bad])
 	await check_city()
 	var kept := [Game.day, Game.cash, Game.fund, Game.pending_moments, Game.districts, Game.quests]
+	var helping: Dictionary = Game.buffs.duplicate(true)
+	Game.buffs = {"octavia": [197], "madison": [197], "bag": [197], "out": [197, 198]}
+	var was_slot := Game.slot
+	Game.slot = "evening"
 	Game.pending_moments = []  # with no picture to save (headless) they stay in line, and home would go there first
 	Game.day = 197
 	Game.cash = 1234.0
@@ -2002,12 +2008,18 @@ func seg_quests() -> void:
 		u.add_child(h)
 		await frames(3)
 		var quit: Rect2 = h.ui.get_children().filter(func(n): return n is Button and n.text == "SAVE & QUIT")[0].get_global_rect()
+		var on: Label = h.picker.on_lbl
+		var said := Rect2(on.global_position, on.get_minimum_size())
+		check(on.text.count("\n") >= 3 and not [h.phone_btn, h.top.get_parent(), h.quit_btn, h.picker.hearts].any(func(n): return n.visible and n.get_global_rect().intersects(said)), "%s: what's helping you today stays clear of PHONE, the top bar, the hearts and SAVE & QUIT %s %s" % [shape, said, h.phone_btn.get_global_rect()])
+		check(h.get_node("DoorSign").text == "TOWN" and not h._hint_text().contains("fridge"), "%s: the door says TOWN, and no tip puts the jar on the fridge" % shape)
 		check(not h.top.get_parent().get_global_rect().intersects(quit), "%s: at home the same bar stays clear of SAVE & QUIT %s %s" % [shape, h.top.get_parent().get_global_rect(), quit])
 		u.free()
 	Game.day = kept[0]
 	Game.cash = kept[1]
 	Game.fund = kept[2]
 	Game.pending_moments = kept[3]
+	Game.buffs = helping
+	Game.slot = was_slot
 	Game.districts = kept[4]
 	Game.quests = kept[5]
 	for m in [1000, 2500]:
@@ -2654,7 +2666,7 @@ func seg_day() -> void:
 	check(home.name == "Home" and Game.slot == "evening", "home for the evening")
 	await shot("d1_evening")
 	await walk_to(home, home.SPOTS.jar.at, 10.0)
-	check(home.near == "jar", "the jar on the fridge is in reach")
+	check(home.near == "jar", "the jar on the counter is in reach")
 	home.use()
 	await wait(.5)
 	await shot("d1_jar")
@@ -2664,9 +2676,13 @@ func seg_day() -> void:
 	check(Game.fund >= 100 and fund_before < 100, "depositing tonight's spare money crosses $100 (%s)" % Economy.money(Game.fund))
 	var ms: Node = main.current
 	check(ms.name == "Milestone", "the $100 milestone moment plays")
+	check(ms.party.doing == "count", "and they count it twice")
 	await wait(1.5)
+	check(not has_button("NEXT"), "the celebration's there to see before any card covers it")
 	await shot("d1_milestone")
-	await wait(3.2)
+	for i in 120:
+		if has_button("NEXT"): break
+		await wait(.1)
 	await shot("d1_fridge_photo_card")
 	check(Game.photos.has("100") and FileAccess.file_exists(Game.photos["100"]), "the milestone photo was saved for the fridge")
 	check(Game.perks.has("bus_pass") and Game.quests.has("brittanys_big_idea"), "perk + story unlock applied")
