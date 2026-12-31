@@ -66,7 +66,8 @@ func _ready() -> void:
 	_run(m, key)
 
 func _run(m: int, key: String) -> void:
-	var open_line := Game.line("milestone_open").replace("MONEY", Economy.money(m))
+	var open_line := Game.line("milestone_opens/%d" % m)  # each amount has a line of its own
+	if open_line == "": open_line = Game.line("milestone_open").replace("MONEY", Economy.money(m))
 	Ui.toast(ui, open_line if m > 0 else data.get("caption", ""), Color.WHITE, 2.4, -.04)  # along the bottom: the top is the amount's
 	create_tween().tween_property(cam, "position:z", CLOSE, party.what.peak - .3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await party.until(party.what.peak - 1.35)  # said and gone (1.17 s) before the shutter: the words stay out of the picture

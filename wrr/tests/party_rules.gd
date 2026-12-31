@@ -37,6 +37,11 @@ static func picked(check: Callable) -> void:
 	for stage in DAYS:
 		for m in Tune.MILESTONES:
 			if not shows.has(Party.pick(m, "", stage)): lost.append([m, stage])
+	var said := {}
+	for m in Tune.MILESTONES:
+		var line: String = (Engine.get_main_loop() as SceneTree).root.get_node("Game").line("milestone_opens/%d" % m)
+		if line.begins_with(Economy.money(m) + " in the jar.") and line.contains("Madison"): said[line] = m
+	check.call(said.size() == Tune.MILESTONES.size(), "and Madison has something of her own to say at each (%d of %d)" % [said.size(), Tune.MILESTONES.size()])
 	check.call(lost.is_empty(), "so are the family's own photo days, and every age has a part in all of it %s" % [lost])
 
 static func at(who: Node3D, bone: String) -> Vector3:
@@ -59,7 +64,7 @@ static func seen_parts(who: Node3D) -> Array:
 
 static func played(check: Callable, tree: SceneTree, game: Node) -> Dictionary:
 	var out := {}
-	var stood := []; var away := []; var sunk := []; var shy := []; var off := []; var pinched := []; var hidden := []
+	var stood := []; var away := []; var sunk := []; var shy := []; var off := []; var pinched := []; var hidden := []; var glum := []
 	for stage in DAYS:
 		for m in Tune.MILESTONES:
 			game.new_game()
@@ -97,6 +102,7 @@ static func played(check: Callable, tree: SceneTree, game: Node) -> Dictionary:
 						hid_at = t
 				if i % 6 == 0: trail.append_array([hips - party.duff.position, at(party.duff, "LeftHand") - party.duff.position, at(party.duff, "RightHand") - party.duff.position])
 				if absf(t - party.what.peak) < TICK * .5:
+					if party.smiling() < 1 or party._face.is_empty() or party._face[0].get_shader_parameter("over_in") < 1: glum.append(tag)
 					for who in bodies:
 						if facing(bodies[who]) > 40: away.append("%s %s %.0f" % [tag, who, facing(bodies[who])])
 						var p: Vector2 = ms.cam.unproject_position(at(bodies[who], "Head"))
@@ -118,6 +124,7 @@ static func played(check: Callable, tree: SceneTree, game: Node) -> Dictionary:
 	check.call(stood.is_empty(), "nobody goes %.1f s without moving in any of them, at any age %s" % [STILL, stood])
 	check.call(away.is_empty(), "when the picture's taken all three look our way %s" % [away])
 	check.call(hidden.is_empty(), "nobody's hand is over anybody's face in it %s" % [hidden])
+	check.call(glum.is_empty(), "and Duff's smiling in it %s" % [glum])
 	check.call(off.is_empty(), "and all three heads are in it %s" % [off])
 	check.call(sunk.is_empty(), "nobody's feet go through the floor %s" % [sunk.slice(0, 6)])
 	check.call(shy.is_empty(), "Duff's hands stay away from his crotch %s" % [shy])

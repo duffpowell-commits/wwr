@@ -1,5 +1,5 @@
 {
-  "_note": "PLACEHOLDER writing by Claude for Milestone 1, to be replaced by the WRR writing pass. Madison's lines were OK'd by Duff on Dec 21, 2026; any new Madison line still needs his OK.",
+  "_note": "PLACEHOLDER writing by Claude for Milestone 1, to be replaced by the WRR writing pass. Madison's lines were OK'd by Duff on Dec 21, 2026, and her seven at the milestones (milestone_opens) on Dec 31; any new Madison line still needs his OK.",
   "morning_open": "Morning. The alarm goes off, then your shoulder.",
   "morning_spent": "That's your whole morning. Find your shoes and get to work.",
   "evening_open": "Home. You hold a bag of frozen peas on your knuckles. Dinner is also the peas.",
@@ -65,6 +65,15 @@
   "jar": "Octavia's college fund. The jar on the fridge.",
   "bills": "The bills are on the mat. They've never once gotten lost.",
   "milestone_open": "MONEY in the jar. Madison grabs the camera. \"Get on her left, hun. That's her dimple side.\"",
+  "milestone_opens": {
+    "100": "$100 in the jar. Madison leans in to watch. \"Count it AGAIN, hun. I like that part.\"",
+    "500": "$500 in the jar. Madison already has her hand up. \"Don't you DARE leave me hanging.\"",
+    "1000": "$1,000 in the jar. Madison bought a frame. \"Nope. That one goes on the WALL.\"",
+    "2500": "$2,500 in the jar. Madison gives it a shake. \"You hear that? That's a BOOK, hun. One book.\"",
+    "5000": "$5,000 in the jar. Madison turns the music up. \"Yes, you're dancing. YES, right here.\"",
+    "10000": "$10,000 in the jar. Madison needs a second. \"I'm not crying. Someone cut onions. Like, a LOT of onions.\"",
+    "25000": "$25,000 in the jar. Madison bought three caps. \"I know it's early, hun. Let me HAVE this.\""
+  },
   "milestone_cheese": "Everybody say \"tuition\"!",
   "fights": {
     "bus_stop": {

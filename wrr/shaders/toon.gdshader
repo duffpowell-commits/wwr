@@ -13,13 +13,20 @@ uniform float lit = 1.0;    // 0 = flat colour (signs, screens)
 uniform float use_vcol = 0.0;  // 1 = per-vertex colour (pack models merged to one mesh, Look.model)
 uniform float wash = 0.0;      // 0..1 fades a texture toward white before the tint (raw fries, Look.model "~")
 
+uniform sampler2D over : source_color, filter_linear_mipmap, hint_default_transparent;  // laid over the skin, same layout: Duff's smile
+uniform float over_in = 0.0;   // 0..1: how much of it
 uniform float vcol_gain = 1.0;  // SetKit stores half-strength colours so a tint can go past 1
 uniform float soft = 0.0;      // 1 = places (SetKit): the same three tones with a softer step, so a lamp doesn't draw a hard ring on a wall
 
 void fragment() {
 	vec3 c = albedo.rgb;
 	if (use_tex > 0.5) {
-		c *= mix(texture(tex, UV, -sharp).rgb, vec3(1.0), wash);
+		vec3 skin = texture(tex, UV, -sharp).rgb;
+		if (over_in > 0.0) {
+			vec4 o = texture(over, UV, -sharp);
+			skin = mix(skin, o.rgb, o.a * over_in);
+		}
+		c *= mix(skin, vec3(1.0), wash);
 	}
 	if (use_vcol > 0.5) {
 		c *= COLOR.rgb * vcol_gain;

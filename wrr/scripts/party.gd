@@ -10,6 +10,7 @@ const BIG := ["big_kid", "teen", "college"]  ## too big to lift, or to kneel to:
 const HELD := Vector3(0, .12, .06)  ## a baby in the air: his wrists are at her waist, so his fingers are under her arms, and she's in front of them
 const AGES := {"baby": "baby", "toddler": "toddler", "kid": "adolescent", "big_kid": "adolescent", "teen": "teen", "college": "teen"}
 const MARKS := {"duff": [-.62, 0.0], "madison": [.62, 0.0], "kid": [0.0, .45]}
+const SMILE := preload("res://models/duff_smile.png")  ## tools/paint_smile.py
 const PAPER := Color(.97, .93, .80)
 const GREEN := Color(.42, .66, .44)
 const GOLD := Color(.93, .70, .24)
@@ -33,6 +34,7 @@ var _arms: Reach       ## Octavia's hands to theirs
 var _hers: Reach       ## Madison's to Duff's
 var _his: Reach        ## and his to her feet, up on his shoulders
 var _done := {}
+var _face: Array = []    ## Duff's skin: it can smile
 var _pit := 0.0         ## how high her armpits are
 var _seat := 0.0        ## and her hips
 var _over := .27        ## how far over his neck she sits: a little one has to see past his hair
@@ -94,6 +96,12 @@ func start(name: String, duff_: Node3D, madison_: Node3D, kid_: Node3D, stage: S
 		_hers = Reach.new()
 		madison.skeleton.add_child(_hers)
 	_home = kid.global_transform if kid else Transform3D.IDENTITY
+	for m: MeshInstance3D in duff.find_children("*", "MeshInstance3D", true, false):
+		for i in m.get_surface_override_material_count():
+			var mat := m.get_surface_override_material(i) as ShaderMaterial
+			if mat and mat.get_shader_parameter("use_tex") == 1.0:
+				mat.set_shader_parameter("over", SMILE)
+				_face.append(mat)
 	_props()
 	_hold_props()
 	visible = false  # a body's first frame is drawn before it's been posed
@@ -183,6 +191,7 @@ func _process(dt: float) -> void:
 		visible = true
 		for who in [duff, madison, seat if seat else kid]:
 			if who: who.visible = true
+	for mat: ShaderMaterial in _face: mat.set_shader_parameter("over_in", smiling())
 	_cues()
 	_carry()
 	_reach()
@@ -197,6 +206,10 @@ func _at(when: float, name: String) -> bool:
 		return false
 	_done[name] = true
 	return true
+
+## 0 to 1. He starts with the face he's got (counting money is serious, and he's not crying); once he's gone he stays gone.
+func smiling() -> float:
+	return 1.0 if round_ > 0 else smoothstep(what.get("smile", -1.0), what.get("smile", -1.0) + .18, t)
 
 func _cues() -> void:
 	var loud := round_ == 0

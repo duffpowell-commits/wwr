@@ -314,6 +314,10 @@ To change one: edit `tools/party/moves.json` (Duff and Madison in cm and degrees
 `godot --headless --path . --script tools/bake_party.gd` (writes `models/party/*.res`). See it: `tools/party_film.tscn` (header says how;
 `--only=2500:kid,10000:teen`). Checks: `tests/party_rules.gd` plays every amount at every age: baked from what's written, nobody still for 0.9 s,
 all three facing us and in frame for the photo, no hand over a face, no feet through the floor.
+Duff smiles in them (his pick, same day): `python3 tools/paint_smile.py` paints a grin and raised brows over his own face seen straight on and writes
+`models/duff_smile.png`, a see-through patch in his texture's layout; `shaders/toon.gdshader` lays it over his skin (`over`, `over_in`) and
+`Party.smiling()` says when: from the start, or from a show's `smile` second (he keeps a straight face to count money, and to not cry).
+Madison says something of her own at each (`milestone_opens` in `data/lines.json`, OK'd by Duff Dec 31).
 Same PR, Duff: "It shouldn't read work 24/7, maybe just town?": the door sign says TOWN all day; the "TODAY" lines sit clear of PHONE;
 the evening tip says the jar's on the counter, where it is.
 
