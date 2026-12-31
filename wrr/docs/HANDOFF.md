@@ -5,6 +5,26 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## Every combat move, looked at (Dec 30, 2026)
+Duff: "Do a combat animation review of wrr ... fix as needed, add them where needed". `tools/fight_moves.tscn` films every move in the real street, one at
+a time, and writes where every hand and foot was (`-- --out=dir [--only=jab,guard] [--close]`, with `--write-movie x.avi --fixed-fps 60`).
+- `tools/fight/moves.json`: the moves nobody had a clip for, written like `cast.json`: Duff's dodge, STREET SWEEPER, haymaker, pick-up, two ways of talking,
+  three ways of winning; the cast's duck, overhead, shove, slap, headbutt. `tools/fight/mover.gd` makes more out of what there is: the other hand's
+  punch, Duff's kick on anybody, a guard that walks, a side-step. Then `godot --headless --path . --script tools/bake_fight.gd` -> `models/fight/*_moves.res`.
+- `rig_actor.gd` `learn()` gives an actor those (street and Sonny's drill). A clip there wins over one with the same name in `rig/`. `move_by()` picks
+  walk, backwards or side-step from which way he's really going, `cover()` is fists up.
+- `data/fight_styles.json`: two swings each for everybody who fights. A new foe needs a line. The ring says when it lands, whichever it is.
+- `street.gd`: `_blow()` and `_foe_swings()` run a clip so it's there when the rules land it (`lands` in the baked file). `_lean()` takes a body up to .5 m
+  closer for the blow, in the drawing only.
+- The blow that ends a fight is left alone for `LAST_BLOW` (.35 s) before anybody celebrates or gloats (`_sync()`, `since_over`). A new finisher: add it to
+  `last_blows()` in `tests/moves_rules.gd`.
+- `_in_his_way()`: when somebody on his feet stands between Duff and the camera, it lifts from `CAM_AT` to `CAM_OVER` to look over him, and settles
+  slowly back. `in_sight()` and `over_the_set()` in the tests: he's in sight in whole fights, and nothing in any place hangs in front of the high view.
+- Vig's build 213 had the alley's floor drawn over the fighters for 1.5 s, in a browser. The floor was two triangles 44 m long, and with the camera
+  1.3 m back from the middle their near corners were level with it. `SetKit.floor_()` lays floors in 2 m squares now, and `past_the_camera()` checks
+  every place: nothing you can see may reach back past the camera. Mind that with any long box or sheet on the near side.
+- Nothing here is told to the rules. `tests/moves_rules.gd` plays six whole fights twice, drawn and not drawn, and wants the same numbers.
+
 ## Food in his hands, and nobody's hands on their crotch (Dec 30, 2026)
 Duff: "Duff needs to hold the ingredients in front of him", and on his idle: "It looks like he's covering his crotch".
 - `tools/held/carry.json`: where his hands go on each food, `tools/held/carrier.gd` how he carries (both hands under its sides, in front of his chest).

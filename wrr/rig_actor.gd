@@ -85,7 +85,8 @@ static func _fitted(lib: AnimationLibrary, name_: String, sk: Skeleton3D) -> Ani
 					at = Vector3(at.x * gone, at.y, at.z * gone)
 				a.track_set_key_value(t, k, at * (hips.y / CLIP_HIPS))
 		out.add_animation(clip, a)
-	out.add_animation("getup", GetUp.clip(out, sk))
+	if out.has_animation("flyup"):
+		out.add_animation("getup", GetUp.clip(out, sk))
 	_fits[key] = out
 	return out
 
@@ -121,6 +122,56 @@ func move_at(speed: float) -> void:
 		clip = "walking"
 	play(clip)
 	player.speed_scale = clampf(speed / ground.get(clip, 1.0), .45, 1.8) if clip != "idle" else 1.0
+
+## The same by which way he's really going (metres a second, across the floor): forwards, backing off, or sideways with his eyes on somebody.
+func move_by(over: Vector3) -> void:
+	if side_speed <= 0 or over.length() < .12:
+		move_at(over.length())
+		return
+	var ahead := over.dot(-global_basis.z.normalized())
+	var left := over.dot(-global_basis.x.normalized())
+	if absf(left) > absf(ahead):
+		if locked > 0 or current == "ko":
+			return
+		_sidestep()
+		play("side")
+		player.speed_scale = clampf(over.length() / side_speed, .45, 2.2) * signf(left)
+	else:
+		move_at(over.length())
+		if ahead < 0 and current in ["walking", "running"]:
+			if current == "running":
+				play("walking")
+			player.speed_scale = -clampf(over.length() / ground.get("walking", 1.0), .45, 2.2)
+
+## His own arms on the side-step's legs, made the first time he needs it.
+var _own_side := false
+func _sidestep() -> void:
+	if _own_side or guarding:
+		return
+	_own_side = true
+	var walk := player.get_animation(walk_animation)
+	var lib: AnimationLibrary = AnimationLibrary.new()
+	var clip: Animation = player.get_animation("fight/side").duplicate(true)
+	for t in clip.get_track_count():
+		var bone := str(clip.track_get_path(t).get_concatenated_subnames())
+		if clip.track_get_type(t) != Animation.TYPE_ROTATION_3D or bone == "Hips" or bone.contains("Leg") or bone.contains("Foot") or bone.contains("Toe"):
+			continue
+		var from := walk.find_track(clip.track_get_path(t), Animation.TYPE_ROTATION_3D)
+		if from >= 0:
+			for k in clip.track_get_key_count(t):
+				clip.track_set_key_value(t, k, walk.rotation_track_interpolate(from, 0.0))
+	lib.add_animation("side", clip)
+	player.add_animation_library("mine", lib)
+
+## Fists up, for as long as he's covering: he stands and walks like that.
+var guarding := false
+func cover(up: bool) -> void:
+	if up == guarding:
+		return
+	guarding = up
+	_stand_as()
+	if current in ["idle", "walking", "running", "side"]:
+		play("idle", true)
 
 ## How fast a clip's planted foot slides back under the body (m/s at speed 1, world units): the
 ## ground speed the clip was animated for. Measured once from the real clip, so any new body is right.
@@ -213,25 +264,14 @@ func use_manner(manner: AnimationLibrary) -> void:
 
 ## Something in his hands: he stands, walks, runs and swings with it (models/held, baked from tools/held/held.json), and `thing` hangs from his
 ## right hand just where it was posed. "" and he's empty-handed again; whatever clip he's in the middle of, he finishes.
-var _before := []
 func arm(kind: String, thing: Node3D = null) -> void:
 	if kind == holding and thing == null:
 		return
-	if _before.is_empty():
-		_before = [idle_animation, walk_animation, run_animation]
 	holding = kind
-	if kind == "":
-		idle_animation = _before[0]
-		walk_animation = _before[1]
-		run_animation = _before[2]
-		_before = []
-	else:
+	if kind != "":
 		var lib: AnimationLibrary = load("res://models/held/%s.res" % kind)
 		if not player.has_animation_library(kind):
 			player.add_animation_library(kind, lib)
-		idle_animation = kind + "/idle"
-		walk_animation = kind + "/walking"
-		run_animation = kind + "/running"
 		if thing:
 			var socket := BoneAttachment3D.new()
 			socket.bone_name = "RightHand"
@@ -239,18 +279,48 @@ func arm(kind: String, thing: Node3D = null) -> void:
 			socket.add_child(thing)
 			thing.transform = lib.get_meta("hang")
 			thing.scale = Vector3.ONE * float(lib.get_meta("metre"))
+	_stand_as()
 	if current in ["idle", "walking", "running"]:
 		play(current, true)
+
+## Fists up beat what's in his hands, and that beats his own. His own are put by when the first of them goes on, and come back with the last one off.
+var _own := []
+func _stand_as() -> void:
+	if _own.is_empty():
+		_own = [idle_animation, walk_animation, run_animation]
+	var now: Array = _own
+	if guarding:
+		now = ["fight/guard", "fight/guard_walk", "fight/guard_walk"]
+	elif holding != "":
+		now = [holding + "/idle", holding + "/walking", holding + "/running"]
+	idle_animation = now[0]
+	walk_animation = now[1]
+	run_animation = now[2]
+	if not guarding and holding == "":
+		_own = []
 
 ## Where what he's holding is when he stands still with it, from where he stands.
 func carried_at() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * (player.get_animation_library(holding).get_meta("at") as Transform3D)
 
+## How he fights: the moves his own clips haven't got (models/fight, baked from tools/fight/moves.json). One with an old name takes its place.
+var lands := {}        ## when each blow gets there (seconds of its clip)
+var side_speed := 0.0  ## metres a second the side-step was made for
+func learn(moves: AnimationLibrary, shared := "") -> void:
+	if player.has_animation_library("fight"):
+		return
+	lands = moves.get_meta("lands")
+	player.add_animation_library("fight", _fitted(moves, shared, skeleton) if shared != "" else moves)
+	if moves.has_meta("side"):
+		side_speed = moves.get_meta("side") * skeleton.global_basis.get_scale().x * 100.0
+
 ## Which animation a clip's name means for him right now.
 func named(clip: String) -> String:
 	if clip in ["swing", "smash"]:
 		return "%s/%s" % [holding, clip]
-	return {"idle": idle_animation, "walking": walk_animation, "running": run_animation}.get(clip, "rig/" + clip)
+	if clip == "side" and _own_side and not guarding:
+		return "mine/side"
+	return {"idle": idle_animation, "walking": walk_animation, "running": run_animation}.get(clip, ("fight/" if player.has_animation("fight/" + clip) else "rig/") + clip)
 
 func play(clip: String, restart := false) -> void:
 	if clip == current and not restart:
@@ -261,7 +331,7 @@ func play(clip: String, restart := false) -> void:
 		player.seek(0, true)
 
 func has_clip(clip: String) -> bool:
-	return player.has_animation("rig/" + clip)
+	return player.has_animation("rig/" + clip) or player.has_animation("fight/" + clip)
 
 ## Something held against a bone (the pirate's parcel).
 func attach(bone: String, node: Node3D, offset: Transform3D) -> void:

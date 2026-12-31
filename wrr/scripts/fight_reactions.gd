@@ -6,7 +6,7 @@ extends RefCounted
 const FALL := .5           ## seconds from the punch to flat on his back
 const BIG := {"jab": .5, "combo3": .85, "counter": 1.2, "heavy": 1.0, "haymaker": 1.3, "sweep": .9, "finisher": 1.3}  ## how hard each of Duff's swings throws a body
 const MADISON := {"jab": .55, "bag": 1.0}
-const SPIN := {"jab": .35, "combo3": .8, "counter": 1.0, "haymaker": 1.0, "sweep": -.8}  ## his hook is a left, so heads go to their own left
+const SPIN := {"jab": .35, "combo3": -.8, "counter": 1.0, "haymaker": -1.0, "sweep": -.8}  ## a left turns heads to their own left, a right to their right
 const LOW := ["heavy"]     ## the kick goes to the body: they fold over it
 const CROWD := 3.2         ## metres: near enough to flinch when somebody takes a big one
 const WINDED := .25        ## share of health left when it starts to show
@@ -29,6 +29,11 @@ func _init(street: Node3D) -> void:
 	for fo in f.foes:
 		slide.append(Vector3.ZERO)
 		was.append(fo.pos)
+
+## Everybody who fights knows more than his own clips: Duff and Madison have moves of theirs, the rest share the cast's.
+static func teach(a: Node3D, id: String) -> void:
+	var own: bool = id in ["duff", "madison"]
+	a.learn(load("res://models/fight/%s_moves.res" % (id if own else "cast")), "" if own else "fight")
 
 ## Before each batch of what the rules said. Duff's turn comes first in it, then Madison's. His finisher isn't one of his swings, and
 ## `swing` still holds the last one he threw, so the batch is what says which this is.
@@ -150,6 +155,14 @@ func place(i: int, dt: float) -> Vector3:
 		slide[i] -= Vector3(jump.x, 0, jump.y)
 	slide[i] *= exp(-SLIDE * dt)
 	return Vector3(fo.pos.x, 0, fo.pos.y) + slide[i]
+
+## FINISH has him: on his feet if he wasn't, and out on them. He can't be kicked through the air off the floor.
+func held(i: int) -> void:
+	var a: Node3D = st.foe_actors[i]
+	falling.erase(i)
+	if a.current in ["flyup", "ko"]:
+		a.strike("getup", Tune.FINISH_TIME * .5)
+	a.react.stand("stumble")
 
 ## A man on the floor: down, there, and up again in time for the rules to have him back on his feet.
 func floored(i: int) -> void:
