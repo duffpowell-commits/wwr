@@ -17,6 +17,7 @@ const LUNGE := .5  ## and the most he leans in to make it, in the drawing alone
 const SCOOP := .34       ## seconds to stoop for something and come up with it
 const SCOOPED := .14     ## and when his hand's on it
 const BAG_LANDS := .98   ## Madison's throw clip: her arm's all the way over
+const FINISHED := .25    ## and before she turns and goes
 const FOLLOW := .06      ## seconds a hit of hers is there to see before she starts on the next
 const BOTH := .14        ## two hits of hers closer than this are one swing
 const MADDY_LATE := .02  ## a man who walks into her gets it at once: her arm's this far behind
@@ -78,6 +79,7 @@ var maddy_team := false ## TAG TEAM: his kick's still to come, and she's in on i
 var frame_time := 0.0
 var team_since := INF   ## seconds since it came
 var own_since := INF    ## and since the last of her own
+var maddy_leaving := false  ## her time's up, but she's in the middle of something
 var maddy_out := 0.0    ## seconds she's still in sight after she tags out
 var maddy_off := Vector3.ZERO
 var stepping_in := false  ## COUNTER: on his way in, punch still to come
@@ -546,10 +548,12 @@ func _on_event(e: String) -> void:
 			madison.visible = true
 			maddy_off = Vector3(-RUN_ON, 0, RUN_ON * .3)  # she comes running from off to the side
 			maddy_out = 0.0
+			maddy_leaving = false
 			madison.position = Vector3(f.ally.pos.x, 0, f.ally.pos.y) + maddy_off
 		"tag_out":
-			maddy_out = .9
-			_shout("MADISON TAGS OUT", Color(1, .7, .85), .9)
+			maddy_leaving = true  # once she's finished what she's in the middle of (_sync_madison)
+			if maddy_swing == "own":  # that one isn't coming any more
+				maddy_swing = ""
 		"ally_swing":
 			if madison:
 				own_since = 0.0
@@ -836,7 +840,14 @@ func _foe_swings(i: int) -> void:
 func _sync_madison(dt: float) -> void:
 	if madison == null:
 		return
-	if f.ally.is_empty():
+	team_since += dt
+	own_since += dt
+	var here: bool = not f.ally.is_empty()
+	if not here and maddy_leaving and not over and not maddy_team and team_since > FINISHED and own_since > FINISHED:
+		maddy_leaving = false  # nothing of hers left to see: now she goes
+		maddy_out = .9
+		_shout("MADISON TAGS OUT", Color(1, .7, .85), .9)
+	if not here and not maddy_leaving:
 		if maddy_out > 0:  # tagged out: off she runs
 			maddy_out -= dt
 			var to := madison.position + Vector3(-Tune.ALLY_SPEED * 1.6, 0, Tune.ALLY_SPEED * .5) * dt
@@ -846,25 +857,28 @@ func _sync_madison(dt: float) -> void:
 			madison.position = to
 			madison.visible = maddy_out > 0
 		return
-	maddy_off = maddy_off.move_toward(Vector3.ZERO, RUN_IN * dt)
-	var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y) + maddy_off
-	var ms := madison.position.distance_to(mp) / maxf(dt, .001)
-	madison.position = mp
-	madison.turn_to(atan2(-f.ally.face.x, -f.ally.face.y))
+	var ms := 0.0
+	if here:
+		maddy_off = maddy_off.move_toward(Vector3.ZERO, RUN_IN * dt)
+		var mp := Vector3(f.ally.pos.x, 0, f.ally.pos.y) + maddy_off
+		ms = madison.position.distance_to(mp) / maxf(dt, .001)
+		madison.position = mp
+		madison.turn_to(atan2(-f.ally.face.x, -f.ally.face.y))
+	elif maddy_team:  # her time's up in the rules, and she's still in on his kick
+		var him: Vector2 = f.foes[f.duff.target].pos
+		madison.turn_to(atan2(madison.position.x - him.x, madison.position.z - him.y))
 	if over:
 		return
 	madison.move_at(ms if dt > 0 else 0.0)
 	# Two things she can be swinging for: a hit of her own, and his kick on TAG TEAM. Whichever's sooner, and the other after it. Closer
 	# together than BOTH, it's one throw, there for his kick with her arm still out for her own.
-	team_since += dt
-	own_since += dt
 	if maddy_swing != "":
 		maddy_due -= dt
 		if maddy_due < -.1:  # he went down or got away first: the next one's a new one
 			maddy_swing = ""
 	var team: float = f.duff.t - Tune.FINISH_TIME * .35 if maddy_team and f.duff.state == "finisher" and not f.duff.hit_done else INF
-	var own := maxf(f.ally.cool, 0.0)
-	if not f.foes.any(func(fo): return fo.state not in ["ko", "held"] and fo.pos.distance_to(f.ally.pos) < 1.1 + Tune.ALLY_SPEED * minf(own, MADDY_LEAD)):
+	var own := maxf(f.ally.cool, 0.0) if here else INF
+	if here and not f.foes.any(func(fo): return fo.state not in ["ko", "held"] and fo.pos.distance_to(f.ally.pos) < 1.1 + Tune.ALLY_SPEED * minf(own, MADDY_LEAD)):
 		own = INF
 	if absf(own - team) < BOTH or own + team_since < BOTH:
 		own = INF

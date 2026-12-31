@@ -26,6 +26,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	madisons(check, tree)
 	tag_team(check, tree)
 	through_a_freeze(check, tree)
+	leaving(check, tree)
 	endings(check, tree)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_street_"):
@@ -496,3 +497,48 @@ static func through_a_freeze(check: Callable, tree: SceneTree) -> void:
 			if off > 2.0: bad.append("%s, frozen after %d: %.1f frames" % [who, wait, off])
 			st.free()
 	check.call(bad.is_empty(), "the fight stands still twice while a swing's coming: it's still there on time, his and theirs %s" % [bad])
+
+## Her time can run out at any moment of TAG TEAM. She stays for his kick, throws, and then goes; the rules let her go when they always did.
+static func leaving(check: Callable, tree: SceneTree) -> void:
+	var bad := []; var changed := 0; var n := 0
+	for step in 32:
+		for due in [.3, .62, 9.0]:
+			var has := .02 + step * .04
+			var st := Street.street(tree, "porch_pirate", 20.0)
+			var f: FightRules = st.f
+			f.duff.tag = 100.0
+			for i in f.foes.size():
+				f.foes[i].merge({"hp": 9000.0, "pos": Vector2(1.0, 0) if i == 0 else Vector2(-6.5, 3), "cool": 99.0}, true)
+			st.press("tag")
+			for i in 60:
+				f.ally.cool = 9.0
+				tick(st)
+			f.foes[0].merge({"pos": f.duff.pos + Vector2(1.0, 0), "state": "circle"}, true)
+			f.foes[1].pos = f.ally.pos + Vector2(0, .9)
+			f.ally.merge({"cool": due, "swing": 0, "t": has}, true)
+			f.duff.heat = 100.0
+			st.press("finisher")
+			var twin := twin_of(f)
+			var landed := false; var what := "%.2f s left, hers due in %.2f" % [has, due]
+			for i in 200:
+				var at: float = f.time
+				var hit_before: bool = f.duff.hit_done and f.duff.state == "finisher"
+				st._process(TICK)
+				st.madison._process(TICK)
+				st.madison.player.advance(TICK)
+				if f.time > at: twin.step(TICK)
+				if not landed and f.duff.hit_done and not hit_before:
+					landed = true
+					if not st.madison.visible or st.madison.current != "throw" or arm_out(st) > 2.5:
+						bad.append("%s: his kick lands on her %s, %.1f frames off" % [what, st.madison.current, arm_out(st)])
+				elif not landed and (not st.madison.visible or st.maddy_out > 0):
+					bad.append("%s: she's off before his kick" % what)
+					landed = true
+			if st.madison.visible or st.maddy_out > 0 or not f.ally.is_empty():
+				bad.append("%s: she never went" % what)
+			changed += int(all_of(f) != all_of(twin))
+			n += 1
+			Engine.time_scale = 1.0
+			st.free()
+	check.call(bad.is_empty(), "Madison's time runs out anywhere in TAG TEAM: she throws, then she goes (%d ways) %s" % [n, bad.slice(0, 5)])
+	check.call(changed == 0, "and she's gone from the fight itself when she always was")
