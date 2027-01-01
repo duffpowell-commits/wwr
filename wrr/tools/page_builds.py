@@ -18,12 +18,11 @@ def two(site, tries=3):
             return None
         s = put_up.state_of(page)
         up, before = s.get("up"), s.get("before")
-        if not up or not before:
-            return None
-        sums = {"version.json": put_up.hashlib.sha256(put_up.told(up).encode()).hexdigest(), up["apk"]: up["sha256"], before["apk"]: before["sha256"]}
-        wrong = [n for n, sum_ in sums.items() if page["files"].get(n) != sum_]
-        if not wrong:
-            return before["code"], up["code"]
+        files = {"version.json": put_up.hashlib.sha256(put_up.told(up).encode()).hexdigest() if up else None}
+        files.update((b["apk"], b["sha256"]) for b in (up, before) if b)
+        wrong = [n for n, sum_ in files.items() if page["files"].get(n) != sum_]
+        if not wrong:                          # only now is "one build so far" worth believing
+            return (before["code"], up["code"]) if before else None
         if left:
             put_up.time.sleep(20 if tries == 3 else 0)
     raise put_up.Stop("the page's record and its files don't agree about %s" % ", ".join(wrong))
