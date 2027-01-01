@@ -4,7 +4,7 @@ extends RefCounted
 ## street, y = depth (3D z). Duff: light combo, heavy, dodge roll, grab a street weapon, finisher,
 ## plus learned moves (counter, haymaker, sweep) and Madison tagging in where she's around.
 ## Foes telegraph every swing (windup), and only MAX_ATTACKERS swing at once.
-## A fight never touches money, the job or the fund (pillar: fights don't change the life side).
+## A fight never touches the job or Octavia's jar. A lost one costs some of his cash: Game.fight_over, Tune.LOSS_TAKES.
 
 var duff := {}
 var foes: Array = []

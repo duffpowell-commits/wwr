@@ -321,7 +321,7 @@ static func other_fights(check: Callable) -> void:
 	var id: String = g.day_plan().after_shift
 	var cash: float = g.cash
 	g.fight_over(true, id)
-	check.call(g.load_game() and g.done_today.count("fight:" + id) == 1 and g.cash == cash and g.day_plan().after_shift == id, "whichever kind it was, it settles as that night's walk home: once, and no money")
+	check.call(g.load_game() and g.done_today.count("fight:" + id) == 1 and g.cash == cash and g.day_plan().after_shift == id, "whichever kind it was, it settles as that night's walk home: once, and a win costs nothing")
 	g.end_day()
 	check.call(not takes_turns() or g.day_plan().after_shift != id, "and tomorrow is the other place")
 	g.debug_jump(5)

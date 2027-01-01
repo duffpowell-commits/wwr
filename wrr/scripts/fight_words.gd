@@ -22,6 +22,10 @@ static var _spots: Array = []
 static func down(line: String, how_many: int) -> String:
 	return line.replace("{count}", COUNT[how_many] if how_many < COUNT.size() else str(how_many))
 
+## What a lost fight cost him, for the card after it.
+static func purse(took: float, cash: float, jar: float) -> String:
+	return "%s Octavia's jar is safe: %s." % ["They got %s off you. You have %s left." % [Economy.money(took), Economy.money(cash)] if took > 0 else "You had no cash to lose.", Economy.money(jar)]
+
 ## How much room a word up by somebody's head takes, ink included.
 static func said_size(word: String) -> Vector2:
 	return Vector2(wide(word, SAID), SAID * .8) + Vector2.ONE * SAID_INK * 2

@@ -5,6 +5,15 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## A lost fight costs cash (Jan 1, 2027)
+Duff: "losing fights in wrr should make you lose money on hand", then "A quarter is right". This replaces the old pillar that fights leave money alone.
+- `Game.fight_over()` takes `Tune.LOSS_TAKES` (.25) of `cash` on any loss, in the same save as the result, and returns what it took. Every street fight
+  goes through it: brawls, walks home that THEY GOT THROUGH, talks, quest fights. A quest's own `lose` reward still comes after it. Octavia's jar, what
+  he owes, his job and his wage are never touched. A cook-off lost on the cooking isn't a fight and costs nothing.
+- The card: `FightWords.purse()`, over `fight_lose`, or `fight_lose_broke` with no cash on him. No new save fields.
+- Tests: `test_losing_costs_cash`, `test_losing_often_gets_by`; on the real screens `check_lost_walk_home` (`SEGMENTS=resume tools/autoplay.sh`).
+- What it does to the money: `BALANCE.md`.
+
 ## The Android app updates itself (Jan 1, 2027)
 Duff: "Make that a standard too please...the update", "For games I mean". Every build of main goes to the public download page (Releases, "dev":
 `wrr-<build>.apk` and `version.json`), and the app on a phone offers it on the title screen. SETTINGS names the build and has UPDATE.

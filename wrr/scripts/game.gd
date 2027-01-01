@@ -552,19 +552,25 @@ func get_paid(grade: String, time_bonus := 0.0, served := -1, regular_result := 
 	save_game()
 	return p
 
-func fight_over(won: bool, key := "") -> void:
+## Returns the cash a lost fight took off him (0 for a win). It goes in the same save as the result, so closing the game on the
+## card after it can't charge him twice or give it back. The jar is at home: nobody gets at that.
+func fight_over(won: bool, key := "") -> float:
 	last_fight_won = won
 	if key != "" and not done_today.has("fight:" + key):
 		done_today.append("fight:" + key)
 	losses = 0 if won else losses + 1
+	var took := 0.0
 	if won:
 		fights_won += 1
 		strength += 1
 	else:
 		fights_lost += 1
-	note("Street fight %s. Strength %d. (Cash still %s: fights don't touch money.)" % [
-		"won" if won else "lost", strength, Economy.money(cash)])
+		took = Economy.round_money(maxf(cash, 0.0) * Tune.LOSS_TAKES)
+		cash = Economy.round_money(cash - took)
+	note("Street fight %s. Strength %d. Took %s, cash %s." % [
+		"won" if won else "lost", strength, Economy.money(took), Economy.money(cash)])
 	save_game()
+	return took
 
 ## Optional exit from the repeat walk-home encounter. The stock marker is also read on Continue.
 func can_leave_bus_stop() -> bool:

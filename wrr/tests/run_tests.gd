@@ -88,6 +88,8 @@ func _init() -> void:
 	test_fights_reward_reading()
 	test_opening_bites()
 	test_no_gain_in_losing()
+	test_losing_costs_cash()
+	test_losing_often_gets_by()
 	test_try_day_30()
 	test_duffphone()
 	test_octavia_ink()
@@ -568,8 +570,9 @@ func test_game_day_and_save() -> void:
 	g.pay_bus()
 	check(is_equal_approx(g.cash, Tune.START_CASH - Tune.BUS_FARE), "bus fare comes out of cash")
 	g.get_paid("B")
+	var had: float = g.cash
 	g.fight_over(false)
-	check(g.cash > Tune.START_CASH and g.strength == 0, "losing a fight costs no money")
+	check(is_equal_approx(g.cash, had - Economy.round_money(had * .25)) and is_equal_approx(g.fund, Tune.START_FUND) and g.strength == 0, "losing a fight costs a quarter of the cash on him, and nothing out of the jar")
 	var crossed: Array = g.deposit(50)
 	check(crossed == [100] and g.perks.has("bus_pass") and g.quests.has("brittanys_big_idea"),
 		"$100 milestone gives a perk and unlocks a quest")
@@ -2149,15 +2152,86 @@ func test_opening_bites() -> void:
 		most = maxi(most, k.tickets.size())
 	check(at > 50 and at < 90 and most >= 3 and most <= Tune.RAIL_MAX, "the very first shift has its rush, %d s in, with %d tickets up" % [at, most])
 
+## Duff, Jan 1: "losing fights in wrr should make you lose money on hand", "A quarter is right". Cash only, once, saved with the result.
+func test_losing_costs_cash() -> void:
+	var g: Node = _fresh_game()
+	for at in [[100.0, 75.0], [57.5, 43.12], [1.0, .75], [.01, .01], [0.0, 0.0]]:
+		g.cash = at[0]
+		g.fund = 480.0
+		g.owed = 12.0
+		g.fight_over(false, "bus_stop")
+		check(is_equal_approx(g.cash, at[1]) and g.fund == 480.0 and g.owed == 12.0, "%s on him and a lost fight: %s left (%s), the jar and what he owes as they were" % [Economy.money(at[0]), Economy.money(at[1]), Economy.money(g.cash)])
+	g.cash = 100.0
+	g.fight_over(true, "bus_stop")
+	check(g.cash == 100.0, "a win costs nothing")
+	# closing the game on the card and opening it again, twice: charged once, never given back
+	g.slot = "shift"
+	g.day = 4
+	g.done_today = ["paid"]
+	var fight: String = g.day_plan().after_shift
+	g.fight_over(false, fight)
+	var h: Node = _reload(g)
+	var again: Node = _reload(h)
+	check(h.cash == 75.0 and again.cash == 75.0 and again.done_today.count("fight:" + fight) == 1 and again.fights_lost == g.fights_lost, "closed on the loss card: %s both times it's opened, and that fight is over" % Economy.money(again.cash))
+	h.free()
+	again.free()
+	# a quest's fight: once too, whatever the quest does after it
+	g.quests = ["coupon_wars"]
+	g.cash = 40.0
+	g.fight_over(false, "coupon_aisle")
+	Quests.settle(g, {"id": "coupon_wars", "step": 0}, false)
+	h = _reload(g)
+	check(h.cash == 30.0 and int(h.quest_state.coupon_wars.step) == 0, "a lost quest fight takes its quarter once (%s)" % Economy.money(h.cash))
+	h.free()
+	# the card says what went, in numbers that add up
+	var said := FightWords.purse(25.0, 75.0, 480.0)
+	check("$25" in said and "$75" in said and "$480" in said, "the card: what they got, what's left, and the jar (%s)" % said)
+	var broke := FightWords.purse(0.0, 0.0, 480.0)
+	check(not "$0" in broke and "$480" in broke, "with nothing on him it doesn't say they took $0 (%s)" % broke)
+	# nothing in the game still says a fight leaves his money alone
+	var words := FileAccess.get_file_as_string("res://data/lines.json") + FileAccess.get_file_as_string("res://data/quests.json") + FileAccess.get_file_as_string("res://scenes/street.gd")
+	for old in ["untouched", "wallet hasn't moved", "never touches money"]:
+		check(not old in words, "nothing says \"%s\" any more" % old)
+	g.delete_save()
+	g.free()
+
+## And it stings without sinking him: an ordinary cook who loses half his fights, with everything spare in the jar every night,
+## still makes his bills. Seed 2 is a dear run (prices +9%). docs/BALANCE.md has who doesn't.
+func test_losing_often_gets_by() -> void:
+	for at in [["C", 40.0], ["B", 20.0]]:
+		var worst := 0.0
+		var jar := INF
+		for sd in [1, 2, 3, 4]:
+			var g: Node = _fresh_game()
+			g.run_seed = sd * 1000 + 7
+			var rng := RandomNumberGenerator.new()
+			rng.seed = sd
+			while g.day < Cal.college_day():
+				g.start_day()
+				g.start_shift()
+				var plan: Dictionary = g.day_plan()
+				if plan.has("morning"): g.fight_over(rng.randf() < .5, plan.morning)
+				g.get_paid(at[0])
+				g.fight_over(rng.randf() < .5, plan.after_shift)
+				if plan.has("evening"): g.fight_over(rng.randf() < .5, plan.evening)
+				g.deposit(g.spare())
+				g.end_day()
+				worst = maxf(worst, g.owed)
+			jar = minf(jar, g.fund)
+			g.delete_save()
+			g.free()
+		check(worst < at[1] and jar > 3000, "a %s every day and half his fights lost: never owes more than %s, and the jar still reaches %s" % [at[0], Economy.money(worst), Economy.money(jar)])
+
 ## Vig on #58: does it pay to lose on purpose, for the easier night after? A thrown fight or shift earns nothing.
 func test_no_gain_in_losing() -> void:
 	var lost: Node = _fresh_game()
 	lost.quests = ["the_league"]
 	var steps := JSON.stringify([lost.quest_state, lost.quests, lost.districts, lost.flags])
-	var before := [lost.strength, lost.fights_won, lost.cash, lost.fund]
+	var before := [lost.strength, lost.fights_won, lost.fund]
+	var had: float = lost.cash
 	for i in 3: lost.fight_over(false, "bus_stop")
 	check(JSON.stringify([lost.quest_state, lost.quests, lost.districts, lost.flags]) == steps, "and no quest, district or story choice moves")
-	check([lost.strength, lost.fights_won, lost.cash, lost.fund] == before, "three thrown fights: no Strength, no money, nothing toward a quest")
+	check([lost.strength, lost.fights_won, lost.fund] == before and lost.cash < had * .5, "three thrown fights: no Strength, nothing toward a quest, and over half his cash gone")
 	lost.fight_over(true, "bus_stop")
 	var thrown: int = lost.strength
 	lost.delete_save()
