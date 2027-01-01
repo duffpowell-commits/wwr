@@ -3,3 +3,5 @@
 *.tmp
 export/
 __pycache__/
+# The CI build number, for the updater. Only the Android job of build.yml writes it.
+build_code.txt
