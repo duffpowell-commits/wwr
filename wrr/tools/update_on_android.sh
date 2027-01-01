@@ -59,6 +59,9 @@ check "it gets to the title" 'screen title'
 read -r W H <<< "$(adb exec-out screencap -p | python3 -c 'import io, sys; from PIL import Image; print(*Image.open(io.BytesIO(sys.stdin.buffer.read())).size)')"
 say "the screen is $W x $H"
 shot old_title
+if [ "$how" = live ]; then       # it offers the newer build straight away: LATER, so there is a save to keep first
+  sleep 12; shot offered; tap 602 674; sleep 3; shot later
+fi
 tap 190 746                       # NEW GAME, alone on its row
 check "NEW GAME starts a day" 'screen home'
 sleep 6; shot old_home

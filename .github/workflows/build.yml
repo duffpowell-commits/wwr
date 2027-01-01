@@ -231,8 +231,8 @@ jobs:
           echo "Wash, Rinse, Regret for Android 7 and newer. To play, tap wrr-$CODE.apk below and let your phone install it. After that the game offers new builds on its title screen, and your save stays. Rebuilt on every push to main. Last: build $CODE (${GITHUB_SHA::7})" > page.md
           python3 wrr/tools/put_up.py "$CODE" "apk/$APK" "$GITHUB_SHA" page.md
 
-  # An update on a real Android, in GitHub's emulator: only when somebody starts this workflow by hand. On main it lets the
-  # page's last build find the new one by itself. With from_run it installs this run's APK over that run's.
+  # An update on a real Android, in GitHub's emulator: only when somebody starts this workflow by hand. It lets the
+  # build before the page's newest find the newest by itself. With from_run it installs this run's APK over that run's.
   on-android:
     if: always() && github.event_name == 'workflow_dispatch' && needs.android.result == 'success' && needs.publish.result != 'failure'
     needs: [android, publish]
@@ -272,13 +272,15 @@ jobs:
           gh run download "$FROM_RUN" -n apk -D old
           gh run download "$GITHUB_RUN_ID" -n apk -D new
           bash wrr/tools/update_on_android.sh over "old/$APK" "new/$APK"
-      - name: The page's last build finds this one by itself
-        if: github.ref == 'refs/heads/main'
+      - name: The build before the page's newest finds the newest by itself
         run: |
-          LAST=$(gh release view dev --json assets --jq '.assets[].name' | sed -n 's/^wrr-\([0-9]*\)\.apk$/\1/p' | { grep -vx "$CODE" || true; } | sort -n | tail -1)
-          if [ -z "$LAST" ]; then echo "Only one build on the page so far: nothing to update from."; exit 0; fi
-          gh release download dev -p "wrr-$LAST.apk" -O last.apk
-          bash wrr/tools/update_on_android.sh live last.apk "$CODE"
+          gh release view dev --json assets --jq '.assets[].name' > up.txt || { echo "No page yet: nothing to update from."; exit 0; }
+          NEW=$(gh release download dev -p version.json -O - | jq -e .code)
+          OLD=$(sed -n 's/^wrr-\([0-9]*\)\.apk$/\1/p' up.txt | { grep -vx "$NEW" || true; } | sort -n | tail -1)
+          if [ -z "$OLD" ]; then echo "Only one build on the page so far: nothing to update from."; exit 0; fi
+          gh release download dev -p "wrr-$OLD.apk" -O last.apk
+          bash wrr/tools/update_on_android.sh live last.apk "$NEW"
+
       - name: What the emulator said
         if: failure()
         run: tail -20 emulator.log; adb logcat -d | grep -iE "godot|AndroidRuntime|PackageInstaller" | tail -60
