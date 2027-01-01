@@ -12,7 +12,10 @@ Duff: "Make that a standard too please...the update", "For games I mean". Every 
   being played. It opens nothing whose SHA-256 isn't the page's. On only when `build_code.txt` is in the app, which CI's Android job alone writes,
   so the web build, the Play bundle and `tools/export.sh` never look.
 - `build.yml`: the version code is the run number now, for the "Android" preset only (the 10 in `export_presets.cfg` is the last one set by hand).
-  `publish` runs on main only, after android, web and updater. It keeps the build before too, for a phone that was just told about it.
+  `publish` runs on main only, after android, web and updater. `tools/put_up.sh` does the writing: what the page advertises is never touched, so
+  starting a run again changes nothing, and it keeps the build before for a phone that was just told about it (`tools/put_up_tests.py`).
+- An offer whose file is gone reads the page again and fetches what it names now. Requests stay off threads: calling one off waited for the thread,
+  and on a dead signal that froze the game.
 - `tests/updater_tests.gd` (add `-- <folder>` under xvfb for the real title, with pictures). `tools/check_update_apk.sh` reads a finished APK.
 - `tools/update_on_android.sh` is an update on a real Android, in CI's emulator: start "build" by hand on main, or with `from_run`. No phone needed.
 - Changing the save file, the package name or the signing key breaks this for everybody who has the app.
