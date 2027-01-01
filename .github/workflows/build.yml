@@ -287,8 +287,8 @@ jobs:
   # Web build of the same game, for the playtester harness (it plays web builds) and a fresh build to
   # compare against the itch page. Separate job: needs no secrets and never touches the keystone, so the
   # Android job above and its fail-closed signing are unchanged. Uses the existing "Web" preset in
-  # wrr/export_presets.cfg (no threads, so no SharedArrayBuffer/COOP headers needed). Debug export,
-  # same as wrr/tools/export.sh. Publishes nothing: the build is a run artifact only.
+  # wrr/export_presets.cfg (no threads, so no SharedArrayBuffer/COOP headers needed). The release export
+  # stays with the run. The title screenshot is separate from the playable files.
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -310,12 +310,12 @@ jobs:
           grep -q '^name="Web"$' export_presets.cfg || { echo "::error::$PROJECT/export_presets.cfg has no preset named \"Web\""; exit 1; }
       - name: Import
         run: timeout 600 godot --headless --path "$PROJECT" --import || true
-      - name: Export Web build
+      - name: Export Web release
         run: |
           set -o pipefail
           # Output goes outside the project folder, or Godot imports the exported files (wrr/docs/HANDOFF.md).
           mkdir -p build/web
-          godot --headless --path "$PROJECT" --export-debug "Web" "$GITHUB_WORKSPACE/build/web/index.html" 2>&1 | tee web-export.log
+          godot --headless --path "$PROJECT" --export-release "Web" "$GITHUB_WORKSPACE/build/web/index.html" 2>&1 | tee web-export.log
           grep -A8 "configuration errors" web-export.log || true
           for f in index.html index.js index.wasm index.pck; do
             [ -s "build/web/$f" ] || { echo "::error::web export is missing or empty: $f"; exit 1; }
@@ -327,3 +327,35 @@ jobs:
           name: web
           path: build/web/
           if-no-files-found: error
+      - name: Capture the release title in Chrome for review
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          # Serve just the exported files on loopback. ChromeDriver starts a fresh profile.
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web &
+          server=$!
+          chromedriver --port=9515 &
+          driver=$!
+          trap 'kill "$driver" "$server" 2>/dev/null || true' EXIT
+          api=http://127.0.0.1:9515/session
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:9515/status > /dev/null
+          opts='{"capabilities":{"alwaysMatch":{"browserName":"chrome","goog:chromeOptions":{"args":["--headless","--window-size=1280,720","--use-angle=swiftshader"]}}}}'
+          id=$(curl -fsS --json "$opts" "$api" | jq -er '.value.sessionId')
+          curl -fsS --json '{"url":"http://127.0.0.1:8080/index.html"}' "$api/$id/url"
+          # Wait for Godot to dismiss its loading overlay, then allow the studio splash to finish.
+          check='{"script":"return !!document.querySelector(\"canvas\") && !document.querySelector(\"#status\")?.checkVisibility({visibilityProperty:true})","args":[]}'
+          for attempt in {1..45}; do
+            ready=$(curl -fsS --json "$check" "$api/$id/execute/sync" | jq -r '.value')
+            if [ "$ready" = true ]; then break; fi
+            sleep 1
+          done
+          sleep 5
+          curl -fsS "$api/$id/screenshot" | jq -er '.value' | base64 -d > build/web-title.png
+          curl -fsS -X DELETE "$api/$id"
+          test "$ready" = true
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && !cancelled() && hashFiles('build/web-title.png') != ''
+        with:
+          name: web-title
+          path: build/web-title.png
