@@ -200,7 +200,7 @@ jobs:
       - name: Import
         run: timeout 600 godot --headless --path "$PROJECT" --import || true
       - name: Putting a build on the page, against a pretend GitHub
-        run: python3 wrr/tools/put_up_tests.py
+        run: python3 wrr/tools/put_up_tests.py && python3 wrr/tools/page_builds_tests.py
       - name: Updater tests
         run: |
           timeout 300 godot --headless --path "$PROJECT" --script res://tests/updater_tests.gd 2>&1 | tee updater.log
@@ -274,10 +274,9 @@ jobs:
           bash wrr/tools/update_on_android.sh over "old/$APK" "new/$APK"
       - name: The build before the page's newest finds the newest by itself
         run: |
-          gh release view dev --json assets --jq '.assets[].name' > up.txt || { echo "No page yet: nothing to update from."; exit 0; }
-          NEW=$(gh release download dev -p version.json -O - | jq -e .code)
-          OLD=$(sed -n 's/^wrr-\([0-9]*\)\.apk$/\1/p' up.txt | { grep -vx "$NEW" || true; } | sort -n | tail -1)
-          if [ -z "$OLD" ]; then echo "Only one build on the page so far: nothing to update from."; exit 0; fi
+          python3 wrr/tools/page_builds.py two.txt
+          [ -s two.txt ] || { echo "Nothing to update from yet."; exit 0; }
+          read -r OLD NEW < two.txt
           gh release download dev -p "wrr-$OLD.apk" -O last.apk
           bash wrr/tools/update_on_android.sh live last.apk "$NEW"
 
