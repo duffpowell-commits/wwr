@@ -1105,7 +1105,8 @@ func _end() -> void:
 	Game.sfx("win" if won else "sting_ko")
 	since_over = 0.0  # the last blow first, then the fuss about it (_sync)
 	var took := Game.fight_over(won, data.get("enc", "bus_stop"))
-	var left := Game.cash  # before a quest hands him anything for showing up
+	var left := Game.cash  # before a quest hands him anything for showing up, or clears what he owes
+	var owed := Game.owed
 	if data.has("quest"):
 		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
 	await get_tree().create_timer(1.6).timeout
@@ -1116,12 +1117,12 @@ func _end() -> void:
 		return
 	var told_them: bool = f.mode != "" and won and f.foes.any(func(fo): return fo.state != "ko")
 	var lost_ward: bool = f.mode == "walk" and not won and f.duff.hp > 0
-	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line("fight_lose" if took > 0 else "fight_lose_broke")
+	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line(FightWords.lost(took, left, owed))
 	if told_them or lost_ward:  # nobody was knocked down, or it wasn't him who was
 		body = Game.draft("ends/" + ("talk" if f.mode == "talk" else "walk" if won else "walk_lost"))
 		if body == "":
 			body = {"talk": "They went home.", "walk": "The Intern made the bus."}[f.mode] if won else "The Intern ran back inside. Nobody's fired."
-	body += "\n\n" + ("Strength %d. Cash %s. Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)] if won else FightWords.purse(took, left, Game.fund))
+	body += "\n\n" + ("Strength %d. Cash %s. Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)] if won else FightWords.purse(took, left, Game.fund, owed))
 	var next := Moves.next_teachable(Game.moves, Game.strength)
 	if won and not next.is_empty():
 		body += "\nSonny could teach you %s now." % next.name

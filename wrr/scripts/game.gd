@@ -565,7 +565,8 @@ func fight_over(won: bool, key := "") -> float:
 		strength += 1
 	else:
 		fights_lost += 1
-		took = Economy.round_money(maxf(cash, 0.0) * Tune.LOSS_TAKES)
+		if owed <= 0:  # behind on the bills, he keeps what he has (Duff, Jan 1: "Skip it when behind"), so losing can't bury him
+			took = Economy.round_money(maxf(cash, 0.0) * Tune.LOSS_TAKES)
 		cash = Economy.round_money(cash - took)
 	note("Street fight %s. Strength %d. Took %s, cash %s." % [
 		"won" if won else "lost", strength, Economy.money(took), Economy.money(cash)])

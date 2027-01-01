@@ -22,9 +22,18 @@ static var _spots: Array = []
 static func down(line: String, how_many: int) -> String:
 	return line.replace("{count}", COUNT[how_many] if how_many < COUNT.size() else str(how_many))
 
-## What a lost fight cost him, for the card after it.
-static func purse(took: float, cash: float, jar: float) -> String:
-	return "%s Octavia's jar is safe: %s." % ["They got %s off you. You have %s left." % [Economy.money(took), Economy.money(cash)] if took > 0 else "You had no cash to lose.", Economy.money(jar)]
+## Which line goes on the card when he's knocked out. `cash` is what he has after it.
+static func lost(took: float, cash: float, owed: float) -> String:
+	return "fight_lose" if took > 0 else "fight_lose_behind" if cash > 0 and owed > 0 else "fight_lose_broke"
+
+## What a lost fight cost him, for the card after it: a share of his cash, or nothing and why.
+static func purse(took: float, cash: float, jar: float, owed: float) -> String:
+	var went := "You had no cash to lose."
+	if took > 0:
+		went = "They got %s off you. You have %s left." % [Economy.money(took), Economy.money(cash)]
+	elif cash > 0 and owed > 0:
+		went = "You're %s behind on bills, so they took nothing. You still have %s." % [Economy.money(owed), Economy.money(cash)]
+	return "%s Octavia's jar is safe: %s." % [went, Economy.money(jar)]
 
 ## How much room a word up by somebody's head takes, ink included.
 static func said_size(word: String) -> Vector2:

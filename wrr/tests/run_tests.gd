@@ -2158,12 +2158,17 @@ func test_losing_costs_cash() -> void:
 	for at in [[100.0, 75.0], [57.5, 43.12], [1.0, .75], [.01, .01], [0.0, 0.0]]:
 		g.cash = at[0]
 		g.fund = 480.0
-		g.owed = 12.0
 		g.fight_over(false, "bus_stop")
-		check(is_equal_approx(g.cash, at[1]) and g.fund == 480.0 and g.owed == 12.0, "%s on him and a lost fight: %s left (%s), the jar and what he owes as they were" % [Economy.money(at[0]), Economy.money(at[1]), Economy.money(g.cash)])
+		check(is_equal_approx(g.cash, at[1]) and g.fund == 480.0 and g.owed == 0.0, "%s on him and a lost fight: %s left (%s), the jar as it was, and nothing owed" % [Economy.money(at[0]), Economy.money(at[1]), Economy.money(g.cash)])
 	g.cash = 100.0
 	g.fight_over(true, "bus_stop")
 	check(g.cash == 100.0, "a win costs nothing")
+	# behind on bills: "Skip it when behind" (Duff, Jan 1)
+	g.owed = .01
+	check(g.fight_over(false, "bus_stop") == 0.0 and g.cash == 100.0 and g.owed == .01, "a cent behind on bills: a loss takes nothing (%s left)" % Economy.money(g.cash))
+	g.owed = 0.0
+	check(g.fight_over(false, "bus_stop") == 25.0 and g.cash == 75.0, "caught up again: a loss takes its quarter (%s left)" % Economy.money(g.cash))
+	g.cash = 100.0
 	# closing the game on the card and opening it again, twice: charged once, never given back
 	g.slot = "shift"
 	g.day = 4
@@ -2184,10 +2189,14 @@ func test_losing_costs_cash() -> void:
 	check(h.cash == 30.0 and int(h.quest_state.coupon_wars.step) == 0, "a lost quest fight takes its quarter once (%s)" % Economy.money(h.cash))
 	h.free()
 	# the card says what went, in numbers that add up
-	var said := FightWords.purse(25.0, 75.0, 480.0)
+	var said := FightWords.purse(25.0, 75.0, 480.0, 0.0)
 	check("$25" in said and "$75" in said and "$480" in said, "the card: what they got, what's left, and the jar (%s)" % said)
-	var broke := FightWords.purse(0.0, 0.0, 480.0)
-	check(not "$0" in broke and "$480" in broke, "with nothing on him it doesn't say they took $0 (%s)" % broke)
+	for owes in [0.0, 12.0]:
+		var broke := FightWords.purse(0.0, 0.0, 480.0, owes)
+		check(not "$0" in broke and "no cash" in broke and "$480" in broke, "with nothing on him it doesn't say they took $0 (%s)" % broke)
+	var behind := FightWords.purse(0.0, 75.0, 480.0, 12.0)
+	check("behind on bills" in behind and "$12" in behind and "took nothing" in behind and "$75" in behind and "$480" in behind, "behind on bills: why nothing went, and what he still has (%s)" % behind)
+	check([FightWords.lost(25.0, 75.0, 0.0), FightWords.lost(0.0, 0.0, 12.0), FightWords.lost(0.0, 75.0, 12.0), FightWords.lost(0.0, .01, 0.0)] == ["fight_lose", "fight_lose_broke", "fight_lose_behind", "fight_lose_broke"], "each of the three has its own line over it, and a last cent counts as nothing")
 	# nothing in the game still says a fight leaves his money alone
 	var words := FileAccess.get_file_as_string("res://data/lines.json") + FileAccess.get_file_as_string("res://data/quests.json") + FileAccess.get_file_as_string("res://scenes/street.gd")
 	for old in ["untouched", "wallet hasn't moved", "never touches money"]:
@@ -2195,10 +2204,11 @@ func test_losing_costs_cash() -> void:
 	g.delete_save()
 	g.free()
 
-## And it stings without sinking him: an ordinary cook who loses half his fights, with everything spare in the jar every night,
-## still makes his bills. Seed 2 is a dear run (prices +9%). docs/BALANCE.md has who doesn't.
+## And it stings without sinking anybody: whoever loses half his fights, with everything spare in the jar every night, still
+## makes his bills, even on an F every day. Seed 2 is a dear run (prices +9%). Before "Skip it when behind" the F cook ended
+## that one $1,069 in the hole. docs/BALANCE.md.
 func test_losing_often_gets_by() -> void:
-	for at in [["C", 40.0], ["B", 20.0]]:
+	for at in [["F", 60.0, 1000], ["D", 60.0, 2000], ["C", 40.0, 3000], ["B", 20.0, 5000]]:
 		var worst := 0.0
 		var jar := INF
 		for sd in [1, 2, 3, 4]:
@@ -2220,7 +2230,7 @@ func test_losing_often_gets_by() -> void:
 			jar = minf(jar, g.fund)
 			g.delete_save()
 			g.free()
-		check(worst < at[1] and jar > 3000, "a %s every day and half his fights lost: never owes more than %s, and the jar still reaches %s" % [at[0], Economy.money(worst), Economy.money(jar)])
+		check(worst < at[1] and jar > at[2], "a %s every day and half his fights lost: never owes more than %s, and the jar still reaches %s" % [at[0], Economy.money(worst), Economy.money(jar)])
 
 ## Vig on #58: does it pay to lose on purpose, for the easier night after? A thrown fight or shift earns nothing.
 func test_no_gain_in_losing() -> void:

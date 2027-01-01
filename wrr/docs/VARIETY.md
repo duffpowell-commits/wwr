@@ -17,7 +17,7 @@ Plan: Duff's "Break the Monotony" doc (Dec 26, all seven approved). Rules tests:
 ## Rules that hold
 - Days 1 and 2 are untouched. Walk-home kinds start on day 5. One kitchen change a day at most.
 - A talk or a walk settles under the same id as the brawl it stands in for (`fight:bus_stop`, `fight:dine_dash`), so the save, Continue
-  and #71's rotation don't know the difference. A lost one costs a quarter of his cash like any fight (Jan 1, 2027).
+  and #71's rotation don't know the difference. A lost one costs what any lost fight does (Jan 1, 2027).
 - A shift is paid once: `get_paid` with a service count returns nothing the second time.
 - Save version stays 7. New fields: `career_progress`, `regular_history`, `cook_trained`. A file without them opens with all three at rest.
 - **The walk-home words** are under `drafts` in `data/lines.json`, all eleven OK'd by Duff on Dec 29. With `ok` set to false the screens use plain words.

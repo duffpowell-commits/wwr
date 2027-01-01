@@ -21,7 +21,7 @@ One full in-game day, start to finish, then day 2:
    fight: light combo (3rd hit knocks down), heavy, dodge roll with i-frames, grab the trash can lid
    (hits harder, breaks after 5 hits), heat meter -> FINISH. Foes telegraph with a red ring and only two
    swing at once. A win gives +1 Strength. A loss costs a quarter of
-   the cash on him (`Tune.LOSS_TAKES`), never the jar or the job.
+   the cash on him (`Tune.LOSS_TAKES`), or nothing while he's behind on bills. Never the jar or the job.
 4. **Evening**: one activity, plus the college-fund jar on the fridge (any slot, free). SPARE deposits
    everything except tonight's bills and the next bus.
 5. **$100 milestone**: family moment, a real photo of the scene saved and hung on the fridge, a perk
@@ -56,7 +56,7 @@ One full in-game day, start to finish, then day 2:
   Picking a quest step spends the evening; Eastside is a bus ride.
 - Quests are data (`data/quests.json`), run by `scripts/quests.gd` and `scenes/quest.gd`: pages, a
   choice (some cost money, some roll an outcome), a fight, rewards (cash, jar, Strength, perks, flags,
-  districts). A lost quest fight can be retried the next day; losing it costs the same quarter of his cash.
+  districts). A lost quest fight can be retried the next day; losing it costs what any lost fight does.
 - Brittany's Big Idea (from $100, downtown): four schemes, food truck to the "honest scam".
 - $500 opens Eastside: The League (ranks 10, 7, 3, then the title fight only on Octavia's birthday,
   Brittany in your corner), Coupon Wars (two grocery fights and the Coupon Queen), Daycare Waitlist

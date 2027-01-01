@@ -6,11 +6,12 @@ GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed i
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
 ## A lost fight costs cash (Jan 1, 2027)
-Duff: "losing fights in wrr should make you lose money on hand", then "A quarter is right". This replaces the old pillar that fights leave money alone.
-- `Game.fight_over()` takes `Tune.LOSS_TAKES` (.25) of `cash` on any loss, in the same save as the result, and returns what it took. Every street fight
+Duff: "losing fights in wrr should make you lose money on hand", then "A quarter is right", then "Skip it when behind". This replaces the old pillar that fights leave money alone.
+- `Game.fight_over()` takes `Tune.LOSS_TAKES` (.25) of `cash` on any loss, in the same save as the result, and returns what it took.
+  While he owes on bills (`owed` > 0) a loss takes nothing. Every street fight
   goes through it: brawls, walks home that THEY GOT THROUGH, talks, quest fights. A quest's own `lose` reward still comes after it. Octavia's jar, what
   he owes, his job and his wage are never touched. A cook-off lost on the cooking isn't a fight and costs nothing.
-- The card: `FightWords.purse()`, over `fight_lose`, or `fight_lose_broke` with no cash on him. No new save fields.
+- The card: `FightWords.purse()`, over the line `FightWords.lost()` picks: `fight_lose`, `fight_lose_broke` or `fight_lose_behind`. No new save fields.
 - Tests: `test_losing_costs_cash`, `test_losing_often_gets_by`; on the real screens `check_lost_walk_home` (`SEGMENTS=resume tools/autoplay.sh`).
 - What it does to the money: `BALANCE.md`.
 

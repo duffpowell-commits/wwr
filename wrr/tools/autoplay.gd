@@ -2195,8 +2195,8 @@ func seg_resume() -> void:
 		for where in ["the K.O. card", "the page after it"]:
 			await check_quest_closed("brittanys_big_idea", won, where)
 			await check_quest_closed("coupon_wars", won, where)
-	for at in [["", 57.5], ["", 0.0], ["walk", 57.5], ["walk", 0.0]]:
-		await check_lost_walk_home(at[0], at[1])
+	for at in [["", 57.5, 0.0], ["", 0.0, 0.0], ["", 57.5, 12.0], ["walk", 57.5, 0.0], ["walk", 0.0, 0.0], ["walk", 57.5, 12.0]]:
+		await check_lost_walk_home(at[0], at[1], at[2])
 	for pass_holder in [false, true]:
 		Game.new_game()
 		Game.day = 2
@@ -2211,13 +2211,14 @@ func seg_resume() -> void:
 		await press("FIGHT")
 		check(main.current.name == "Street" and main.current.enc.set == "bus", "%s: the fight stays inside the bus" % route)
 
-## Duff, Jan 1: a lost fight costs a quarter of the cash on him. The card says so, whether he's knocked out or The Intern is
+## Duff, Jan 1: a lost fight costs a quarter of the cash on him, or nothing while he owes on bills. The card says which, whether he's knocked out or The Intern is
 ## stopped, and closing the game on it charges nothing more.
-func check_lost_walk_home(kind: String, had: float) -> void:
-	var tag := "lost %s with %s" % [kind if kind != "" else "brawl", Economy.money(had)]
+func check_lost_walk_home(kind: String, had: float, owes: float) -> void:
+	var tag := "lost %s with %s, owing %s" % [kind if kind != "" else "brawl", Economy.money(had), Economy.money(owes)]
 	Game.new_game()
 	Game.day = 7
 	Game.cash = had
+	Game.owed = owes
 	Game.slot = "shift"
 	Game.done_today = ["paid"]
 	var enc: String = Game.day_plan().after_shift
@@ -2232,18 +2233,18 @@ func check_lost_walk_home(kind: String, had: float) -> void:
 		if has_button("CONTINUE"):
 			break
 		await wait(.1)
-	var left := had - Economy.round_money(had * Tune.LOSS_TAKES)
-	var want := "They got %s off you. You have %s left." % [Economy.money(had - left), Economy.money(left)] if had > 0 else "You had no cash to lose."
+	var left := had - (Economy.round_money(had * Tune.LOSS_TAKES) if owes == 0 else 0.0)
+	var want := "You had no cash to lose." if had == 0 else "They got $14.38 off you. You have $43.12 left." if owes == 0 else "You're $12 behind on bills, so they took nothing. You still have $57.50."
 	check(_words().any(func(t): return want in t) and _words().has("LIGHTS OUT" if kind == "" else "THEY GOT THROUGH"), "%s: the card says \"%s\"" % [tag, want])
 	if kind == "":
-		check(_words().any(func(t): return Game.line("fight_lose" if had > 0 else "fight_lose_broke") in t), "%s: and the line that goes with it" % tag)
-	await shot("lost_%s_%d" % [kind if kind != "" else "brawl", int(had)])
+		check(_words().any(func(t): return Game.line("fight_lose_broke" if had == 0 else "fight_lose" if owes == 0 else "fight_lose_behind") in t), "%s: and the line that goes with it" % tag)
+	await shot("lost_%s_%d_%d" % [kind if kind != "" else "brawl", int(had), int(owes)])
 	for again in 2:
 		load_from_disk()
 		main.flow = []
 		main.resume()
 		await wait(.2)
-	check(is_equal_approx(Game.cash, left) and main.current.name != "Street" and not main.flow.any(func(s): return s.scene == "street" and s.data.enc == enc), "%s: closed on the card and opened twice, %s and no rematch" % [tag, Economy.money(Game.cash)])
+	check(is_equal_approx(Game.cash, left) and Game.owed == owes and main.current.name != "Street" and not main.flow.any(func(s): return s.scene == "street" and s.data.enc == enc), "%s: closed on the card and opened twice, %s and no rematch" % [tag, Economy.money(Game.cash)])
 
 ## Codex on #62: closing the game once a quest's fight is over, on its K.O. card or on a page after it, and opening it again. The
 ## result is there once: the step, what it paid and what the fight itself gave.
