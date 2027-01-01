@@ -2194,9 +2194,14 @@ func test_losing_costs_cash() -> void:
 	for owes in [0.0, 12.0]:
 		var broke := FightWords.purse(0.0, 0.0, 480.0, owes)
 		check(not "$0" in broke and "no cash" in broke and "$480" in broke, "with nothing on him it doesn't say they took $0 (%s)" % broke)
+	var cent := FightWords.purse(0.0, .01, 480.0, 0.0)
+	check("$0.01" in cent and not "no cash" in cent and "$480" in cent, "a last cent they left him is still counted (%s)" % cent)
+	for intro in ["intro", "intro_first"]:
+		var says: String = JSON.parse_string(FileAccess.get_file_as_string("res://data/lines.json")).fights.dine_dash[intro]
+		check("never comes out of your pay" in says and "out of your wallet" in says, "table nine, %s: losing costs what's in his wallet, never his pay" % intro)
 	var behind := FightWords.purse(0.0, 75.0, 480.0, 12.0)
 	check("behind on bills" in behind and "$12" in behind and "took nothing" in behind and "$75" in behind and "$480" in behind, "behind on bills: why nothing went, and what he still has (%s)" % behind)
-	check([FightWords.lost(25.0, 75.0, 0.0), FightWords.lost(0.0, 0.0, 12.0), FightWords.lost(0.0, 75.0, 12.0), FightWords.lost(0.0, .01, 0.0)] == ["fight_lose", "fight_lose_broke", "fight_lose_behind", "fight_lose_broke"], "each of the three has its own line over it, and a last cent counts as nothing")
+	check([FightWords.lost(25.0, 75.0, 0.0), FightWords.lost(0.0, 0.0, 12.0), FightWords.lost(0.0, 75.0, 12.0), FightWords.lost(0.0, .01, 0.0)] == ["fight_lose", "fight_lose_broke", "fight_lose_behind", "fight_lose_broke"], "each of the three has its own line over it, and a last cent isn't worth a fourth")
 	# nothing in the game still says a fight leaves his money alone
 	var words := FileAccess.get_file_as_string("res://data/lines.json") + FileAccess.get_file_as_string("res://data/quests.json") + FileAccess.get_file_as_string("res://scenes/street.gd")
 	for old in ["untouched", "wallet hasn't moved", "never touches money"]:

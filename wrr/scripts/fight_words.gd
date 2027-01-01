@@ -33,6 +33,8 @@ static func purse(took: float, cash: float, jar: float, owed: float) -> String:
 		went = "They got %s off you. You have %s left." % [Economy.money(took), Economy.money(cash)]
 	elif cash > 0 and owed > 0:
 		went = "You're %s behind on bills, so they took nothing. You still have %s." % [Economy.money(owed), Economy.money(cash)]
+	elif cash > 0:  # a quarter of a cent or two rounds to nothing
+		went = "There was only %s on you, so they left it." % Economy.money(cash)
 	return "%s Octavia's jar is safe: %s." % [went, Economy.money(jar)]
 
 ## How much room a word up by somebody's head takes, ink included.
