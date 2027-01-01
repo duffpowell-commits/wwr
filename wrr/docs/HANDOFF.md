@@ -12,7 +12,7 @@ Duff: "Make that a standard too please...the update", "For games I mean". Every 
   being played. It opens nothing whose SHA-256 isn't the page's. On only when `build_code.txt` is in the app, which CI's Android job alone writes,
   so the web build, the Play bundle and `tools/export.sh` never look.
 - `build.yml`: the version code is the run number now, for the "Android" preset only (the 10 in `export_presets.cfg` is the last one set by hand).
-  `publish` runs on main only, after android, web and updater. `tools/put_up.sh` does the writing: what the page advertises is never touched, so
+  `publish` runs on main only, after android, web and updater. `tools/put_up.py` does the writing: what the page advertises is never touched, so
   starting a run again changes nothing, and it keeps the build before for a phone that was just told about it (`tools/put_up_tests.py`).
 - An offer whose file is gone reads the page again and fetches what it names now. Requests stay off threads: calling one off waited for the thread,
   and on a dead signal that froze the game.

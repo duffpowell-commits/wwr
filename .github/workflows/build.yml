@@ -228,10 +228,8 @@ jobs:
       - name: Put it on the page, version.json last
         run: |
           set -euo pipefail
-          mkdir out && mv "apk/$APK" "out/wrr-$CODE.apk"
-          printf '{"code": %d, "apk": "wrr-%d.apk", "sha256": "%s", "commit": "%s"}\n' "$CODE" "$CODE" "$(sha256sum "out/wrr-$CODE.apk" | cut -d' ' -f1)" "$GITHUB_SHA" > out/version.json
-          echo "Wash, Rinse, Regret for Android 7 and newer. To play, tap wrr-$CODE.apk below and let your phone install it. After that the game offers new builds on its title screen, and your save stays. Rebuilt on every push to main. Last: build $CODE (${GITHUB_SHA::7})" > out/page.md
-          bash wrr/tools/put_up.sh "$CODE" out
+          echo "Wash, Rinse, Regret for Android 7 and newer. To play, tap wrr-$CODE.apk below and let your phone install it. After that the game offers new builds on its title screen, and your save stays. Rebuilt on every push to main. Last: build $CODE (${GITHUB_SHA::7})" > page.md
+          python3 wrr/tools/put_up.py "$CODE" "apk/$APK" "$GITHUB_SHA" page.md
 
   # An update on a real Android, in GitHub's emulator: only when somebody starts this workflow by hand. On main it lets the
   # page's last build find the new one by itself. With from_run it installs this run's APK over that run's.
