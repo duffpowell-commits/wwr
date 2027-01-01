@@ -373,7 +373,7 @@ func seg_try() -> void:
 		else:
 			var kitchen: Node = await wait_scene("Kitchen")
 			check(Game.day == 30 and is_equal_approx(kitchen.k.ramp, Tune.shift_ramp(30)) and kitchen.coach == null, "TRY DAY 30, SHIFT: a day 30 shift")
-			await press("START SHIFT")
+			await open_shift(kitchen)
 			kitchen.bot_driven = true
 			kitchen.bot = Bots.kitchen
 			Engine.time_scale = 16.0
