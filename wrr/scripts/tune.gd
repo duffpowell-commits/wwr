@@ -11,6 +11,7 @@ const GRADE_WAGE_PREMIUM := {"F": 0.0, "D": .2, "C": .4, "B": .6, "A": .8, "A+":
 const NIGHT_SUPPLY_SWING := [-2.0, 0.0, -1.0, -3.0]
 const BUS_FARE := 2.5
 const START_CASH := 25.0
+const LOSS_TAKES := 0.25         ## a lost fight costs this share of the cash on him, never the jar (Duff, Jan 1: "A quarter is right")
 const START_FUND := 62.0         ## the jar already has some in it, so day 1 can reach $100
 const BILLS := [
 	{"name": "Rent (today's share)", "amount": 24.0},

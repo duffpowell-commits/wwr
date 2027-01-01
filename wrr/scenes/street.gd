@@ -1,7 +1,7 @@
 extends Node3D
 ## A street fight (any encounter in Encounters): draws FightRules and feeds it the stick and the
 ## LIGHT / HEAVY / DODGE / GRAB / FINISH (and TAG, where Madison is around) buttons.
-## Winning or losing never touches money or the job.
+## Losing costs a share of the cash on him (Game.fight_over), never the jar or the job.
 
 const RigActor = preload("res://rig_actor.gd")
 const Stick = preload("res://scripts/stick.gd")
@@ -1104,7 +1104,9 @@ func _end() -> void:
 	var won := f.result == "win"
 	Game.sfx("win" if won else "sting_ko")
 	since_over = 0.0  # the last blow first, then the fuss about it (_sync)
-	Game.fight_over(won, data.get("enc", "bus_stop"))
+	var took := Game.fight_over(won, data.get("enc", "bus_stop"))
+	var left := Game.cash  # before a quest hands him anything for showing up, or clears what he owes
+	var owed := Game.owed
 	if data.has("quest"):
 		data.quest["lines"] = Quests.settle(Game, data.quest, won)  # the screen after this one reads it
 	await get_tree().create_timer(1.6).timeout
@@ -1115,12 +1117,12 @@ func _end() -> void:
 		return
 	var told_them: bool = f.mode != "" and won and f.foes.any(func(fo): return fo.state != "ko")
 	var lost_ward: bool = f.mode == "walk" and not won and f.duff.hp > 0
-	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line("fight_lose")
+	var body := FightWords.down(Game.line("fight_win"), f.foes.filter(func(fo): return fo.state == "ko").size()) if won else Game.line(FightWords.lost(took, left, owed))
 	if told_them or lost_ward:  # nobody was knocked down, or it wasn't him who was
 		body = Game.draft("ends/" + ("talk" if f.mode == "talk" else "walk" if won else "walk_lost"))
 		if body == "":
 			body = {"talk": "They went home.", "walk": "The Intern made the bus."}[f.mode] if won else "The Intern ran back inside. Nobody's fired."
-	body += "\n\nStrength %d. Cash %s (untouched). Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)]
+	body += "\n\n" + ("Strength %d. Cash %s. Jar %s." % [Game.strength, Economy.money(Game.cash), Economy.money(Game.fund)] if won else FightWords.purse(took, left, Game.fund, owed))
 	var next := Moves.next_teachable(Game.moves, Game.strength)
 	if won and not next.is_empty():
 		body += "\nSonny could teach you %s now." % next.name

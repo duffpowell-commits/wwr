@@ -244,7 +244,7 @@ func play_fight(tag: String) -> Dictionary:
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
 	check(street.f.result == "win", "%s: the bot wins (%d foes, finisher %s)" % [tag, street.f.foes.size(), street.f.last_finisher])
-	check(is_equal_approx(Game.cash, cash), "%s: the fight didn't change cash" % tag)
+	check(is_equal_approx(Game.cash, cash), "%s: winning didn't change cash" % tag)
 	await wait(2.0)
 	await shot(tag + "_end")
 	var out := {"shots": shots, "foes": street.f.foes.size(), "ally_used": street.f.ally_used}
@@ -373,7 +373,7 @@ func seg_try() -> void:
 		else:
 			var kitchen: Node = await wait_scene("Kitchen")
 			check(Game.day == 30 and is_equal_approx(kitchen.k.ramp, Tune.shift_ramp(30)) and kitchen.coach == null, "TRY DAY 30, SHIFT: a day 30 shift")
-			await press("START SHIFT")
+			await open_shift(kitchen)
 			kitchen.bot_driven = true
 			kitchen.bot = Bots.kitchen
 			Engine.time_scale = 16.0
@@ -2195,6 +2195,8 @@ func seg_resume() -> void:
 		for where in ["the K.O. card", "the page after it"]:
 			await check_quest_closed("brittanys_big_idea", won, where)
 			await check_quest_closed("coupon_wars", won, where)
+	for at in [["", 57.5, 0.0], ["", 0.0, 0.0], ["", .01, 0.0], ["", 57.5, 12.0], ["walk", 57.5, 0.0], ["walk", 0.0, 0.0], ["walk", .01, 0.0], ["walk", 57.5, 12.0]]:
+		await check_lost_walk_home(at[0], at[1], at[2])
 	for pass_holder in [false, true]:
 		Game.new_game()
 		Game.day = 2
@@ -2208,6 +2210,41 @@ func seg_resume() -> void:
 		check(showing("bus_seat") and is_equal_approx(Game.cash, 1.0), "%s: CONTINUE keeps the bus fight and charges nothing again" % route)
 		await press("FIGHT")
 		check(main.current.name == "Street" and main.current.enc.set == "bus", "%s: the fight stays inside the bus" % route)
+
+## Duff, Jan 1: a lost fight costs a quarter of the cash on him, or nothing while he owes on bills. The card says which, whether he's knocked out or The Intern is
+## stopped, and closing the game on it charges nothing more.
+func check_lost_walk_home(kind: String, had: float, owes: float) -> void:
+	var tag := "lost %s with %s, owing %s" % [kind if kind != "" else "brawl", Economy.money(had), Economy.money(owes)]
+	Game.new_game()
+	Game.day = 7
+	Game.cash = had
+	Game.owed = owes
+	Game.slot = "shift"
+	Game.done_today = ["paid"]
+	var enc: String = Game.day_plan().after_shift
+	main.run(main.fight_steps(enc, false, kind))
+	await press("FIGHT" if kind == "" else "GO")
+	await wait_scene("Street")
+	await press(main.current.enc.get("button", "PUT 'EM UP"))
+	if kind == "":
+		main.current.f.duff.hp = 0.0
+	main.current.f.result = "lose"
+	for i in 40:
+		if has_button("CONTINUE"):
+			break
+		await wait(.1)
+	var left := had - (Economy.round_money(had * Tune.LOSS_TAKES) if owes == 0 else 0.0)
+	var want := "You had no cash to lose." if had == 0 else "There was only $0.01 on you, so they left it." if had == .01 else "They got $14.38 off you. You have $43.12 left." if owes == 0 else "You're $12 behind on bills, so they took nothing. You still have $57.50."
+	check(_words().any(func(t): return want in t) and _words().has("LIGHTS OUT" if kind == "" else "THEY GOT THROUGH"), "%s: the card says \"%s\"" % [tag, want])
+	if kind == "":
+		check(_words().any(func(t): return Game.line("fight_lose_broke" if had < 1 else "fight_lose" if owes == 0 else "fight_lose_behind") in t), "%s: and the line that goes with it" % tag)
+	await shot("lost_%s_%d_%d" % [kind if kind != "" else "brawl", int(had * 100), int(owes)])
+	for again in 2:
+		load_from_disk()
+		main.flow = []
+		main.resume()
+		await wait(.2)
+	check(is_equal_approx(Game.cash, left) and Game.owed == owes and main.current.name != "Street" and not main.flow.any(func(s): return s.scene == "street" and s.data.enc == enc), "%s: closed on the card and opened twice, %s and no rematch" % [tag, Economy.money(Game.cash)])
 
 ## Codex on #62: closing the game once a quest's fight is over, on its K.O. card or on a page after it, and opening it again. The
 ## result is there once: the step, what it paid and what the fight itself gave.
@@ -2238,6 +2275,10 @@ func check_quest_closed(qid: String, won: bool, where: String, at := 0, says := 
 		if has_button("CONTINUE"):
 			break
 		await wait(.1)
+	if not won:
+		var had := 70.0 if from_choice else 100.0
+		check(_words().any(func(t): return ("They got %s off you. You have %s left." % [Economy.money(had * Tune.LOSS_TAKES), Economy.money(had * (1.0 - Tune.LOSS_TAKES))]) in t), "%s, lost: the card says what it cost and what's left" % qid)
+		await shot("lost_%s" % qid)
 	if where != "the K.O. card":
 		await press("CONTINUE")
 		await wait_scene("Quest")
@@ -2248,7 +2289,7 @@ func check_quest_closed(qid: String, won: bool, where: String, at := 0, says := 
 	var state: Dictionary = Game.quest_state.get(qid, {"step": 0, "next_day": 0})
 	check(int(state.step) == want and int(state.next_day) > Game.day and Game.fights_won + Game.fights_lost == before.fights + 1
 		and is_equal_approx(Game.fund, before.fund + float(paid.get("fund", 0))) and Game.strength == before.strength + int(won) + int(paid.get("strength", 0))
-		and is_equal_approx(Game.cash, 70.0 if from_choice else 100.0) and Game.slot == "night",
+		and is_equal_approx(Game.cash, (70.0 if from_choice else 100.0) * (1.0 if won else 1.0 - Tune.LOSS_TAKES)) and Game.slot == "night",
 		"%s, %s, closed on %s: the result is saved, and only once (step %d, next day %d of %d, jar %.0f, Strength %d, $%.0f)" % [qid, "won" if won else "lost", where, state.step, state.next_day, Game.day, Game.fund, Game.strength, Game.cash])
 	main.flow = []
 	main.resume()
@@ -2282,7 +2323,7 @@ func check_side_choice(qid: String, at: int, option: String, want: Dictionary, f
 		"%s, %s: ends with %s and only %s, got %s %s" % [qid, option, want, flag, got, Game.flags])
 	main.flow = []
 
-## The same for its fight, opened again after the K.O.: won pays once, lost pays nothing and it's on again tomorrow night.
+## The same for its fight, opened again after the K.O.: won pays once, lost costs a quarter of his cash, once, and it's on again tomorrow night.
 func check_side_fight(qid: String, at: int, won: bool, want: Dictionary, flags: Array) -> void:
 	Game.new_game()
 	Game.cash = 40.0
@@ -2785,7 +2826,7 @@ func seg_falcors_fleas() -> void:
 	await check_side_choice("falcors_fleas", 0, "THE GOOD DROPS ($18.49)", {"cash": 21.51, "fund": 50, "family": 1, "bond": 0, "strength": 0}, "falcor_drops")
 	await check_side_choice("falcors_fleas", 0, "BATH AND THE FLEA COMB", {"cash": 40, "fund": 50, "family": 0, "bond": 1, "strength": 0}, "falcor_comb")
 	await check_side_fight("falcors_fleas", 1, true, {"cash": 40, "fund": 50, "family": 1, "bond": 0, "strength": 2}, ["falcor_safe"])
-	await check_side_fight("falcors_fleas", 1, false, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 0}, [])
+	await check_side_fight("falcors_fleas", 1, false, {"cash": 30, "fund": 50, "family": 0, "bond": 0, "strength": 0}, [])
 
 
 ## The $10,000 fridge moment (Duff, Dec 18): it plays like the others and hangs its photo.
@@ -2833,7 +2874,7 @@ func seg_bus_pass_math() -> void:
 		for where in ["the K.O. card", "the page after it"]:
 			await check_quest_closed("bus_pass_math", won, where, 0, "GREEN LIGHT" if won else "NOT YET")
 	await check_side_fight("bus_pass_math", 0, true, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 2}, [])
-	await check_side_fight("bus_pass_math", 0, false, {"cash": 40, "fund": 50, "family": 0, "bond": 0, "strength": 0}, [])
+	await check_side_fight("bus_pass_math", 0, false, {"cash": 30, "fund": 50, "family": 0, "bond": 0, "strength": 0}, [])
 	await check_side_choice("bus_pass_math", 1, "IT GOES IN THE JAR", {"cash": 40, "fund": 55, "family": 0, "bond": 0, "strength": 0}, "bus_money_jar")
 	await check_side_choice("bus_pass_math", 1, "A NIGHT OUT, JUST US", {"cash": 40, "fund": 50, "family": 0, "bond": 2, "strength": 0}, "bus_money_date")
 
