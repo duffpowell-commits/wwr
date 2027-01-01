@@ -1,14 +1,17 @@
 name: build
 
 # Wash, Rinse, Regret: signed Android APK of the game in wrr/ (merged in PR #2; the repo root has no
-# project.godot). App identity (package, version code/name) is read from wrr/export_presets.cfg and is
-# never overwritten here; CI checks the exported APK carries exactly that identity.
+# project.godot). The package and version name are read from wrr/export_presets.cfg and never overwritten
+# here. The version code is this workflow's run number: it always rises, which is what lets Android put a
+# new build in over an old one. CI checks the exported APK carries exactly that identity.
 # Studio signing standard, same keystone as godot-game-starter and hunter (docs/SIGNING.md).
 # FAILS CLOSED: no KEYSTONE_PASS, a wrong one, or an APK whose signer isn't the pinned keystone
 # (signing/keystone.sha256) = red build and no APK. No throwaway-key fallback in this repo.
 # The APK is a RELEASE export (Duff, Dec 30, 2026): not debuggable, same studio key as before, so it
 # installs over the copy people have. A debuggable APK fails the build.
-# Builds only; publishes nothing (no release, no Pages). The APK is a run artifact.
+# Every build of main also goes to the public download page (Releases, "dev"), which is where the game
+# itself looks for updates (wrr/scripts/updater.gd): Duff, Jan 1, 2027, every game's phone app updates
+# itself. Pull requests, other branches and the web build publish nothing: those are run artifacts.
 on:
   push:
     branches: [main]
@@ -16,6 +19,11 @@ on:
   pull_request:
     paths: ["wrr/**", "signing/**", ".github/workflows/build.yml"]
   workflow_dispatch:
+    inputs:
+      from_run:
+        description: "Also try this build as an update over the APK of this earlier run (its run id)"
+        required: false
+        default: ""
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
@@ -93,11 +101,22 @@ jobs:
             sec=="o" && want!="" && idx==want { print }
           ' export_presets.cfg)
           val() { printf '%s\n' "$OPTS" | sed -n "s/^$1=//p" | head -1 | tr -d '"'; }
-          PKG=$(val 'package\/unique_name'); VCODE=$(val 'version\/code'); VNAME=$(val 'version\/name'); SIGNED=$(val 'package\/signed')
-          echo "Declared: package=$PKG versionCode=$VCODE versionName=$VNAME signed=$SIGNED"
-          [ -n "$PKG" ] && [ -n "$VCODE" ] || { echo "::error::Android preset has no package/unique_name or version/code"; exit 1; }
+          PKG=$(val 'package\/unique_name'); FLOOR=$(val 'version\/code'); VNAME=$(val 'version\/name'); SIGNED=$(val 'package\/signed')
+          VCODE=$GITHUB_RUN_NUMBER
+          echo "Declared: package=$PKG versionCode=$FLOOR versionName=$VNAME signed=$SIGNED; this build is versionCode $VCODE"
+          [ -n "$PKG" ] && [ -n "$FLOOR" ] || { echo "::error::Android preset has no package/unique_name or version/code"; exit 1; }
+          [ "$VCODE" -gt "$FLOOR" ] || { echo "::error::run number $VCODE isn't above the declared version code $FLOOR, which people already have"; exit 1; }
           [ "$SIGNED" = "true" ] || { echo "::error::Android preset must declare package/signed=true"; exit 1; }
           { echo "DECL_PKG=$PKG"; echo "DECL_VCODE=$VCODE"; echo "DECL_VNAME=$VNAME"; } >> "$GITHUB_ENV"
+          # The build's number, for Android (the "Android" preset only) and for the game's own updater.
+          awk -v code="$VCODE" '
+            /^\[preset\.[0-9]+\]$/ { idx=$0; gsub(/[^0-9]/,"",idx); sec="p" }
+            /^\[preset\.[0-9]+\.options\]$/ { sec="o" }
+            sec=="p" && /^name="Android"$/ { want=idx }
+            sec=="o" && want!="" && idx==want && /^version\/code=/ { $0="version/code=" code }
+            { print }
+          ' export_presets.cfg > "$RUNNER_TEMP/presets.cfg" && mv "$RUNNER_TEMP/presets.cfg" export_presets.cfg
+          echo "$VCODE" > build_code.txt
       - name: Import
         run: timeout 600 godot --headless --path "$PROJECT" --import || true
       - name: Export Android APK
@@ -152,6 +171,13 @@ jobs:
           [ "$GOT_PKG" = "$DECL_PKG" ] || { echo "::error::APK package $GOT_PKG != declared $DECL_PKG"; exit 1; }
           [ "$GOT_VCODE" = "$DECL_VCODE" ] || { echo "::error::APK versionCode $GOT_VCODE != declared $DECL_VCODE"; exit 1; }
           echo "APK identity OK: $GOT_PKG versionCode $GOT_VCODE ($DECL_VNAME)"
+      - name: APK can update itself
+        # Its own build number inside, the two permissions the updater needs and no others, and the provider that lets
+        # Android's installer read the download.
+        run: |
+          set -o pipefail
+          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          bash wrr/tools/check_update_apk.sh build/android/$APK "$DECL_VCODE" "${BT}aapt2"
       - name: Remove the unlocked key
         if: always()
         run: rm -f debug.keystore
@@ -159,6 +185,119 @@ jobs:
         with:
           name: apk
           path: build/android/${{ env.APK }}
+          if-no-files-found: error
+
+  # The updater's own rules, against a pretend download page: what it believes, when it may speak, what it refuses to open.
+  updater:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+      - name: Import
+        run: timeout 600 godot --headless --path "$PROJECT" --import || true
+      - name: Updater tests
+        run: |
+          timeout 300 godot --headless --path "$PROJECT" --script res://tests/updater_tests.gd 2>&1 | tee updater.log
+          grep -q '^UPDATER PASS' updater.log
+          ! grep -E 'SCRIPT ERROR|Parse Error' updater.log
+
+  # The public download page: the APK the jobs above built and checked, and version.json, which the game reads.
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [android, web, updater]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+      - name: Put it on the page, version.json last
+        run: |
+          set -euo pipefail
+          FILE="wrr-$CODE.apk"
+          mv "apk/$APK" "$FILE"
+          gh release view dev >/dev/null 2>&1 || gh release create dev --prerelease --target "$GITHUB_SHA" --title "Latest dev build" --notes "Rebuilt on every push to main."
+          # A run started again later must not take the page back to an older build.
+          LIVE=0
+          UP=$(gh release view dev --json assets --jq '.assets[].name')
+          if grep -qx version.json <<< "$UP"; then
+            gh release download dev -p version.json -O live.json
+            LIVE=$(jq -e .code live.json)
+            [ "$CODE" -ge "$LIVE" ] || { echo "::error::build $CODE is older than build $LIVE on the page"; exit 1; }
+          fi
+          printf '{"code": %d, "apk": "%s", "sha256": "%s", "commit": "%s"}\n' "$CODE" "$FILE" "$(sha256sum "$FILE" | cut -d' ' -f1)" "$GITHUB_SHA" > version.json
+          gh release upload dev "$FILE" --clobber
+          # Last, so a phone never hears of a build before its APK is there.
+          gh release upload dev version.json --clobber
+          gh release edit dev --notes "Wash, Rinse, Regret for Android 7 and newer. To play, tap $FILE below and let your phone install it. After that the game offers new builds on its title screen, and your save stays. Rebuilt on every push to main. Last: build $CODE (${GITHUB_SHA::7})"
+          # Older APKs go. The one before this stays, for a phone that was just told about it.
+          for old in $UP; do
+            case "$old" in "$FILE"|"wrr-$LIVE.apk") ;; wrr-*.apk) gh release delete-asset dev "$old" --yes ;; esac
+          done
+          cat version.json
+
+  # An update on a real Android, in GitHub's emulator: only when somebody starts this workflow by hand. On main it lets the
+  # page's last build find the new one by itself. With from_run it installs this run's APK over that run's.
+  on-android:
+    if: always() && github.event_name == 'workflow_dispatch' && needs.android.result == 'success' && needs.publish.result != 'failure'
+    needs: [android, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CODE: ${{ github.run_number }}
+      FROM_RUN: ${{ inputs.from_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          IMG="system-images;android-34;google_apis;x86_64"   # this one also runs arm64 apps, which is what the APK is
+          TOOLS=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)
+          (yes || true) | "$TOOLS/sdkmanager" "emulator" "platform-tools" "$IMG" > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
+          echo no | "$TOOLS/avdmanager" create avd -n phone -k "$IMG"
+          CFG=$(find ~ -path '*phone.avd/config.ini' 2>/dev/null | head -1)
+          printf 'hw.lcd.width=1080\nhw.lcd.height=2400\nhw.lcd.density=420\nhw.ramSize=4096\ndisk.dataPartition.size=8G\n' >> "$CFG"
+          export ANDROID_AVD_HOME=$(dirname "$(dirname "$CFG")")
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1 >> "$GITHUB_PATH"
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          for _ in $(seq 120); do [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+          "$ANDROID_HOME/platform-tools/adb" shell getprop ro.product.cpu.abilist
+          python3 -m pip install --quiet --break-system-packages pillow
+      - name: This build over an earlier run's
+        if: env.FROM_RUN != ''
+        run: |
+          gh run download "$FROM_RUN" -n apk -D old
+          gh run download "$GITHUB_RUN_ID" -n apk -D new
+          bash wrr/tools/update_on_android.sh over "old/$APK" "new/$APK"
+      - name: The page's last build finds this one by itself
+        if: github.ref == 'refs/heads/main'
+        run: |
+          LAST=$(gh release view dev --json assets --jq '.assets[].name' | sed -n 's/^wrr-\([0-9]*\)\.apk$/\1/p' | { grep -vx "$CODE" || true; } | sort -n | tail -1)
+          if [ -z "$LAST" ]; then echo "Only one build on the page so far: nothing to update from."; exit 0; fi
+          gh release download dev -p "wrr-$LAST.apk" -O last.apk
+          bash wrr/tools/update_on_android.sh live last.apk "$CODE"
+      - name: What the emulator said
+        if: failure()
+        run: tail -20 emulator.log; adb logcat -d | grep -iE "godot|AndroidRuntime|PackageInstaller" | tail -60
 
   # Web build of the same game, for the playtester harness (it plays web builds) and a fresh build to
   # compare against the itch page. Separate job: needs no secrets and never touches the keystone, so the

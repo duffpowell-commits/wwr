@@ -14,6 +14,7 @@ boot_splash/minimum_display_time=1200
 
 [autoload]
 Game="*res://scripts/game.gd"
+Updater="*res://scripts/updater.gd"
 
 [display]
 window/size/viewport_width=960

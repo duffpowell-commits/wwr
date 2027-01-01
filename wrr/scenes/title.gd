@@ -67,6 +67,10 @@ func is_wide() -> bool:
 	var full := words.get_parent_area_size()
 	return full.x >= full.y * WIDE_FROM
 
+## Nothing but the title is up, so the updater may speak (scripts/updater.gd).
+func on_title() -> bool:
+	return not words.get_parent().get_children().any(func(c): return c.has_meta("card") and not c.is_queued_for_deletion())
+
 ## A mark saved with the picture ([left, top, right, bottom] in fractions of it), on the screen as it is now.
 func on_screen(mark: Array) -> Rect2:
 	var a := Vector2(mark[0], mark[1]) * art.size + art.position
@@ -176,10 +180,22 @@ func _settings() -> void:
 			Game.music("")
 		Game.save_meta()
 		_settings()
-	Ui.card(root, "SETTINGS", "LITE turns off outlines on props, shadows and extra lights for slower phones.\nIt turns itself on if a fight runs slow.%s" % (
-		"\n\nFinished %d time%s. Best jar %s." % [int(Game.meta.finished), "" if int(Game.meta.finished) == 1 else "s", Economy.money(float(Game.meta.best_fund))] if int(Game.meta.finished) > 0 else ""),
+	Ui.card(root, "SETTINGS", "LITE turns off outlines on props, shadows and extra lights for slower phones.\nIt turns itself on if a fight runs slow.%s%s" % [
+		"\n\nFinished %d time%s. Best jar %s." % [int(Game.meta.finished), "" if int(Game.meta.finished) == 1 else "s", Economy.money(float(Game.meta.best_fund))] if int(Game.meta.finished) > 0 else "",
+		"\n\nBuild %d." % Updater.mine if Updater.on else ""],
 		[[labels.call("music", "MUSIC"), toggle.bind("music"), Ui.TEAL], [labels.call("sfx", "SOUND"), toggle.bind("sfx"), Ui.TEAL],
-		 [labels.call("lite", "LITE"), toggle.bind("lite"), Ui.TEAL], ["DONE", func(): Game.music("mus_edm_home"), Ui.PLUM]], Ui.RED)
+		 [labels.call("lite", "LITE"), toggle.bind("lite"), Ui.TEAL]] + ([["UPDATE", _update, Ui.YELLOW]] if Updater.on else []) + [["DONE", func(): Game.music("mus_edm_home"), Ui.PLUM]], Ui.RED)
+
+## SETTINGS, UPDATE: looks for a newer build now. One that's there is offered by the updater itself; otherwise a line says so.
+func _update() -> void:
+	Game.music("mus_edm_home")
+	if not Updater.checked.is_connected(_say_update):
+		Updater.checked.connect(_say_update, CONNECT_ONE_SHOT)
+	Updater.look(true)
+
+func _say_update() -> void:
+	if Updater.state != "offered":
+		Ui.toast(words.get_parent(), Updater.said)
 
 func _continue() -> void:
 	if Game.load_game():

@@ -103,5 +103,7 @@ func _notification(what: int) -> void:
 				resume()
 			elif ready_to_pause():
 				pause()
+			elif Updater.sheet != null:
+				Updater.later()
 			else:
 				get_tree().quit()

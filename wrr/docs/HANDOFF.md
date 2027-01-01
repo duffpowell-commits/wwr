@@ -5,6 +5,18 @@ stacked PR: this session could push only to that branch). Not merged. Review rou
 GitHub (label `needs-codex-review`). Per-milestone heads and builds are listed in the PR body and in
 `/mnt/project-files/wrr/m1` ... `m6`. See `../README.md` for what plays.
 
+## The Android app updates itself (Jan 1, 2027)
+Duff: "Make that a standard too please...the update", "For games I mean". Every build of main goes to the public download page (Releases, "dev":
+`wrr-<build>.apk` and `version.json`), and the app on a phone offers it on the title screen. SETTINGS names the build and has UPDATE.
+- `scripts/updater.gd` (autoload `Updater`), taken from Total Foxup's. It only speaks while `title.gd` says `on_title()`: no card open, nothing
+  being played. It opens nothing whose SHA-256 isn't the page's. On only when `build_code.txt` is in the app, which CI's Android job alone writes,
+  so the web build, the Play bundle and `tools/export.sh` never look.
+- `build.yml`: the version code is the run number now, for the "Android" preset only (the 10 in `export_presets.cfg` is the last one set by hand).
+  `publish` runs on main only, after android, web and updater. It keeps the build before too, for a phone that was just told about it.
+- `tests/updater_tests.gd` (add `-- <folder>` under xvfb for the real title, with pictures). `tools/check_update_apk.sh` reads a finished APK.
+- `tools/update_on_android.sh` is an update on a real Android, in CI's emulator: start "build" by hand on main, or with `from_run`. No phone needed.
+- Changing the save file, the package name or the signing key breaks this for everybody who has the app.
+
 ## Every combat move, looked at (Dec 30, 2026)
 Duff: "Do a combat animation review of wrr ... fix as needed, add them where needed". `tools/fight_moves.tscn` films every move in the real street, one at
 a time, and writes where every hand and foot was (`-- --out=dir [--only=jab,guard] [--close]`, with `--write-movie x.avi --fixed-fps 60`).
@@ -37,8 +49,7 @@ Duff: "Duff needs to hold the ingredients in front of him", and on his idle: "It
 
 ## The Android app is a release build (Dec 30, 2026)
 Duff: "make WRR's APK a release build". CI exports the "Android" preset with `--export-release`, signed with the same studio key, and fails if
-the APK is debuggable. `version/code` is 10, one above every app handed out before, so it installs over them. Raise it for each APK that goes
-on the page. The web build and `tools/export.sh` are still debug exports.
+the APK is debuggable. `version/code` was 10 here; CI puts the run number in since Jan 1 (above). The web build and `tools/export.sh` are still debug exports.
 
 ## The Android app runs on 32-bit phones too (Dec 30, 2026)
 Duff: "Yes, add 32-bit". `architectures/armeabi-v7a=true` in the "Android" preset, so one APK holds both and grows from about 125 to 154 MB. Same
