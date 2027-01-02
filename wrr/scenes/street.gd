@@ -158,12 +158,20 @@ func _ready() -> void:
 		how += "\nYour moves: " + ", ".join(Game.moves.map(func(m): return Moves.by_id(m).name))
 	if enc.has("how"):
 		how = enc.how + ("" if on == "" else "\n\n" + on)
-	Ui.card(ui, enc.title, how if enc.has("how") else "%d of them. One of you.\n\n%s" % [enc.foes.size(), how],
+	var brief := Ui.card(ui, enc.title, how if enc.has("how") else "%d of them. One of you.\n%s" % [enc.foes.size(), how],
 		[[enc.get("button", "PUT 'EM UP"), func():
 			started = true
 			if crosswalk_prompt:
 				crosswalk_prompt.show()
 			Game.sfx("tele"), Ui.RED]], Ui.RED)
+	# Keep the briefing clear of HEAVY's touch slop and the card shadow, including after rotation.
+	if btn.heavy.visible:
+		brief.get_parent().resized.connect(_place_brief.bind(brief), CONNECT_DEFERRED)
+		_place_brief.call_deferred(brief)
+
+func _place_brief(brief: PanelContainer) -> void:
+	var right: float = ui.size.x - btn.heavy.dock.x - btn.heavy.radius - 20
+	brief.position.x = maxf(8, minf((ui.size.x - brief.size.x) * .5, right - brief.size.x))
 
 # ---------------------------------------------------------------- places
 func _build_set(kind: String) -> void:

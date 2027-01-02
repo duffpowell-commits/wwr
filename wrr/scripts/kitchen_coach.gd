@@ -22,7 +22,7 @@ func knows(step: String) -> bool:
 ## {"station", "step", "text"} to point at now, or {} when there's nothing to teach.
 func point(k: KitchenRules) -> Dictionary:
 	var n := next(k)
-	return {} if n.is_empty() or knows(n.step) else n
+	return {} if n.is_empty() or (k.served > 0 and knows(n.step)) else n
 
 static func _to(station: String, step: String, text: String) -> Dictionary:
 	return {"station": station, "step": step, "text": text}
