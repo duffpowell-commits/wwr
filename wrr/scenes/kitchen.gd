@@ -371,13 +371,22 @@ func _build_ui() -> void:
 	ui.add_child(use_btn)
 	use_btn.pressed.connect(press_use)
 
-func _ticket_card(tk: Dictionary) -> Control:
+func _ticket_card(tk: Dictionary, top: bool) -> Control:
 	var p := PanelContainer.new()
 	var urgent: bool = tk.age / tk.patience > KitchenRules.TICKET_URGENT_AT
-	p.add_theme_stylebox_override("panel", Ui.box_style(Color(1, .85, .85) if urgent else Ui.PAPER, 4, 8, 4))
+	var panel := Ui.box_style(Color(1, .85, .85) if urgent else Ui.PAPER, 4, 8, 4)
+	# Keep the top pair to the left of the sign, even at the 960-wide base viewport.
+	if ui.size.x < 1050:
+		panel.content_margin_left = 7
+		panel.content_margin_right = 7
+	var goal := incident_lbl != null
+	if goal or k.regular_scheduled:
+		panel.content_margin_top = 4
+		panel.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", panel)
 	p.custom_minimum_size = Vector2(150, 0)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
+	v.add_theme_constant_override("separation", -3 if goal else 0)
 	p.add_child(v)
 	if tk.get("regular", false):
 		var guest := Ui.label(v, REGULAR.name, 15, Ui.TEAL.darkened(.55), 0)
@@ -385,9 +394,10 @@ func _ticket_card(tk: Dictionary) -> Control:
 	var dish: Dictionary = KitchenRules.MENU[tk.dish]
 	var title: String = dish.name.to_upper()
 	if tk.get("incident_goal", false) and k.incident == "catering_rush":
-		title = "CATERING · " + title
+		title = ("CATERING ·\n" if top else "CATERING · ") + title
 	var n := Ui.label(v, title, 17, Ui.INK, 0)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.add_theme_constant_override("line_spacing", -9)
 	var parts := Ui.label(v, " + ".join(dish.needs.map(func(x): return x.to_upper())), 14, Ui.RED.darkened(.2), 0)
 	parts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var bar := ProgressBar.new()
@@ -414,18 +424,24 @@ func _refresh_rail() -> void:
 		c.queue_free()
 	var at := Vector2.ZERO
 	var bounds := Vector2.ZERO
-	var stack: bool = Game.day <= 2 and data.get("mode", "") != "cookoff" and ui.size.x >= 1120
+	# Read across the top pair, then down the left edge, leaving the bins visible.
+	# Keep any shift goal between the pair and the remaining two tickets.
+	var gap := 6 if incident_lbl != null else 8
 	for i in k.tickets.size():
-		var card := _ticket_card(k.tickets[i])
+		var card := _ticket_card(k.tickets[i], i < 2)
 		rail.add_child(card)
 		card.size = card.get_combined_minimum_size()
-		# Keep the central wall sign and the bins clear. Later shifts reserve this space for goals.
-		if stack and i >= 2:
-			at = Vector2(0, bounds.y + 8)
+		if i >= 2:
+			at = Vector2(0, bounds.y + gap)
+			if i == 2 and incident_lbl != null:
+				at.y += incident_lbl.size.y + gap
 		card.position = at
 		bounds = bounds.max(at + card.size)
 		at.x += card.size.x + 8
+		if i < 2 and incident_lbl != null:
+			incident_lbl.position.y = rail.position.y + bounds.y + gap
 	rail.size = bounds
+	_clear_ticket_notice()
 	var guest_waiting := not finished and k.tickets.any(func(tk): return tk.get("regular", false))
 	if guest_waiting and regular == null:
 		regular = Art.actor(self, REGULAR.model)
@@ -720,7 +736,17 @@ func _show_next_feedback() -> void:
 		return
 	var notice: Dictionary = pending_feedback.pop_front()
 	feedback_label = Ui.toast(ui, notice.text, notice.color, notice.duration, notice.y)
+	_clear_ticket_notice()
 	feedback_label.tree_exited.connect(_show_next_feedback.call_deferred)
+
+# Clear the lower cards with both the words and the speaker portrait.
+func _clear_ticket_notice() -> void:
+	if not is_instance_valid(feedback_label):
+		return
+	var face := Ui.SMALL_FACE + 8 if feedback_label.get_child_count() else 0.0
+	for c in rail.get_children():
+		if not c.is_queued_for_deletion() and c.get_global_rect().end.y + 14 > feedback_label.position.y:
+			feedback_label.position.x = maxf(feedback_label.position.x, c.get_global_rect().end.x + 8 + face)
 
 func _on_event(e: String) -> void:
 	var kind := e.get_slice(":", 0)
