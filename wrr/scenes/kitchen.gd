@@ -51,7 +51,7 @@ var cam: Camera3D
 var ui: Control
 var stick
 var use_btn
-var rail: HBoxContainer
+var rail: Control
 var clock: Label
 var score_lbl: Label
 var incident_lbl: Label
@@ -70,7 +70,7 @@ const REGULAR := Encounters.LIST.bus_stop.foes[0]
 var regular: Node3D
 var _rail_key := ""
 var first := false  ## the first shift ever
-var coach: KitchenCoach  ## first shift ever: points at the next station until the player has the loop
+var coach: KitchenCoach  ## First shift, with a second chance after a failed opener.
 var mark: Node3D
 var hint_lbl: Label
 var feedback_label: Label
@@ -108,7 +108,8 @@ func _ready() -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, 0, -.2))
 	_build_ui()
-	if first:
+	var retry_help: bool = Game.day == 2 and Game.last_grade == "F" and int(Game.meta.get("finished", 0)) == 0 and data.get("mode", "") != "cookoff"
+	if first or retry_help:
 		coach = KitchenCoach.new()
 	if coach != null or k.equipment_reset != "":
 		mark = load("res://scripts/coach_mark.gd").new()
@@ -139,7 +140,7 @@ func _ready() -> void:
 			body += "Optional today. " + DUTY_BRIEF[k.duty]
 			buttons = [["TAKE DUTY", _start, Ui.RED], ["NORMAL SHIFT", _start_standard, Ui.TEAL]]
 		else:
-			body += "Walk to a station and tap USE. Stand inside the yellow grill marking. Take food when READY, before it burns. Build the plate the ticket wants, then serve it at the PASS."
+			body += "Walk up and tap USE. Yellow grill, cyan fryer. Take food when READY. Build one plate per order. Plates can't combine. Pick up and serve at PASS."
 		body += "" if on == "" else "\n\n" + on
 		Ui.card(ui, title, body, buttons, Ui.RED)
 
@@ -282,6 +283,10 @@ func _build_set() -> void:
 	var torus := TorusMesh.new()
 	torus.inner_radius = .55
 	torus.outer_radius = .68
+	# A fixed cyan fryer target. The coach's moving ring can point to any station.
+	var fry := k._reach_point(k.stations.fryer.pos)
+	var fryer_cue := Look.mesh(self, torus, Vector3(fry.x, .03, fry.y), Ui.TEAL.lightened(.25), false, false)
+	fryer_cue.name = "FryerCue"
 	ring = Look.mesh(self, torus, Vector3.ZERO, Ui.YELLOW, false, false)
 	ring.visible = false
 
@@ -342,9 +347,9 @@ func quit_note() -> String:
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
 	ui = Ui.layer(self)
-	rail = HBoxContainer.new()
+	rail = Control.new()
 	rail.position = Vector2(12, 8)
-	rail.add_theme_constant_override("separation", 8)
+	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(rail)
 	clock = Ui.label(ui, "0:00", 34, Color.WHITE, 9)
 	clock.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
@@ -366,13 +371,22 @@ func _build_ui() -> void:
 	ui.add_child(use_btn)
 	use_btn.pressed.connect(press_use)
 
-func _ticket_card(tk: Dictionary) -> Control:
+func _ticket_card(tk: Dictionary, top: bool) -> Control:
 	var p := PanelContainer.new()
 	var urgent: bool = tk.age / tk.patience > KitchenRules.TICKET_URGENT_AT
-	p.add_theme_stylebox_override("panel", Ui.box_style(Color(1, .85, .85) if urgent else Ui.PAPER, 4, 8, 4))
+	var panel := Ui.box_style(Color(1, .85, .85) if urgent else Ui.PAPER, 4, 8, 4)
+	# Keep the top pair to the left of the sign, even at the 960-wide base viewport.
+	if ui.size.x < 1050:
+		panel.content_margin_left = 7
+		panel.content_margin_right = 7
+	var goal := incident_lbl != null
+	if goal or k.regular_scheduled:
+		panel.content_margin_top = 4
+		panel.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", panel)
 	p.custom_minimum_size = Vector2(150, 0)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
+	v.add_theme_constant_override("separation", -3 if goal else 0)
 	p.add_child(v)
 	if tk.get("regular", false):
 		var guest := Ui.label(v, REGULAR.name, 15, Ui.TEAL.darkened(.55), 0)
@@ -380,9 +394,10 @@ func _ticket_card(tk: Dictionary) -> Control:
 	var dish: Dictionary = KitchenRules.MENU[tk.dish]
 	var title: String = dish.name.to_upper()
 	if tk.get("incident_goal", false) and k.incident == "catering_rush":
-		title = "CATERING · " + title
+		title = ("CATERING ·\n" if top else "CATERING · ") + title
 	var n := Ui.label(v, title, 17, Ui.INK, 0)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.add_theme_constant_override("line_spacing", -9)
 	var parts := Ui.label(v, " + ".join(dish.needs.map(func(x): return x.to_upper())), 14, Ui.RED.darkened(.2), 0)
 	parts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var bar := ProgressBar.new()
@@ -397,7 +412,7 @@ func _ticket_card(tk: Dictionary) -> Control:
 	return p
 
 func _refresh_rail() -> void:
-	var key := ""
+	var key := str(ui.size.x) + "|"
 	for tk in k.tickets:
 		var age_ratio: float = tk.age / tk.patience
 		# The 5% bar cache must also refresh on the exact Expo urgency boundary.
@@ -407,8 +422,26 @@ func _refresh_rail() -> void:
 	_rail_key = key
 	for c in rail.get_children():
 		c.queue_free()
-	for tk in k.tickets:
-		rail.add_child(_ticket_card(tk))
+	var at := Vector2.ZERO
+	var bounds := Vector2.ZERO
+	# Read across the top pair, then down the left edge, leaving the bins visible.
+	# Keep any shift goal between the pair and the remaining two tickets.
+	var gap := 6 if incident_lbl != null else 8
+	for i in k.tickets.size():
+		var card := _ticket_card(k.tickets[i], i < 2)
+		rail.add_child(card)
+		card.size = card.get_combined_minimum_size()
+		if i >= 2:
+			at = Vector2(0, bounds.y + gap)
+			if i == 2 and incident_lbl != null:
+				at.y += incident_lbl.size.y + gap
+		card.position = at
+		bounds = bounds.max(at + card.size)
+		at.x += card.size.x + 8
+		if i < 2 and incident_lbl != null:
+			incident_lbl.position.y = rail.position.y + bounds.y + gap
+	rail.size = bounds
+	_clear_ticket_notice()
 	var guest_waiting := not finished and k.tickets.any(func(tk): return tk.get("regular", false))
 	if guest_waiting and regular == null:
 		regular = Art.actor(self, REGULAR.model)
@@ -659,7 +692,7 @@ func _process(dt: float) -> void:
 	var label := k.use_label()
 	use_btn.set_label(label.replace(" ", "\n") if label.length() > 6 else label)
 	use_btn.set_enabled(started and not finished and h != "")
-	ring.visible = near != ""
+	ring.visible = near != "" and near != "fryer"
 	if near != "":
 		var p: Vector2 = k._reach_point(k.stations[near].pos)
 		ring.position = Vector3(p.x, .03, p.y)
@@ -676,6 +709,16 @@ func _coach() -> void:
 	var target: Variant = k.stations.get(p.get("station", ""))
 	mark.visible = target is Dictionary and target.get("pos") is Vector2
 	hint_lbl.text = p.get("text", "") if mark.visible else ""
+	if mark.visible and k.served == 0 and coach != null:
+		match p.step:
+			"grill": hint_lbl.text = "PATTY ON THE YELLOW GRILL"
+			"fryer": hint_lbl.text = "FRIES AT THE CYAN FRYER"
+			"plate":
+				if k.held == "plate":
+					hint_lbl.text = "SET IT DOWN · PLATES CAN'T COMBINE"
+				elif not target.plate.is_empty():
+					hint_lbl.text = "ADD TO THIS SAME PLATE"
+			"pass": hint_lbl.text = "SERVE AT THE PASS"
 	if not mark.visible:
 		return
 	var at: Vector2 = target.pos
@@ -693,7 +736,17 @@ func _show_next_feedback() -> void:
 		return
 	var notice: Dictionary = pending_feedback.pop_front()
 	feedback_label = Ui.toast(ui, notice.text, notice.color, notice.duration, notice.y)
+	_clear_ticket_notice()
 	feedback_label.tree_exited.connect(_show_next_feedback.call_deferred)
+
+# Clear the lower cards with both the words and the speaker portrait.
+func _clear_ticket_notice() -> void:
+	if not is_instance_valid(feedback_label):
+		return
+	var face := Ui.SMALL_FACE + 8 if feedback_label.get_child_count() else 0.0
+	for c in rail.get_children():
+		if not c.is_queued_for_deletion() and c.get_global_rect().end.y + 14 > feedback_label.position.y:
+			feedback_label.position.x = maxf(feedback_label.position.x, c.get_global_rect().end.x + 8 + face)
 
 func _on_event(e: String) -> void:
 	var kind := e.get_slice(":", 0)
@@ -848,7 +901,11 @@ func _finish() -> void:
 			Career.TRUSTED: title += "  ·  TRUST EARNED"
 			Career.TRAINER: title += "  ·  YOU'RE A TRAINER NOW"
 			Career.LEAD: title += "  ·  YOU'RE A SHIFT LEAD NOW"
-	var body := "%s\n\nServed %d · Walked %d · Burnt %d%s\n\n%s%s" % [Game.line("grade/" + g),
+	var verdict := Game.line("grade/" + g)
+	if g == "F" and k.burnt == 0:
+		# Reuse Sonny's existing missed-table reaction only if a table actually left.
+		verdict = Game.lines.sonny.missed[0] if k.missed > 0 else ""
+	var body := "%sServed %d · Walked %d · Burnt %d%s\n\n%s%s" % [verdict + "\n\n" if verdict != "" else "",
 		k.served, k.missed, k.burnt, ("\n" + early) if early != "" else "", Economy.pay_line(p),
 		"\nTime bonus goes straight into Octavia's jar." if p.bonus > 0 else ""]
 	if k.reset_completed != "":

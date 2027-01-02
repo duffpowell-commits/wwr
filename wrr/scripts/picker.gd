@@ -18,6 +18,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	on_lbl = Ui.label(self, "", 18, Ui.YELLOW, 7)
 	on_lbl.name = "BuffsOn"
+	on_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	on_lbl.position = Vector2(136, 68)  # beside PHONE (home.gd) and under the top bar
 	hearts = Control.new()
 	hearts.name = "Hearts"
@@ -107,6 +108,10 @@ func light(spot: String) -> void:
 
 ## Two by two, on the empty floor between the stick and the USE button, over the hint line.
 func _place() -> void:
+	# As the camera follows Duff to the right, the jar label approaches the middle.
+	var area := Vector2(maxf(1, size.x * .5 - on_lbl.position.x), 0)
+	on_lbl.size = area
+	on_lbl.set_deferred("size", area)  # recalculate height after the text wraps
 	var n := chips.size()
 	var cols := 2
 	var left := 276.0  # past the stick
