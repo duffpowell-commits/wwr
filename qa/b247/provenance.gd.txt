@@ -1,0 +1,59 @@
+extends SceneTree
+var g
+var m
+func _initialize():
+ call_deferred("go")
+func settle():
+ for i in 8: await process_frame
+func buttons(tag):
+ await settle()
+ var arr=[]
+ for b in root.find_children("*","Button",true,false):
+  if b.visible and b.is_visible_in_tree():
+   arr.append([b.text,b.get_global_rect().get_center()])
+ print("BUTTON ",tag," ",root.get_visible_rect()," ",arr)
+func go():
+ root.size=Vector2i(1168,540)
+ g=root.get_node("Game")
+ m=load("res://main.tscn").instantiate()
+ root.add_child(m)
+ var db={}
+ for item in [["serve",1,42],["retry",2,42],["seat",2,42],["dine",2,42],["porch",2,42],["normal",3,31],["reset",3,30],["late",6,4],["home",2,42]]:
+  var id=item[0]
+  g.new_game()
+  g.run_seed=item[2]
+  if id=="retry": g.get_paid("F",0,0)
+  g.day=item[1]
+  g.done_today=[]
+  g.start_day()
+  if id!="home":
+   g.start_shift()
+   if g.day_plan().has("morning") and id!="seat": g.fight_over(true,g.day_plan().morning)
+   if id in ["dine","porch"]: g.get_paid("C",0,1)
+   if id=="porch":g.fight_over(true,"dine_dash")
+  assert(g.save_game())
+  db[id]=g.saved_text
+  assert(g.load_game())
+  print("FIX ",id," ",g.run_seed," ",g.day," ",g.slot," ",g.done_today)
+  m.goto("title")
+  await buttons(id+" title")
+  m.resume()
+  await buttons(id)
+  if id in ["seat","dine","porch"]:
+   m.advance()
+   await buttons(id+" street")
+   print("HEAVY ",m.current.btn.heavy.get_global_rect())
+  elif id!="home":
+   print("K ",id," ",m.current.k.incident," ",m.current.k.duty," ",m.current.k.regular_scheduled)
+   if id=="serve":
+    m.current._start()
+    await buttons("started")
+    print("USE ",m.current.use_btn.get_global_rect())
+  else:
+   var kept=load("res://scripts/kept.gd")
+   kept._card(self,"STILL SAVING",kept.WORDS[kept.LATE],["GO ON ANYWAY"],[""])
+   await buttons("kept")
+ var f=FileAccess.open(OS.get_environment("QA_TMP")+"/fixtures.json", FileAccess.WRITE)
+ f.store_string(JSON.stringify(db))
+ f.close()
+ quit()

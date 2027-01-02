@@ -1,0 +1,57 @@
+name: WRR 247 cold-save QA (never merge)
+on:
+  push:
+    branches: ['qa/wrr-b247-discovered-save-35137fb']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  play:
+    if: github.event.created && github.run_attempt == 1 && github.repository == 'duffpowell-commits/wwr'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: qa/b247
+      - name: Verify existing draft artifact before opening the player
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence web
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          api="repos/duffpowell-commits/wwr"
+          ref="35137fb5b2c3ae720225c59d58c11466a09551c9"
+          test "$(gh api "$api/commits/$ref" --jq .commit.tree.sha)" = f84d01f328b490a84422fe03ce77e584ce7506b9
+          gh api "$api/actions/runs/53309736063" --jq '{id,head_sha,run_number,event,conclusion}' > evidence/run.json
+          jq -e --arg h "$ref" '.head_sha==$h and .run_number==247 and .event=="pull_request" and .conclusion=="success"' evidence/run.json
+          gh api "$api/actions/runs/53309736063/artifacts" --jq '.artifacts[] | select(.id==18470112714) | {id,name,expired,size_in_bytes,digest,workflow_run}' > evidence/web.json
+          sum=e2df6bfdea60d3c454094da315208b216fd6f26a680f4e6eb9f8290fe78c6109
+          test -s evidence/web.json
+          jq -e --arg h "$ref" --arg s "sha256:$sum" '.workflow_run.head_sha==$h and .workflow_run.id==53309736063 and .name=="web" and (.expired==false) and .size_in_bytes==111283066 and .digest==$s' evidence/web.json
+          gh api "$api/actions/artifacts/18470112714/zip" > release.zip
+          test "$(stat -c%s release.zip)" = 111283066
+          echo "$sum  release.zip" | sha256sum -c
+          unzip -tq release.zip
+          unzip -q release.zip -d web
+          echo '81b54500e96bb32b6c256be5d446aa69150c5de202c4bf647099a95a74290125  web/index.pck' | sha256sum -c
+          sha256sum release.zip web/* qa/b247/* | tee evidence/SHA256SUMS
+      - name: Two sequential ChromeDriver profiles on loopback, disposable saves only
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          chromedriver --port=9515 > driver.log 2>&1 &
+          driver=$!
+          trap 'kill "$driver" || true' EXIT
+          sleep 1
+          curl -fsS http://127.0.0.1:9515/status >/dev/null
+          python3 -u qa/b247/play.py | tee evidence/trace.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: WRR247-cold-screen-evidence
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 7
